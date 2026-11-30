@@ -14,7 +14,8 @@ const rootPages = [
   ["/apps/dwh/data-visualizer", "Data Visualizer"],
   ["/apps/dwh/data-validation", "Data Validation"],
   ["/apps/dwh/documents", "Document Management"],
-  ["/apps/dwh/issue-tracker", "Issue Tracker"],
+  // The app root redirects to /issues, whose page header is "Registered Issues" (#338).
+  ["/apps/dwh/issue-tracker", "Registered Issues"],
   ["/apps/dwh/dashboards", "Report Browser"],
   ["/apps/dwh/report-scheduler", "Report Scheduler"],
   ["/apps/dwh/surveillance", "Surveillance Dashboard"],
@@ -102,7 +103,7 @@ for (const width of [1440, 390]) {
 
       // Root pages must mount without a live CDN, using lockfile dependencies.
       await page.route("https://esm.sh/**", (route) => route.abort("blockedbyclient"));
-      await page.goto(`/portal${path}`);
+      await page.goto(path);
       const main = page.locator("#main-content");
       if (path.startsWith("/admin/")) await expect(main.locator(".moh-page-shell")).toHaveCount(1);
       const header = main.locator(".moh-page-shell__header");
@@ -145,7 +146,8 @@ for (const width of [1440, 390]) {
   }
 }
 
-// API delays and errors used to remove the page header on these admin routes.
+// Like Report Scheduler, these apps show only a loading indicator until their
+// first data load finishes, then the full page, including after an API error.
 for (const width of [1440, 390]) {
   for (const [path, title] of rootPages.filter(([path]) =>
     [
@@ -156,7 +158,7 @@ for (const width of [1440, 390]) {
       "/admin/rbac",
     ].includes(path),
   )) {
-    test(`${title} keeps its shell while loading and after an API error at ${width}px`, async ({
+    test(`${title} shows only a loading indicator until its first load, then its page after an API error at ${width}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -179,25 +181,21 @@ for (const width of [1440, 390]) {
         }
         await route.fulfill({ json: { success: true, data: fixtureData(apiPath) } });
       });
-      await page.goto(`/portal${path}`);
+      await page.goto(path);
       const main = page.locator("#main-content");
       const shell = main.locator(".moh-page-shell");
       const header = shell.locator(":scope > .moh-page-shell__header");
       const heading = header.getByRole("heading", { name: title, exact: true });
+      await expect(main.locator(".cds--inline-loading").first()).toBeVisible();
+      await expect(shell).toHaveCount(0);
+      release();
       await expect(heading).toBeVisible();
       await expect(shell).toHaveCount(1);
-      const before = await heading.boundingBox();
-      release();
       if (path !== "/admin/rbac") {
         await expect(main.getByRole("heading", { name: /Failed to load/ })).toBeVisible();
       } else {
         await expect(main.getByText("Loading RBAC mappings...", { exact: true })).toHaveCount(0);
       }
-      await expect(heading).toBeVisible();
-      await expect(shell).toHaveCount(1);
-      const after = await heading.boundingBox();
-      expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
       fail = false;
       await page.reload();
       await expect(heading).toBeVisible();
@@ -230,7 +228,7 @@ for (const width of [1440, 390]) {
         const data = path.endsWith(`/${resource}`) ? records : fixtureData(path);
         return route.fulfill({ json: { success: true, data } });
       });
-      await page.goto(`/portal/admin/${resource}`);
+      await page.goto(`/admin/${resource}`);
       const main = page.locator("#main-content");
       await expect(main.getByRole("status")).toContainText(`15 of 15 ${resource}`);
       await main.getByRole("searchbox", { name: `Search ${resource}`, exact: true }).fill("TARGET");
@@ -243,18 +241,18 @@ for (const width of [1440, 390]) {
       ).toBeVisible();
       await main.getByRole("combobox", { name: "Status", exact: true }).click();
       await main
-        .getByRole("option", { name: resource === "users" ? "active" : "Enabled", exact: true })
+        .getByRole("option", { name: resource === "users" ? "Active" : "Enabled", exact: true })
         .click();
-      await expect(main.getByRole("heading", { name: `No ${resource} found` })).toBeVisible();
+      await expect(main.getByRole("heading", { name: `No matching ${resource}` })).toBeVisible();
       await main.getByRole("button", { name: "Clear filters", exact: true }).first().click();
       await expect(main.getByRole("status")).toContainText(`15 of 15 ${resource}`);
       await expect(
         main.getByRole("searchbox", { name: `Search ${resource}`, exact: true }),
       ).toHaveValue("");
       if (resource === "users") {
-        const toggle = main.getByRole("button", { name: "Never logged in" });
-        await toggle.click();
-        await expect(toggle).toHaveAttribute("aria-pressed", "true");
+        const toggle = main.getByRole("checkbox", { name: "Never logged in" });
+        await toggle.check({ force: true });
+        await expect(toggle).toBeChecked();
       }
       const overflowing = await main.evaluate(
         (element) => element.scrollWidth > element.clientWidth + 1,
@@ -277,7 +275,7 @@ test("Systems panel docks beside the table and becomes an overlay on narrow scre
         : fixtureData(path);
     await route.fulfill({ json: { success: true, data } });
   });
-  await page.goto("/portal/admin/systems");
+  await page.goto("/admin/systems");
 
   const main = page.locator("#main-content");
   const manage = main.getByRole("button", { name: "Manage" });

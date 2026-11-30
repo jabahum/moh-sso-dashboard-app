@@ -5,25 +5,6 @@ single-spa module, or expose another module of an existing system. It is written
 for application owners, portal administrators, identity administrators, and
 frontend/backend developers. Start in a test environment with a pilot user.
 
-**Registration, sign-in, authorization, and deployment are separate steps.** A
-launcher card does not install an application, create its Keycloak client, or
-authorize its backend. Completing the registry lifecycle does not publish code.
-
-Existing portal integrations are grandfathered into `active`/enabled access by
-migration 59 when they were held in an onboarding state. Existing suspended or
-retired integrations, and active integrations explicitly disabled by an
-administrator, remain unchanged. Startup and Keycloak discovery of established
-clients defaults to `active`; explicitly disabled source clients stay disabled.
-Editing a grandfathered integration does not restart onboarding.
-
-New registrations created through the administration workflow, and newly discovered
-clients marked with a `portal.onboarding.profile`, still start
-`registered` and disabled and must complete configuration, validation, approval,
-and activation. Their lifecycle review remains mandatory after material
-configuration changes. The internal `lifecycle_managed` flag records this
-provenance and cannot be cleared by ordinary configuration updates. Keycloak's
-OAuth enabled flag is separate and is not changed by this database migration.
-
 ## Contents
 
 1. [Choose an integration path](#1-choose-an-integration-path)
@@ -69,6 +50,48 @@ flowchart LR
   H --> A
 ```
 
+### 1.1 Sections to follow for each path
+
+| You are adding…                           | Follow these sections                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| An independently deployed web application | 2, 3, 4, 5, 6 and 7; 10 if its backend uses shared services; then 11                                   |
+| A hosted single-spa module                | 2; 3 where the parent system needs Keycloak client roles; 4, 5, 6 and 8; 10 if needed; then 11         |
+| A module of an existing system            | 9 (and 8 if the route is new frontend code); 6 to repeat approval if the parent is onboarding-managed (section 4.3); then 11 |
+
+Section 12 lists common failures and section 13 lists the APIs and commands used.
+
+If the independently deployed application keeps its own user accounts and should
+be linked to Keycloak users by the dashboard (as CLIMS and POES are), follow
+[Onboarding a client application](integrations/client-onboarding.md), which
+covers the application-side build, identity sync and troubleshooting end to end.
+
+### 1.2 Registration is not deployment
+
+**Registration, sign-in, authorization, and deployment are separate steps.** A
+launcher card does not install an application, create its Keycloak client, or
+authorize its backend. Completing the registry lifecycle does not publish code.
+
+### 1.3 Existing and new registrations
+
+Existing portal integrations are grandfathered into `active`/enabled access by
+migration 59 when they were held in an onboarding state. Existing suspended or
+retired integrations, and active integrations explicitly disabled by an
+administrator, remain unchanged. Startup and Keycloak discovery of established
+clients defaults to `active`; explicitly disabled source clients stay disabled.
+Systems inserted by `system-rbac seed` start `active`, or `registered` when the
+seed entry sets `enabled: false`. Editing a grandfathered integration does not
+restart onboarding.
+
+New registrations created through the administration workflow (including a new
+client ID saved through `PUT /admin/rbac/systems/:clientId`), application-manifest
+imports, and newly discovered clients marked with a `portal.onboarding.profile`
+attribute start
+`registered` and disabled and must complete configuration, validation, approval,
+and activation. Their lifecycle review remains mandatory after material
+configuration changes. The internal `lifecycle_managed` flag records this
+provenance and cannot be cleared by ordinary configuration updates. Keycloak's
+OAuth enabled flag is separate and is not changed by this database migration.
+
 ## 2. Gather prerequisites and agree identifiers
 
 ### People and permissions
@@ -89,16 +112,21 @@ automatically grant portal administration permissions, or the reverse.
 
 ### Environment preflight
 
-- Use the platform branch/release that includes migrations **48–52**, rather than
-  assuming the earlier `1.1.0` release contains the new platform endpoints.
+- Use backend release `backend/v1.3.0` or later. `backend/v1.2.0` added migrations
+  48–52, but the registry code also reads the `lifecycle_managed` column that
+  migration 59 adds (first released in `backend/v1.3.0`); `backend/v1.1.0` has none of them.
 - Confirm the database upgrade and restore plan. Migrations 48–51 implement the
-  registry, identity bindings, shared notifications, and worker health; migration
-  52 aligns Issue Tracker navigation. Run the migration checks on disposable data.
+  registry lifecycle, identity bindings, shared notifications, and worker health;
+  migration 52 aligns Issue Tracker navigation; migration 59 grandfathers existing
+  integrations (section 1.3). Migrations apply in sequence, so the unrelated
+  migrations 53–58 are applied too. Run `make migrations-check` (root Makefile, defined in `infra/Makefile`) or
+  equivalent checks on disposable data.
 - Confirm public portal/API URLs, Keycloak issuer/realm, application URL, callback
   URL, logout URL, and support contacts. The public issuer must match tokens.
 - Confirm the pilot application is already deployed and reachable if it is external.
 - For shared platform APIs, configure `PLATFORM_AUTH_CLIENT_ID`,
-  `PLATFORM_AUTH_CLIENT_SECRET` (or its supported secret-file mechanism), and
+  `PLATFORM_AUTH_CLIENT_SECRET` (or `PLATFORM_AUTH_CLIENT_SECRET_FILE`, read by the
+  backend container entrypoint), and
   `PLATFORM_AUTH_AUDIENCE` in the backend environment. See [identity setup](platform-identity.md).
 - For notifications, configure SMTP and the existing notification/email workers.
 
@@ -168,8 +196,8 @@ roles, not portal administrator roles.
 For `GET /api/v1/platform/applications/pilot/access`, configure:
 
 1. The `identity:read` capability scope, included in the token's scope string.
-2. An audience mapper for the configured platform audience, normally
-   `moh-platform-api`. Include the introspecting client's audience as required by
+2. An audience mapper for the configured platform audience (`PLATFORM_AUTH_AUDIENCE`,
+   default `moh-platform-api`). Include the introspecting client's audience as required by
    the installed Keycloak version.
 3. A nonempty user subject (`sub`) in introspection. Retain the default `basic`
    scope where provided, or configure a subject mapper for older/custom realms.
@@ -200,14 +228,15 @@ Manual portal registration is supported. If using Keycloak discovery/sync, set
 `ui.displayInSideNav`, and optional navigation attributes. Preview sync before
 applying it. Do not opt a service-only client into the launcher.
 
-New discoveries start `registered` and disabled. Discovery is not approval and
-does not install an application. See [sync and drift](rbac-keycloak-sync.md).
+Discovered clients start `active`, with their enabled flag taken from Keycloak,
+unless the client carries a `portal.onboarding.profile` attribute, in which case
+they start `registered` and disabled (section 1.3). Discovery does not install an
+application. See [sync and drift](rbac-keycloak-sync.md).
 
 ## 4. Register the application in the portal
 
-Open **Administration → RBAC** at `/portal/admin/rbac` on a standard `/portal`
-deployment. `/admin/rbac` is the shell route; include your installation's configured
-base path when entering it in the browser. Do not confuse **Clients** (Keycloak
+Open **Administration → RBAC** at `/admin/rbac`. `/admin/rbac` is the shell route
+and, with the portal served at the site root, also the browser path. Do not confuse **Clients** (Keycloak
 client management) with the **Application registry** inside RBAC.
 
 ### 4.1 Start a new registration
@@ -263,10 +292,14 @@ select the existing record instead of repeatedly registering it.
 ### 4.3 Existing systems
 
 Select the existing system in the left panel, edit it, and click **Save system**.
-Save before changing lifecycle status. Changes to ownership, launch settings,
-environment, navigation, or integration invalidate validation/approval, return an
-active application to `configured`, and disable access. Plan those edits as an
-access-affecting change, then repeat validation/approval/activation.
+Save before changing lifecycle status. For onboarding-managed applications (those
+that started `registered`, section 1.3), changes to ownership, support or
+documentation URLs, launch settings, environment, system type, integration type,
+contract version, or navigation/metadata invalidate validation/approval, return a
+`validated`, `approved` or `active` application to `configured`, and disable
+access. Plan those edits as an access-affecting change, then repeat
+validation/approval/activation. Grandfathered and discovered integrations keep
+their lifecycle state when edited.
 
 ## 5. Configure roles and user access
 
@@ -319,6 +352,8 @@ acceptance-test user; also test an ordinary authorized user and an unauthorized 
 
 ## 6. Validate, approve, and activate
 
+### 6.1 Run the lifecycle actions
+
 Use the **Application lifecycle** panel for the selected system. Enter a meaningful
 **Reason for status change** before each action. The reason must contain 1–2000
 characters and becomes part of the audit record.
@@ -354,16 +389,26 @@ From `validated` or `approved`, **Configure** also allows a return to configurat
 Retirement is allowed from the non-retired states supported by the UI. A suspended
 application must go through Configure → Validate → Approve → Activate again.
 
+### 6.2 What validation does not check
+
 **Validation checks saved registry configuration.** It does not probe the remote
 application, verify all Keycloak callback settings, or certify backend authorization.
 Supply that evidence during the integration tests below. Review the audit events
 using the application filter in the governance tools or the audit API.
+
+### 6.3 Enable access after activation
 
 After activation, check **Enabled (active applications only)**. If an active
 system remains disabled, enable it and save, then verify effective access. Do not
 attempt to bypass the lifecycle by toggling enabled on an inactive system.
 
 ## 7. Verify an external application
+
+An external application may use any supported language/framework. It retains its
+own deployment, backend, domain data, login callback, and session. It does not
+have to become a single-spa module to appear in the portal launcher.
+
+### 7.1 Optional shared MOH header
 
 External React apps can also display the portal's shared MOH header with their
 own application name, app switcher, profile and logout actions. Follow
@@ -372,9 +417,7 @@ it in the external frontend. This requires an application code change and a UI
 package version containing the new component; registry activation alone does not
 add the header.
 
-An external application may use any supported language/framework. It retains its
-own deployment, backend, domain data, login callback, and session. It does not
-have to become a single-spa module to appear in the portal launcher.
+### 7.2 Launch, access, and logout tests
 
 1. Sign in to the portal as the ordinary pilot user.
 2. Find the new application card and launch it in the configured tab mode.
@@ -388,6 +431,8 @@ have to become a single-spa module to appear in the portal launcher.
 8. Check logout: end the application's own local session and follow its OIDC
    logout flow. Portal logout alone cannot erase independently managed sessions.
 
+### 7.3 Optional portal access decision
+
 The optional user access-decision call is:
 
 ```http
@@ -398,6 +443,8 @@ Authorization: Bearer <pilot-user-access-token>
 Use the user's token issued to `pilot`, with the audience/scope/subject claims
 described above. Make a fresh decision for every protected operation if immediate
 portal suspension enforcement is required; fail closed when the decision fails.
+
+### 7.4 Python pilot example
 
 For a concrete integration, follow the [Python pilot](../examples/platform/README.md).
 It demonstrates the HTTP contracts without importing backend internals. Its
@@ -520,6 +567,8 @@ Use this path when adding another feature under a parent such as `data-statistic
 Keep its parent client/access-role model. Do not create duplicate Keycloak clients
 or system registrations just to get additional launcher cards.
 
+### 9.1 Add the navigation entry
+
 In the parent's **Navigation JSON**, add an entry like this, using an existing
 implemented route and its actual backend permission:
 
@@ -541,8 +590,9 @@ implemented route and its actual backend permission:
 ```
 
 Preserve existing entries when editing the array. The UI shows **Launcher
-preview** and **Side navigation preview** for valid JSON. Save changes, then
-repeat the required lifecycle approval before restoring access.
+preview** and **Side navigation preview** for valid JSON. Save changes. If the
+parent is onboarding-managed, saving returns it to `configured`; repeat the
+lifecycle approval before restoring access (section 4.3).
 
 ![Parent-system module navigation JSON and launcher/sidebar previews](images/platform-onboarding/05-module-navigation-preview.jpg)
 
@@ -550,6 +600,8 @@ _Figure 6 — A readable, unsaved Issue Tracker entry under the existing
 `data-statistics` parent. Both previews include the module while the parent's own
 launcher flag is off. The simplified draft was discarded after capture; preserve
 all existing navigation entries when making a real change._
+
+### 9.2 Choose launcher and side-navigation display
 
 | Desired display            | Parent `displayInLauncher` | Module `displayInLauncher` | Module `displayInSideNav` |
 | -------------------------- | -------------------------- | -------------------------- | ------------------------- |
@@ -564,6 +616,8 @@ permissions, and `requiredAnyPermissions` requires at least one. Parent-system
 access remains required. Use `children` for nested entries under the same contract.
 The shell uses synthetic launcher IDs such as `data-statistics:issue-tracker`,
 while activating the parent `data-statistics` system.
+
+### 9.3 Add code for a new route
 
 Navigation JSON does not create the route. If it is a new hosted package/screen,
 complete section 8's code integration too. For an existing screen, changing only
@@ -669,7 +723,7 @@ separate actions; this guide does not automatically deploy changes.
 | Approve/Activate disabled                    | Missing reason or role-management permission                                        | Enter reason; verify both required permissions                                     |
 | Duplicate ID/conflict on creation            | System already exists                                                               | Select it; use Save system instead                                                 |
 | Validate rejected                            | Missing required metadata, mismatched types, invalid URL, no enabled access role    | Check section 4's fields and section 5's role names/state                          |
-| Saved active app becomes configured/disabled | Approval-invalidating metadata changed                                              | Review change; repeat Validate → Approve → Activate                                |
+| Saved active app becomes configured/disabled | Approval-invalidating metadata changed on an onboarding-managed application         | Review change; repeat Validate → Approve → Activate                                |
 | Active app absent from launcher              | Disabled flag, missing access role/user claim, or visibility flag                   | Check enabled state, Effective Access, fresh token, parent/module flags            |
 | Card visible but external app denies access  | App-side OIDC/roles/callback problem                                                | Verify its issuer/client/claims and backend logs                                   |
 | External client not discovered               | No opt-in or wrong sync source                                                      | Check `portal.system=true`, explicit access-role attributes, and sync preview      |
@@ -689,10 +743,13 @@ admin roles, or disabled token validation as onboarding workarounds.
 
 ## 13. API and command reference
 
-Paths below are backend application paths under `/api/v1`. If the reverse proxy
-publishes the backend at `/ssobackend`, prepend that configured public prefix;
-do not append `/api/v1` twice. Portal RBAC APIs use existing admin authentication;
+Paths below are backend application paths under `/api/v1`, served at the same
+path on the portal host (for example `https://portals.health.go.ug/api/v1/...`).
+If a reverse proxy publishes the backend under a prefix, prepend it once; do not
+append `/api/v1` twice. Portal RBAC APIs use existing admin authentication;
 platform service APIs use Bearer access tokens.
+
+### 13.1 Endpoints
 
 | Method/path                                                            | Purpose                                                       |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -716,7 +773,9 @@ Consult the [OpenAPI contract](../backend/docs/openapi.yaml) for exact role,
 permission, registration and response schemas. The examples in the
 [platform development reference](platform-development.md) show full metadata payloads.
 
-Repository verification (run from repo root unless stated otherwise):
+### 13.2 Repository verification
+
+Run from the repository root unless stated otherwise:
 
 ```sh
 make contracts-check

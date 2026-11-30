@@ -1,5 +1,124 @@
 # @moh-sso/ui
 
+## 1.12.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+- e752ec8: Add `PageLoading` and `useFirstLoad` to `@moh-sso/ui`, and use them for each app's first-load indicator instead of per-app `InlineLoading` code.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.12.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.10.0`.
+
+- Share the first-load indicator as PageLoading and useFirstLoad (`e752ec86`)
+
+## 1.11.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.11.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.9.0`.
+
+- Serve the portal from portals.health.go.ug (`ba02bee7`)
+- Serve the portal at the site root instead of /portal/ (`0dde9e56`)
+
+## 1.10.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.10.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.8.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
+## 1.9.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.9.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.7.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
+## 1.8.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.8.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.6.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
+## 1.7.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+- 95a3edd: Dock shared side panels alongside portal content on desktop. Disable docking globally in runtime configuration or for an individual panel.
+
+### Patch Changes
+
+- d83ac9c: Render `PublicFooter` in normal page flow instead of fixed to the viewport, so it no longer covers the end of long pages.
+- 77ef3f4: Make the user header logo a link to the portal home, so home stays reachable when the title is hidden on small screens.
+- Updated dependencies
+  - @moh-sso/types@1.7.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.5.1`.
+
+- Unify shell header actions across admin and user layouts (#342) (`77ef3f40`)
+- Keep the portal footer in page flow so it stops covering content (#344) (`d83ac9cd`)
+
 ## 1.6.0
 
 ### Minor Changes
@@ -13,6 +132,7 @@
   - @moh-sso/types@1.6.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.5.0`.

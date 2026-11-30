@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/mohuganda/moh-sso-dashboard/backend/core"
 	router "github.com/moh-sso-dashboard/internal/api"
 	"github.com/moh-sso-dashboard/internal/authz"
 	"github.com/moh-sso-dashboard/internal/config"
@@ -13,8 +12,10 @@ import (
 	"github.com/moh-sso-dashboard/internal/geography"
 	logger "github.com/moh-sso-dashboard/internal/log"
 	"github.com/moh-sso-dashboard/internal/middleware"
+	db "github.com/moh-sso-dashboard/internal/migrate"
 	"github.com/moh-sso-dashboard/internal/storage"
 	"github.com/moh-sso-dashboard/internal/version"
+	"github.com/mohuganda/moh-sso-dashboard/backend/core"
 
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
@@ -199,6 +200,9 @@ func Run() {
 	if err != nil {
 		panic("invalid module configuration: " + err.Error())
 	}
+	// Module-owned migration streams run inside Initialize, after the platform
+	// migrations above and before any module starts.
+	modules.UseMigrator(db.ModuleMigrator{DB: dbs.Primary})
 	stopModules, err := modules.Initialize(ctx)
 	if err != nil {
 		panic("module initialization failed: " + err.Error())
@@ -231,6 +235,7 @@ func Run() {
 		Logger:                         appLogger,
 		DQADB:                          dbs.DQA,
 		DWHDB:                          dbs.DWH,
+		Announcements:                  handlers.Router.Announcements,
 	})
 
 	if err != nil {
@@ -246,6 +251,8 @@ func Run() {
 			appLogger.Error("Worker shutdown failed: ", err)
 		}
 	}()
+
+	startIdentitySyncAutoLink(ctx, cfg, dbs.Primary, adminKC, appLogger)
 
 	services.Notifications.NotifySystemStartup(ctx, cfg.Environment)
 

@@ -1,24 +1,59 @@
 # CI checks and local verification
 
-`PR Quality Checks` runs on pull requests to `main` and is reused by the image
-build before publishing. Jobs are independent: a frontend install failure does
-not suppress backend, migration, workflow or deployment recovery results.
+This page lists the pull request checks that CI runs and how to run the same checks
+locally before you push. It is for developers and reviewers.
+
+## Workflow jobs
+
+`PR Quality Checks` (`.github/workflows/pr-check.yml`) runs on pull requests to
+`main`, in the merge queue and on manual dispatch, and is reused by release tag
+image builds (`build.yml`) before publishing. Pushes to `main` publish images
+without re-running it: the merge queue already ran every job on that exact
+commit. Jobs are independent: a frontend install failure does not
+suppress backend, migration, workflow or deployment recovery results.
+
+On pull requests, **Detect changed areas** compares the test merge commit with
+its base and skips jobs the change cannot affect. The merge queue, manual
+dispatches and release tag builds always run every job.
+
+| Change touches only | Skipped |
+| --- | --- |
+| Prose: `docs/**/*.md` (except the generated `docs/module-coverage.md`), `documentation/`, `frontend/docs/`, root `*.md` | Every job except Workflow and Shell Lint. The Documentation workflow builds the site. |
+| `backend/` | Production Frontend Runtime, Frontend Packed Modules, Frontend Browser Smoke Tests |
+| `frontend/` | Backend Module Packages, Database Migration Paths |
+
+Any other path, including `infra/`, `scripts/` and `.github/`, runs everything.
 
 | Job | Coverage |
 | --- | --- |
-| Frontend Quality Gate | Lockfile URLs before installation, dependency guard tests, Vite dev/production runtime-config paths, package/version declarations, lint/types, architecture, RBAC, scheduler and release tooling. |
-| Backend Quality Gate | Go vet/tests, API contract freshness and backend version consistency. |
-| Fast Quality Gate | Combined frontend/backend result; retains the existing required-check name while the jobs run independently. |
-| Production Frontend Runtime | Complete production build, CSS/import-map/runtime/bundle checks, then Chromium smoke tests. |
-| Production Nginx contracts | Compose/environment/CD unit contracts, real Nginx routing and production runtime fixture tests. |
-| Workflow and Shell Lint | Pinned actionlint with ShellCheck integration; deployment `.sh` scripts and the backup-hook example. The retired Kubernetes workflow is archived at `docs/archive/kubernetes-ci.yaml.example`, outside the active workflow directory. |
-| Database Migration Paths | Fresh primary/remote schemas, upgrade from each stream's penultimate migration, clean version tracking, repeat-apply no-op and preservation of existing data. |
-| Container Deployment Recovery | Actual deployment transaction against local fixture images/containers; rejected version, automatic/manual rollback, image identity, private env restoration and persistent data. |
+| Distribution installation gate | Reuses `distribution-check.yml` as two parallel jobs. **Build pinned images and verify installation** builds the backend image and a frontend image from published npm pins (`Dockerfile.npm-modules`), verifies image metadata and runs `test-distribution-runtime.py`. **Keycloak authentication against the backend image** runs `test-distribution-auth.py` (full and `--profile core`). |
+| Production Nginx contracts | `make compose-config COMPOSE_ENV=gateway` against `infra/env/prod.env.example`, `make infra-check` (including `test-cd.py`), `make infra-nginx-check` and `make infra-runtime-check`. |
+| Frontend Quality Gate | Lockfile check before `npm ci`; dependency-guard, npm-release, module-source, runtime-config-path, API-base-URL and client-onboarding tests; OpenAPI bot update tests; version/package audits; local SSO startup contracts; release tooling tests; lint and typecheck; report scheduler parameter/permission tests; `config:validate`, `architecture:check`, `mf:doctor`, `rbac:doctor`; deployment verifier and deployment-selection tests. |
+| Backend Quality Gate | With a PostgreSQL 16 service: sqlc compile/generate freshness (pinned, checksum-verified sqlc release binary), Go module downloads, module catalogue checks, `go vet`, platform-core boundary test, `make contracts-check`, `go test ./...`, race-enabled application manifest/registry tests against PostgreSQL, surveillance import tests, platform onboarding examples, Keycloak user-default, platform-scope and realm/client provisioning tests, and backend version consistency. |
+| Backend Module Packages | With a PostgreSQL 16 service: independent module downloads, published backend module pins, module release declarations (`module_release.py` tests and `check`), `make modules-check`, and standalone/published package tests for Metrics, Audit, GeoJSON, Administrative Units, Announcements and the Report Scheduler schema. |
+| Production Frontend Runtime | `config:prod` plus `build:docker`, then `audit:import-map`, `runtime:verify` and `bundle:budget`. |
+| Frontend Packed Modules | Builds workspace packages, then apps three at a time, for `audit:publishability`, `audit:packed` and `test:module-consumption`. |
+| Frontend Browser Smoke Tests | Builds and stages a workspace frontend and runs the Chromium browser tests; Playwright browsers are cached by version. |
+| Workflow and Shell Lint | Pinned actionlint with ShellCheck integration (`make workflow-check`); ShellCheck also checks every `infra/**/*.sh` script and `infra/server/hooks/*.sh.example`. The retired Kubernetes workflow is archived at `docs/archive/kubernetes-ci.yaml.example`, outside the active workflow directory. Always runs. |
+| Database Migration Paths | `make migrations-check`: fresh primary/remote schemas, upgrade from each stream's penultimate migration, clean version tracking, repeat-apply no-op and preservation of existing data. |
+| Container Deployment Recovery | `make cd-runtime-check` and `test-cd-runtime.py --mode distribution`: actual deployment transaction against local fixture images/containers; rejected version, automatic/manual rollback, image identity, private env restoration and persistent data. |
+| Fast Quality Gate | Passes only when every job above succeeded or was skipped by change detection. This is the one check to require on `main`. |
 
-Existing branch protection requiring **Fast Quality Gate** continues to work: its
-combined result fails unless both independent jobs succeed. Add the other job
-names as required checks after their first successful run if desired. Repository
-rules are configured separately; editing YAML does not change branch protection.
+Other workflows that run on pull requests:
+
+| Workflow | Trigger | Runs |
+| --- | --- | --- |
+| Documentation (`documentation.yml`) | Changes under `docs/`, `frontend/docs/`, `documentation/` or the workflow itself; also pushes to `main` and manual dispatch | `npm ci` and `npm run build` in `documentation/` on Node 22, then uploads the `documentation-site` artifact. |
+| Update OpenAPI contract (`update-openapi.yml`) | Every pull request to `main` | `make contracts-generate`, then `make contracts-check` and the generator tests. Fails if the platform API contract (`backend/core/platform/contract/platform.openapi.yaml`) breaks clients of the base branch's copy (`openapi platform-compat`; see the [contract README](../backend/core/platform/contract/README.md)). For same-repository pull requests it commits a regenerated `backend/docs/openapi.yaml` and platform contract and re-runs the quality checks. |
+| Platform API conformance (`platform-conformance.yml`) | Pull requests and pushes to `main` touching the platform API, `backend/core/platform`, backend bootstrap or migrations, the backend image, or the stack | `infra/scripts/test-platform-conformance.sh`: starts Keycloak, Postgres, Redis and the portal backend from `infra/compose/platform-conformance`, runs the platform conformance suite with the Go client (including revocation checks) and removes the stack. See [Platform API, section 11](integrations/platform-api.md#11-checking-your-integration-the-conformance-suite). |
+| Helm Lint (`helm-lint.yml`) | Changes under `infra/helm/`; also pushes to `main` | Helm v3.15.0 `helm lint infra/helm/moh-sso` and `helm template` with `values-dev.yaml` and `values-prod.yaml`. |
+
+Require **Fast Quality Gate** on `main` in a repository ruleset with the merge
+queue enabled and direct pushes blocked; `build.yml` relies on that to skip
+validation for `main` pushes.
+It covers every job, so jobs can be split or renamed without editing the
+ruleset.
+Repository rules are configured separately; editing YAML does not change them.
 
 ## Fast dependency guards
 
@@ -59,24 +94,32 @@ deployment entrypoints, launchers, bootstrap and backup example directly.
 
 ## Browser smoke tests
 
-From `frontend/`, build the same `/portal` deployment layout used by CI:
+From `frontend/`, stage the same workspace frontend that CI tests:
 
 ```bash
-npm run config:prod
-FRONTEND_ASSET_BASE_URL=/portal FRONTEND_BASE_PATH=/portal npm run build:docker
+FRONTEND_MODULE_SOURCE=workspace npm run build:packages
+FRONTEND_MODULE_SOURCE=workspace npm run build:apps
+FRONTEND_MODULE_SOURCE=workspace npm run generate:import-map
+FRONTEND_MODULE_SOURCE=workspace npm run build:shell
+FRONTEND_MODULE_SOURCE=workspace npm run stage:mf
 npx playwright install chromium
 npm run test:browser
 ```
 
-Playwright starts a dedicated server on `127.0.0.1:5417`, serves built assets
-with SPA fallback, and overrides only the runtime API URL to `/ssobackend`.
-API/session responses are local fixtures; no real credentials or application API
-are used. The production import map and shared CDN modules execute unchanged,
-so outbound access to the configured CDN is required. This deliberately covers
-the deployed browser runtime, rather than replacing its shared libraries.
+CI runs these with `FRONTEND_ASSET_BASE_URL=/` and `FRONTEND_BASE_PATH=/`
+after the production build. Playwright (`frontend/playwright.config.mjs`) starts
+`infra/scripts/serve-browser-fixture.py` on `127.0.0.1:5417`, which serves
+`frontend/dist` with SPA fallback and replaces `/config.js` with a fixture
+that sets the API URL to `/ssobackend` (a prefixed service base, which the frontend still supports) and selects remote, orchestrated
+microfrontend mode. API/session responses are local fixtures; no real credentials
+or application API are used. `scripts/prepare-browser-dependencies.mjs` mirrors the
+import map's `esm.sh` shared modules from `node_modules` for the test server, so no
+CDN access is needed; production artifacts and import maps are unchanged.
 
-Tests cover public startup, the users/clients microfrontends, navigation and a
-deep-route reload. Uncaught browser exceptions, console errors, failed downloads
+Specs live in `frontend/tests/browser/` and cover shell and portal startup,
+navigation and deep links, microfrontend layout and lifecycle, application
+manifests, client onboarding, notifications, health context, surveillance pages
+and user self-disable. Uncaught browser exceptions, console errors, failed downloads
 and HTTP errors fail the tests. Each test gets a fresh browser context.
 Traces/screenshots are retained on failure and uploaded by CI for seven days.
 Reports live in ignored `frontend/playwright-report` and `frontend/test-results`.

@@ -1,12 +1,14 @@
 # Microfrontends
 
+This page describes how frontend apps run as single-spa microfrontends: the loading modes, the app contract, route ownership, shell integration and the root page layout. It is for frontend developers.
+
 The frontend retains single-spa lifecycles. Local development defaults to hybrid
 mode, where apps resolve through workspace imports. The checked-in production
 configuration selects remote/import-map loading with single-spa orchestration.
 See the [onboarding handbook](../../docs/platform-onboarding.md#8-add-a-hosted-single-spa-module)
 for the complete integration and verification checklist.
 
-## Current Modes
+## Current modes
 
 - Hybrid local mode: default. Shell uses local workspace app lifecycles.
 - Remote mode: enabled by runtime/env config. Shell can load app bundles through import maps.
@@ -27,7 +29,7 @@ VITE_MICROFRONTEND_MODE=remote
 VITE_MICROFRONTEND_MOUNT_MODE=orchestrated
 ```
 
-or equivalent runtime config:
+or equivalent runtime config (which takes precedence over the `VITE_*` variables when present; every checked-in `public/config*.js` sets all three keys):
 
 ```js
 window.__APP_CONFIG__.singleSpaOrchestration = true;
@@ -35,7 +37,15 @@ window.__APP_CONFIG__.microfrontendMode = "remote";
 window.__APP_CONFIG__.microfrontendMountMode = "orchestrated";
 ```
 
-## App Contract
+## Local vs remote
+
+Local mode uses workspace imports and local lifecycle modules.
+
+Remote mode uses import maps. The shell loads `@moh-sso/<app>` bundle URLs from the import map.
+
+For true `registerApplication` mode, the shell creates one DOM container per app with the id `single-spa-application-<app>` (`containers.ts`) and attaches it inside the content area of the route that hosts the app.
+
+## App contract
 
 Every standalone app exposes:
 
@@ -55,7 +65,7 @@ export async function unmount(props) {}
 
 React apps use `createReactMicrofrontendLifecycle` from `@moh-sso/microfrontend`.
 
-## Runtime Props
+## Runtime props
 
 Apps accept runtime props from `@moh-sso/microfrontend`:
 
@@ -63,11 +73,12 @@ Apps accept runtime props from `@moh-sso/microfrontend`:
 - `auth`
 - `apiBaseUrl`
 - `eventBus`
-- `domElement` during mount
+- `healthContext`
+- `domElement` during mount (`MicrofrontendMountProps`)
 
 `basename` is important for nested routes inside each app.
 
-## Route Ownership
+## Route ownership
 
 Examples:
 
@@ -76,12 +87,22 @@ Examples:
 - announcements: `/admin/announcements`
 - audit: `/admin/audit-logs`
 - email: `/admin/emails`
+- rbac: `/admin/rbac`
+- data-visualizer: `/apps/dwh/data-visualizer`
+- data-validation: `/apps/dwh/data-validation`
+- report-browser: `/apps/dwh/dashboards`
+- report-scheduler: `/apps/dwh/report-scheduler` (`/apps/report-scheduler` redirects there)
+- issue-tracker: `/apps/dwh/issue-tracker`
+- e-services: `/apps/eservices`
 
 Documents owns:
 
-- `/apps/dwh/filesvr`
+- `/apps/dwh/documents`
+- `/apps/dwh/documents/:id`
 - `/apps/utilities/self-service/eservice/document-upload`
 - `/apps/utilities/self-service/eservice/document-upload/:id`
+
+The documents root still accepts the legacy `/apps/dwh/filesvr` basename, but the shell no longer routes that path.
 
 Surveillance owns:
 
@@ -95,8 +116,12 @@ Utilities owns:
 - `/apps/utilities/self-service/leave-plan`
 - `/apps/utilities/self-service/absence-requests`
 - `/apps/utilities/self-service/absence-dashboard`
+- `/apps/utilities/self-service/eservice/service-access`
+- `/apps/utilities/self-service/eservice/equipment-request`
 
-## Shell Integration
+The shell routes are in `apps/shell/src/app/routes/admin.routes.tsx` and `user.routes.tsx`; base paths are listed in `apps/shell/src/app/microfrontends/routes.ts`.
+
+## Shell integration
 
 `SingleSpaApp` lives at:
 
@@ -114,12 +139,13 @@ frontend/apps/shell/src/app/microfrontends/orchestrator.ts
 
 Related files:
 
-- `registerApps.ts`: app route registry
+- `registry.ts`: app route registry (`MicrofrontendRoute` objects with required permissions and systems)
+- `registerApps.ts`: re-exports the registry for orchestration
 - `routes.ts`: route constants
 - `lifecycles.ts`: local lifecycle imports
 - `containers.ts`: shell-owned DOM containers for orchestrated mode
 
-## Launcher Entries And System Ownership
+## Launcher entries and system ownership
 
 A deployable microfrontend and a Keycloak client are related but not identical concepts. One registered platform system may own several route-level microfrontends or modules. Its `ui.navigation` metadata can mark selected items with `displayInLauncher: true`, allowing those modules to appear as separate launcher cards without changing the system registry or Keycloak model.
 
@@ -133,15 +159,7 @@ Module launcher entries:
 
 Existing systems are unchanged unless navigation metadata explicitly opts a module into the launcher.
 
-## Local Vs Remote
-
-Local mode uses workspace imports and local lifecycle modules.
-
-Remote mode uses import maps. The shell loads `@moh-sso/<app>` bundle URLs from the import map.
-
-For true `registerApplication` mode, the shell creates one DOM container per app under `#microfrontend-orchestrated-root`.
-
-## Non-React Apps
+## Non-React apps
 
 Future Vue, Angular, Svelte, or plain JavaScript apps can participate by exposing the same lifecycle contract:
 
@@ -173,6 +191,13 @@ The portal layout supplies outer page padding. Page components avoid adding a
 second outer gutter. `PageShell` spaces its content sections and keeps header
 actions responsive. Dedicated detail-page and access-denied headings remain
 local to those screens.
+
+Until its first data load finishes, an app that loads data on start returns
+`<PageLoading>` from `@moh-sso/ui` instead of its page, so the page and header
+appear once, complete. Gate on the query's `isLoading`. If a later query (a new
+filter, for example) starts its own first load, wrap the flag in
+`useFirstLoad(isLoading)` so the page stays mounted. Apps that load nothing on
+start render their page immediately.
 
 `tests/browser/root-pages.spec.mjs` visits every application root at desktop and
 mobile widths and checks for a single visible header aligned with the portal's

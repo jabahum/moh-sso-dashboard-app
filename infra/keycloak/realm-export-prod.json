@@ -397,6 +397,25 @@
           }
         }
       ],
+      "clims": [
+        {
+          "name": "clims_access",
+          "description": "Portal access to CLIMS"
+        },
+        {
+          "name": "identity_sync",
+          "description": "Lets the dashboard reconciler list accounts and record identity links"
+        }
+      ],
+      "poesgo": [
+        {
+          "name": "poesgo_access"
+        },
+        {
+          "name": "identity_sync",
+          "description": "Lets the MoH SSO Dashboard call Poesgo's identity-sync API. Never assign to people."
+        }
+      ],
       "settings": [
         {
           "name": "settings_access",
@@ -443,8 +462,8 @@
       "clientId": "dashboard-web",
       "name": "MOH SSO Dashboard Web",
       "description": "MOH SSO Dashboard Web",
-      "rootUrl": "http://localhost:3000/portal",
-      "baseUrl": "http://localhost:3000/portal",
+      "rootUrl": "http://localhost:3000/",
+      "baseUrl": "http://localhost:3000/",
       "enabled": true,
       "secret": "dashboard-web-secret",
       "publicClient": false,
@@ -453,6 +472,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
+        "http://localhost:3000/*",
         "http://localhost:3000/portal/*",
         "http://localhost:9000/api/v1/auth/callback"
       ],
@@ -479,7 +499,7 @@
         "ui.displayInLauncher": "true",
         "ui.displayInSideNav": "false",
         "ui.launchMode": "internal",
-        "ui.launchUrl": "http://localhost:3000/portal"
+        "ui.launchUrl": "http://localhost:3000/"
       }
     },
     {
@@ -501,7 +521,7 @@
       "attributes": {
         "access.token.lifespan": "1800",
         "ui.icon": "warning-alt",
-        "ui.home": "/portal/apps/outbreak-management",
+        "ui.home": "/apps/outbreak-management",
         "ui.category": "surveillance",
         "portal.system": "true",
         "portal.accessRoles": "outbreak-management_access,viewer,data_entry,surveillance_officer,manager,admin,super_admin",
@@ -509,7 +529,7 @@
         "ui.displayInLauncher": "true",
         "ui.displayInSideNav": "false",
         "ui.launchMode": "internal",
-        "ui.launchUrl": "/portal/apps/outbreak-management"
+        "ui.launchUrl": "/apps/outbreak-management"
       },
       "defaultClientScopes": ["openid", "profile", "email", "roles"],
       "optionalClientScopes": ["health-context", "user_id"]
@@ -518,8 +538,8 @@
       "clientId": "data-statistics",
       "name": "Data & Statistics",
       "description": "Data quality, document upload, reports, and surveillance tools",
-      "rootUrl": "http://localhost:3000/portal/apps/dwh",
-      "baseUrl": "http://localhost:3000/portal/apps/dwh",
+      "rootUrl": "http://localhost:3000/apps/dwh",
+      "baseUrl": "http://localhost:3000/apps/dwh",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -528,7 +548,7 @@
       "serviceAccountsEnabled": false,
       "attributes": {
         "ui.icon": "home",
-        "ui.home": "/portal/apps/dwh",
+        "ui.home": "/apps/dwh",
         "ui.category": "platform",
         "portal.system": "true",
         "portal.accessRoles": "data-statistics_access,report_viewer,report_analyst,report_manager,report_admin,report-scheduler_access",
@@ -536,7 +556,7 @@
         "ui.displayInLauncher": "true",
         "ui.displayInSideNav": "false",
         "ui.launchMode": "internal",
-        "ui.launchUrl": "/portal/apps/dwh",
+        "ui.launchUrl": "/apps/dwh",
         "ui.navigation": "[{\"id\":\"dashboards\",\"label\":\"Dashboards\",\"path\":\"/apps/dwh/dashboards\",\"permission\":\"report_browser:read\"},{\"id\":\"data-validation\",\"label\":\"Data Validation\",\"path\":\"/apps/dwh/data-validation\",\"permission\":\"data_quality:read\"},{\"id\":\"documents\",\"label\":\"Documents\",\"path\":\"/apps/dwh/documents\",\"permission\":\"documents:read\"},{\"id\":\"surveillance\",\"label\":\"Surveillance\",\"path\":\"/apps/dwh/surveillance\",\"permission\":\"surveillance:read\"},{\"id\":\"issue-tracker\",\"label\":\"Issue Tracker\",\"path\":\"/apps/dwh/issue-tracker\",\"permission\":\"issue_tracker:read\"},{\"id\":\"report-scheduler\",\"label\":\"Report Scheduler\",\"path\":\"/apps/dwh/report-scheduler\",\"permission\":\"report_scheduler:read\",\"icon\":\"reporting\",\"description\":\"Schedule report generation and delivery.\",\"order\":70,\"displayInLauncher\":true,\"displayInSideNav\":true}]"
       }
     },
@@ -544,7 +564,7 @@
       "clientId": "eservices",
       "name": "eServices",
       "description": "Digital service requests and operational tools.",
-      "baseUrl": "/portal/apps/eservices",
+      "baseUrl": "/apps/eservices",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -558,8 +578,8 @@
         "ui.displayInLauncher": "false",
         "ui.displayInSideNav": "true",
         "ui.launchMode": "internal",
-        "ui.launchUrl": "/portal/apps/eservices",
-        "ui.home": "/portal/apps/eservices",
+        "ui.launchUrl": "/apps/eservices",
+        "ui.home": "/apps/eservices",
         "ui.icon": "application",
         "ui.category": "services",
         "ui.order": "30",
@@ -570,7 +590,7 @@
       "clientId": "research-studies",
       "name": "Research & Studies",
       "description": "Research studies, datasets, ethics approvals, and publications.",
-      "baseUrl": "/portal/apps/research-studies",
+      "baseUrl": "/apps/research-studies",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -584,8 +604,8 @@
         "ui.displayInLauncher": "false",
         "ui.displayInSideNav": "true",
         "ui.launchMode": "internal",
-        "ui.launchUrl": "/portal/apps/research-studies",
-        "ui.home": "/portal/apps/research-studies",
+        "ui.launchUrl": "/apps/research-studies",
+        "ui.home": "/apps/research-studies",
         "ui.icon": "microscope",
         "ui.category": "research",
         "ui.order": "40",
@@ -596,7 +616,7 @@
       "clientId": "case-registers",
       "name": "Case Registers",
       "description": "Case registers and referral tracking.",
-      "baseUrl": "/portal/apps/case-registers",
+      "baseUrl": "/apps/case-registers",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -610,8 +630,8 @@
         "ui.displayInLauncher": "false",
         "ui.displayInSideNav": "true",
         "ui.launchMode": "internal",
-        "ui.launchUrl": "/portal/apps/case-registers",
-        "ui.home": "/portal/apps/case-registers",
+        "ui.launchUrl": "/apps/case-registers",
+        "ui.home": "/apps/case-registers",
         "ui.icon": "document",
         "ui.category": "clinical",
         "ui.order": "50",
@@ -622,7 +642,7 @@
       "clientId": "reference-registers",
       "name": "Reference Registers",
       "description": "Facility, terminology, and reference data registers.",
-      "baseUrl": "/portal/apps/reference-registers",
+      "baseUrl": "/apps/reference-registers",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -636,8 +656,8 @@
         "ui.displayInLauncher": "false",
         "ui.displayInSideNav": "true",
         "ui.launchMode": "internal",
-        "ui.launchUrl": "/portal/apps/reference-registers",
-        "ui.home": "/portal/apps/reference-registers",
+        "ui.launchUrl": "/apps/reference-registers",
+        "ui.home": "/apps/reference-registers",
         "ui.icon": "catalog",
         "ui.category": "registry",
         "ui.order": "60",
@@ -648,7 +668,7 @@
       "clientId": "utilities",
       "name": "Utilities",
       "description": "Self-service utilities and staff tools.",
-      "baseUrl": "/portal/apps/utilities/self-service",
+      "baseUrl": "/apps/utilities/self-service",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -662,8 +682,8 @@
         "ui.displayInLauncher": "false",
         "ui.displayInSideNav": "true",
         "ui.launchMode": "internal",
-        "ui.launchUrl": "/portal/apps/utilities/self-service",
-        "ui.home": "/portal/apps/utilities/self-service",
+        "ui.launchUrl": "/apps/utilities/self-service",
+        "ui.home": "/apps/utilities/self-service",
         "ui.icon": "tools",
         "ui.category": "utilities",
         "ui.order": "90",
@@ -674,7 +694,7 @@
       "clientId": "settings",
       "name": "Settings",
       "description": "User profile, session, and security settings.",
-      "baseUrl": "/portal/apps/settings",
+      "baseUrl": "/apps/settings",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -688,12 +708,186 @@
         "ui.displayInLauncher": "false",
         "ui.displayInSideNav": "false",
         "ui.launchMode": "internal",
-        "ui.launchUrl": "/portal/apps/settings",
-        "ui.home": "/portal/apps/settings",
+        "ui.launchUrl": "/apps/settings",
+        "ui.home": "/apps/settings",
         "ui.icon": "settings",
         "ui.category": "platform",
         "ui.order": "100",
         "ui.navigation": "[]"
+      }
+    },
+    {
+      "clientId": "clims",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "implicitFlowEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "https://clims.health.go.ug/api/v1/auth/sso/callback"
+      ],
+      "webOrigins": [],
+      "defaultClientScopes": [],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "portal.system": "true",
+        "portal.accessRoles": "clims_access",
+        "ui.systemType": "external",
+        "ui.displayInLauncher": "true",
+        "ui.displayInSideNav": "false",
+        "ui.launchMode": "new_tab",
+        "ui.category": "Laboratory",
+        "ui.launchUrl": "https://clims.health.go.ug/api/v1/auth/sso/start"
+      },
+      "name": "CLIMS",
+      "description": "Laboratory orders, specimens and results",
+      "baseUrl": "https://clims.health.go.ug/api/v1/auth/sso/start",
+      "protocolMappers": [
+        {
+          "name": "CLIMS access roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "claim.name": "clims_roles",
+            "jsonType.label": "String",
+            "usermodel.clientRoleMapping.clientId": "clims"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "poesgo",
+      "name": "Poesgo",
+      "description": "Point-of-Entry Screening",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "implicitFlowEnabled": false,
+      "fullScopeAllowed": true,
+      "baseUrl": "https://poes.health.go.ug/api/v1/auth/sso/start",
+      "redirectUris": [
+        "https://poes.health.go.ug/api/v1/auth/sso/callback"
+      ],
+      "webOrigins": [],
+      "defaultClientScopes": [],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "attributes": {
+        "ui.displayInSideNav": "false",
+        "portal.accessRoles": "poesgo_access",
+        "portal.onboarding.profile": "external",
+        "ui.systemType": "external",
+        "ui.category": "Surveillance",
+        "ui.launchUrl": "https://poes.health.go.ug/api/v1/auth/sso/start",
+        "portal.system": "true",
+        "ui.displayInLauncher": "true",
+        "ui.launchMode": "new_tab",
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "Poesgo access roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "claim.name": "poesgo_roles",
+            "jsonType.label": "String",
+            "usermodel.clientRoleMapping.clientId": "poesgo"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "clims-identity-sync",
+      "name": "clims identity sync",
+      "description": "MoH SSO Dashboard reconciler: lists clims accounts and records Keycloak identity links",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": [
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "clims-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "clims",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ],
+      "attributes": {
+        "portal.system": "false",
+        "ui.displayInLauncher": "false",
+        "ui.displayInSideNav": "false"
+      }
+    },
+    {
+      "clientId": "poesgo-identity-sync",
+      "name": "Poesgo identity sync",
+      "description": "MoH SSO Dashboard service client for Poesgo identity reconciliation",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": [
+        "roles"
+      ],
+      "protocolMappers": [
+        {
+          "name": "poesgo-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "poesgo",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ],
+      "attributes": {
+        "portal.system": "false",
+        "ui.displayInLauncher": "false",
+        "ui.displayInSideNav": "false"
       }
     },
     {
@@ -1011,6 +1205,26 @@
       "clientRoles": {
         "data-statistics": ["report_scheduler_service"]
       }
+    },
+    {
+      "username": "service-account-clims-identity-sync",
+      "enabled": true,
+      "serviceAccountClientId": "clims-identity-sync",
+      "clientRoles": {
+        "clims": [
+          "identity_sync"
+        ]
+      }
+    },
+    {
+      "username": "service-account-poesgo-identity-sync",
+      "enabled": true,
+      "serviceAccountClientId": "poesgo-identity-sync",
+      "clientRoles": {
+        "poesgo": [
+          "identity_sync"
+        ]
+      }
     }
   ],
   "clientScopeMappings": {
@@ -1018,6 +1232,35 @@
       {
         "client": "report-scheduler-worker",
         "roles": ["report_scheduler_service"]
+      }
+    ],
+    "clims": [
+      {
+        "client": "clims-identity-sync",
+        "roles": [
+          "identity_sync"
+        ]
+      }
+    ],
+    "poesgo": [
+      {
+        "client": "poesgo-identity-sync",
+        "roles": [
+          "identity_sync"
+        ]
+      }
+    ]
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"ihp_identity_sync_origin\",\"displayName\":\"Identity-sync origin\",\"validations\":{\"length\":{\"max\":512}},\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false,\"group\":\"user-metadata\"}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}],\"unmanagedAttributePolicy\":\"ADMIN_EDIT\"}"
+          ]
+        }
       }
     ]
   }

@@ -130,6 +130,14 @@ export default function SystemsPage() {
   );
 
   const enabledCount = systems.filter((system) => system.enabled).length;
+  const hasSearch = search.trim() !== "";
+
+  const openAddSystemPanel = () =>
+    openPanel({
+      title: "Add system",
+      size: "lg",
+      content: <CreateSystemPanel onClose={closePanel} />,
+    });
 
   return (
     <DataTableShell
@@ -140,8 +148,23 @@ export default function SystemsPage() {
       getRowId={(row) => row.id}
       isLoading={isLoading}
       loadingDescription="Loading systems..."
-      emptyTitle="No systems found"
-      emptyDescription="No connected systems match the selected filters."
+      emptyTitle={systems.length === 0 ? "No systems yet" : "No matching systems"}
+      emptyDescription={
+        systems.length === 0
+          ? "Register a Keycloak client as a portal system to manage its launch and access settings here."
+          : "No connected systems match your search."
+      }
+      emptyActions={
+        systems.length === 0 ? (
+          <Button renderIcon={Add} onClick={openAddSystemPanel}>
+            Add system
+          </Button>
+        ) : hasSearch ? (
+          <Button kind="ghost" onClick={() => setSearch("")}>
+            Clear search
+          </Button>
+        ) : undefined
+      }
       tableState={
         isError ? (
           <ErrorState
@@ -156,35 +179,30 @@ export default function SystemsPage() {
           {isAdmin && canAll(["rbac:read", "rbac:write", "rbac:roles:write"]) && (
             <Button
               kind="secondary"
-              onClick={() => openPanel({
-                title: "Import application manifest",
-                size: "lg",
-                content: <ApplicationManifestPanel />,
-              })}
+              onClick={() =>
+                openPanel({
+                  title: "Import application manifest",
+                  size: "lg",
+                  content: <ApplicationManifestPanel />,
+                })
+              }
             >
               Import manifest
             </Button>
           )}
-          <Button
-            renderIcon={Add}
-            onClick={() =>
-              openPanel({
-                title: "Add system",
-                size: "lg",
-                content: <CreateSystemPanel onClose={closePanel} />,
-              })
-            }
-          >
+          <Button renderIcon={Add} onClick={openAddSystemPanel}>
             Add system
           </Button>
         </>
       }
       topContent={
-        <div className="systems-summary">
-          <SummaryTile label="Registered" value={systems.length} />
-          <SummaryTile label="Enabled" value={enabledCount} />
-          <SummaryTile label="Disabled" value={systems.length - enabledCount} />
-        </div>
+        systems.length > 0 ? (
+          <div className="systems-summary" role="group" aria-label="System totals">
+            <SummaryTile label="Registered" value={systems.length} />
+            <SummaryTile label="Enabled" value={enabledCount} />
+            <SummaryTile label="Disabled" value={systems.length - enabledCount} />
+          </div>
+        ) : undefined
       }
       filters={
         <Search
@@ -528,7 +546,7 @@ function CreateSystemPanel({ onClose }: { onClose: () => void }) {
     displayName: "",
     description: "",
     icon: "application",
-    launchUrl: "/portal",
+    launchUrl: "/",
     authenticatedLaunchUrl: "",
     category: "platform",
     ownerTeam: "",
@@ -555,7 +573,7 @@ function CreateSystemPanel({ onClose }: { onClose: () => void }) {
       launchMode: external ? "new_tab" : "internal",
       displayInSideNav: false,
       navigation: "",
-      launchUrl: external ? "https://" : "/portal",
+      launchUrl: external ? "https://" : "/",
     }));
   };
 
@@ -676,8 +694,9 @@ function validateSystemDraft(draft: SystemDraft): string {
 
   if (draft.systemType === "platform") {
     if (draft.launchMode !== "internal") return "Platform systems must use internal launch mode.";
-    if (draft.launchUrl && !/^\/(portal|apps)(\/|$)/.test(draft.launchUrl)) {
-      return "Platform launch URLs must begin with /portal or /apps.";
+    // "/" is the portal itself; legacy /portal paths are still accepted.
+    if (draft.launchUrl && !/^\/(?:$|(?:apps|portal)(?:\/|$))/.test(draft.launchUrl)) {
+      return "Platform launch URLs must be / or begin with /apps.";
     }
     if (draft.displayInSideNav) {
       try {

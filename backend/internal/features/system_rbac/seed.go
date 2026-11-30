@@ -19,6 +19,30 @@ type SeedFile struct {
 	GroupMemberships     []SeedGroupMembership     `json:"groupMemberships,omitempty" yaml:"groupMemberships,omitempty"`
 	HealthContexts       []SeedHealthContext       `json:"healthContexts,omitempty" yaml:"healthContexts,omitempty"`
 	GroupContextMappings []SeedGroupContextMapping `json:"groupContextMappings,omitempty" yaml:"groupContextMappings,omitempty"`
+	// ServiceClients are Keycloak clients that only use the client-credentials
+	// grant, such as the identity-sync clients. They are not portal systems:
+	// they never appear in the launcher or the RBAC system list, and they are
+	// created in Keycloak only by the startup push
+	// (RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK).
+	ServiceClients []SeedServiceClient `json:"serviceClients,omitempty" yaml:"serviceClients,omitempty"`
+}
+
+// SeedServiceClient describes a confidential, service-account-only Keycloak
+// client. Keycloak generates its secret; the seed never holds one.
+type SeedServiceClient struct {
+	ClientID    string `json:"clientId" yaml:"clientId"`
+	DisplayName string `json:"displayName,omitempty" yaml:"displayName,omitempty"`
+	Description string `json:"description,omitempty" yaml:"description,omitempty"`
+	// Audience is the system client ID added to the access token's aud claim.
+	Audience string `json:"audience" yaml:"audience"`
+	// Roles are service-only system roles granted to the service account.
+	Roles []SeedServiceClientRole `json:"roles" yaml:"roles"`
+}
+
+// SeedServiceClientRole names one service-only role of a seeded system.
+type SeedServiceClientRole struct {
+	System string `json:"system" yaml:"system"`
+	Role   string `json:"role" yaml:"role"`
 }
 
 type SeedHealthContext struct {
@@ -84,6 +108,10 @@ type SeedRole struct {
 	DisplayName string   `json:"displayName,omitempty" yaml:"displayName,omitempty"`
 	Description string   `json:"description,omitempty" yaml:"description,omitempty"`
 	Permissions []string `json:"permissions,omitempty" yaml:"permissions,omitempty"`
+	// ServiceOnly marks a role held only by Keycloak service accounts. It carries no
+	// portal permissions and is never granted to people (access roles, realm-role
+	// defaults, groups or direct user assignment).
+	ServiceOnly bool `json:"serviceOnly,omitempty" yaml:"serviceOnly,omitempty"`
 }
 
 type SeedRealmRole struct {
@@ -217,6 +245,7 @@ func ValidateSeed(seed SeedFile) error {
 	seenSystems := map[string]bool{}
 	systemRoles := map[string]map[string]bool{}
 	systemAccessRoles := map[string]map[string]bool{}
+	serviceOnlyRoles := map[string]map[string]bool{}
 	contextCodes := map[string]bool{}
 	for _, healthContext := range seed.HealthContexts {
 		code := strings.ToUpper(strings.TrimSpace(healthContext.Code))
@@ -261,6 +290,7 @@ func ValidateSeed(seed SeedFile) error {
 		}
 
 		seenRoles := map[string]bool{}
+		serviceOnly := map[string]bool{}
 		for _, role := range system.Roles {
 			roleName := strings.ToLower(strings.TrimSpace(role.Name))
 			if roleName == "" {
@@ -273,11 +303,22 @@ func ValidateSeed(seed SeedFile) error {
 			if err := validatePermissions(knownPermissions, role.Permissions); err != nil {
 				return fmt.Errorf("system %q role %q: %w", clientID, roleName, err)
 			}
+			if role.ServiceOnly {
+				if len(role.Permissions) > 0 {
+					return fmt.Errorf("system %q service-only role %q cannot carry portal permissions", clientID, roleName)
+				}
+				serviceOnly[roleName] = true
+			}
 		}
 		systemRoles[clientID] = seenRoles
+		serviceOnlyRoles[clientID] = serviceOnly
 		accessRoles := map[string]bool{}
 		for _, roleName := range system.AccessRoles {
-			accessRoles[strings.ToLower(strings.TrimSpace(roleName))] = true
+			roleName = strings.ToLower(strings.TrimSpace(roleName))
+			if serviceOnly[roleName] {
+				return fmt.Errorf("system %q service-only role %q cannot be an access role", clientID, roleName)
+			}
+			accessRoles[roleName] = true
 		}
 		systemAccessRoles[clientID] = accessRoles
 	}
@@ -304,6 +345,9 @@ func ValidateSeed(seed SeedFile) error {
 				systemRole = strings.ToLower(strings.TrimSpace(systemRole))
 				if !systemRoles[clientID][systemRole] {
 					return fmt.Errorf("realm role %q references unknown role %q for system %q", roleName, systemRole, clientID)
+				}
+				if serviceOnlyRoles[clientID][systemRole] {
+					return fmt.Errorf("realm role %q cannot grant service-only role %q for system %q", roleName, systemRole, clientID)
 				}
 				if !systemAccessRoles[clientID][systemRole] {
 					return fmt.Errorf("realm role %q default role %q is not an access role for system %q", roleName, systemRole, clientID)
@@ -339,8 +383,15 @@ func ValidateSeed(seed SeedFile) error {
 				if !systemRoles[clientID][systemRole] {
 					return fmt.Errorf("group %q references unknown role %q for system %q", groupPath, systemRole, clientID)
 				}
+				if serviceOnlyRoles[clientID][systemRole] {
+					return fmt.Errorf("group %q cannot grant service-only role %q for system %q", groupPath, systemRole, clientID)
+				}
 			}
 		}
+	}
+
+	if err := validateServiceClients(seed.ServiceClients, seenSystems, systemRoles, serviceOnlyRoles); err != nil {
+		return err
 	}
 
 	for _, membership := range seed.GroupMemberships {
@@ -360,6 +411,65 @@ func ValidateSeed(seed SeedFile) error {
 		}
 	}
 
+	return nil
+}
+
+// validateServiceClients checks that each service client is distinct from the
+// seeded systems, targets a seeded system as its audience and is granted only
+// existing service-only roles, so a seed can never give a robot a role meant
+// for people.
+func validateServiceClients(
+	clients []SeedServiceClient,
+	systems map[string]bool,
+	systemRoles map[string]map[string]bool,
+	serviceOnlyRoles map[string]map[string]bool,
+) error {
+	seen := map[string]bool{}
+	for _, client := range clients {
+		clientID := strings.ToLower(strings.TrimSpace(client.ClientID))
+		if clientID == "" {
+			return fmt.Errorf("service client clientId is required")
+		}
+		if clientID != strings.TrimSpace(client.ClientID) {
+			return fmt.Errorf("service client %q clientId must be lowercase without surrounding spaces", client.ClientID)
+		}
+		if seen[clientID] {
+			return fmt.Errorf("duplicate service client clientId %q", clientID)
+		}
+		seen[clientID] = true
+		if systems[clientID] {
+			return fmt.Errorf("service client %q is also a system; a client is either a portal system or a service client", clientID)
+		}
+		audience := strings.ToLower(strings.TrimSpace(client.Audience))
+		if audience == "" {
+			return fmt.Errorf("service client %q audience is required", clientID)
+		}
+		if !systems[audience] {
+			return fmt.Errorf("service client %q audience %q is not a seeded system", clientID, audience)
+		}
+		if len(client.Roles) == 0 {
+			return fmt.Errorf("service client %q needs at least one role", clientID)
+		}
+		seenRoles := map[string]bool{}
+		for _, role := range client.Roles {
+			system := strings.ToLower(strings.TrimSpace(role.System))
+			roleName := strings.ToLower(strings.TrimSpace(role.Role))
+			key := system + "/" + roleName
+			if system == "" || roleName == "" {
+				return fmt.Errorf("service client %q has a role without a system or name", clientID)
+			}
+			if seenRoles[key] {
+				return fmt.Errorf("service client %q lists role %q twice", clientID, key)
+			}
+			seenRoles[key] = true
+			if !systemRoles[system][roleName] {
+				return fmt.Errorf("service client %q references unknown role %q", clientID, key)
+			}
+			if !serviceOnlyRoles[system][roleName] {
+				return fmt.Errorf("service client %q can only be granted service-only roles; %q is not service-only", clientID, key)
+			}
+		}
+	}
 	return nil
 }
 
@@ -444,8 +554,8 @@ func validatePermissions(knownPermissions map[string]bool, permissions []string)
 func NormalizeSystemBehavior(system SeedSystem) SeedSystem {
 	system.SystemType = strings.ToLower(strings.TrimSpace(system.SystemType))
 	system.LaunchMode = strings.ToLower(strings.TrimSpace(system.LaunchMode))
-	system.LaunchURL = strings.TrimSpace(system.LaunchURL)
-	system.AuthenticatedLaunchURL = strings.TrimSpace(system.AuthenticatedLaunchURL)
+	system.LaunchURL = NormalizePortalPath(strings.TrimSpace(system.LaunchURL))
+	system.AuthenticatedLaunchURL = NormalizeAuthenticatedLaunchURL(strings.TrimSpace(system.AuthenticatedLaunchURL))
 	system.Navigation = strings.TrimSpace(system.Navigation)
 
 	if system.SystemType == "" {
@@ -486,7 +596,7 @@ func ValidateSystemBehavior(system SeedSystem) error {
 			return fmt.Errorf("platform systems must use internal launchMode")
 		}
 		if system.LaunchURL != "" && !isPortalPath(system.LaunchURL) {
-			return fmt.Errorf("platform launchUrl must begin with /portal or /apps")
+			return fmt.Errorf("platform launchUrl must be a root-relative portal path such as / or /apps/...")
 		}
 		if system.AuthenticatedLaunchURL != "" && !isAuthLaunchURL(system.AuthenticatedLaunchURL) {
 			return fmt.Errorf("authenticatedLaunchUrl must be an /api/v1/auth/launch URL or an absolute HTTP or HTTPS URL")
@@ -576,7 +686,7 @@ func validateNavigationItems(items []NavigationItem, seen map[string]struct{}) e
 		if item.Path != "" {
 			external := isHTTPURL(item.Path)
 			if !external && !isPortalPath(item.Path) {
-				return fmt.Errorf("navigation item %q path must begin with /portal or /apps, or be an absolute HTTP or HTTPS URL", item.ID)
+				return fmt.Errorf("navigation item %q path must be a root-relative portal path such as /apps/..., or an absolute HTTP or HTTPS URL", item.ID)
 			}
 			if external && item.LaunchMode != "new_tab" && item.LaunchMode != "same_tab" {
 				return fmt.Errorf("external navigation item %q must use new_tab or same_tab launchMode", item.ID)
@@ -602,7 +712,60 @@ func validateNavigationPermissions(itemID, field string, permissions []string) e
 }
 
 func isPortalPath(value string) bool {
-	return value == "/portal" || strings.HasPrefix(value, "/portal/") || value == "/apps" || strings.HasPrefix(value, "/apps/")
+	return IsPortalPath(value)
+}
+
+// backendPathPrefixes are served by the API on the portal's host, so they are
+// never portal routes.
+var backendPathPrefixes = []string{"/api", "/ssobackend", "/backend", "/swagger", "/health", "/version"}
+
+// IsPortalPath reports whether value is a root-relative portal route. The portal
+// is served at the host root, so any absolute path is a portal route unless the
+// API owns it. Legacy /portal-prefixed paths remain valid input; callers store
+// the NormalizePortalPath form.
+func IsPortalPath(value string) bool {
+	value = NormalizePortalPath(value)
+	if !strings.HasPrefix(value, "/") || strings.HasPrefix(value, "//") || strings.ContainsAny(value, "\\\r\n\t ") {
+		return false
+	}
+	for _, prefix := range backendPathPrefixes {
+		if value == prefix || strings.HasPrefix(value, prefix+"/") || strings.HasPrefix(value, prefix+"?") || strings.HasPrefix(value, prefix+"#") {
+			return false
+		}
+	}
+	return true
+}
+
+// NormalizePortalPath maps a path from before the portal moved to the host root
+// (/portal, /portal/x) onto its current form (/, /x). Other values are unchanged.
+func NormalizePortalPath(value string) string {
+	if value == "/portal" || value == "/portal/" {
+		return "/"
+	}
+	if strings.HasPrefix(value, "/portal/") {
+		return strings.TrimPrefix(value, "/portal")
+	}
+	return value
+}
+
+// NormalizeAuthenticatedLaunchURL rewrites a legacy /portal returnTo target in an
+// /api/v1/auth/launch URL. Other values are unchanged.
+func NormalizeAuthenticatedLaunchURL(value string) string {
+	if !strings.HasPrefix(value, "/api/v1/auth/launch") {
+		return value
+	}
+	parsed, err := url.Parse(value)
+	if err != nil {
+		return value
+	}
+	query := parsed.Query()
+	returnTo := query.Get("returnTo")
+	if normalized := NormalizePortalPath(returnTo); normalized != returnTo {
+		query.Set("returnTo", normalized)
+		parsed.RawQuery = query.Encode()
+		return parsed.String()
+	}
+	return value
 }
 
 func isHTTPURL(value string) bool {
@@ -642,8 +805,8 @@ func DefaultSeed() SeedFile {
 				DisplayName:            "Integrated Health Portal",
 				Description:            "Central portal shell",
 				Icon:                   "dashboard",
-				LaunchURL:              "/portal",
-				AuthenticatedLaunchURL: "/api/v1/auth/launch?returnTo=%2Fportal%2Fapps%2Fnews",
+				LaunchURL:              "/",
+				AuthenticatedLaunchURL: "/api/v1/auth/launch?returnTo=%2Fapps%2Fnews",
 				Category:               "platform",
 				Enabled:                &enabled,
 				AccessRoles:            []string{authz.DashboardWebAccess, authz.DashboardWebUser},
@@ -697,7 +860,7 @@ func DefaultSeed() SeedFile {
 				DisplayName: "Outbreak Management",
 				Description: "Signals, alerts, surveillance, points of entry, and case management.",
 				Icon:        "warning-alt",
-				LaunchURL:   "/portal/apps/outbreak-management",
+				LaunchURL:   "/apps/outbreak-management",
 				Category:    "surveillance",
 				Navigation:  outbreakManagementNavigation,
 				Enabled:     &enabled,
@@ -803,15 +966,15 @@ func DefaultSeed() SeedFile {
 				},
 			},
 			defaultDataStatisticsSystem(enabled),
-			defaultPortalSystem("eservices", "eServices", "Digital service requests and operational tools.", "application", "/portal/apps/eservices", "services", eServicesNavigation, nil, enabled),
-			defaultPortalSystem("research-studies", "Research & Studies", "Research studies, datasets, ethics approvals, and publications.", "microscope", "/portal/apps/research-studies", "research", researchStudiesNavigation, nil, enabled),
-			defaultPortalSystem("case-registers", "Case Registers", "Case registers and referral tracking.", "document", "/portal/apps/case-registers", "clinical", caseRegistersNavigation, []string{
+			defaultPortalSystem("eservices", "eServices", "Digital service requests and operational tools.", "application", "/apps/eservices", "services", eServicesNavigation, nil, enabled),
+			defaultPortalSystem("research-studies", "Research & Studies", "Research studies, datasets, ethics approvals, and publications.", "microscope", "/apps/research-studies", "research", researchStudiesNavigation, nil, enabled),
+			defaultPortalSystem("case-registers", "Case Registers", "Case registers and referral tracking.", "document", "/apps/case-registers", "clinical", caseRegistersNavigation, []string{
 				string(authz.PermissionDocumentsRead),
 			}, enabled),
-			defaultPortalSystem("reference-registers", "Reference Registers", "Facility, terminology, and reference data registers.", "catalog", "/portal/apps/reference-registers", "registry", referenceRegistersNavigation, []string{
+			defaultPortalSystem("reference-registers", "Reference Registers", "Facility, terminology, and reference data registers.", "catalog", "/apps/reference-registers", "registry", referenceRegistersNavigation, []string{
 				string(authz.PermissionSystemsRead),
 			}, enabled),
-			defaultPortalSystem(authz.SystemUtilities, "Utilities", "Self-service utilities and staff tools.", "tools", "/portal/apps/utilities/self-service", "utilities", utilitiesNavigation, nil, enabled),
+			defaultPortalSystem(authz.SystemUtilities, "Utilities", "Self-service utilities and staff tools.", "tools", "/apps/utilities/self-service", "utilities", utilitiesNavigation, nil, enabled),
 			defaultSettingsSystem(enabled),
 		},
 		RealmRoles: []SeedRealmRole{
@@ -947,7 +1110,7 @@ func defaultSettingsSystem(enabled bool) SeedSystem {
 		"Settings",
 		"User profile, session, and security settings.",
 		"settings",
-		"/portal/apps/settings",
+		"/apps/settings",
 		"platform",
 		"[]",
 		nil,
@@ -966,7 +1129,7 @@ func defaultDataStatisticsSystem(enabled bool) SeedSystem {
 		"Data & Statistics",
 		"Data quality, document upload, reports, and surveillance tools.",
 		"home",
-		"/portal/apps/dwh",
+		"/apps/dwh",
 		"platform",
 		dataStatisticsNavigation,
 		[]string{

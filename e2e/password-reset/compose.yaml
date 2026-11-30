@@ -1,0 +1,16 @@
+name: password-reset-e2e
+services:
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    ports: ["127.0.0.1:18025:8025"]
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.5
+    command: [start-dev, --import-realm]
+    environment:
+      KC_HOSTNAME: http://localhost:18080
+    ports: ["127.0.0.1:18080:8080"]
+    volumes:
+      - ./generated:/opt/keycloak/data/import:ro
+      - ../../infra/keycloak/themes:/opt/keycloak/themes:ro
+    tmpfs: ["/opt/keycloak/data/h2:mode=1777"]
+    depends_on: [mailpit]

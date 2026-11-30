@@ -1,8 +1,12 @@
-# RBAC Governance
+# RBAC governance
+
+This page describes how portal RBAC is governed: onboarding systems, drift detection, seed import, export and promotion, approvals, auditing and access troubleshooting. It is for administrators and operators who manage system access.
 
 The MOH SSO Dashboard uses Keycloak as the identity manager and keeps portal RBAC as the application authorization layer.
 
-For the practical Keycloak sync and system onboarding runbook, see [RBAC And Keycloak Sync](./rbac-keycloak-sync.md).
+For the practical Keycloak sync and system onboarding runbook, see [RBAC And Keycloak Sync](./rbac-keycloak-sync.md). The commands below are `backend/cmd/cli` subcommands, run from `backend/` as `go run ./cmd/cli system-rbac ...`.
+
+## Ownership
 
 Keycloak owns:
 - users
@@ -20,7 +24,7 @@ Portal RBAC owns:
 - access request and RBAC change request governance
 - drift detection, seed import/export, and environment promotion
 
-## Onboarding A System
+## Onboarding a system
 
 1. Create or confirm the Keycloak client.
 2. Create client roles in Keycloak.
@@ -40,7 +44,26 @@ Portal RBAC owns:
 
 Newly discovered roles do not grant portal permissions until an admin maps them.
 
-## Drift Detection
+### Service-only roles
+
+Mark a system role held only by a Keycloak service account with `serviceOnly: true` in the seed, or set `serviceOnly` through the role API. Examples are `data-statistics/report_scheduler_service` and `clims`/`poesgo` `identity_sync`.
+
+```yaml
+      - name: identity_sync
+        displayName: CLIMS Identity Sync
+        serviceOnly: true
+        permissions: []
+```
+
+A service-only role is never granted to people:
+
+- It is hidden from the user-access picker.
+- Direct user client-role grants reject it with `SERVICE_ONLY_ROLE`.
+- It cannot carry portal permissions, be an access role, be a realm-role default, or be granted to an RBAC group.
+
+Seed validation, the RBAC and users services, and database triggers (migration 61) all enforce these rules. Seed apply can mark a role service-only but never clears the flag. To clear it, update the role explicitly. A role can only be marked service-only once its permissions and person-facing grants are removed. Removing a service-only role from a person who already holds it still works.
+
+## Drift detection
 
 Use the admin UI or CLI to compare Keycloak with portal RBAC.
 
@@ -55,7 +78,7 @@ The UI supports:
 - sync preview
 - sync apply
 
-## Import And Export
+## Import and export
 
 Export the current database state:
 
@@ -74,17 +97,7 @@ The RBAC console can also:
 
 Use the CLI for source-controlled promotion and the UI for operational review or emergency inspection.
 
-## Permission Catalog
-
-The permission catalog in `/admin/rbac` is searchable by key, label, description, category, and status.
-
-Each permission shows usage counts for:
-- mapped system roles
-- mapped realm roles
-
-Use these counts before renaming, disabling, or removing a permission. A permission with active role mappings can affect existing users even when the permission itself is not directly visible in Keycloak.
-
-## Promotion Flow
+## Promotion flow
 
 Recommended flow:
 
@@ -106,9 +119,19 @@ Recommended flow:
    system-rbac promote --file approved-rbac.yaml --apply
    ```
 
-## Approvals And Requests
+## Permission catalog
 
-Access requests let users request system roles. Admins can approve, reject, or cancel requests in the RBAC console.
+The permission catalog in `/admin/rbac` is searchable by key, label, description, category, and status.
+
+Each permission shows usage counts for:
+- mapped system roles
+- mapped realm roles
+
+Use these counts before renaming, disabling, or removing a permission. A permission with active role mappings can affect existing users even when the permission itself is not directly visible in Keycloak.
+
+## Approvals and requests
+
+Access requests let users request system roles (`POST /api/v1/access-requests`, which requires `portal:access`). Admins with `rbac:roles:write` can approve, reject, or cancel requests in the RBAC console.
 
 RBAC change requests let admins stage sensitive changes for review. High-risk examples include:
 - deleting a role
@@ -140,23 +163,11 @@ The audit view supports filtering by:
 - role name
 - permission key
 - action
+- date range (`from` and `to`)
 
 Use these filters when reviewing sensitive changes, access request decisions, and environment sync/import operations.
 
-## Troubleshooting Access
-
-Use Effective Access in `/admin/rbac` to explain access for a user.
-
-Check:
-- Keycloak realm roles
-- Keycloak client roles
-- portal permission mappings
-- accessible systems
-- grant sources for each permission
-
-If a user has a Keycloak role but no portal access, confirm that the role is mapped to portal permissions and that the system is enabled.
-
-## Policy Simulation
+## Policy simulation
 
 The policy simulator can evaluate both a raw role set and a real user's current access.
 
@@ -175,3 +186,16 @@ The result includes:
 - warnings for incomplete inputs or unknown mappings
 
 Use this before approving broad role changes or permission remaps.
+
+## Troubleshooting access
+
+Use Effective Access in `/admin/rbac` to explain access for a user.
+
+Check:
+- Keycloak realm roles
+- Keycloak client roles
+- portal permission mappings
+- accessible systems
+- grant sources for each permission
+
+If a user has a Keycloak role but no portal access, confirm that the role is mapped to portal permissions and that the system is enabled.

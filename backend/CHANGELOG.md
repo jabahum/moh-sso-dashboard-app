@@ -1,5 +1,149 @@
 # Changelog
 
+## 1.11.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `backend/v1.10.0`.
+
+- Document the platform API conformance suite (`9ac8a351`)
+- Run the platform API conformance suite against a real stack (`92be3910`)
+- Add moh-sso platform conformance (`7d9c5d70`)
+- Add a conformance suite for the platform API (`af5394f1`)
+- Merge main into feat/platform-scope-catalogue (`94a5ee28`)
+- Merge pull request #403 from jabahum/feat/platform-go-client (`96d207c7`)
+- Add the platform scope catalogue (`c03c2f3f`)
+- Add a Go client for the platform API (`46987f55`)
+- Publish the platform API contract with a breaking-change check (`22c58102`)
+- Add an admin network-check endpoint for identity sync (`b1a05691`)
+- Add a network check for identity-sync applications (`6efaae75`)
+- Explain network failures when saving identity sync (`a10967bd`)
+- Merge remote-tracking branch 'upstream/main' into feat/module-migration-streams (`8833a588`)
+- Format the module migrator integration test (`1bbd6e33`)
+- Let compiled modules own their schema through migration streams (`e7692b40`)
+- Add a standard platform capability set for compiled modules (`88ad430d`)
+- feat(announcements): integrate v0.3.0 and run the scheduled publisher (`b75850b3`)
+- Ship the project license inside the announcements module (`fd1f2487`)
+- release(announcements): prepare v0.3.0 (`dc81063c`)
+- Merge branch 'fix/announcement-remaining' into release/announcements-v0.3.0 (`73d4d52a`)
+- Merge branch 'fix/announcement-create-status' into release/announcements-v0.3.0 (`c4511ff0`)
+- Merge branch 'fix/announcement-scheduling' into release/announcements-v0.3.0 (`dd53af40`)
+- Remove Service.ListMyAnnouncements, which ignored audience targeting (`d83f07c5`)
+- Stop attaching the same file twice to announcement emails (`2425b0f8`)
+- Hide only the affected announcement when its audience check fails (`b3c97c33`)
+- Mark announcement email/SMS as sent only after they are handed off (`4616b602`)
+- Apply the status sent with an announcement update (`dff9c962`)
+- Stop announcement updates from silently widening the audience (`3fd81371`)
+- Require the publish permission to create published or scheduled announcements (`a89bd4e0`)
+- Publish scheduled announcements when due and stop pre-queuing their notifications (`ed3a1f48`)
+- Stop email attachments from reading arbitrary server files (`ddc79c55`)
+- Let a deployment declare its realm for client onboarding (`8f7164d9`)
+- Serve the backend at /api instead of /ssobackend (`236e8a3f`)
+
+## 1.10.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `backend/v1.9.0`.
+
+- Serve the portal from portals.health.go.ug (`ba02bee7`)
+- Serve the portal at the site root instead of /portal/ (`0dde9e56`)
+
+## 1.9.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `backend/v1.8.0`.
+
+- Add opt-in identity-sync auto-link at backend startup (`6e63753d`)
+
+## 1.8.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `backend/v1.7.0`.
+
+- Allow keycloak: credential references in the integrations table (`d745bb3c`)
+- Merge pull request #364 from jabahum/fix/service-client-roles-for-manifest-apps (`3a59fbd4`)
+- Create service-client roles for manifest-imported systems and push every service client (`ce3730ff`)
+- Merge pull request #363 from jabahum/fix/identity-sync-null-integration (`9ea08e6b`)
+- Answer an unregistered identity-sync integration with 200 and data: null (`54e650f0`)
+- Read identity-sync client secrets from Keycloak with a keycloak: credential reference (`234b07d2`)
+
+## 1.7.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `backend/v1.6.0`.
+
+- Create the identity-sync service clients in Keycloak from the system RBAC seed (`9816975e`)
+
+## 1.6.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `backend/v1.5.1`.
+
+- Format Go files introduced since 1.5.1 with gofmt (`b8cd6daf`)
+- License the project under MIT (`10848d29`)
+- Merge docs/content-structure (with upstream/main) into docs/accuracy (`50b0444f`)
+- Apply migrations 38 and 61 in the application manifest PostgreSQL tests (`4f0fb963`)
+- Correct module and platform docs to match the code (`088b1440`)
+- Prepare the backend/core module release with pre- and post-tag checks (`894b57e6`)
+- Register an application's service identity from the Identity sync page (`963f8621`)
+- Make the identity-sync local-command test independent of map order (`dda23113`)
+- Check retry safety in the identity-sync conformance suite (`cd263903`)
+- Add the identity-sync run and revocation admin API for the portal (`55929e8a`)
+- Read user role mappings explicitly when loading a user profile (`3605a66c`)
+- Harden identity-sync connectors against proxies and silent contract downgrades (`cd94e57b`)
+- Let identity-sync rows for permanently missing accounts become final (`9598f4c6`)
+- Let database-only identity-sync commands run without Keycloak admin flags (`8f11f82c`)
+- Fail closed in deprecated identity-sync aliases when the registry is unusable (`c3da64fe`)
+- Regenerate OpenAPI for identity-sync access-change warnings (`9cfaa334`)
+- Surface incomplete portal revocations and restore revocations on re-grant (`cbbb7790`)
+- Refuse identity-sync origins that resolve to non-public addresses (`f78861d7`)
+- Keep identity-sync rows retryable when the account walk skipped them (`28245794`)
+- Allow disabling an identity-sync integration after its binding broke (`abde5466`)
+- Refuse linked accounts in single apply and show revoked identities in preview (`56a769da`)
+- Keep a registered 1.1 identity-sync application at 1.1 when GET / returns 404 (`d5923735`)
+- Serialise identity-sync grants with revocations per application and subject (`0c4a528c`)
+- Let identity-sync conformance run without Keycloak admin credentials (`daa38372`)
+- Regenerate sqlc models for identity-sync migrations 62-64 (`94b98af6`)
+- Refuse revoked identities in single-account identity-sync apply (`f26e0a3e`)
+- Wire the identity-sync tracks together in the CLI (`5a8714da`)
+- Merge idsync/track-d: core adapter, conformance suite and CLI (`42681401`)
+- Fix duplicate identifiers after merging Tracks B and C (`a8d16bfc`)
+- Merge idsync/track-c: immediate revocation and portal hooks (`35f0b870`)
+- Add identity-sync revoke, restore and revocations CLI commands (`b7983047`)
+- Revoke identity-sync access when the access role is removed in the portal (`a4f1f24c`)
+- Add the Keycloak access directory and portal revocation hook (`5f29d0fd`)
+- Add identity-sync revocations (migration 64) and the revoke service (`07624400`)
+- Add Keycloak helpers to remove one client role and revoke one client's consents (`c72dec3f`)
+- Add the identity-sync run CLI (start, show, approve, reject, apply, resume) (`20c107c5`)
+- Add reviewed batch identity sync and Keycloak invitations (`7d6df27c`)
+- Add the registry-based identity-sync CLI (`75a3f48f`)
+- Add the identity-sync registry admin API (`c2ac1fc9`)
+- Document the identity-sync adapter, conformance suite and core release (`3978f580`)
+- Document the test-only identity-sync session probe (`11bfffc6`)
+- Add identity-sync conformance CLI command (not yet registered) (`dd44ff00`)
+- Add the identity-sync app registry (migration 62) and registry service (`91688a97`)
+- Upgrade the identity-sync connector to contract 1.1 with 1.0 fallback (`73d4f899`)
+- Add identity-sync conformance runner to core (`053141bb`)
+- Add identity-sync contract 1.1 adapter and in-memory store to core (`1306e4d6`)
+- Define identity-sync contract v1.1 and the shared integration design (`7eb450e4`)
+- Test service-only role migration and triggers on PostgreSQL (`a6283731`)
+- Prevent service-account roles from being granted to people (`5ce06be3`)
+- Use the public Keycloak issuer for CLIMS/POES identity links (`8e3714cb`)
+- Add identity-sync service clients and client-credentials tokens for CLIMS/POES reconcile (`82de7d5d`)
+- Feat/platform identity sync (#339) (`95a3edd7`)
+- Feature Unresolved Aging Issues (#338) (`97d5fe98`)
+
 ## 1.5.1
 
 <!-- scoped-source-changes -->

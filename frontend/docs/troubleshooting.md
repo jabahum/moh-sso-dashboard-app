@@ -1,43 +1,39 @@
 # Troubleshooting
 
-## Dev Login Opens External Keycloak
+This page lists common frontend development, build and remote-mode problems with their causes and fixes. It is for frontend developers. See also [development](development.md).
 
-The local stack should navigate from `http://localhost:3000/portal/` to
+## Dev login opens external Keycloak
+
+The local stack should navigate from `http://localhost:3000/` to
 `http://localhost:9000/api/v1/auth/login`, then to Keycloak at
 `http://localhost:8081/realms/moh-realm/`.
 
-Check that `/portal/config.js` loads successfully and that
+Check that `/config.js` loads successfully and that
 `window.__APP_CONFIG__.API_BASE_URL` is `http://localhost:9000`. A missing runtime
 config makes the frontend use its fallback API URL. In the shell HTML, keep the
-script source as `/config.js`: Vite adds the `/portal/` base itself. Using
-`%BASE_URL%config.js` produced `/portal/portal/config.js` in development, returning
-404 and sending login to the production API instead.
+script source as `/config.js`: Vite adds the configured base itself. With the
+earlier `/portal/` base, `%BASE_URL%config.js` produced `/portal/portal/config.js` in
+development, returning 404 and sending login to the production API instead.
 
 Reload the portal after correcting the HTML; use a hard refresh if an older tab
 still loads stale assets. Run `node --test scripts/runtime-config-path.test.mjs`
 from `frontend/` to verify the script URL in development and production output.
 
-## Vite Warns About Node Version
+## Vite warns about Node version
 
-Vite 7 expects Node `20.19+` or `22.12+`.
+Vite 7 expects Node `20.19+` or `22.12+`. CI and the frontend Docker images use Node 22.
 
 Fix:
 
 ```bash
 node --version
-nvm install 20
-nvm use 20
+nvm install 22
+nvm use 22
 ```
 
-Switch to Node 20.19+ or 22.12+.
+`frontend/.nvmrc` pins `20.20.1`, so a bare `nvm use` in `frontend/` selects Node 20.20.1, which satisfies Vite but differs from CI.
 
-If the `20` alias is unavailable in your local `nvm`, use an exact installed version such as:
-
-```bash
-nvm use v20.20.1
-```
-
-## Failed To Resolve `single-spa-react`
+## Failed to resolve `single-spa-react`
 
 Fix:
 
@@ -47,7 +43,7 @@ npm install
 
 The React lifecycle helper has a manual fallback, but the package should still be installed for normal single-spa React behavior.
 
-## `npm ci` Fails
+## `npm ci` fails
 
 Cause: `package.json` and `package-lock.json` are out of sync.
 
@@ -60,7 +56,7 @@ npm install
 
 Commit the updated lockfile.
 
-## Docker Build Fails At `npm ci`
+## Docker build fails at `npm ci`
 
 Same cause as local `npm ci` failure.
 
@@ -73,7 +69,7 @@ npm install
 
 Commit `package-lock.json`, then rerun Docker.
 
-## App Build Fails Due Missing Dependency
+## App build fails due to a missing dependency
 
 Run:
 
@@ -83,7 +79,7 @@ npm run audit:packages
 
 Add the missing dependency or peer dependency to the app/package manifest.
 
-## Remote Mode Loads A Blank App
+## Remote mode loads a blank app
 
 Check:
 
@@ -100,7 +96,7 @@ Run:
 npm run audit:import-map
 ```
 
-## Local Dev Looks Like Production Mode
+## Local dev looks like production mode
 
 Cause: `public/config.js` may still contain production or local-remote settings.
 
@@ -110,9 +106,9 @@ Fix:
 npm run config:dev
 ```
 
-Then restart the dev server.
+Then restart the dev server. `npm run dev:shell` (and `npm run dev`) copies `config.development.js` to `config.js` on start unless `FRONTEND_RUNTIME_CONFIG_PREPARED=true` is set.
 
-## Duplicate React Or Invalid Hook Call
+## Duplicate React or invalid hook call
 
 Likely cause: remote bundles are loading more than one React instance.
 
@@ -122,7 +118,7 @@ Fix:
 - share React through the import map
 - avoid bundling duplicate React into remote apps
 
-## Route Works In Shell But Fails In Remote App
+## Route works in shell but fails in remote app
 
 Check:
 
@@ -131,7 +127,7 @@ Check:
 - shell route path
 - `MicrofrontendRuntimeProps.basename`
 
-## Docker Dev Only Starts Shell
+## Docker dev only starts shell
 
 Default Docker dev runs shell-only mode.
 
@@ -141,11 +137,11 @@ Use:
 FRONTEND_DEV_COMMAND="npm run dev:remote:all" docker compose -f infra/compose/docker-compose.dev.yml up frontend
 ```
 
-## Import Map Points To Missing Vendor Files
+## Import map points to missing vendor files
 
 The current production import map uses pinned CDN ESM URLs. If using self-hosted vendor files, make sure those files exist and are served.
 
-## Local Import Map Cannot Load `/single-spa.js`
+## Local import map cannot load `/single-spa.js`
 
 Vite dev mode may not serve library build output at `/single-spa.js`.
 

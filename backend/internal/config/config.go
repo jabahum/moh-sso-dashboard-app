@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -18,10 +19,14 @@ type Config struct {
 	// ==================================================
 	// Global
 	// ==================================================
-	Environment     string `mapstructure:"ENVIRONMENT"`
-	GinMode         string `mapstructure:"GIN_MODE"`
-	PlatformProfile string `mapstructure:"PLATFORM_PROFILE"`
-	DisabledModules string `mapstructure:"DISABLED_MODULES"`
+	Environment string `mapstructure:"ENVIRONMENT"`
+	// Optional realm this deployment's ENVIRONMENT administers, when it differs
+	// from the default in keycloak/identity-environments.json (for example an
+	// existing production realm named "MoH").
+	IdentityEnvironmentRealm string `mapstructure:"IDENTITY_ENVIRONMENT_REALM"`
+	GinMode                  string `mapstructure:"GIN_MODE"`
+	PlatformProfile          string `mapstructure:"PLATFORM_PROFILE"`
+	DisabledModules          string `mapstructure:"DISABLED_MODULES"`
 
 	DevAuthBypass bool `mapstructure:"DEV_AUTH_BYPASS"`
 
@@ -92,6 +97,9 @@ type Config struct {
 	RBACStartupSyncPushToKeycloak  bool   `mapstructure:"RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK"`
 	RBACStartupSyncUsers           bool   `mapstructure:"RBAC_STARTUP_SYNC_USERS"`
 	RBACStartupSyncFailOnError     bool   `mapstructure:"RBAC_STARTUP_SYNC_FAIL_ON_ERROR"`
+	// IdentitySyncAutoLinkApps lists registered applications (comma-separated client IDs)
+	// whose accounts are linked at startup without review. Empty disables it.
+	IdentitySyncAutoLinkApps string `mapstructure:"IDENTITY_SYNC_AUTO_LINK_APPS"`
 
 	// ==================================================
 	// TLS
@@ -212,6 +220,9 @@ type EmailConfig struct {
 	MaxAttachments         int    `mapstructure:"EMAIL_MAX_ATTACHMENTS"`
 	MaxAttachmentBytes     int64  `mapstructure:"EMAIL_MAX_ATTACHMENT_BYTES"`
 	AllowedAttachmentTypes string `mapstructure:"EMAIL_ALLOWED_ATTACHMENT_TYPES"`
+	// AttachmentBaseDir is the only directory server-file (path) attachments
+	// may be read from. Empty disables path attachments.
+	AttachmentBaseDir string `mapstructure:"EMAIL_ATTACHMENT_BASE_DIR"`
 }
 
 type AnnouncementConfig struct {
@@ -349,6 +360,7 @@ func setDefaults() {
 	viper.SetDefault("RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK", true)
 	viper.SetDefault("RBAC_STARTUP_SYNC_USERS", true)
 	viper.SetDefault("RBAC_STARTUP_SYNC_FAIL_ON_ERROR", false)
+	viper.SetDefault("IDENTITY_SYNC_AUTO_LINK_APPS", "")
 
 	// ==================================================
 	// SMTP defaults for local MailHog
@@ -364,6 +376,7 @@ func setDefaults() {
 	viper.SetDefault("EMAIL_MAX_ATTACHMENTS", 5)
 	viper.SetDefault("EMAIL_MAX_ATTACHMENT_BYTES", 10485760)
 	viper.SetDefault("EMAIL_ALLOWED_ATTACHMENT_TYPES", "pdf,doc,docx,xls,xlsx,csv,png,jpg,jpeg")
+	viper.SetDefault("EMAIL_ATTACHMENT_BASE_DIR", "")
 	viper.SetDefault("ANNOUNCEMENT_MAX_ATTACHMENTS", 10)
 	viper.SetDefault("ANNOUNCEMENT_MAX_ATTACHMENT_BYTES", 10485760)
 	viper.SetDefault("ANNOUNCEMENT_ALLOWED_ATTACHMENT_TYPES", "pdf,doc,docx,xls,xlsx,csv,png,jpg,jpeg")
@@ -406,6 +419,7 @@ func envBindings() map[string]string {
 		"OBSERVATORY_DB_PASSWORD":               "OBSERVATORY_DB_PASSWORD",
 		"OBSERVATORY_DB_ENABLE_SSL":             "OBSERVATORY_DB_ENABLE_SSL",
 		"ENVIRONMENT":                           "ENVIRONMENT",
+		"IDENTITY_ENVIRONMENT_REALM":            "IDENTITY_ENVIRONMENT_REALM",
 		"GIN_MODE":                              "GIN_MODE",
 		"DEV_AUTH_BYPASS":                       "DEV_AUTH_BYPASS",
 		"ALLOW_INSECURE_HTTP":                   "ALLOW_INSECURE_HTTP",
@@ -448,6 +462,7 @@ func envBindings() map[string]string {
 		"RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK":    "RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK",
 		"RBAC_STARTUP_SYNC_USERS":               "RBAC_STARTUP_SYNC_USERS",
 		"RBAC_STARTUP_SYNC_FAIL_ON_ERROR":       "RBAC_STARTUP_SYNC_FAIL_ON_ERROR",
+		"IDENTITY_SYNC_AUTO_LINK_APPS":          "IDENTITY_SYNC_AUTO_LINK_APPS",
 		"ENABLE_TLS":                            "ENABLE_TLS",
 		"TLS_CERT":                              "TLS_CERT",
 		"TLS_KEY":                               "TLS_KEY",
@@ -508,6 +523,7 @@ func envBindings() map[string]string {
 		"EMAIL_MAX_ATTACHMENTS":                 "EMAIL_MAX_ATTACHMENTS",
 		"EMAIL_MAX_ATTACHMENT_BYTES":            "EMAIL_MAX_ATTACHMENT_BYTES",
 		"EMAIL_ALLOWED_ATTACHMENT_TYPES":        "EMAIL_ALLOWED_ATTACHMENT_TYPES",
+		"EMAIL_ATTACHMENT_BASE_DIR":             "EMAIL_ATTACHMENT_BASE_DIR",
 		"ANNOUNCEMENT_MAX_ATTACHMENTS":          "ANNOUNCEMENT_MAX_ATTACHMENTS",
 		"ANNOUNCEMENT_MAX_ATTACHMENT_BYTES":     "ANNOUNCEMENT_MAX_ATTACHMENT_BYTES",
 		"ANNOUNCEMENT_ALLOWED_ATTACHMENT_TYPES": "ANNOUNCEMENT_ALLOWED_ATTACHMENT_TYPES",
@@ -655,6 +671,12 @@ func normalizeConfig(c *Config) {
 	c.SMTP.FromEmail = strings.TrimSpace(c.SMTP.FromEmail)
 	c.SMTP.FromName = strings.TrimSpace(c.SMTP.FromName)
 	c.Email.AllowedAttachmentTypes = strings.TrimSpace(c.Email.AllowedAttachmentTypes)
+	c.Email.AttachmentBaseDir = strings.TrimSpace(c.Email.AttachmentBaseDir)
+	if c.Email.AttachmentBaseDir != "" {
+		if abs, err := filepath.Abs(c.Email.AttachmentBaseDir); err == nil {
+			c.Email.AttachmentBaseDir = abs
+		}
+	}
 	if c.Email.MaxAttachments <= 0 {
 		c.Email.MaxAttachments = 5
 	}
@@ -688,7 +710,7 @@ func normalizeConfig(c *Config) {
 	}
 	if c.Notification.AdminDashboardURL == "" {
 		if c.FrontendBaseURL != "" {
-			c.Notification.AdminDashboardURL = strings.TrimRight(c.FrontendBaseURL, "/") + "portal/admin/home"
+			c.Notification.AdminDashboardURL = strings.TrimRight(c.FrontendBaseURL, "/") + "/admin/home"
 		} else {
 			c.Notification.AdminDashboardURL = "http://localhost:3000/admin/home"
 		}
@@ -760,11 +782,25 @@ func (c *Config) CookieDomainValue() string {
 
 func (c *Config) CookieSameSiteMode() string {
 	// Your current flow uses same-site public domain:
-	// frontend: https://dashboards.health.go.ug
-	// backend:  https://dashboards.health.go.ug/ssobackend
+	// frontend: https://portals.health.go.ug
+	// backend:  https://portals.health.go.ug/api
 	//
 	// SameSite=Lax is correct for OAuth top-level navigation callbacks.
 	return "Lax"
+}
+
+// IdentitySyncAutoLinkApplications returns the distinct application client IDs
+// in IDENTITY_SYNC_AUTO_LINK_APPS, in order.
+func (c *Config) IdentitySyncAutoLinkApplications() []string {
+	var apps []string
+	seen := map[string]bool{}
+	for _, app := range strings.Split(c.IdentitySyncAutoLinkApps, ",") {
+		if app = strings.TrimSpace(app); app != "" && !seen[app] {
+			seen[app] = true
+			apps = append(apps, app)
+		}
+	}
+	return apps
 }
 
 func (c *Config) KeycloakTokenBaseURL() string {

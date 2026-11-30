@@ -13,8 +13,8 @@ systems:
     displayName: Integrated Health Portal
     description: Central portal shell
     icon: dashboard
-    launchUrl: /portal
-    authenticatedLaunchUrl: /api/v1/auth/launch?returnTo=%2Fportal%2Fapps%2Fnews
+    launchUrl: /
+    authenticatedLaunchUrl: /api/v1/auth/launch?returnTo=%2Fapps%2Fnews
     category: platform
     systemType: platform
     displayInLauncher: true
@@ -67,7 +67,7 @@ systems:
     displayName: Outbreak Management
     description: Signals, alerts, surveillance, points of entry, and case management.
     icon: warning-alt
-    launchUrl: /portal/apps/outbreak-management
+    launchUrl: /apps/outbreak-management
     category: surveillance
     systemType: platform
     displayInLauncher: false
@@ -176,7 +176,7 @@ systems:
     displayName: Data & Statistics
     description: Data quality, document management, reports, surveillance, and issue tracking tools.
     icon: home
-    launchUrl: /portal/apps/dwh
+    launchUrl: /apps/dwh
     category: platform
     systemType: platform
     displayInLauncher: false
@@ -220,6 +220,7 @@ systems:
       - name: report_scheduler_service
         displayName: Report Scheduler Service
         description: Service-account access to Health BI generation APIs; no portal user permissions
+        serviceOnly: true
         permissions: []
       - name: report-scheduler_access
         displayName: Report Scheduler Access
@@ -395,7 +396,7 @@ systems:
     displayName: eServices
     description: Digital service requests and operational tools.
     icon: application
-    launchUrl: /portal/apps/eservices
+    launchUrl: /apps/eservices
     category: services
     systemType: platform
     displayInLauncher: false
@@ -423,7 +424,7 @@ systems:
     displayName: Research & Studies
     description: Research studies, datasets, ethics approvals, and publications.
     icon: microscope
-    launchUrl: /portal/apps/research-studies
+    launchUrl: /apps/research-studies
     category: research
     systemType: platform
     displayInLauncher: false
@@ -448,7 +449,7 @@ systems:
     displayName: Case Registers
     description: Case registers and referral tracking.
     icon: document
-    launchUrl: /portal/apps/case-registers
+    launchUrl: /apps/case-registers
     category: clinical
     systemType: platform
     displayInLauncher: false
@@ -474,7 +475,7 @@ systems:
     displayName: Reference Registers
     description: Facility, terminology, and reference data registers.
     icon: catalog
-    launchUrl: /portal/apps/reference-registers
+    launchUrl: /apps/reference-registers
     category: registry
     systemType: platform
     displayInLauncher: false
@@ -499,7 +500,7 @@ systems:
     displayName: Utilities
     description: Self-service utilities and staff tools.
     icon: tools
-    launchUrl: /portal/apps/utilities/self-service
+    launchUrl: /apps/utilities/self-service
     category: utilities
     systemType: platform
     displayInLauncher: false
@@ -527,7 +528,7 @@ systems:
     displayName: Settings
     description: User profile, session, and security settings.
     icon: settings
-    launchUrl: /portal/apps/settings
+    launchUrl: /apps/settings
     category: platform
     systemType: platform
     displayInLauncher: false
@@ -549,7 +550,7 @@ systems:
   - clientId: clims
     displayName: CLIMS
     description: Laboratory orders, specimens and results.
-    launchUrl: https://clims.health.go.ug/
+    launchUrl: https://clims.health.go.ug/api/v1/auth/sso/start
     category: laboratory
     systemType: external
     displayInLauncher: true
@@ -565,6 +566,11 @@ systems:
           - portal:access
           - systems:read
           - systems:launch
+      - name: identity_sync
+        displayName: CLIMS Identity Sync
+        description: Service-account access for the dashboard reconciler to list CLIMS accounts and record identity links; no portal user permissions
+        serviceOnly: true
+        permissions: []
   - clientId: poesgo
     displayName: Poesgo
     description: Point-of-entry screening.
@@ -584,6 +590,11 @@ systems:
           - portal:access
           - systems:read
           - systems:launch
+      - name: identity_sync
+        displayName: Poesgo Identity Sync
+        description: Service-account access for the dashboard reconciler to list Poesgo accounts and record identity links; no portal user permissions
+        serviceOnly: true
+        permissions: []
   - clientId: digital-timesheets
     displayName: Health Workforce Portal
     description: Digital timesheets and clinical training.
@@ -607,7 +618,7 @@ systems:
     displayName: Demo Platform System
     description: Development example of an internal platform system with side navigation.
     icon: dashboard
-    launchUrl: /portal/apps/dwh
+    launchUrl: /apps/dwh
     category: platform
     systemType: platform
     displayInLauncher: true
@@ -671,6 +682,27 @@ systems:
           - systems:read
           - systems:launch
 
+# Keycloak clients that only use the client-credentials grant. They are not portal
+# systems. The startup push (RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=true) creates each
+# one confidential and service-account-only, with an audience mapper, and grants its
+# service account the listed service-only roles plus the matching scope mappings.
+# Keycloak generates the secret; register the integration with
+# keycloak:<clientId> and the dashboard reads it from Keycloak when needed.
+serviceClients:
+  - clientId: clims-identity-sync
+    displayName: clims identity sync
+    description: "MoH SSO Dashboard reconciler: lists clims accounts and records Keycloak identity links"
+    audience: clims
+    roles:
+      - system: clims
+        role: identity_sync
+  - clientId: poesgo-identity-sync
+    displayName: Poesgo identity sync
+    description: MoH SSO Dashboard service client for Poesgo identity reconciliation
+    audience: poesgo
+    roles:
+      - system: poesgo
+        role: identity_sync
 realmRoles:
   - name: admin
     description: Administrator role with full access

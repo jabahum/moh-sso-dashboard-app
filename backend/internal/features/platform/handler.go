@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"github.com/moh-sso-dashboard/internal/observability"
 	"net/http"
 	"strings"
@@ -11,8 +12,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/mohuganda/moh-sso-dashboard/backend/core"
 	"github.com/moh-sso-dashboard/internal/http/response"
+	"github.com/mohuganda/moh-sso-dashboard/backend/core"
 )
 
 type Handler struct {
@@ -26,6 +27,12 @@ type Handler struct {
 	WorkerStaleAfter time.Duration
 	Repository       Repository
 	Verifier         TokenVerifier
+	// IdentitySync serves the identity-sync registry admin API; nil answers 503.
+	IdentitySync IdentitySyncRegistry
+	// IdentitySyncOps serves identity-sync runs and revocations; nil answers 503.
+	IdentitySyncOps IdentitySyncOperations
+	// ServiceAccounts resolves a client's service-account user; nil answers 503.
+	ServiceAccounts ServiceAccountResolver
 }
 
 func (h *Handler) AuthenticateToken() gin.HandlerFunc {
@@ -107,7 +114,7 @@ func (h *Handler) SaveIdentity(c *gin.Context) {
 		return
 	}
 	input.Subject, input.Reason = strings.TrimSpace(input.Subject), strings.TrimSpace(input.Reason)
-	if id, err := uuid.Parse(input.Subject); err != nil || id == uuid.Nil || input.Reason == "" || len(input.Reason) > 2000 || len(input.Scopes) > 3 {
+	if id, err := uuid.Parse(input.Subject); err != nil || id == uuid.Nil || input.Reason == "" || len(input.Reason) > 2000 || len(input.Scopes) > len(scopeCatalogue.Scopes) {
 		fail(c, ErrInvalid)
 		return
 	}
@@ -116,8 +123,13 @@ func (h *Handler) SaveIdentity(c *gin.Context) {
 	}
 	seen := map[string]bool{}
 	for _, scope := range input.Scopes {
-		if seen[scope] || !contains([]string{IdentityRead, NotificationsRead, NotificationsWrite}, scope) {
+		if seen[scope] {
 			fail(c, ErrInvalid)
+			return
+		}
+		if !MachineScope(scope) {
+			response.Fail(c, http.StatusBadRequest, "UNKNOWN_SCOPE", fmt.Sprintf("%q is not a platform scope a machine client can be granted; known scopes: %s", scope, strings.Join(machineScopeNames(), ", ")))
+			c.Abort()
 			return
 		}
 		seen[scope] = true
@@ -129,6 +141,13 @@ func (h *Handler) SaveIdentity(c *gin.Context) {
 	}
 	response.OK(c, http.StatusOK, result)
 }
+
+// ListScopes returns the platform scope catalogue: each scope's name, what it
+// allows, which tokens carry it and the endpoints that require it.
+func (h *Handler) ListScopes(c *gin.Context) {
+	response.OK(c, http.StatusOK, Scopes())
+}
+
 func contains(values []string, target string) bool {
 	for _, value := range values {
 		if value == target {

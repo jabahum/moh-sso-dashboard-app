@@ -11,7 +11,9 @@ Core capabilities are composed by the host and are not optional module IDs.
 Run `python3 infra/scripts/test-platform-core.py` from the repository root
 to verify the whole core outside the host tree with an empty dependency cache
 and workspaces/downloads disabled. The check builds, vets and runs uncached
-race tests. This package is not independently published or version-pinned yet.
+race tests. `backend/core/v0.1.0` is published; see `CHANGELOG.md` for later
+versions and the release steps and `make -C infra core-release-check` in
+[the identity-sync adapter guide](../../docs/integrations/identity-sync-adapter.md#releasing-backendcore).
 
 
 Phase 2 adds verified-claim identity, generic host session-store and
@@ -33,6 +35,16 @@ core imports no UUID, geographic provider or database packages. Effective
 assignment loading, alias resolution and selected-context middleware remain
 host responsibilities. Core-only startup is deferred.
 
+## Module platform capabilities
+
+`Platform` is the one value a host hands every compiled module: verified
+request access, permission/admin/system checks, per-user rate limits, request
+IDs, error reporting and audit recording. A module calls
+`platform.Require(...)` with the capabilities it uses while it is constructed,
+so a host that omits one fails at startup. The dashboard builds it once in
+`internal/modulehttp.NewPlatform`; new modules should accept a `core.Platform`
+instead of declaring their own callbacks.
+
 ## External Go consumers
 
 The module path is `github.com/mohuganda/moh-sso-dashboard/backend/core`.
@@ -44,3 +56,21 @@ The `identitysync.AccountStore` contract lets a host expose eligible accounts
 and persist OIDC identity links keyed by issuer and subject. The host owns
 authorization, storage, and roles. Repeating an existing link is safe, and
 conflicting links must fail atomically.
+
+The platform API client lives in `platform/client`. An application backend
+calls the portal's `/api/v1/platform/*` endpoints (caller identity, readiness,
+notifications and per-user access decisions) by configuring the portal URL and
+its machine client's credentials; the client handles tokens, timeouts, safe
+retries and typed errors. See
+[the platform API guide](../../docs/integrations/platform-api.md#10-go-client).
+
+Identity sync (contract 1.1) lives in `identitysync`:
+
+- `identitysync/adapter` is a `net/http` handler that implements the whole
+  application side of the contract on top of an application `Store` and a
+  `TokenVerifier` backed by the application's own OIDC library.
+  `identitysync/adapter/memory` is an in-memory reference store.
+- `identitysync/conformance` runs the contract's checks against any
+  application's base URL and returns pass, fail or skip per check.
+
+See [the adapter guide](../../docs/integrations/identity-sync-adapter.md).

@@ -32,8 +32,7 @@ def main():
             # Supply only build outputs; execute the actual checked-in runtime stages.
             frontend = tmp / 'frontend'
             (frontend / 'infra/docker/frontend').mkdir(parents=True)
-            (frontend / 'fixture/portal').mkdir(parents=True)
-            (frontend / 'fixture/portal/index.html').write_text('<!doctype html><title>Runtime fixture</title>')
+            (frontend / 'fixture').mkdir(parents=True)
             (frontend / 'fixture/index.html').write_text('<!doctype html><title>Runtime fixture</title>')
             (frontend / 'infra/docker/frontend/40-runtime-config.sh').write_bytes((ROOT / 'infra/docker/frontend/40-runtime-config.sh').read_bytes())
             (frontend / 'infra/docker/frontend/nginx.conf').write_bytes((ROOT / 'infra/docker/frontend/nginx.conf').read_bytes())
@@ -77,7 +76,7 @@ def main():
                     time.sleep(.25)
             status, _, body = get('/docs/')
             assert status == 200 and '<title>Documentation fixture</title>' in body
-            for path in ('/config.js', '/portal/config.js'):
+            for path in ('/config.js',):
                 status, headers, text = get(path)
                 assert status == 200 and headers['Cache-Control'] == 'no-store'
                 data = json.loads(text.split('window.__APP_CONFIG__ = ', 1)[1].strip().removesuffix(';'))
@@ -102,6 +101,14 @@ touch /data/uploads/runtime-permission-check
 printf 'secret-loading-and-nonroot-upload-ok'
 ''')
             executable.chmod(0o755)
+            cli = backend / 'fixture/moh-sso'
+            cli.write_text('''#!/bin/sh
+set -eu
+test "$(id -u)" != 0
+test "$CLIMS_SYNC_CLIENT_SECRET" = 'fixture-sync-secret'
+printf 'cli-sync-secret-ok'
+''')
+            cli.chmod(0o755)
             stage = (ROOT / 'infra/docker/backend/Dockerfile').read_text().split('FROM alpine:', 1)[1]
             (backend / 'Dockerfile').write_text('FROM nginx:1.30.6-alpine AS builder\nCOPY fixture /app\nFROM alpine:' + stage)
             image = prefix + ':backend'
@@ -122,6 +129,15 @@ printf 'secret-loading-and-nonroot-upload-ok'
                             '-e', 'OBSERVATORY_DB_PASSWORD=placeholder',
                             '-e', 'OBSERVATORY_DB_PASSWORD_FILE=/run/secrets/db', image)
             assert result == 'secret-loading-and-nonroot-upload-ok'
+            # The operator CLI runs through the entrypoint: per-application
+            # identity-sync secrets load from <APP>_SYNC_CLIENT_SECRET_FILE.
+            sync_secret = tmp / 'sync-secret'
+            sync_secret.write_text('fixture-sync-secret\n')
+            sync_secret.chmod(0o600)
+            result = docker('run', '--rm', '-v', f'{sync_secret}:/run/secrets/clims_sync:ro',
+                            '-e', 'CLIMS_SYNC_CLIENT_SECRET_FILE=/run/secrets/clims_sync',
+                            '--entrypoint', '/usr/local/bin/sso-entrypoint', image, '/app/moh-sso')
+            assert result == 'cli-sync-secret-ok', result
 
             # Use the exact development healthcheck against a fresh local IdP.
             spec = importlib.util.spec_from_file_location('compose_contracts', ROOT / 'infra/scripts/test-compose.py')

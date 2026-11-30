@@ -1,5 +1,141 @@
 # @moh-sso/report-scheduler
 
+## 0.12.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- e752ec8: Add `PageLoading` and `useFirstLoad` to `@moh-sso/ui`, and use them for each app's first-load indicator instead of per-app `InlineLoading` code.
+- Updated dependencies
+- Updated dependencies [e752ec8]
+  - @moh-sso/api@1.12.0
+  - @moh-sso/auth@1.12.0
+  - @moh-sso/microfrontend@1.12.0
+  - @moh-sso/ui@1.12.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.10.0`.
+
+- Share the first-load indicator as PageLoading and useFirstLoad (`e752ec86`)
+
+## 0.11.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/api@1.11.0
+  - @moh-sso/auth@1.11.0
+  - @moh-sso/microfrontend@1.11.0
+  - @moh-sso/ui@1.11.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.9.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
+## 0.10.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/api@1.10.0
+  - @moh-sso/auth@1.10.0
+  - @moh-sso/microfrontend@1.10.0
+  - @moh-sso/ui@1.10.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.8.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
+## 0.9.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/api@1.9.0
+  - @moh-sso/auth@1.9.0
+  - @moh-sso/microfrontend@1.9.0
+  - @moh-sso/ui@1.9.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.7.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
+## 0.8.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/api@1.8.0
+  - @moh-sso/auth@1.8.0
+  - @moh-sso/microfrontend@1.8.0
+  - @moh-sso/ui@1.8.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.6.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
+## 0.7.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [95a3edd]
+- Updated dependencies [d83ac9c]
+- Updated dependencies [77ef3f4]
+  - @moh-sso/api@1.7.0
+  - @moh-sso/auth@1.7.0
+  - @moh-sso/microfrontend@1.7.0
+  - @moh-sso/ui@1.7.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.5.1`.
+
+- Correct frontend docs and READMEs to match the code (`2a18c23c`)
+
 ## 0.6.1
 
 ### Patch Changes
@@ -13,6 +149,7 @@
   - @moh-sso/ui@1.6.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.5.0`.

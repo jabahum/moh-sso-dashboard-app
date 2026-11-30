@@ -1,8 +1,8 @@
 # Verification
 
-Run verification from `frontend/`.
+This page lists the frontend checks to run before handing off work, and the acceptance checklist they satisfy. It is for frontend developers. Run verification from `frontend/`.
 
-## Standard Checks
+## Standard checks
 
 ```bash
 npm run audit:packages
@@ -13,10 +13,12 @@ npm run build:packages
 npm run build:apps
 npm run build:all
 npm run generate:versions
-npm run build:docker
+FRONTEND_MODULE_SOURCE=workspace npm run build:docker
 ```
 
-## Manual Direct Commands
+`npm run build:docker` without `FRONTEND_MODULE_SOURCE=workspace` stages the published npm releases pinned in `module-sources.json` (`production`) instead of this checkout.
+
+## Manual direct commands
 
 These are the commands used by CI-style checks and are useful when debugging workspace script issues.
 
@@ -41,7 +43,7 @@ docker build -f infra/docker/frontend/Dockerfile.nginx .
 docker build -f infra/docker/frontend/Dockerfile.dev .
 ```
 
-## Compatibility Import Check
+## Compatibility import check
 
 Old aliases should not appear in frontend source or root config:
 
@@ -51,17 +53,20 @@ rg "@/features|@/store|@/shared|@/lib|@/ui|@/utils" frontend/apps frontend/packa
 
 Expected result: no matches.
 
-## Staged Dist Check
+## Staged dist check
 
 After `npm run build:docker`, confirm:
 
 ```text
 dist/import-map.json
+dist/version-manifest.json
 dist/mf/*/single-spa.js
 dist/packages/*/index.js
 ```
 
-## Acceptance Checklist
+The Docker images build with `FRONTEND_BASE_PATH=/`, so these root paths are what is served. `npm run runtime:verify` checks that layout and that `dist/portal/` holds only the retired service worker kill switch `sw.js`.
+
+## Acceptance checklist
 
 - dependency audit passes
 - typecheck passes

@@ -1,4 +1,8 @@
-# RBAC And Keycloak Sync
+# RBAC and Keycloak sync
+
+This page explains how Keycloak identities and roles are synchronized into portal RBAC, how to onboard a new system (Keycloak client), and how to troubleshoot missing access. It is for administrators, application owners and developers who manage system access. For group-based access, see [RBAC Groups](./rbac-groups.md).
+
+## Ownership model
 
 The MOH Integrated Health Portal uses Keycloak for identity and role assignment, and portal RBAC for application authorization.
 
@@ -13,7 +17,7 @@ This means:
 
 Only clients marked `portal.system=true`, or clients already registered for backward compatibility, participate in system discovery. `portal.accessRoles` identifies the roles that expose a system. Launch behavior is synchronized through `ui.systemType`, `ui.displayInLauncher`, `ui.displayInSideNav`, `ui.launchMode`, `ui.launchUrl`, and optional `ui.navigation`.
 
-## Why Sync Is Needed
+## Why sync is needed
 
 Keycloak can tell us that a user has:
 
@@ -39,11 +43,11 @@ backend/config/system-rbac.seed.yaml
 
 If roles sync from Keycloak but permissions are empty, it usually means the Keycloak catalog was synced but the portal RBAC seed/mapping was not applied.
 
-## Startup Sync
+## Startup sync
 
-Backend startup sync is controlled by `backend/app.env`.
+Backend startup sync is controlled by environment variables. The backend reads an optional `app.env` file from its working directory (`backend/app.env` for a local `go run`), and process environment variables override it; the Compose stacks supply them from `infra/env/*.env` files.
 
-Recommended local/default settings:
+The compiled defaults in `backend/internal/config/config.go` are:
 
 ```env
 RBAC_STARTUP_SYNC_ENABLED=true
@@ -57,83 +61,92 @@ RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=true
 RBAC_STARTUP_SYNC_FAIL_ON_ERROR=false
 ```
 
-Startup order:
+The shipped environment templates override several of these. `infra/env/dev.env.example`, `infra/env/prod.env.example`, `infra/env/core.env.example` and `infra/env/external-dev.env.example` all set `RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=false`. `prod.env.example` also sets `RBAC_STARTUP_SYNC_REALM_EXPORT=false`, and `core.env.example` turns off realm-export, live Keycloak and user sync. Push-to-Keycloak is therefore on only when the variable is left unset.
 
-1. Sync systems and roles from the local Keycloak realm export, if enabled.
-2. Sync systems and roles from live Keycloak, if enabled.
-3. Apply the curated portal RBAC seed.
-4. Sync Keycloak groups, group memberships, and group role mappings into the local portal RBAC cache.
-5. Sync Keycloak users into the local portal DB user cache.
-6. Optionally create missing portal-defined roles back into Keycloak, if enabled.
+Startup order (`backend/internal/bootstrap/rbac_sync.go`):
 
-The curated seed is applied after discovery so known portal metadata and permission mappings win over generic Keycloak metadata.
+1. Apply the curated portal RBAC seed, if enabled. This includes seed groups and health-context seed data.
+2. Sync systems, roles and groups (with their memberships and role mappings) from the local Keycloak realm export, if enabled.
+3. Sync systems, roles and groups (with their members, realm-role and client-role mappings) from live Keycloak, if enabled and a Keycloak admin client is configured.
+4. Sync Keycloak users into the local portal DB user cache, if enabled. This step is skipped in the core-only profile.
+5. Push to Keycloak, if enabled. This creates missing portal-defined clients, client roles and realm roles, updates the portal attributes on registered clients, and ensures the configured realm-role composites (for example the `user` defaults).
+6. Push the seed's service clients to Keycloak, if push is enabled and the seed was applied in step 1. See [Service clients](#service-clients).
+
+Startup runs are insert-only for system configuration: the seed runs first, and later discovery does not overwrite an existing system's metadata. Known portal metadata and permission mappings therefore win over generic Keycloak metadata. Role and permission discovery still runs for existing systems.
 
 Group membership can grant inherited realm roles, client roles, and portal group permissions. For the effective-access model, admin workflow, and QA checklist, see [RBAC Groups](./rbac-groups.md).
 
-### Default Access For The `user` Realm Role
+### Service clients
 
-The curated seed maps the `user` realm role to these default system roles:
+Some Keycloak clients only obtain tokens with the client-credentials grant and are never launched by people, for example `clims-identity-sync` and `poesgo-identity-sync`, which the dashboard uses to call the CLIMS and POES identity-sync APIs. They are not portal systems, so they are listed under `serviceClients:` in `backend/config/system-rbac.seed.yaml`, not under `systems:`:
 
-| System | Client role |
+```yaml
+serviceClients:
+  - clientId: poesgo-identity-sync
+    displayName: Poesgo identity sync
+    description: MoH SSO Dashboard service client for Poesgo identity reconciliation
+    audience: poesgo
+    roles:
+      - system: poesgo
+        role: identity_sync
+```
+
+| Field | Meaning |
 | --- | --- |
-| Data & Statistics (`data-statistics`) | `data-statistics_access` |
-| Utilities (`utilities`) | `utilities_access` |
+| `clientId` | Keycloak client ID, lowercase. It must not also be a `systems:` entry. |
+| `displayName`, `description` | Keycloak client name and description, used when the client is created. |
+| `audience` | A seeded system's client ID, added to the access token's `aud` claim by an audience mapper. |
+| `roles` | Roles granted to the service account. Each must be a role of a seeded system marked `serviceOnly: true`, so the seed cannot give a service account a role meant for people. |
+
+`system-rbac validate` and startup reject an entry that breaks these rules.
+
+When push-to-Keycloak runs (step 6 above), `EnsureServiceClient` (`backend/internal/keycloak/service_clients.go`) brings each entry into line with the shape used in `infra/keycloak/realm-export.json`:
+
+- **Missing client:** created confidential (`client-secret`), with only service accounts enabled, no browser or password flows, `fullScopeAllowed` off, the `roles` default client scope, the audience mapper, and `portal.system=false` so it never appears in the launcher or the RBAC system list.
+- **Existing service-account-only client:** a missing audience mapper, service-account role or dedicated-scope mapping is added. Nothing is removed or renamed, and a client that is already complete is left untouched.
+- **Existing client of another kind** (public, bearer-only, without a service account, or with a browser or password flow): left unchanged, reported as a startup warning and in the `rbac.keycloak_service_clients_pushed` audit event. An administrator has to resolve the conflict.
+
+The roles come from the dashboard database through the role push. For a system imported from an application manifest, the startup seed adds only the seed's missing `serviceOnly` roles and leaves the rest to the manifest, so a manifest-imported CLIMS still gets `clims/identity_sync`.
+
+If one entry fails for any other reason (for example Keycloak can't find a role), the remaining entries are still pushed. The failures are listed in the startup log's `failed` field and in the audit event, and startup then reports the error (stopping only when `RBAC_STARTUP_SYNC_FAIL_ON_ERROR=true`).
+
+Each role is assigned to the service account and also added to the client's dedicated scope (`<client>-dedicated` → Scope). Because `fullScopeAllowed` is off, the role reaches the token only through that scope mapping.
+
+The push never reads or writes a client secret: Keycloak generates one when it creates the client. Register the identity-sync integration with `keycloak:clims-identity-sync` or `keycloak:poesgo-identity-sync` and the dashboard reads that secret from Keycloak when it needs it, so it never has to be copied. To use `env:` instead, copy it without displaying it into the dashboard's `CLIMS_SYNC_CLIENT_SECRET_FILE` or `POESGO_SYNC_CLIENT_SECRET_FILE`, as described in [Connected applications](integrations/connected-applications.md#3-credentials-who-holds-what).
+
+Service clients exist only in the seed file. `system-rbac export-db` keeps the `serviceClients:` already in the target file, because the database does not store them.
+
+### Default access for the `user` realm role
+
+The curated seed maps the `user` realm role to these default system roles (the same baseline as `authz.DefaultUserClientRoles()` in `backend/internal/authz/user_defaults.go`):
+
+| System | Client roles |
+| --- | --- |
+| Integrated Health Portal (`dashboard-web`) | `dashboard-web_access`, `portal_user` |
+| Data & Statistics (`data-statistics`) | `report-scheduler_access`, `report_viewer`, `data-statistics_access`, `issue_tracker_viewer`, `document_viewer` |
 | Settings (`settings`) | `settings_access` |
 
-Migration `000030_add_realm_role_system_roles` stores these defaults in the portal DB. The authorization resolver therefore exposes the three systems to every user carrying the `user` realm role, even before a refreshed Keycloak token contains the composite client roles.
+The mappings live in the `ihp_realm_role_system_roles` table, which migration `000030_add_realm_role_system_roles` created. Migration `000053_standard_user_client_role_defaults` replaced the earlier `user` mappings (which included `utilities_access`) with this baseline. The DB authorization resolver (`backend/internal/authz/db_resolver.go`) reads that table, so it exposes these systems to every user carrying the `user` realm role, even before a refreshed Keycloak token contains the composite client roles. See [Standard human-user role defaults](./standard-user-defaults.md) for the reconciliation procedure.
 
-When `RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=true`, startup reconciliation also adds those client roles as composites of the Keycloak `user` realm role. Existing users receive the composite roles on their next login or token refresh.
+When push-to-Keycloak runs (step 5 above), startup also adds those client roles as composites of the Keycloak `user` realm role. Existing users receive the composite roles on their next login or token refresh. The `user` role in `infra/keycloak/realm-export.json` currently carries only `data-statistics_access`, `document_viewer` and `settings_access` as composites, so a realm imported from that file needs push-to-Keycloak or the reconciliation tool to receive the full baseline.
 
 The `accessible_systems` attribute in the local realm export is descriptive seed metadata only. Runtime authorization is derived from realm roles, client-role assignments/composites, and the portal RBAC mappings; changing that attribute alone never grants access.
 
-## Safe Source Of Truth Rules
+## Safe source of truth rules
 
 Use these rules to avoid accidental overwrites:
 
 - Assign users to roles in Keycloak or through portal APIs that write to Keycloak.
 - Define what roles can do in portal RBAC.
-- Keep `RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=true` when startup should create missing portal-defined Keycloak clients, realm/client roles, and configured realm-role composites from the RBAC registry. Apart from explicitly configured realm-role defaults such as `user`, other systems still require explicit client-role assignments.
+- Set `RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=true` only when startup should create missing portal-defined Keycloak clients, realm/client roles, and configured realm-role composites from the RBAC registry, and overwrite the portal attributes on registered clients. It is the compiled default, but every shipped `infra/env/*.env.example` sets it to `false`. With it off, apply Keycloak changes yourself (for example with `infra/scripts/reconcile-keycloak-user-defaults.py` for the `user` composites). Apart from explicitly configured realm-role defaults such as `user`, other systems still require explicit client-role assignments.
 - Do not use startup sync to delete Keycloak roles or users.
 - Do not store passwords or credentials in portal RBAC.
 
-## Retiring The Integrated Outbreak System Client
-
-`outbreak-management` is the canonical replacement for the retired
-`integrated-outbreak-system` client. Migration
-`000031_consolidate_outbreak_management_system` merges the legacy portal RBAC
-roles, permissions, access-role markers, realm-role mappings, access requests,
-and audit references into the replacement system.
-
-Startup synchronization is intentionally non-destructive and will not delete a
-live Keycloak client. For an existing realm:
-
-1. Confirm `outbreak-management` exists with the required roles.
-2. Move or recreate user, group, service-account, and realm-role composite
-   assignments on `outbreak-management`.
-3. Refresh a representative user's token and verify portal access.
-4. Delete `integrated-outbreak-system` and its legacy admin client in Keycloak.
-5. Run the RBAC drift report and confirm the retired client is absent.
-
-Do not delete the legacy Keycloak client before its assignments have been
-verified on the replacement. Realm exports in this repository now contain only
-`outbreak-management`.
-
-### Retiring The Report Browser Client
-
-The Report Browser remains a frontend microfrontend under Data & Statistics;
-it is no longer a standalone Keycloak/system client. Migration
-`000032_consolidate_report_browser_system` moves its specialized report roles,
-permissions, realm-role mappings, access requests, and audit references to
-`data-statistics`. Existing Keycloak installations should move assignments to
-the matching roles on `data-statistics`, verify report access, and then delete
-the retired `report-browser` client. Startup synchronization will not perform
-that destructive deletion automatically.
-
-## Adding A New System / Client
+## Adding a new system or client
 
 Use this flow when a new application wants to connect to the portal.
 
-### 1. Create The Keycloak Client
+### 1. Create the Keycloak client
 
 Create a Keycloak client with a stable `clientId`.
 
@@ -148,7 +161,7 @@ Add client attributes for portal display where possible:
 ```text
 ui.icon=lab
 ui.category=laboratory
-ui.launchUrl=/portal/apps/lab
+ui.launchUrl=/apps/lab
 ```
 
 Add client roles:
@@ -167,7 +180,7 @@ At least one role should be an access role. A good convention is:
 <clientId>_access
 ```
 
-### 2. Sync Keycloak Into Portal RBAC
+### 2. Sync Keycloak into portal RBAC
 
 Restart the backend with startup sync enabled, or use the RBAC admin UI drift/sync flow.
 
@@ -192,7 +205,7 @@ go run ./cmd/cli system-rbac sync-keycloak \
   --draft-file /tmp/system-rbac.seed.yaml
 ```
 
-### 3. Map Roles To Permissions
+### 3. Map roles to permissions
 
 Newly discovered roles are intentionally inert until permissions are mapped.
 
@@ -201,8 +214,10 @@ Map permissions in one of two ways:
 1. Admin UI:
 
 ```text
-/portal/admin/rbac
+/admin/rbac
 ```
+
+This is the browser URL; the route is registered as `/admin/rbac` (`frontend/apps/rbac/src/routes.tsx`) and requires `rbac:read`.
 
 2. Seed file:
 
@@ -211,7 +226,7 @@ systems:
   - clientId: laboratory-information-system
     displayName: Laboratory Information System
     icon: lab
-    launchUrl: /portal/apps/lab
+    launchUrl: /apps/lab
     category: laboratory
     enabled: true
     accessRoles:
@@ -242,7 +257,7 @@ systems:
 
 Only use permission keys that exist in `backend/internal/authz/permissions.go`. If a new system needs new permission keys, add them there first, then add route guards and frontend guards.
 
-### 4. Assign Users In Keycloak
+### 4. Assign users in Keycloak
 
 Assign the user the relevant client roles in Keycloak, assign the user to a Keycloak group that carries those roles, or use the portal user access panel if it writes through to Keycloak.
 
@@ -256,12 +271,12 @@ roles:
   - viewer
 ```
 
-### 5. Verify Effective Access
+### 5. Verify effective access
 
 Use the admin UI:
 
 ```text
-/portal/admin/rbac
+/admin/rbac
 ```
 
 Open Effective Access and search by user ID, username, or email.
@@ -280,7 +295,7 @@ Or use the API:
 GET /api/v1/auth/me
 ```
 
-Expected response fields:
+Expected fields on the response's `user` object:
 
 ```text
 permissions
@@ -290,9 +305,11 @@ realmRoles
 clientRoles
 ```
 
-## Managing Client RBAC After Onboarding
+`/auth/me` resolves permissions from the token's realm and client roles. Portal-only group permission mappings appear in Effective Access, not in this payload.
 
-Use `/portal/admin/rbac` for routine updates.
+## Managing client RBAC after onboarding
+
+Use `/admin/rbac` for routine updates.
 
 Common changes:
 
@@ -325,7 +342,7 @@ cd backend
 go run ./cmd/cli system-rbac validate --file config/system-rbac.seed.yaml
 ```
 
-## Editing Keycloak Roles
+## Editing Keycloak roles
 
 If a client role is added in Keycloak:
 
@@ -347,9 +364,56 @@ If a client is removed from Keycloak:
 2. Confirm no users still rely on the system.
 3. Disable the system in portal RBAC before deleting any mapping.
 
+## Retiring legacy clients
+
+Startup synchronization never deletes a live Keycloak client, so retiring a client is a manual procedure.
+
+### Retiring the Integrated Outbreak System client
+
+`outbreak-management` is the canonical replacement for the retired
+`integrated-outbreak-system` client. Migration
+`000031_consolidate_outbreak_management_system` merges the legacy portal RBAC
+roles, permissions, access-role markers, realm-role mappings, access requests,
+and audit references into the replacement system.
+
+Startup synchronization is intentionally non-destructive and will not delete a
+live Keycloak client. For an existing realm:
+
+1. Confirm `outbreak-management` exists with the required roles.
+2. Move or recreate user, group, service-account, and realm-role composite
+   assignments on `outbreak-management`.
+3. Refresh a representative user's token and verify portal access.
+4. Delete `integrated-outbreak-system` and its legacy admin client in Keycloak.
+5. Run the RBAC drift report and confirm the retired client is absent.
+
+Do not delete the legacy Keycloak client before its assignments have been
+verified on the replacement. Realm exports in this repository now contain only
+`outbreak-management`.
+
+### Retiring the Report Browser client
+
+The Report Browser remains a frontend microfrontend under Data & Statistics;
+it is no longer a standalone Keycloak/system client. Migration
+`000032_consolidate_report_browser_system` moves its specialized report roles,
+permissions, realm-role mappings, access requests, and audit references to
+`data-statistics`. Existing Keycloak installations should move assignments to
+the matching roles on `data-statistics`, verify report access, and then delete
+the retired `report-browser` client. Startup synchronization will not perform
+that destructive deletion automatically.
+
+## Production notes
+
+In production:
+
+- Keep seed files source-controlled and reviewed.
+- Keep Keycloak admin credentials restricted to the backend.
+- Prefer drift preview before applying major changes.
+- Set `RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=true` only when the approved operating procedure allows the portal to create missing registry clients and roles in Keycloak. `infra/env/prod.env.example` sets it to `false`. Do not rely on the compiled default (`true`) by leaving the variable unset.
+- Use audit logs when changing high-risk role mappings.
+
 ## Troubleshooting
 
-### Roles Exist But Permissions Are Empty
+### Roles exist but permissions are empty
 
 Check that the seed was applied:
 
@@ -372,7 +436,7 @@ bundled into the backend image by default. If `RBAC_STARTUP_SYNC_REALM_EXPORT=tr
 realm export file into the container and set `RBAC_STARTUP_SYNC_REALM_EXPORT_PATH`; otherwise
 set `RBAC_STARTUP_SYNC_REALM_EXPORT=false` and rely on live Keycloak sync plus the seed.
 
-### System Appears But Cannot Launch
+### System appears but cannot launch
 
 Check:
 
@@ -380,9 +444,9 @@ Check:
 - the user has one of the system access roles
 - the access role is listed under `accessRoles`
 - the role maps to `systems:launch` or the UI uses `accessibleSystems`
-- `launchUrl` starts with `/portal` or is a valid absolute URL
+- `launchUrl` is a root-relative portal path such as `/apps/...` (legacy `/portal` prefixes are stripped), or a valid absolute URL
 
-### User Has Role In Keycloak But Portal Does Not Show App
+### User has role in Keycloak but portal does not show app
 
 Check Effective Access:
 
@@ -392,7 +456,7 @@ Check Effective Access:
 - Is the system enabled?
 - Is the frontend route guarded by matching permissions/system metadata?
 
-### Startup Sync Fails
+### Startup sync fails
 
 For local development, keep:
 
@@ -407,13 +471,3 @@ RBAC_STARTUP_SYNC_FAIL_ON_ERROR=true
 ```
 
 only when Keycloak availability is mandatory before the backend starts.
-
-## Production Notes
-
-In production:
-
-- Keep seed files source-controlled and reviewed.
-- Keep Keycloak admin credentials restricted to the backend.
-- Prefer drift preview before applying major changes.
-- Keep `RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=true` only when the approved operating procedure allows the portal to create missing registry clients and roles in Keycloak.
-- Use audit logs when changing high-risk role mappings.

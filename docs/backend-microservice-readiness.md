@@ -1,14 +1,22 @@
-# Backend Microservice Readiness
+# Backend microservice readiness
+
+This page sets the rules that keep backend feature boundaries explicit: allowed imports, feature contracts, dependency direction, event and observability expectations, and the criteria a feature must meet before extraction. It is for backend developers adding or changing features. For how optional features are packaged and released as independently versioned modules, see [Modular distribution](modular-distribution.md).
 
 The backend is intentionally still a modular monolith. Phase 12 makes those module boundaries explicit so individual features can be extracted later without a rushed rewrite.
 
-## Current Architecture Rule
+## Current architecture rule
 
 Feature packages live under:
 
 ```text
 backend/internal/features/<feature>
 ```
+
+Optional applications that have already been extracted (Administrative Units,
+Announcements, Audit, GeoJSON, Metrics and Report Scheduler) are no longer host
+features: they are published Go modules under `backend/modules/<module-id>`, with
+no directory in `backend/internal/features`. See
+[Modular distribution](modular-distribution.md).
 
 A feature may import:
 
@@ -19,33 +27,45 @@ A feature may import:
 
 A feature should not import another feature unless the dependency is listed as an approved exception.
 
-## Enforced Boundary Check
+## Enforced boundary check
 
-The backend has an architecture test:
+The backend has an architecture test
+(`backend/internal/architecture/architecture_test.go`). It scans
+`backend/internal/features` and `backend/internal/adapters/modules`:
 
 ```bash
 cd backend
-GOCACHE=/private/tmp/moh-sso-go-build go test ./internal/architecture
+go test ./internal/architecture
 ```
 
-It also runs as part of:
+`make architecture` runs the same package verbosely, and it also runs as part of:
 
 ```bash
-GOCACHE=/private/tmp/moh-sso-go-build go test ./...
+go test ./...
 ```
 
-Approved cross-feature imports today:
+Approved cross-feature imports today (`allowedFeatureImports` in that test):
 
 | Source feature | Target feature | Reason |
 | --- | --- | --- |
-| `announcements` | `users` | Announcement audiences resolve Keycloak users through the users repository port. |
 | `auth` | `authsession` | Auth owns the auth session backing store as an implementation detail. |
+| `data_quality` | `health_context` | Data-quality issues enforce ownership through the shared contextual scope policy. |
 | `documents` | `storage_locations` | Document upload flows validate configured storage locations. |
+| `email` | `rbac` | Email group targeting resolves recipients through the RBAC repository port. |
+| `email` | `users` | Email group targeting filters resolved members through the users repository port. |
+| `email` | `health_context` | Email audiences validate and resolve contextual recipients. |
 | `rbac` | `system_rbac` | RBAC sync applies the system RBAC seed format. |
+| `surveillance` | `health_context` | Surveillance resources use aliases and the shared contextual scope policy. |
+| `visualiser` | `health_context` | Visualiser queries constrain organisation units through health-context aliases. |
+
+The list also still contains entries for `admin_units` (to `health_context`) and
+`announcements` (to `users`, `rbac` and `health_context`). Neither feature has a
+directory under `backend/internal/features` or `backend/internal/adapters/modules`
+any more, so those entries match no source files.
 
 When adding a new cross-feature import, first ask whether the shared concept should become a small shared package or an explicit interface passed through bootstrap. Add a boundary exception only when the coupling is intentional and documented.
 
-## Feature Contracts
+## Feature contracts
 
 Each extractable feature should expose stable contracts at the HTTP and service boundary:
 
@@ -56,9 +76,14 @@ Each extractable feature should expose stable contracts at the HTTP and service 
 - `repository.go`: feature-owned persistence port
 - `repository_postgres.go`, `repository_keycloak.go`, or similar: adapter implementation
 
+Not every host feature has every file (for example `notifications` and
+`surveillance` have no `service.go` or `repository.go`). Published modules under
+`backend/modules` use their own layout, including module-owned HTTP handlers and
+`openapi.go` metadata; see [Developer workflows](module-development.md).
+
 Handlers must return DTOs and safe API errors. They should not return sqlc rows, database models, Keycloak admin payloads, or raw internal error strings.
 
-## Dependency Direction
+## Dependency direction
 
 Keep the dependency direction boring:
 
@@ -76,7 +101,7 @@ Avoid:
 - repositories calling handlers or services
 - shared packages importing feature packages
 
-## Event And Outbox Readiness
+## Event and outbox readiness
 
 Do not add a broker yet. Shape business events as explicit in-process events so they can later become outbox rows or messages.
 
@@ -85,6 +110,10 @@ The current in-process event contract lives in:
 ```text
 backend/internal/events
 ```
+
+It defines `Event`, the `Publisher` interface and an in-memory publisher. No
+other backend package imports it yet, so none of the event types below is
+currently published through it.
 
 Use `events.Publisher` as the dependency boundary when a feature needs to announce something important. Keep event publishing behind constructors/bootstrap so a future outbox or broker adapter can replace the in-memory publisher without changing feature handlers.
 
@@ -101,7 +130,7 @@ Candidate event streams:
 | `email.delivery_queued` | Email worker sends queued message. | Email service boundary event. |
 | `audit.recorded` | Persists audit log. | Central audit service event. |
 
-Recommended future shape:
+`events.Event` already has this shape (with JSON tags):
 
 ```go
 type Event struct {
@@ -117,7 +146,7 @@ type Event struct {
 
 Start with in-process publishing behind an interface. Add a persistent outbox only when retry guarantees and service extraction require it.
 
-## Observability Contract
+## Observability contract
 
 Every extracted service should preserve:
 
@@ -141,7 +170,7 @@ Current HTTP observability behavior:
 
 When adding async work, pass `context.Context` through so event publishers, logs, and audit records keep the same correlation ID.
 
-## Extraction Order
+## Extraction order
 
 Recommended extraction order when the monolith boundaries are stable:
 
@@ -150,7 +179,8 @@ Recommended extraction order when the monolith boundaries are stable:
    - queue/worker already exists
    - minimal synchronous UI dependency
 2. `announcements`
-   - clear API, attachment storage, notification/email events
+   - done: now the published, self-contained `backend/modules/announcements`
+     module (in-process, not a separate service)
 3. `documents`
    - file processing can become worker/service oriented
 4. `rbac`
@@ -160,7 +190,7 @@ Recommended extraction order when the monolith boundaries are stable:
 
 Do not split `auth` until session, cookie, refresh, and Keycloak callback behavior is fully covered by tests.
 
-## Database Split Risks
+## Database split risks
 
 The current database is shared. Before extracting a feature:
 
@@ -172,7 +202,7 @@ The current database is shared. Before extracting a feature:
 
 Avoid splitting the database before table ownership is clear.
 
-## Acceptance For Future Extraction
+## Acceptance for future extraction
 
 A feature is ready to extract when:
 

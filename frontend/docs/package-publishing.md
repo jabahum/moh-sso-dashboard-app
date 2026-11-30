@@ -1,10 +1,10 @@
-# Package Publishing
+# Package publishing
 
-Every frontend app and shared package has npm-style metadata so it can build and be published independently.
+Every frontend app and shared package has npm-style metadata so it can build and be published independently. This page lists the package requirements, dependency rules and publishing commands; it is for frontend developers and release maintainers.
 
 Changesets controls normal version bumps. Do not manually edit app/package versions unless doing an emergency/manual release.
 
-## Package Requirements
+## Package requirements
 
 Each app/package should have:
 
@@ -19,15 +19,20 @@ Each app/package should have:
 
 Published packages should ship built `dist` artifacts, not source files.
 
-Current internal version convention:
+Current versions (each `package.json`):
 
 ```text
-@moh-sso/* -> 0.1.0
+@moh-sso/<package> (8 shared packages, fixed release train) -> 1.6.0
+@moh-sso/<app> (14 apps)                                    -> 1.5.1
+@moh-sso/report-scheduler                                   -> 0.6.1
+@moh-sso/shell                                              -> private, not published
 ```
 
-## Dependency Rules
+The shared packages are a `fixed` group in `.changeset/config.json`, so they always share one version; apps version independently.
 
-- Shared platform dependencies are peer dependencies:
+## Dependency rules
+
+- Shared platform dependencies are peer dependencies (each package declares only the ones it uses):
   - `react`
   - `react-dom`
   - `react-redux`
@@ -46,21 +51,42 @@ npm run audit:packages
 npm run audit:publishability
 ```
 
-## Build A Package
+## Lockfile rule
+
+After changing any app/package `package.json`, update the lockfile:
+
+```bash
+npm install
+```
+
+Commit both `package.json` and `package-lock.json`. Docker uses `npm ci`, so stale lockfiles will fail builds.
+
+## Build a package
 
 ```bash
 npm run build -w @moh-sso/api
 npm run build -w @moh-sso/ui
 ```
 
-## Build An App
+## Build an app
 
 ```bash
 npm run build -w @moh-sso/users
 npm run build -w @moh-sso/documents
 ```
 
-## Publish Dry Run
+## Registry and authentication
+
+Configure npm before publishing:
+
+```bash
+npm login
+npm config set registry <registry-url>
+```
+
+Every published app and package sets `"publishConfig": { "access": "public" }`, and `.changeset/config.json` sets `"access": "public"`. The modules are published publicly to the npm registry; only `@moh-sso/shell` is `"private": true`.
+
+## Publish dry run
 
 Run release checks before any publish attempt:
 
@@ -85,36 +111,7 @@ The preferred release command is:
 npm run release:packages
 ```
 
-## Registry And Auth
-
-Configure npm before publishing:
-
-```bash
-npm login
-npm config set registry <registry-url>
-```
-
-For private scoped packages, keep:
-
-```json
-{
-  "publishConfig": {
-    "access": "restricted"
-  }
-}
-```
-
-## Lockfile Rule
-
-After changing any app/package `package.json`, update the lockfile:
-
-```bash
-npm install
-```
-
-Commit both `package.json` and `package-lock.json`. Docker uses `npm ci`, so stale lockfiles will fail builds.
-
-## Changesets Commands
+## Changesets commands
 
 ```bash
 npm run changeset
@@ -123,10 +120,6 @@ npm run release:dry-run
 npm run release:packages
 ```
 
-Install Changesets first if needed:
+`@changesets/cli` is already a dev dependency in `frontend/package.json`.
 
-```bash
-npm install -D @changesets/cli
-```
-
-More detail: [Versioning And Releases](versioning.md).
+More detail: [Versioning and releases](versioning.md).

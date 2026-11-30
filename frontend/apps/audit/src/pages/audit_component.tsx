@@ -1,6 +1,6 @@
 import {
-  DataTable,
   Button,
+  DataTable,
   Table,
   TableBody,
   TableCell,
@@ -19,6 +19,7 @@ import { AuditMetricsPanel } from "../components/AuditMetricsPanel";
 import {
   DataTableShell,
   ErrorState,
+  PageLoading,
   RowActionsCell,
   TableStatusTag,
   useHeaderPanel,
@@ -340,6 +341,8 @@ export default function AuditLogs() {
       subtitle: `Filtered audit logs are being exported as ${format.toUpperCase()}.`,
     });
   }
+
+  if (isLoading) return <PageLoading description="Loading audit logs…" />;
 
   return (
     <DataTableShell

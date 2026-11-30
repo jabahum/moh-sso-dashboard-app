@@ -115,7 +115,7 @@ func Generate(dir string) ([]byte, error) {
 	spec := object{
 		"openapi": "3.0.3",
 		"info":    object{"title": "MOH Integrated Health Portal API", "version": strings.TrimSpace(string(version)), "description": "Complete route inventory generated from the backend router and typed Go handlers. JSON request bodies, query/form parameters and response DTOs follow the source code. Protected routes accept a bearer JWT or an existing sso_session cookie. Permission and system/group checks remain enforced by the API. Login redirects should be followed in a browser. File endpoints stream binary content. Dynamic JSON/maps intentionally retain open schemas."},
-		// Relative to /swagger/openapi.json: works at / and reverse-proxy /backend/ or /ssobackend/.
+		// Relative to /swagger/openapi.json: works at / and behind a reverse-proxy prefix such as /backend/.
 		"servers":  []any{object{"url": "..", "description": "Same backend origin and deployment prefix as this specification"}},
 		"security": []any{object{"bearerAuth": []string{}}, object{"sessionCookie": []string{}}, object{"legacyAccessCookie": []string{}}},
 		"tags":     tagList, "paths": paths, "components": components,
@@ -469,6 +469,34 @@ func dedupeSchemas(values []any) []any {
 // Supplemental form semantics are explicit: code binding reveals field types,
 // but conditional business requirements cannot always be inferred statically.
 func applyOverrides(op, previous object) {
+	// x-required-parameters marks generated parameters ("<in> <name>") as
+	// required when the handler enforces them in code the generator can't see.
+	if names, ok := previous["x-required-parameters"].([]any); ok {
+		required := map[string]bool{}
+		for _, name := range names {
+			if s, ok := name.(string); ok {
+				required[s] = true
+			}
+		}
+		if params, ok := op["parameters"].([]any); ok {
+			for _, item := range params {
+				if param, ok := item.(object); ok && required[fmt.Sprint(param["in"])+" "+fmt.Sprint(param["name"])] {
+					param["required"] = true
+				}
+			}
+		}
+	}
+	// x-error-responses adds error statuses a handler returns through a shared
+	// error helper, which the generator does not follow.
+	if codes, ok := previous["x-error-responses"].([]any); ok {
+		responses, _ := op["responses"].(object)
+		for _, code := range codes {
+			key := fmt.Sprint(code)
+			if _, exists := responses[key]; !exists && responses != nil {
+				responses[key] = errorResponse(key)
+			}
+		}
+	}
 	body, _ := op["requestBody"].(object)
 	content, _ := body["content"].(object)
 	media, _ := content["multipart/form-data"].(object)

@@ -1,13 +1,13 @@
-# Adding A New App
+# Adding a new app
 
-Use this checklist when adding a new frontend app.
+Use this checklist when adding a new frontend app to the workspace. It is for frontend developers.
 
 For the complete governed onboarding flow, screenshots, and the distinction
 between a parent system and a frontend module, see the
 [onboarding handbook](../../docs/platform-onboarding.md#8-add-a-hosted-single-spa-module).
 Adding registry/navigation metadata alone does not install or mount a new app.
 
-## Create Files
+## Create files
 
 ```text
 frontend/apps/<app>/src/root.component.tsx
@@ -20,7 +20,7 @@ frontend/apps/<app>/vite.config.ts
 
 ## Exports
 
-The app package should expose:
+The app package should expose at least the following (existing apps such as `users` also export `./api` and `./types`):
 
 ```json
 {
@@ -41,7 +41,7 @@ The app package should expose:
 }
 ```
 
-## App Lifecycle
+## App lifecycle
 
 For React apps:
 
@@ -54,7 +54,7 @@ export const { bootstrap, mount, unmount } = createReactMicrofrontendLifecycle(A
 
 Non-React apps should export the same lifecycle functions directly.
 
-## Route Metadata
+## Route metadata
 
 Add route ownership in `src/routes.tsx`:
 
@@ -69,20 +69,23 @@ export const exampleRoute: MicrofrontendRoute = {
 
 Use `paths` when an app owns multiple activation paths.
 
-## Register The App
+## Register the app
 
 Update:
 
-- `frontend/package.json` build/dev scripts
-- `frontend/scripts/generate-import-map.mjs`
-- `frontend/scripts/stage-microfrontends.mjs` (and npm-module staging when used)
+- `frontend/package.json` scripts: `build:apps`, `dev:mf:<app>` and `preview:mf:<app>` (pick the next free port; `4115` is the highest in use)
+- `frontend/scripts/generate-import-map.mjs` (`apps` list)
+- `frontend/scripts/stage-microfrontends.mjs` (`apps` list; `stage-from-npm-packages.mjs` reuses it)
 - `frontend/scripts/dev-microfrontends.mjs`
+- `frontend/scripts/verify-production-runtime.mjs` and `frontend/scripts/architecture-check.mjs` (app lists)
+- `frontend/public/import-map.local.json`
+- both `versions` maps in `frontend/module-sources.json`: an npm-mode selection must pin exactly every publishable module, so the `production` entry (source `npm`) needs a published version of the new app
 - shell microfrontend registry files
 - shell lifecycle loader/orchestrator lookup and guarded user/admin routes
 - shell `package.json` dependency when importing the new app
 - `tsconfig.base.json` only if a new public path alias is needed
 
-## Package Metadata
+## Package metadata
 
 Declare:
 

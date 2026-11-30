@@ -1,5 +1,172 @@
 # @moh-sso/rbac
 
+## 1.11.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- 230c5fe: Show only a loading indicator until the first data load finishes, then the full page, as the Report Scheduler does.
+- e752ec8: Add `PageLoading` and `useFirstLoad` to `@moh-sso/ui`, and use them for each app's first-load indicator instead of per-app `InlineLoading` code.
+- Updated dependencies
+- Updated dependencies [230c5fe]
+- Updated dependencies [e752ec8]
+  - @moh-sso/users@1.11.0
+  - @moh-sso/api@1.12.0
+  - @moh-sso/auth@1.12.0
+  - @moh-sso/microfrontend@1.12.0
+  - @moh-sso/types@1.12.0
+  - @moh-sso/ui@1.12.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.10.0`.
+
+- Share the first-load indicator as PageLoading and useFirstLoad (`e752ec86`)
+- Show only a loading indicator until each app's first data load (`230c5fe3`)
+- Add a Machine clients tab for binding platform scopes (`456757e1`)
+- Add Check network to the identity sync page (`9be28d58`)
+
+## 1.10.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/users@1.10.0
+  - @moh-sso/api@1.11.0
+  - @moh-sso/auth@1.11.0
+  - @moh-sso/microfrontend@1.11.0
+  - @moh-sso/types@1.11.0
+  - @moh-sso/ui@1.11.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.9.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
+## 1.9.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/users@1.9.0
+  - @moh-sso/api@1.10.0
+  - @moh-sso/auth@1.10.0
+  - @moh-sso/microfrontend@1.10.0
+  - @moh-sso/types@1.10.0
+  - @moh-sso/ui@1.10.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.8.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
+## 1.8.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/users@1.8.0
+  - @moh-sso/api@1.9.0
+  - @moh-sso/auth@1.9.0
+  - @moh-sso/microfrontend@1.9.0
+  - @moh-sso/types@1.9.0
+  - @moh-sso/ui@1.9.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.7.0`.
+
+- Merge pull request #363 from jabahum/fix/identity-sync-null-integration (`9ea08e6b`)
+- Answer an unregistered identity-sync integration with 200 and data: null (`54e650f0`)
+- Read identity-sync client secrets from Keycloak with a keycloak: credential reference (`234b07d2`)
+
+## 1.7.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/users@1.7.0
+  - @moh-sso/api@1.8.0
+  - @moh-sso/auth@1.8.0
+  - @moh-sso/microfrontend@1.8.0
+  - @moh-sso/types@1.8.0
+  - @moh-sso/ui@1.8.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.6.0`.
+
+- Use tabs for governance tasks and dialogs for destructive governance actions (`2040bbfd`)
+- Rebuild the RBAC page around application and portal-wide scopes (`363d111e`)
+- Add the portal-wide realm permission and group panels (`6db3d5ee`)
+- Add the application panels of the RBAC workspace (`67e71aff`)
+- Stage permission changes and save them after review (`6b49198c`)
+- Add shared RBAC workspace helpers for confirmations, unsaved changes and inline errors (`aa02bacd`)
+
+## 1.6.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [95a3edd]
+- Updated dependencies [1f62724]
+- Updated dependencies [d83ac9c]
+- Updated dependencies [77ef3f4]
+- Updated dependencies [bce82d0]
+  - @moh-sso/users@1.6.0
+  - @moh-sso/api@1.7.0
+  - @moh-sso/auth@1.7.0
+  - @moh-sso/microfrontend@1.7.0
+  - @moh-sso/types@1.7.0
+  - @moh-sso/ui@1.7.0
+
+<!-- scoped-source-changes -->
+
+### Source changes
+
+Changes since `frontend/v1.5.1`.
+
+- Merge docs/content-structure (with upstream/main) into docs/accuracy (`50b0444f`)
+- Correct frontend docs and READMEs to match the code (`2a18c23c`)
+- Register an application's service identity from the Identity sync page (`963f8621`)
+- Test the identity-sync screens end to end and fit their tables to the workspace (`14e25999`)
+- Add identity-sync screens to the RBAC workspace (`1a5fd228`)
+- Prevent service-account roles from being granted to people (`5ce06be3`)
+
 ## 1.5.1
 
 ### Patch Changes
@@ -15,6 +182,7 @@
   - @moh-sso/ui@1.6.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.5.0`.
