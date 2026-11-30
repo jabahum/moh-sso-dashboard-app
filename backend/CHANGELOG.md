@@ -2,6 +2,21 @@
 
 ## 1.12.0
 
+### Upgrade notes
+
+- **Platform email moves to Gmail when `SMTP_HOST_GM` is set** (#420). The
+  email outbox, notifications and the admin send endpoint now use the
+  `SMTP_*_GM` account, as issue-tracker mail already did. Mail is sent from
+  `SMTP_FROM_EMAIL_GM` (or `SMTP_USERNAME_GM`) with `SMTP_FROM_NAME` as the
+  display name. Before deploying, check that daily email volume fits Gmail's
+  sending limit (about 500 messages a day for a personal account, 2,000 for
+  Google Workspace); leave `SMTP_HOST_GM` empty to keep using `SMTP_*`.
+  `go run ./cmd/cli doctor` and the startup log name the account in use.
+- **Admin email retry returns 409 for emails that have not failed** (#420),
+  and requeues the failed email itself instead of creating a copy.
+- **New optional setting `EMAIL_OUTBOX_SENT_RETENTION_DAYS`** (#420) deletes
+  sent outbox emails that many days after sending. The default `0` keeps them.
+
 <!-- scoped-source-changes -->
 ### Source changes
 
