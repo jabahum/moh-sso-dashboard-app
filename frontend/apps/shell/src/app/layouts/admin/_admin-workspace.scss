@@ -9,10 +9,64 @@
     background: var(--cds-layer-01, #f4f4f4);
   }
 
-  .moh-data-table-shell__filters {
-    display: grid;
-    gap: 1rem;
+  // Filter boxes are one row: a compact search, then the filters, wrapping
+  // only when the screen is too narrow.
+  .moh-data-table-shell__filters,
+  .announcement-filter-grid,
+  .email-outbox-filter-grid,
+  .notification-delivery-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
     overflow: visible;
+  }
+
+  // Same height as the 40px filter fields next to the search box.
+  .moh-data-table-shell__filters > .cds--search,
+  .announcement-filter-grid > .cds--search,
+  .email-outbox-filter-grid > .cds--search,
+  .notification-delivery-filters > .cds--search {
+    .cds--search-input {
+      block-size: 2.5rem;
+    }
+
+    .cds--search-close {
+      block-size: 2.5rem;
+      inline-size: 2.5rem;
+    }
+  }
+
+  // Row sizing only applies side by side; on phones everything stacks.
+  @media (min-width: 673px) {
+    .moh-data-table-shell__filters > .cds--search,
+    .announcement-filter-grid > .cds--search,
+    .email-outbox-filter-grid > .cds--search,
+    .notification-delivery-filters > .cds--search {
+      flex: 0 1 16rem;
+      min-width: 12rem;
+    }
+
+    .announcement-filter-grid > :not(.cds--search, .cds--btn),
+    .email-outbox-filter-grid > :not(.cds--search, .cds--btn),
+    .notification-delivery-filters > :not(.cds--search, .cds--btn) {
+      flex: 0 1 10rem;
+      min-width: 9rem;
+    }
+
+    // A filter row nested inside the shared filter box fills the whole box.
+    .moh-data-table-shell__filters > .notification-delivery-filters {
+      flex: 1 1 100%;
+    }
+
+    .moh-data-table-shell__filters > .user-filters,
+    .moh-data-table-shell__filters > .client-filters,
+    .moh-data-table-shell__filters > .systems-filters,
+    .moh-data-table-shell__filters > .audit-log-filters {
+      flex: 1 1 auto;
+      width: auto;
+      margin-top: 0;
+    }
   }
 
   .moh-data-table-shell__table,
@@ -39,24 +93,6 @@
     justify-content: flex-start;
   }
 
-  .announcement-filter-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  }
-
-  .announcement-filter-grid > .cds--search {
-    grid-column: 1 / -1;
-  }
-
-  .email-outbox-filter-grid,
-  .notification-delivery-filters {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  }
-
-  .email-outbox-filter-grid > .cds--search,
-  .notification-delivery-filters > .cds--search {
-    grid-column: 1 / -1;
-  }
-
   .rbac-workspace-context {
     align-items: center;
     gap: 1rem;
@@ -75,10 +111,18 @@
       align-items: stretch;
     }
 
+    .moh-data-table-shell__filters,
     .announcement-filter-grid,
     .email-outbox-filter-grid,
     .notification-delivery-filters {
-      grid-template-columns: minmax(0, 1fr);
+      flex-direction: column;
+      align-items: stretch;
+
+      > * {
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: none;
+      }
     }
 
     .audit-log-filters .cds--date-picker {
