@@ -122,6 +122,19 @@ for (const width of [1440, 390]) {
       expect(headingBounds.x + headingBounds.width).toBeLessThanOrEqual(width);
       await expect(header.locator(".moh-page-shell__subtitle")).toBeVisible();
       expect(failures).toEqual([]);
+      if (path === "/apps/dwh/dashboards") {
+        // A blank embed (host refuses framing) must still leave a way through.
+        const open = header.getByRole("link", { name: "Open in new tab" });
+        await expect(open).toHaveAttribute(
+          "href",
+          /^https:\/\/dashboards\.health\.go\.ug\/report-browser\/$/,
+        );
+        await expect(open).toHaveAttribute("target", "_blank");
+        await expect(main.locator("iframe.report-browser__frame")).toHaveAttribute(
+          "src",
+          await open.getAttribute("href"),
+        );
+      }
       if (path.startsWith("/admin/")) {
         // Fields must remain inside the workspace; Carbon Stack uses a grid
         // unless wrapping filter layouts explicitly choose flex.

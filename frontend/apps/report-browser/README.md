@@ -12,6 +12,10 @@ It is a standalone React microfrontend exposed as `@moh-sso/report-browser` and 
   `HEALTH_BI_BASE_URL` in the runtime config (`window.__APP_CONFIG__`), then
   `VITE_HEALTH_BI_BASE_URL`, then `https://dashboards.health.go.ug/report-browser`
   (`src/pages/report-broswer.tsx`).
+- Offer "Open in new tab" in the page header, so the Report Browser stays
+  reachable when its host refuses to be framed. Embedding needs the Report
+  Browser host to allow the portal's origin in `frame-ancestors` (see
+  `docs/deployment.md`, "Moving to portals.health.go.ug").
 - Integrate with the Data & Statistics navigation group.
 - Expose single-spa lifecycle functions for shell orchestration.
 

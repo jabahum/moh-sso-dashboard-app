@@ -527,7 +527,18 @@ the backend from `dashboards.health.go.ug/ssobackend` to unprefixed routes on
 4. On the portal host, install `portal.locations.conf`. On the old host, replace
    the portal/backend/docs locations with `legacy-portal-host.locations.conf`; Report
    Browser keeps `/` and `/report-browser/`.
-5. Users sign in again once: the session cookie belongs to the new host.
+5. Let Report Browser be framed by the new origin. The Dashboards page
+   (`/apps/dwh/dashboards`) embeds `HEALTH_BI_BASE_URL` in an iframe, and the old
+   host's `frame-ancestors 'self'` only allowed it while the portal shared that
+   host. On `dashboards.health.go.ug`, change the Content-Security-Policy set in
+   front of Report Browser (its nginx `add_header`, or a Cloudflare response
+   header rule) to `frame-ancestors 'self' https://portals.health.go.ug`. If
+   Report Browser's own `PORTAL_FRAME_ANCESTORS` is set, make it
+   `https://dashboards.health.go.ug,https://portals.health.go.ug`: every
+   policy the browser receives must allow the portal. Check with
+   `curl -sI https://dashboards.health.go.ug/report-browser/ | grep -i frame-ancestors`.
+   Until then the page shows a blank frame; its "Open in new tab" button still works.
+6. Users sign in again once: the session cookie belongs to the new host.
 6. Old `/portal` and `/portal/...` links on either host receive a 308 redirect to
    the same path on the portal root, query string included. Update stored launch
    URLs and external links over time.
