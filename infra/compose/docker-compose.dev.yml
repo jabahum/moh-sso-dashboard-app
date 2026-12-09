@@ -182,16 +182,16 @@ services:
       KEYCLOAK_BASE_URL: http://keycloak:8080
       KEYCLOAK_EXTERNAL_URL: http://localhost:8081
       # Realm comes from the private dev env file, so local isolation is configurable.
-      KEYCLOAK_REDIRECT_URI: http://localhost:9000/api/v1/auth/callback
+      KEYCLOAK_REDIRECT_URI: ${KEYCLOAK_REDIRECT_URI:-http://localhost:9000/api/v1/auth/callback}
       RBAC_STARTUP_SYNC_REALM_EXPORT_PATH: /infra/keycloak/realm-export.json
       # Identity-sync origins on a private/loopback network (local apps, e2e
       # stacks) must be listed here; production leaves it empty.
       IDENTITY_SYNC_ALLOWED_PRIVATE_HOSTS: ${IDENTITY_SYNC_ALLOWED_PRIVATE_HOSTS:-}
       FRONTEND_BASE_URL: http://localhost:3000/
       FRONTEND_REDIRECT_URI: http://localhost:3000/
-      APP_BASE_URL: http://localhost:9000
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:9000}
       AUTH_RETURN_URL_ALLOWED_ORIGINS: http://localhost:3000
-      LOGIN_URL: http://localhost:9000/api/v1/auth/login
+      LOGIN_URL: ${LOGIN_URL:-http://localhost:9000/api/v1/auth/login}
       COOKIE_DOMAIN: ""
       SMTP_HOST: mailhog
       SMTP_PORT: "1025"
@@ -202,7 +202,7 @@ services:
       - upload_data:/data/uploads
       - go_modules:/go/pkg/mod
       - go_build:/root/.cache/go-build
-    ports: [ "127.0.0.1:9000:9000" ]
+    ports: [ "127.0.0.1:${BACKEND_PORT:-9000}:9000" ]
     depends_on:
       backend-db: { condition: service_healthy }
       remote-postgres: { condition: service_healthy }
@@ -221,7 +221,7 @@ services:
     <<: *service
     build: { context: ../.., dockerfile: infra/docker/frontend/Dockerfile.dev }
     environment:
-      API_BASE_URL: http://localhost:9000
+      API_BASE_URL: ${API_BASE_URL:-http://localhost:9000}
       FRONTEND_MICROFRONTEND_MODE: local
       FRONTEND_SINGLE_SPA_ORCHESTRATION: "false"
       FRONTEND_MICROFRONTEND_MOUNT_MODE: hybrid
