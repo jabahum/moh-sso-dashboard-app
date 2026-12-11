@@ -64,42 +64,64 @@ export function HealthContextProvider({ children }: { children: ReactNode }) {
     }
 
     if (authLoaded && !authenticated) {
-      window.localStorage.removeItem(ACTIVE_HEALTH_CONTEXT_STORAGE_KEY);
+      if (window.localStorage.getItem(ACTIVE_HEALTH_CONTEXT_STORAGE_KEY) !== null) {
+        window.localStorage.removeItem(ACTIVE_HEALTH_CONTEXT_STORAGE_KEY);
+      }
       selectedContextRef.current = null;
-      setSelectedContextID(null);
+      if (selectedContextID !== null) {
+        setSelectedContextID(null);
+      }
       return;
     }
 
     if (authenticated && isSuccess && contexts.length === 0) {
-      window.localStorage.removeItem(ACTIVE_HEALTH_CONTEXT_STORAGE_KEY);
+      if (window.localStorage.getItem(ACTIVE_HEALTH_CONTEXT_STORAGE_KEY) !== null) {
+        window.localStorage.removeItem(ACTIVE_HEALTH_CONTEXT_STORAGE_KEY);
+      }
       selectedContextRef.current = null;
-      setSelectedContextID(null);
+      if (selectedContextID !== null) {
+        setSelectedContextID(null);
+      }
       return;
     }
 
     if (activeContext) {
+      const previousContextId = selectedContextRef.current;
       selectedContextRef.current = activeContext.id;
-      window.localStorage.setItem(ACTIVE_HEALTH_CONTEXT_STORAGE_KEY, activeContext.id);
+      if (window.localStorage.getItem(ACTIVE_HEALTH_CONTEXT_STORAGE_KEY) !== activeContext.id) {
+        window.localStorage.setItem(ACTIVE_HEALTH_CONTEXT_STORAGE_KEY, activeContext.id);
+      }
       if (selectedContextID !== activeContext.id) {
         setSelectedContextID(activeContext.id);
       }
-      window.dispatchEvent(
-        new CustomEvent("moh:health-context-changed", { detail: activeContext }),
-      );
+      if (previousContextId !== activeContext.id) {
+        window.dispatchEvent(
+          new CustomEvent("moh:health-context-changed", { detail: activeContext }),
+        );
+      }
     }
   }, [activeContext, authenticated, authLoaded, contexts.length, isSuccess, selectedContextID]);
 
   useEffect(() => {
+    if (!authenticated) {
+      return undefined;
+    }
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === ACTIVE_HEALTH_CONTEXT_STORAGE_KEY) {
-        selectedContextRef.current = event.newValue;
-        setSelectedContextID(event.newValue);
+      if (event.key !== ACTIVE_HEALTH_CONTEXT_STORAGE_KEY) {
+        return;
+      }
+      if (event.newValue === selectedContextRef.current) {
+        return;
+      }
+      selectedContextRef.current = event.newValue;
+      setSelectedContextID(event.newValue);
+      if (event.newValue) {
         dispatch(baseApi.util.resetApiState());
       }
     };
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
-  }, [dispatch]);
+  }, [authenticated, dispatch]);
 
   // Embedded applications have their own provider/cache. Storage events only
   // reach other windows, so also synchronize the shell's same-window event.
