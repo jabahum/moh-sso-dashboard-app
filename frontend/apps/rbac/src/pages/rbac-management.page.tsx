@@ -18,8 +18,7 @@ import {
   useListRbacPermissionsQuery,
   useListRbacSystemsQuery,
 } from "../api";
-import { PERMISSIONS, useAuthorization } from "@moh-sso/auth";
-import { PageShell } from "@moh-sso/ui";
+import { PageShell, PERMISSIONS, useAuthorization } from "@moh-sso/framework";
 
 import { EffectiveAccessPanel } from "../components/EffectiveAccessPanel";
 import { GovernanceToolsPanel } from "../components/GovernanceToolsPanel";

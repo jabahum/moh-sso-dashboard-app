@@ -1,5 +1,5 @@
-import { PageShell } from "@moh-sso/ui";
-import type { MicrofrontendRuntimeProps } from "@moh-sso/microfrontend";
+import { PageShell } from "@moh-sso/framework";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 
 import ReportBrowser from "./pages/report-broswer";
 

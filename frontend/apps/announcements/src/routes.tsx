@@ -1,4 +1,4 @@
-import type { MicrofrontendRoute } from "@moh-sso/microfrontend";
+import type { MicrofrontendRoute } from "@moh-sso/framework";
 
 export const announcementsRoute: MicrofrontendRoute = {
   appName: "@moh-sso/announcements",

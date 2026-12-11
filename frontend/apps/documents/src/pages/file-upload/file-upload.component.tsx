@@ -17,15 +17,16 @@ import {
 import type { FileUploaderItemProps } from "@carbon/react";
 
 import { useCreateDocumentMutation, useListStorageLocationsQuery } from "../../api";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
 import {
   ACCEPTED_EXTENSIONS,
   formatFileSize,
   getExtension,
   getSuggestedProcessType,
   isAcceptedFile,
+  PermissionGuard,
+  PERMISSIONS,
   validateProcessTypeAgainstFile,
-} from "@moh-sso/utils";
+} from "@moh-sso/framework";
 import { DOCUMENT_PROCESS_TYPE_OPTIONS, type DocumentProcessType } from "../../types";
 
 import "./file-upload.scss";

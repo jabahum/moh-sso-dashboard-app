@@ -1,4 +1,4 @@
-import { createReactMicrofrontendLifecycle } from "@moh-sso/microfrontend";
+import { createReactMicrofrontendLifecycle } from "@moh-sso/framework";
 
 import { IssueTrackerRoot } from "./root.component";
 

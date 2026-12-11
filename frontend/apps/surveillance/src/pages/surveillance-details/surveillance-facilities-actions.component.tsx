@@ -10,7 +10,7 @@ import {
   TableCell,
 } from "@carbon/react";
 import { ChartLine } from "@carbon/react/icons";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import { useEffect, useMemo, useState } from "react";
 
 type FacilityWeeklyMetricRow = {

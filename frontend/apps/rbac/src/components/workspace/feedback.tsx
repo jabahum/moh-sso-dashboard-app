@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { InlineNotification } from "@carbon/react";
-import { useModal } from "@moh-sso/ui";
+import { useModal } from "@moh-sso/framework";
 
 type ConfirmOptions = {
   title: string;

@@ -1,6 +1,6 @@
 import { Button, FileUploaderButton, TextArea } from "@carbon/react";
 
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import type { RbacImportPreview } from "../types";
 
 type ImportExportPanelProps = {

@@ -34,8 +34,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@moh-sso/microfrontend": "^1.22.0",
-    "@moh-sso/ui": "^1.22.0"
+    "@moh-sso/framework": "^1.22.0"
   },
   "private": false,
   "peerDependencies": {

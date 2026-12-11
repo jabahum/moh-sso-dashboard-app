@@ -1,4 +1,4 @@
-import { baseApi } from "@moh-sso/api";
+import { baseApi } from "@moh-sso/framework";
 
 import type {
   IdentitySyncDescriptor,

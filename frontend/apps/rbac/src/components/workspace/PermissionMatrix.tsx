@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo, useState } from "react";
 import { Button, Checkbox, InlineLoading, InlineNotification, Search, Tag } from "@carbon/react";
 import { Reset, Save } from "@carbon/react/icons";
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 
 import type { RbacPermission } from "../../types";
 import { ActionError, useUnsavedChanges } from "./feedback";

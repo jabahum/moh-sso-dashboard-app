@@ -16,7 +16,7 @@ import {
 } from "@carbon/react";
 import { ArrowLeft, Download } from "@carbon/react/icons";
 
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 
 import {
   useGetDocumentQuery,

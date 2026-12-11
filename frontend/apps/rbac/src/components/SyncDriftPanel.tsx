@@ -3,7 +3,7 @@ import { Button, InlineLoading, InlineNotification, Tag, TextArea } from "@carbo
 import { Renew, Save } from "@carbon/react/icons";
 
 import { useApplyRbacSyncMutation, useGetRbacDriftQuery, usePreviewRbacSyncMutation } from "../api";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import type { RbacDriftReport, RbacSyncPayload, RbacSyncPreview } from "../types";
 import { useConfirm } from "./workspace/feedback";
 

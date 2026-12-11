@@ -2,9 +2,8 @@ import {
   useSurveillanceRecovery,
   SurveillanceUnavailableNotice,
 } from "./surveillance-availability";
-import { PageLoading, PageShell } from "@moh-sso/ui";
+import { PageLoading, PageShell, PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import { InlineLoading } from "@carbon/react";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry } from "geojson";

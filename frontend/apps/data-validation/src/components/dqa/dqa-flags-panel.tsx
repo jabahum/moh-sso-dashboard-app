@@ -12,7 +12,7 @@ import {
 } from "@carbon/react";
 import { useState } from "react";
 
-import { TableStatusTag } from "@moh-sso/ui";
+import { TableStatusTag } from "@moh-sso/framework";
 
 import { useListDQAFlagsQuery } from "../../api";
 

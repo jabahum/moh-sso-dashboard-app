@@ -1,7 +1,7 @@
 import { TableBatchAction } from "@carbon/react";
 import { Renew, TrashCan } from "@carbon/react/icons";
 
-import { TableBulkActions } from "@moh-sso/ui";
+import { TableBulkActions } from "@moh-sso/framework";
 
 import type { EmailOutboxItem } from "../types";
 

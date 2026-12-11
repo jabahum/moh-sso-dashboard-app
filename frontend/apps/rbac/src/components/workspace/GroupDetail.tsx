@@ -21,9 +21,8 @@ import {
   TextInput,
 } from "@carbon/react";
 import { Add, Renew, TrashCan } from "@carbon/react/icons";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS, useToast } from "@moh-sso/framework";
 import { type User } from "@moh-sso/users";
-import { useToast } from "@moh-sso/ui";
 
 import {
   useAddRbacGroupMemberMutation,

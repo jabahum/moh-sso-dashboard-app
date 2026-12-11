@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { PageLoading, PageShell, useHeaderPanel, useToast } from "@moh-sso/ui";
+import { PageLoading, PageShell, useHeaderPanel, useToast } from "@moh-sso/framework";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 import {
   Button,
   InlineLoading,
@@ -15,7 +16,6 @@ import {
   TextInput,
   Tile,
 } from "@carbon/react";
-import type { MicrofrontendRuntimeProps } from "@moh-sso/microfrontend";
 import {
   useDeleteReportScheduleMutation,
   useDuplicateReportScheduleMutation,

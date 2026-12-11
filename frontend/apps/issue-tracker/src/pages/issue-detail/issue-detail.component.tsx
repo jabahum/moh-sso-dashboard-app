@@ -2,8 +2,7 @@ import { Button, Modal, Tag, TextArea, Tile } from "@carbon/react";
 import { ArrowLeft } from "@carbon/react/icons";
 import React, { useState } from "react";
 import { useSelector } from "react-redux";
-import { TableStatusTag } from "@moh-sso/ui";
-import { PERMISSIONS, PermissionGuard, selectUser } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS, selectUser, TableStatusTag } from "@moh-sso/framework";
 
 import {
   useCreateTransactionMutation,

@@ -1,5 +1,4 @@
-import { baseApi } from "@moh-sso/api";
-import { API } from "@moh-sso/config";
+import { API, baseApi } from "@moh-sso/framework";
 
 export type DataItem = {
   rows: row[];

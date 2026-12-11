@@ -9,8 +9,7 @@ import {
   useReprocessDocumentMutation,
 } from "../api";
 import { useGetUserQuery } from "@moh-sso/users/api";
-import { selectUser } from "@moh-sso/auth";
-import { useModal, useToast } from "@moh-sso/ui";
+import { selectUser, useModal, useToast } from "@moh-sso/framework";
 import type { DocumentProcess, DocumentResponse } from "../types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

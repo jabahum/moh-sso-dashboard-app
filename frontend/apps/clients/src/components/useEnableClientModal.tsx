@@ -1,4 +1,4 @@
-import { useModal } from "@moh-sso/ui";
+import { useModal } from "@moh-sso/framework";
 
 import { EnableClientModal } from "./EnableClientModal";
 

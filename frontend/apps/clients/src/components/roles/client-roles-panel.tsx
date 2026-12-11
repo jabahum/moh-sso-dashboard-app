@@ -14,7 +14,7 @@ import {
 } from "@carbon/react";
 
 import { useListClientRolesQuery, useDeleteClientRoleMutation } from "../../api";
-import { useModal, useToast } from "@moh-sso/ui";
+import { useModal, useToast } from "@moh-sso/framework";
 
 import { CreateClientRoleForm } from "./create-client-role-form";
 

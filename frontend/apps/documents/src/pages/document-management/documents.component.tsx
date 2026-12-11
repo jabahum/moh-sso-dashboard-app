@@ -1,8 +1,13 @@
 import { Component, type ReactNode } from "react";
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from "@carbon/react";
 
-import { PageLoading, PageShell } from "@moh-sso/ui";
-import { PermissionGuard, PERMISSIONS, useAuthorization } from "@moh-sso/auth";
+import {
+  PageLoading,
+  PageShell,
+  PermissionGuard,
+  PERMISSIONS,
+  useAuthorization,
+} from "@moh-sso/framework";
 
 import { useGetTemplatesQuery, useListDocumentsQuery } from "../../api";
 import { TemplatesTab } from "../../components/TemplatesTab";

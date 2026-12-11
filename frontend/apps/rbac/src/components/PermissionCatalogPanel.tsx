@@ -1,7 +1,7 @@
 import { Button, TextInput } from "@carbon/react";
 import { useMemo, useState } from "react";
 
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import type { RbacPermission } from "../types";
 
 type PermissionCatalogPanelProps = {

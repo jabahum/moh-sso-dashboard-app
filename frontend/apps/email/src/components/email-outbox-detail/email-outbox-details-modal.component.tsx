@@ -1,5 +1,5 @@
 import { Stack, Tag } from "@carbon/react";
-import { formatCodeLabel, formatDateTime } from "@moh-sso/ui";
+import { formatCodeLabel, formatDateTime } from "@moh-sso/framework";
 
 import type { EmailOutboxItem } from "../../types";
 import "./email-outbox-details.scss";

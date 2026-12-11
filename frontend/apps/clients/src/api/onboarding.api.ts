@@ -1,6 +1,5 @@
-import { baseApi } from "@moh-sso/api";
-import { API } from "@moh-sso/config";
-import type { Client } from "@moh-sso/types";
+import { API, baseApi } from "@moh-sso/framework";
+import type { Client } from "@moh-sso/framework";
 import type { OnboardingDraft } from "../components/onboarding-draft";
 
 type Context = {

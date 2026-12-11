@@ -4,7 +4,7 @@ import {
 } from "../surveillance-availability";
 import { Content, Tile, Link, InlineLoading } from "@carbon/react";
 import { SearchDropdown } from "../surveillance-search-dropdown";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import { useMemo, useState } from "react";
 import { useParams, useSearchParams, useHref } from "react-router-dom";
 

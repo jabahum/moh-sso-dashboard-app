@@ -1,7 +1,7 @@
 import { OverflowMenu, OverflowMenuItem } from "@carbon/react";
 import type { MouseEvent } from "react";
 
-import type { Client } from "@moh-sso/types";
+import type { Client } from "@moh-sso/framework";
 
 type Props = {
   client: Client;

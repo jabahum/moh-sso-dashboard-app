@@ -22,8 +22,14 @@ import {
 } from "@carbon/react/icons";
 import * as XLSX from "xlsx";
 
-import { PermissionGuard, PERMISSIONS, selectUser } from "@moh-sso/auth";
-import { useHeaderPanel, useModal, useToast } from "@moh-sso/ui";
+import {
+  PermissionGuard,
+  PERMISSIONS,
+  selectUser,
+  useHeaderPanel,
+  useModal,
+  useToast,
+} from "@moh-sso/framework";
 import { useGetUserQuery } from "@moh-sso/users/api";
 
 import { UploadTemplateModal } from "./UploadTemplateModal";

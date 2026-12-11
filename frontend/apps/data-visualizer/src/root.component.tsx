@@ -1,5 +1,5 @@
-import type { MicrofrontendRuntimeProps } from "@moh-sso/microfrontend";
-import { PageShell } from "@moh-sso/ui";
+import { PageShell } from "@moh-sso/framework";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 
 import DataVisualizer from "./pages/data-visualizer";
 

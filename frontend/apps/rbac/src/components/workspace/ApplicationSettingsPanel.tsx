@@ -13,8 +13,7 @@ import {
   Toggle,
 } from "@carbon/react";
 import { Reset, Save } from "@carbon/react/icons";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
-import { useToast } from "@moh-sso/ui";
+import { PermissionGuard, PERMISSIONS, useToast } from "@moh-sso/framework";
 
 import { useRegisterRbacSystemMutation, useUpdateRbacSystemMutation } from "../../api";
 import type { RbacSystemDetail } from "../../types";

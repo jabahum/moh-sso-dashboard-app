@@ -10,7 +10,7 @@ import {
   Form,
   InlineLoading,
 } from "@carbon/react";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import { useMemo, useState, type SyntheticEvent } from "react";
 import { useCreateImportBatchMutation } from "../api";
 import "./surveillance.scss";

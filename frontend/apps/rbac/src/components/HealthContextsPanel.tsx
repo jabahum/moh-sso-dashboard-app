@@ -16,7 +16,7 @@ import { Add, Save, TrashCan } from "@carbon/react/icons";
 import { HealthContextPicker } from "./HealthContextPicker";
 
 import { useListUsersQuery } from "@moh-sso/users";
-import { useModal, useToast } from "@moh-sso/ui";
+import { useModal, useToast } from "@moh-sso/framework";
 
 import {
   useCreateHealthContextMutation,

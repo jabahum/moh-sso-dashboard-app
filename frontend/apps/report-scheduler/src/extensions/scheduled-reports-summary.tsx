@@ -1,7 +1,8 @@
 import { Button, InlineLoading, InlineNotification } from "@carbon/react";
 import { ArrowRight } from "@carbon/react/icons";
 
-import { createReactExtensionParcel, type ExtensionMountProps } from "@moh-sso/microfrontend";
+import { createReactExtensionParcel } from "@moh-sso/framework";
+import type { ExtensionMountProps } from "@moh-sso/framework";
 
 import { useGetReportSchedulesQuery } from "../api";
 import type { ReportSchedule } from "../types";

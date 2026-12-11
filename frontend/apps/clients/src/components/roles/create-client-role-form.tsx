@@ -2,7 +2,7 @@ import { Stack, TextInput, Button, InlineLoading } from "@carbon/react";
 import { useState } from "react";
 
 import { useCreateClientRoleMutation } from "../../api";
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 
 type Props = {
   clientUuid: string;

@@ -46,10 +46,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@moh-sso/api": "^1.22.0",
-    "@moh-sso/microfrontend": "^1.22.0",
-    "@moh-sso/ui": "^1.22.0",
-    "@moh-sso/config": "^1.22.0"
+    "@moh-sso/framework": "^1.22.0"
   },
   "peerDependencies": {
     "@carbon/react": "^1.95.0",

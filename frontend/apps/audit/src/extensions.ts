@@ -1,4 +1,5 @@
-import { EXTENSION_API_VERSION, type ExtensionDefinition } from "@moh-sso/microfrontend";
+import { EXTENSION_API_VERSION } from "@moh-sso/framework";
+import type { ExtensionDefinition } from "@moh-sso/framework";
 
 /**
  * Audit's extensions. This entry holds metadata only: the portal registers these

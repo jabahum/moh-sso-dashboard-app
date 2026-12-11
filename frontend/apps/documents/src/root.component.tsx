@@ -1,7 +1,7 @@
-import { resolveRuntimeBasename, type MicrofrontendRuntimeProps } from "@moh-sso/microfrontend";
+import { MohThemeProvider, resolveRuntimeBasename } from "@moh-sso/framework";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import DocumentDetailsPage from "./pages/document-management/document-details/document-details.component";
-import { MohThemeProvider } from "@moh-sso/ui";
 import DocumentPage from "./pages/document-management/documents.component";
 
 const DEFAULT_DOCUMENTS_BASE = "/apps/dwh/documents";

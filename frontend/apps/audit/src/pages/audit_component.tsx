@@ -25,7 +25,7 @@ import {
   TableStatusTag,
   useHeaderPanel,
   useToast,
-} from "@moh-sso/ui";
+} from "@moh-sso/framework";
 
 import { buildAuditExportUrl, useListAuditActionsQuery, useListAuditLogsQuery } from "../api";
 import type { AuditFilters, AuditLog, Cursor } from "../types";

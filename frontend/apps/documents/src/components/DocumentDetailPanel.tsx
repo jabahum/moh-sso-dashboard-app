@@ -15,8 +15,7 @@ import {
 } from "@carbon/react";
 import { ChartBar, Download, Renew, TrashCan } from "@carbon/react/icons";
 
-import { PermissionGuard, PERMISSIONS, selectUser } from "@moh-sso/auth";
-import { useModal, useToast } from "@moh-sso/ui";
+import { PermissionGuard, PERMISSIONS, selectUser, useModal, useToast } from "@moh-sso/framework";
 import { useGetUserQuery } from "@moh-sso/users/api";
 
 import {

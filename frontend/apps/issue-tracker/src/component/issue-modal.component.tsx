@@ -9,7 +9,7 @@ import {
 import { ChevronDown, ChevronUp } from "@carbon/react/icons";
 import { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
-import { selectUser } from "@moh-sso/auth";
+import { selectUser } from "@moh-sso/framework";
 
 import {
   useCreateIssueMutation,

@@ -11,11 +11,6 @@ import {
   TableSelectRow,
 } from "@carbon/react";
 import { Add } from "@carbon/react/icons";
-import { useAuthorization } from "@moh-sso/auth";
-import { useEffect, useMemo, useState } from "react";
-
-import { ClientFilters } from "../components/ClientFilters";
-import { useEnableClientModal } from "../components/useEnableClientModal";
 import {
   DataTablePagination,
   DataTableShell,
@@ -23,12 +18,17 @@ import {
   PageLoading,
   RowActionsCell,
   TableStatusTag,
+  useAuthorization,
   useHeaderPanel,
   useToast,
-} from "@moh-sso/ui";
+} from "@moh-sso/framework";
+import type { Client } from "@moh-sso/framework";
+import { useEffect, useMemo, useState } from "react";
+
+import { ClientFilters } from "../components/ClientFilters";
+import { useEnableClientModal } from "../components/useEnableClientModal";
 import { ClientFormPanel } from "../components/client-form-panel";
 import { useListClientsQuery, useToggleClientMutation } from "../api";
-import type { Client } from "@moh-sso/types";
 
 import { ClientActionsMenu } from "./client-actions-menu.component";
 import { ClientBulkActions } from "./client-bulk-actions.component";

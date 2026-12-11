@@ -1,4 +1,4 @@
-import { API } from "@moh-sso/config";
+import { API, baseApi } from "@moh-sso/framework";
 import type { FeatureCollection } from "geojson";
 import type {
   Issue,
@@ -16,7 +16,6 @@ import type {
 } from "../types";
 import type { OrgUnitNodeData } from "../component/tree-node.component";
 
-import { baseApi } from "@moh-sso/api";
 
 type ApiEnvelope<T> = {
   success: boolean;

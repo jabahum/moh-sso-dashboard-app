@@ -15,15 +15,16 @@ import {
 } from "@carbon/react";
 import { TrashCan } from "@carbon/react/icons";
 
-import { PermissionGuard, PERMISSIONS } from "@moh-sso/auth";
 import {
   formatFileSize,
   getSuggestedProcessType,
   isAcceptedFile,
   isPdfFile,
+  PermissionGuard,
+  PERMISSIONS,
   requiresProcessing,
   validateProcessTypeAgainstFile,
-} from "@moh-sso/utils";
+} from "@moh-sso/framework";
 
 import {
   useCreateDocumentMutation,

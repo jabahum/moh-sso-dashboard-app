@@ -1,4 +1,5 @@
-import { PERMISSIONS, type Permission } from "@moh-sso/auth";
+import { PERMISSIONS } from "@moh-sso/framework";
+import type { Permission } from "@moh-sso/framework";
 
 // Match backend route permissions. Manage broadens ownership scope only;
 // it never replaces an action permission or the parent system requirement.

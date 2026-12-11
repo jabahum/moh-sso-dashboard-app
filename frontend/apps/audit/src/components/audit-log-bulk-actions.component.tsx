@@ -1,7 +1,7 @@
 import { TableBatchAction } from "@carbon/react";
 import { Download } from "@carbon/react/icons";
 
-import { TableBulkActions } from "@moh-sso/ui";
+import { TableBulkActions } from "@moh-sso/framework";
 
 import type { AuditLog } from "../types";
 

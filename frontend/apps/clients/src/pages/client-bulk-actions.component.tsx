@@ -1,8 +1,8 @@
 import { TableBatchAction } from "@carbon/react";
 import { CheckmarkOutline, Misuse } from "@carbon/react/icons";
 
-import type { Client } from "@moh-sso/types";
-import { TableBulkActions } from "@moh-sso/ui";
+import { TableBulkActions } from "@moh-sso/framework";
+import type { Client } from "@moh-sso/framework";
 
 type Props = {
   clients: Client[];

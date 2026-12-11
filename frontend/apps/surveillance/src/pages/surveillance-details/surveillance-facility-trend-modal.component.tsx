@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { InlineLoading } from "@carbon/react";
 
-import { useModal } from "@moh-sso/ui";
+import { useModal } from "@moh-sso/framework";
 
 import WeeklyCasesChart from "./surveillance-weekly-cases.component";
 

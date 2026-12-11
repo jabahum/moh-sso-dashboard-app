@@ -29,15 +29,18 @@ import type { Announcement, AnnouncementAudienceType, AnnouncementLevel } from "
 
 import {
   ErrorState,
+  getStatusTagType,
+  getTagType,
+  isAnnouncementActive,
   PageLoading,
   PageShell,
   TableEmptyState,
   useHeaderPanel,
   useModal,
   useToast,
-} from "@moh-sso/ui";
+} from "@moh-sso/framework";
+import { formatDateTime } from "@moh-sso/utils";
 
-import { formatDateTime, getStatusTagType, getTagType, isAnnouncementActive } from "@moh-sso/utils";
 
 import { AnnouncementFilters } from "../components/announcement-filters.component";
 import { AnnouncementBulkActions } from "../components/announcement-bulk-actions.component";

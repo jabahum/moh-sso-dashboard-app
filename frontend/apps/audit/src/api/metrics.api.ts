@@ -1,4 +1,4 @@
-import { API } from "@moh-sso/config";
+import { API, baseApi } from "@moh-sso/framework";
 import type {
   AuditFailedLoginsByDayResponse,
   AuditMetricsFilters,
@@ -7,7 +7,6 @@ import type {
   AuditTopFailureIpsResponse,
 } from "../types";
 
-import { baseApi } from "@moh-sso/api";
 
 type ApiEnvelope<T> = {
   success: boolean;
