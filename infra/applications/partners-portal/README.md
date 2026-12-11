@@ -9,7 +9,8 @@ loads the module from its entry URL at `/apps/extensions/partners-portal`.
 | --- | --- |
 | [`production.yaml`](production.yaml) | The manifest for `portals.health.go.ug`. Replace the values marked `CONFIRM` first. |
 | [`development.yaml`](development.yaml) | The manifest for a local portal, with the module and its API on the developer's machine. |
-| [`keycloak-client.production.json`](keycloak-client.production.json) | The `partners-portal` client, for **Clients → Import client** in Keycloak's `moh-realm`. |
+| [`onboarding-draft.production.json`](onboarding-draft.production.json) | Creates the `partners-portal` Keycloak client through **Admin → Clients → Onboard application → Import a draft**. |
+| [`onboarding-draft.development.json`](onboarding-draft.development.json) | The same for a local portal at `http://localhost:5173`. |
 
 ## What the module expects
 
@@ -44,11 +45,20 @@ package's `dist/` folder to a server and change `entryUrl` and `assetsBaseUrl`.
 
 ## Onboarding checklist
 
-1. **Keycloak (`moh-realm`).**
-   - Import [`keycloak-client.production.json`](keycloak-client.production.json):
-     a public client with PKCE (S256), the portal's silent sign-in page and the
-     module's routes as redirect URIs, and the portal as web origin.
-   - On that client, create the role `partners_portal_access`.
+1. **Create the Keycloak client from the portal.**
+   - Open **Admin → Clients → Onboard application**.
+   - Under **Import a draft from another environment**, choose
+     [`onboarding-draft.production.json`](onboarding-draft.production.json).
+     It fills in a public client with PKCE (S256) and these exact URLs:
+     - redirect URIs: the portal's silent sign-in page and the module's home;
+     - logout URI: the portal;
+     - web origin: the portal.
+
+     Leave **Register an external portal launcher entry** off: the manifest
+     creates the portal entry in step 3.
+   - Continue to **Review**, confirm the URLs and apply.
+   - Under **Configure client roles**, add `partners_portal_access`.
+   - Enable the client from **Clients**.
 2. **Check the module against production:**
 
    ```sh
@@ -67,6 +77,16 @@ package's `dist/` folder to a server and change `entryUrl` and `assetsBaseUrl`.
    page.
 6. **Open** `https://portals.health.go.ug/apps/extensions/partners-portal`.
 
+## Sign-in fallback
+
+The portal's onboarding accepts only exact redirect URLs, with no wildcards. Silent
+sign-in uses `/silent-check-sso.html` and works on every page of the module. If a
+browser blocks the silent check (third-party cookies with Keycloak on another
+site), keycloak-js falls back to a full-page sign-in. That fallback returns to the
+page the user was on, which Keycloak accepts only for the module's home page. If
+the partners team sees that case, add the other entry pages as redirect URIs on
+the client.
+
 ## Updating
 
 - **New module version:** change `1.0.3` in `entryUrl`, `assetsBaseUrl` and
@@ -82,11 +102,11 @@ package's `dist/` folder to a server and change `entryUrl` and `assetsBaseUrl`.
    on port 4116 (for example `vite preview --port 4116`, with `preview.cors` set as
    in the [hosted starter](../../../examples/hosted-microfrontend/vite.config.ts)).
 2. Run its API on port 7088.
-3. In the local Keycloak (`moh-dev` realm), create the `partners-portal` public
-   client with `http://localhost:5173/silent-check-sso.html` and
-   `http://localhost:5173/apps/extensions/partners-portal/*` as redirect URIs, and
-   `http://localhost:5173` as web origin. Use your local portal's address if it
-   differs. Add the role `partners_portal_access` and assign it to your test user.
+3. In the local portal, onboard the client from
+   [`onboarding-draft.development.json`](onboarding-draft.development.json), as in
+   step 1 of the checklist. If your local portal does not run at
+   `http://localhost:5173`, change the four addresses in the draft first. Add the
+   role `partners_portal_access` and assign it to your test user.
 4. Import [`development.yaml`](development.yaml) into the local portal and activate it.
 
 This replaces wiring the package into the shell's build, as

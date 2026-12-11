@@ -333,8 +333,9 @@ and take it through review again. Releasing new module code at the same
 
 [`infra/applications/partners-portal/`](../infra/applications/partners-portal/README.md)
 onboards the Partners Portal, an existing single-spa module published to npm. It has
-production and development manifests that load the module from jsDelivr, the
-Keycloak client to import, and the checklist the administrators follow.
+production and development manifests that load the module from jsDelivr,
+onboarding drafts that create its Keycloak client in **Admin → Clients**, and the
+checklist the administrators follow.
 
 ## Related
 

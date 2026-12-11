@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "clientId": "partners-portal",
+  "name": "Partners Portal",
+  "description": "Implementing partner registration, support details and reporting. Hosted module: keycloak-js signs in from the portal page with PKCE.",
+  "owner": "Partners Portal team",
+  "supportEmail": "partners-portal@example.org",
+  "profile": "public-web",
+  "environment": "development",
+  "rootUrl": "http://localhost:5173/apps/extensions/partners-portal",
+  "redirectUris": [
+    "http://localhost:5173/silent-check-sso.html",
+    "http://localhost:5173/apps/extensions/partners-portal"
+  ],
+  "logoutUris": ["http://localhost:5173/"],
+  "webOrigins": ["http://localhost:5173"],
+  "launcher": false
+}

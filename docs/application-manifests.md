@@ -404,7 +404,8 @@ A module built and hosted by another team, rendered inside the portal. The
 [hosted modules guide](hosted-modules.md) has production and development versions
 of this manifest and explains how to build, host and check the module. The
 [Partners Portal manifests](../infra/applications/partners-portal/README.md) are a
-complete real example, with the Keycloak client and onboarding checklist.
+complete real example, with onboarding drafts for the Keycloak client and the
+onboarding checklist.
 
 ```yaml
 apiVersion: portal.moh.go.ug/v1alpha1
