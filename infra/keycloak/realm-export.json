@@ -732,45 +732,6 @@
           }
         }
       ],
-      "demo-platform-system": [
-        {
-          "name": "demo-platform-system_access",
-          "description": "Development access role for Demo Platform System",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch"
-            ]
-          }
-        }
-      ],
-      "demo-external-new-tab": [
-        {
-          "name": "demo-external-new-tab_access",
-          "description": "Development access role for External Health System",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch"
-            ]
-          }
-        }
-      ],
-      "demo-external-same-tab": [
-        {
-          "name": "demo-external-same-tab_access",
-          "description": "Development access role for External Support Portal",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch"
-            ]
-          }
-        }
-      ],
       "eservices": [
         {
           "name": "eservices_access",
@@ -1029,82 +990,6 @@
         "ui.navigation": "[{\"id\":\"signals-alerts\",\"label\":\"Signals & Alerts\",\"path\":\"/apps/outbreak-management/signals-alerts\"},{\"id\":\"poe-management\",\"label\":\"PoE Management\",\"path\":\"/apps/outbreak-management/poe-management\"},{\"id\":\"case-management\",\"label\":\"Case Management\",\"path\":\"/apps/outbreak-management/case-management\"}]"
       },
       "defaultClientScopes": ["openid", "profile", "email", "roles", "groups"]
-    },
-    {
-      "clientId": "demo-platform-system",
-      "name": "Demo Platform System",
-      "description": "Development example of an internal platform system with side navigation",
-      "rootUrl": "http://localhost:3000/apps/dwh",
-      "baseUrl": "http://localhost:3000/apps/dwh",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "portal.system": "true",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "true",
-        "ui.displayInSideNav": "false",
-        "ui.launchMode": "internal",
-        "ui.launchUrl": "/apps/dwh",
-        "ui.home": "/apps/dwh",
-        "ui.icon": "dashboard",
-        "ui.category": "platform",
-        "portal.accessRoles": "demo-platform-system_access",
-        "ui.navigation": "[{\"id\":\"dashboards\",\"label\":\"Dashboards\",\"path\":\"/apps/dwh/dashboards\",\"permission\":\"report_browser:read\"}]"
-      }
-    },
-    {
-      "clientId": "demo-external-new-tab",
-      "name": "External Health System",
-      "description": "Development example of a launcher-only external system opening in a new tab",
-      "rootUrl": "https://example.org/external-health-system",
-      "baseUrl": "https://example.org/external-health-system",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "portal.system": "true",
-        "ui.systemType": "external",
-        "ui.displayInLauncher": "true",
-        "ui.displayInSideNav": "false",
-        "ui.launchMode": "new_tab",
-        "ui.launchUrl": "https://example.org/external-health-system",
-        "ui.home": "https://example.org/external-health-system",
-        "ui.icon": "application",
-        "ui.category": "external",
-        "portal.accessRoles": "demo-external-new-tab_access"
-      }
-    },
-    {
-      "clientId": "demo-external-same-tab",
-      "name": "External Support Portal",
-      "description": "Development example of a launcher-only external system opening in the current tab",
-      "rootUrl": "https://example.org/support",
-      "baseUrl": "https://example.org/support",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "portal.system": "true",
-        "ui.systemType": "external",
-        "ui.displayInLauncher": "true",
-        "ui.displayInSideNav": "false",
-        "ui.launchMode": "same_tab",
-        "ui.launchUrl": "https://example.org/support",
-        "ui.home": "https://example.org/support",
-        "ui.icon": "help",
-        "ui.category": "support",
-        "portal.accessRoles": "demo-external-same-tab_access"
-      }
     },
     {
       "clientId": "eservices",
@@ -1895,28 +1780,6 @@
               }
             }
           ]
-        },
-        {
-          "name": "Demo Systems",
-          "attributes": {
-            "group_type": ["application"],
-            "environment": ["development"]
-          },
-          "subGroups": [
-            {
-              "name": "Demo Registry Users",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["registry-launch-demo"]
-              },
-              "realmRoles": ["user"],
-              "clientRoles": {
-                "demo-platform-system": ["demo-platform-system_access"],
-                "demo-external-new-tab": ["demo-external-new-tab_access"],
-                "demo-external-same-tab": ["demo-external-same-tab_access"]
-              }
-            }
-          ]
         }
       ]
     }
@@ -2592,37 +2455,6 @@
           "view-realm"
         ]
       }
-    },
-    {
-      "username": "demo.registry.user",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Registry",
-      "lastName": "Demo",
-      "email": "registry.demo@example.org",
-      "attributes": {
-        "access_profile": ["registry-launch-demo"],
-        "primary_system": ["demo-platform-system"],
-        "accessible_systems": [
-          "demo-platform-system",
-          "demo-external-new-tab",
-          "demo-external-same-tab"
-        ]
-      },
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Demo@123",
-          "temporary": true
-        }
-      ],
-      "realmRoles": ["user"],
-      "clientRoles": {
-        "demo-platform-system": ["demo-platform-system_access"],
-        "demo-external-new-tab": ["demo-external-new-tab_access"],
-        "demo-external-same-tab": ["demo-external-same-tab_access"]
-      },
-      "groups": ["/MOH/Demo Systems/Demo Registry Users"]
     },
     {
       "username": "service-account-report-scheduler-worker",

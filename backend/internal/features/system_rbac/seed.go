@@ -1041,18 +1041,15 @@ func DefaultSeed() SeedFile {
 
 func applyDefaultSortOrder(systems []SeedSystem) {
 	sortOrders := map[string]int32{
-		authz.SystemDashboardWeb:    0,
-		"outbreak-management":       10,
-		authz.SystemDataStatistics:  20,
-		"eservices":                 30,
-		"research-studies":          40,
-		"case-registers":            50,
-		"reference-registers":       60,
-		authz.SystemUtilities:       90,
-		"settings":                  100,
-		"demo-platform-system":      900,
-		"external-knowledge-system": 910,
-		"external-lab-portal":       920,
+		authz.SystemDashboardWeb:   0,
+		"outbreak-management":      10,
+		authz.SystemDataStatistics: 20,
+		"eservices":                30,
+		"research-studies":         40,
+		"case-registers":           50,
+		"reference-registers":      60,
+		authz.SystemUtilities:      90,
+		"settings":                 100,
 	}
 
 	for index := range systems {
