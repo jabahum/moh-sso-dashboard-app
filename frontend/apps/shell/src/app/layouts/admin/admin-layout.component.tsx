@@ -48,7 +48,7 @@ import { HeaderExtensionActions } from "@/app/extensions/HeaderExtensionActions"
 import { PanelRouteReset } from "../PanelRouteReset";
 import "./admin-layout.scss";
 
-import imagePath from "../../../assets/logo.png";
+import { BRAND, BRAND_FULL_NAME, isPathEnabled } from "../../../portal";
 
 type CarbonIconComponent = ComponentType<{
   size?: number | string;
@@ -228,6 +228,7 @@ function AdminSideNav({ visible, compact, onToggleVisibility, onNavigate }: Admi
     () =>
       ADMIN_NAV_ITEMS.filter(
         (item) =>
+          isPathEnabled(item.path) &&
           (!item.requiredPermission || can(item.requiredPermission)) &&
           (!item.requiredAnyPermissions || canAny(item.requiredAnyPermissions)),
       ),
@@ -350,7 +351,7 @@ export default function AdminLayout() {
     >
       <HeaderPanelProvider>
         <PanelRouteReset />
-        <Header aria-label="MOH Integrated Health Portal" className="admin-layout__header">
+        <Header aria-label={BRAND_FULL_NAME} className="admin-layout__header">
           <SkipToContent />
           <HeaderMenuButton
             isCollapsible
@@ -367,11 +368,16 @@ export default function AdminLayout() {
               onClick={() => navigate("/admin")}
               aria-label="Go to admin home"
             >
-              <img src={imagePath} className="admin-layout__brand-logo" alt="" aria-hidden="true" />
+              <img
+                src={BRAND.logo}
+                className="admin-layout__brand-logo"
+                alt=""
+                aria-hidden="true"
+              />
             </button>
 
             <HeaderName
-              prefix="MOH"
+              prefix={BRAND.prefix}
               href={`${import.meta.env.BASE_URL}admin`}
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -380,7 +386,7 @@ export default function AdminLayout() {
               }}
               className="admin-layout__brand-name"
             >
-              Integrated Health Portal
+              {BRAND.name}
             </HeaderName>
           </div>
 

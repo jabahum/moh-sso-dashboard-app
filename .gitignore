@@ -30,3 +30,6 @@ frontend/test-results/
 
 # Local build caches
 .cache/
+
+# Deployment-specific portal customisation (infra/portal/README.md)
+infra/portal/portal-config.json

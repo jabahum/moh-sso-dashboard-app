@@ -1,0 +1,19 @@
+{
+  "$schema": "./portal-config.schema.json",
+  "name": "Partner portal",
+  "branding": {
+    "name": "Partner Health Portal",
+    "prefix": "MOH",
+    "logo": "/portal-assets/logo.png",
+    "favicon": "/portal-assets/favicon.png"
+  },
+  "modules": {
+    "@moh-sso/data-validation": { "enabled": false },
+    "@moh-sso/issue-tracker": { "enabled": false }
+  },
+  "extensions": {
+    "enabled": true,
+    "modules": ["@moh-sso/report-scheduler", "@moh-sso/audit"],
+    "slots": {}
+  }
+}

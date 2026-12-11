@@ -17,6 +17,7 @@ import {
   shouldUseSingleSpaOrchestration,
   startMicrofrontendOrchestration,
 } from "./orchestrator";
+import { isModuleEnabled } from "../../portal";
 import "./microfrontends.scss";
 
 type SingleSpaAppProps = MicrofrontendRuntimeProps & {
@@ -25,7 +26,23 @@ type SingleSpaAppProps = MicrofrontendRuntimeProps & {
   lifecycles: MicrofrontendLifecycle | (() => Promise<MicrofrontendLifecycle>);
 };
 
-export function SingleSpaApp({
+/**
+ * Mounts a frontend module, or explains that this portal does not offer it when
+ * portal-config.json turns the module off.
+ */
+export function SingleSpaApp(props: SingleSpaAppProps) {
+  if (!isModuleEnabled(props.appName)) {
+    return (
+      <div className="microfrontend-unavailable" role="status">
+        <h2>Not available</h2>
+        <p>This application is not part of this portal.</p>
+      </div>
+    );
+  }
+  return <MountedSingleSpaApp {...props} />;
+}
+
+function MountedSingleSpaApp({
   appName,
   lifecycles,
   orchestrate = true,

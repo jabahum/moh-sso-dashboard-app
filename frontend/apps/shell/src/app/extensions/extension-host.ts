@@ -1,6 +1,8 @@
 import type { ComponentType, ReactNode } from "react";
 import * as microfrontend from "@moh-sso/microfrontend";
 
+import { extensionModuleSpecifiers } from "../../portal";
+
 /** The Admin Overview's widget slot (docs/portal-extension-system.md). */
 export const ADMIN_HOME_WIDGETS = "admin.home.widgets";
 
@@ -62,6 +64,7 @@ const SHELL_SLOTS: SlotDefinition[] = [
  * Modules whose `extensions` export contributes to the portal's slots. They load
  * through the import map at run time, so the shell does not bundle them, and a
  * deployment whose pinned packages predate extensions simply shows none.
+ * portal-config.json can replace this list (`extensions.modules`).
  */
 const EXTENSION_MODULES = [
   "@moh-sso/report-scheduler/extensions",
@@ -163,7 +166,11 @@ export function loadExtensionHost(): Promise<ExtensionHost | null> {
     for (const slot of SHELL_SLOTS) {
       if (!registry.getSlot(slot.name)) registry.registerSlot(slot);
     }
-    await Promise.all(EXTENSION_MODULES.map((specifier) => registerModule(registry, specifier)));
+    await Promise.all(
+      extensionModuleSpecifiers(EXTENSION_MODULES).map((specifier) =>
+        registerModule(registry, specifier),
+      ),
+    );
     return { ExtensionSlot, registry };
   })();
   return hostPromise;

@@ -2,8 +2,7 @@ import { Button, InlineNotification, Tile } from "@carbon/react";
 import { Information, Launch, Security } from "@carbon/react/icons";
 
 import { useVersionInfo } from "@/app/version/useVersionInfo";
-
-const PLATFORM_NAME = "MOH Integrated Health Portal";
+import { BRAND_FULL_NAME } from "@/portal";
 
 export default function AboutSettingsPage() {
   const versionInfo = useVersionInfo();
@@ -26,7 +25,7 @@ export default function AboutSettingsPage() {
 
         <dl className="settings-about-list">
           <dt>Platform</dt>
-          <dd>{PLATFORM_NAME}</dd>
+          <dd>{BRAND_FULL_NAME}</dd>
           <dt>Version</dt>
           <dd>{versionInfo.frontend.version || "dev"}</dd>
           <dt>Frontend build time</dt>

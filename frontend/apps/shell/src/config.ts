@@ -1,3 +1,5 @@
+import type { PortalRuntimeConfig } from "./portal";
+
 type ShellRuntimeConfig = {
   singleSpaOrchestration?: boolean;
   microfrontendMode?: "local" | "remote";
@@ -6,6 +8,8 @@ type ShellRuntimeConfig = {
   dashboardExtensions?: boolean;
   /** Deployment configuration for extension slots, keyed by slot name. */
   extensionSlots?: Record<string, unknown>;
+  /** The deployment's portal-config.json: branding, modules and extension modules. */
+  portal?: PortalRuntimeConfig;
 };
 
 const DEFAULT_DEV_CONFIG: Required<ShellRuntimeConfig> = {
@@ -14,6 +18,7 @@ const DEFAULT_DEV_CONFIG: Required<ShellRuntimeConfig> = {
   microfrontendMountMode: "hybrid",
   dashboardExtensions: false,
   extensionSlots: {},
+  portal: {},
 };
 
 const runtimeConfig = (

@@ -208,6 +208,8 @@ jobs:
         run: |
           python3 infra/scripts/distribution.py check
           python3 infra/scripts/test-distribution.py
+          python3 infra/scripts/portal_config.py check
+          python3 infra/scripts/test-portal-config.py
           python3 infra/scripts/check-module-catalog.py
           python3 infra/scripts/test-module-catalog.py
 

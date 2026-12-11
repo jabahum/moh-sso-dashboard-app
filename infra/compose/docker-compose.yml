@@ -122,6 +122,9 @@ services:
       FRONTEND_SIDE_PANEL_DOCKING: "${FRONTEND_SIDE_PANEL_DOCKING:-true}"
       FRONTEND_DASHBOARD_EXTENSIONS: "${FRONTEND_DASHBOARD_EXTENSIONS:-false}"
       FRONTEND_EXTENSION_SLOTS: "${FRONTEND_EXTENSION_SLOTS:-}"
+    # portal-config.json and its assets/ folder; see infra/portal/README.md.
+    volumes:
+      - ${PORTAL_CONFIG_DIR:-../portal}:/etc/moh-sso/portal:ro
     ports: ["${APP_BIND_ADDRESS:-127.0.0.1}:3000:3000"]
     healthcheck:
       test:
