@@ -101,6 +101,12 @@ the versions are confirmed on npm, set them in `distribution.json` and run
 `make distro-sync`, which updates the reviewed production pins and lock, then
 build the frontend image. Tag-triggered releases retain their normal notes.
 
+When the pin PR merges, its main build deploys the release to production
+automatically if `AUTO_DEPLOY_PRODUCTION_ON_RELEASE=true`. The pin commit
+differs from the release tags only in pins and documentation, so it still counts
+as that release (see [Automatic production delivery](cd-pipeline.md#automatic-production-delivery)).
+Mix nothing else into the pin PR, or deploy it manually instead.
+
 ### Registry authentication
 
 Configure one authentication method before the first release:

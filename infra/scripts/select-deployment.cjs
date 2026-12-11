@@ -1,6 +1,13 @@
 // Trusted build selection shared by automatic release delivery and manual promotion.
 const BUILD = '.github/workflows/build.yml';
 const RELEASES = new Set(['.github/workflows/backend-release.yml', '.github/workflows/frontend-release.yml']);
+// What a release pin PR may change after the release tags: module pins
+// (distribution.json and the files make distro-sync writes) and documentation.
+// A main commit that differs from the tagged release only in these files is
+// still that release, now with its published modules pinned.
+const PIN_OR_DOCS = /^(?:distribution\.json|frontend\/module-sources\.json|frontend\/module-locks\/production\/package(?:-lock)?\.json|docs\/.+|.+\.md)$/;
+const COMPARE_FILE_LIMIT = 300;
+const PINS = /^(?:distribution\.json|frontend\/module-sources\.json)$/;
 
 async function selectDeployment({ github, context, env }) {
   const repo = context.repo;
@@ -18,7 +25,21 @@ async function selectDeployment({ github, context, env }) {
     if (object.type !== 'commit') throw new Error('Release tag must resolve to a commit');
     return object.sha;
   }
-  async function pairedRelease(sha) {
+  // True when sha is the tagged commit, or follows it with only pin and documentation changes.
+  // Automatic delivery also needs sha itself to change the pins, so later
+  // documentation-only commits do not redeploy the same release.
+  async function releasedAt(tagSha, sha, automatic) {
+    if (tagSha === sha) return true;
+    const { data } = await github.rest.repos.compareCommits({ ...repo, base: tagSha, head: sha });
+    const files = data.files ?? [];
+    if (data.status !== 'ahead' || files.length === 0 || files.length >= COMPARE_FILE_LIMIT) return false;
+    if (!files.every(file => PIN_OR_DOCS.test(file.filename) &&
+      (!file.previous_filename || PIN_OR_DOCS.test(file.previous_filename)))) return false;
+    if (!automatic) return true;
+    const { data: commit } = await github.rest.repos.getCommit({ ...repo, ref: sha });
+    return (commit.files ?? []).some(file => PINS.test(file.filename));
+  }
+  async function pairedRelease(sha, automatic) {
     for (const [component, path] of [['backend', 'backend/VERSION'], ['frontend', 'frontend/apps/shell/package.json']]) {
       const { data } = await github.rest.repos.getContent({ ...repo, path, ref: sha });
       const content = Buffer.from(data.content, 'base64').toString();
@@ -27,7 +48,7 @@ async function selectDeployment({ github, context, env }) {
       const tag = `${component}/v${version}`;
       try {
         const { data: release } = await github.rest.repos.getReleaseByTag({ ...repo, tag });
-        if (release.draft || release.prerelease || !release.published_at || await tagCommit(tag) !== sha) return false;
+        if (release.draft || release.prerelease || !release.published_at || !await releasedAt(await tagCommit(tag), sha, automatic)) return false;
       } catch (error) {
         if (error.status === 404) return false;
         throw error;
@@ -44,7 +65,7 @@ async function selectDeployment({ github, context, env }) {
     if (!['staging', 'production'].includes(environment)) throw new Error('Invalid environment');
     ({ data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: Number(env.BUILD_RUN_ID) }));
     if (!isBuild(run)) throw new Error('Only successful trusted main-branch image-build runs may deploy');
-    if (env.RELEASE_ONLY === 'true' && !await pairedRelease(run.head_sha)) throw new Error('Both published releases must match the build commit');
+    if (env.RELEASE_ONLY === 'true' && !await pairedRelease(run.head_sha, false)) throw new Error('Both published releases must match the build commit');
   } else {
     let sha;
     const trigger = context.payload.workflow_run;
@@ -59,7 +80,7 @@ async function selectDeployment({ github, context, env }) {
       if (release.draft || release.prerelease || !/^(backend|frontend)\/v\d+\.\d+\.\d+$/.test(release.tag_name)) return null;
       sha = await tagCommit(release.tag_name);
     } else return null;
-    if (env.AUTO_DEPLOY_PRODUCTION_ON_RELEASE === 'true' && await pairedRelease(sha)) {
+    if (env.AUTO_DEPLOY_PRODUCTION_ON_RELEASE === 'true' && await pairedRelease(sha, true)) {
       environment = 'production';
     } else if (env.AUTO_DEPLOY_STAGING === 'true' && run) {
       environment = 'staging';
