@@ -1,6 +1,9 @@
 package keycloak
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -67,5 +70,25 @@ func TestValidateIdentityEnvironmentRealmOverride(t *testing.T) {
 				t.Fatalf("ValidateIdentityEnvironment(%q, %q, %q) = %v, want ok=%v", tc.environment, tc.realm, tc.override, err, tc.ok)
 			}
 		})
+	}
+}
+
+func TestPartnersPortalOnboardingDrafts(t *testing.T) {
+	for _, environment := range []string{"production", "development"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "infra", "applications", "partners-portal", "onboarding-draft."+environment+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var spec OnboardingSpec
+		if err := json.Unmarshal(raw, &spec); err != nil {
+			t.Fatal(err)
+		}
+		client, err := BuildOnboardingClient(spec, environment)
+		if err != nil {
+			t.Fatalf("%s onboarding draft is invalid: %v", environment, err)
+		}
+		if client.ClientID != "partners-portal" || !client.PublicClient || client.Attributes["pkce.code.challenge.method"] != "S256" {
+			t.Fatalf("%s draft should create the public partners-portal client: %+v", environment, client)
+		}
 	}
 }
