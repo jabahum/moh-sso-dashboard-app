@@ -1,5 +1,26 @@
 # @moh-sso/auth
 
+## 1.21.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- 7afc23d: `HealthContextProvider` no longer loops when a signed-out tab is open next to a signed-in one: it writes the stored context only when it changes, ignores storage events while signed out, and resets the API cache only when another tab selects a context. `currentPortalReturnTo` drops an OIDC callback hash (`state`, `code`, `error`, `session_state`, `iss`) so it is not replayed after sign-in.
+- Updated dependencies
+  - @moh-sso/api@1.21.0
+  - @moh-sso/config@1.21.0
+  - @moh-sso/state@1.21.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.19.0`.
+
+- Fix the cross-tab health context loop, OIDC return-to hashes and loopback redirect ports (`7afc23d4`)
+
 ## 1.20.0
 
 ### Minor Changes
@@ -14,6 +35,7 @@
   - @moh-sso/state@1.20.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.18.0`.

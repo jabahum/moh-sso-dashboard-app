@@ -1,5 +1,29 @@
 # @moh-sso/microfrontend
 
+## 1.21.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+- f335d34: `MicrofrontendRuntimeProps` gains an optional `config`: the public, string-valued settings from a hosted application's manifest (`spec.launch.config`), which the shell passes to the module's lifecycles.
+
+### Patch Changes
+
+- Updated dependencies [7afc23d]
+- Updated dependencies
+- Updated dependencies [29e752e]
+  - @moh-sso/auth@1.21.0
+  - @moh-sso/extensions@1.21.0
+  - @moh-sso/state@1.21.0
+  - @moh-sso/ui@1.21.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.19.0`.
+
+- Let hosted microfrontend manifests carry public runtime settings (`f335d340`)
+
 ## 1.20.0
 
 ### Minor Changes
@@ -17,6 +41,7 @@
   - @moh-sso/ui@1.20.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.18.0`.
