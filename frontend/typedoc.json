@@ -1,0 +1,24 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "@moh-sso/framework",
+  "entryPoints": [
+    "packages/framework/src/index.ts",
+    "packages/framework/src/testing.ts",
+    "packages/framework/src/vite.ts"
+  ],
+  "tsconfig": "tsconfig.typedoc.json",
+  "readme": "packages/framework/README.md",
+  "out": "api-docs",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "excludeExternals": true,
+  "sort": ["kind", "alphabetical"],
+  "validation": {
+    "notExported": false,
+    "invalidLink": true,
+    "notDocumented": false
+  },
+  "treatWarningsAsErrors": false,
+  "suppressCommentWarningsInDeclarationFiles": true,
+  "treatValidationWarningsAsErrors": true
+}

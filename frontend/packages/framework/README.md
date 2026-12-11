@@ -68,6 +68,15 @@ thrown value (an RTK Query error, an `Error` or a string), and
 travel as a `moh-sso:error` window event, so they reach the portal whatever
 copy or version of the package a module bundles.
 
+## API reference
+
+Every export has a page in the generated API reference, built from the doc
+comments in the packages' source. Build it with `npm run docs:api` in
+`frontend/` and open `api-docs/index.html`; each pull request's CI run also
+attaches it as the `framework-api-reference` artifact. The build fails when an
+export has no page or a doc comment links to something that doesn't exist, so
+write doc comments on what you export.
+
 ## Build settings: `@moh-sso/framework/vite`
 
 The Vite settings a hosted module needs, kept in step with the portal's import

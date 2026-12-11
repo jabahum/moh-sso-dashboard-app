@@ -114,6 +114,7 @@
     "test:module-sources": "node --test scripts/module-source.test.mjs scripts/vite-test-server.test.mjs scripts/microfrontend-packaging.test.mjs scripts/module-check.test.mjs",
     "module:check": "node scripts/module-check.mjs",
     "css:guard": "node scripts/check-app-css.mjs",
+    "docs:api": "typedoc && node scripts/check-api-docs.mjs",
     "test:module-consumption": "node scripts/test-module-consumption.mjs"
   },
   "lint-staged": {
@@ -181,6 +182,7 @@
     "rollup-plugin-visualizer": "^7.0.1",
     "sass": "^1.99.0",
     "semver": "^7.8.5",
+    "typedoc": "^0.28.20",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.55.0",
     "vite": "^7.2.2",

@@ -424,6 +424,14 @@ jobs:
         run: npm run css:guard
       - name: Test the framework package and its testing harness
         run: npm run test:framework
+      - name: Build the framework API reference and check every export has a page
+        run: npm run docs:api
+      - name: Upload the framework API reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: framework-api-reference
+          path: frontend/api-docs/
+          retention-days: 14
       - name: Exercise npm module selection in development and production
         timeout-minutes: 5
         run: npm run test:module-consumption
