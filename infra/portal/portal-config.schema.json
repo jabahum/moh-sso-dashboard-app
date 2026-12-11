@@ -34,12 +34,18 @@
     },
     "modules": {
       "type": "object",
-      "description": "Frontend modules by package name. A module set to enabled: false leaves the navigation and its pages show that it is not available. Unlisted modules stay on.",
+      "description": "Frontend modules by package name. A module set to enabled: false leaves the navigation and its pages show that it is not available. Unlisted modules stay on. config sets the module's settings (defineConfigSchema); hosted modules can be configured but not turned off here.",
       "propertyNames": { "pattern": "^@[a-z0-9-]+/[a-z0-9-]+$" },
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "properties": { "enabled": { "type": "boolean" } }
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "config": {
+            "type": "object",
+            "description": "Values for the settings the module declares. Values of the wrong type are ignored and logged in the browser console."
+          }
+        }
       }
     },
     "features": {

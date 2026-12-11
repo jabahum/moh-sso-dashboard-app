@@ -54,6 +54,15 @@ class Validator(unittest.TestCase):
         found = self.problems({'modules': {'@moh-sso/alerts-manager': {'enabled': True}}})
         self.assertIn('modules: @moh-sso/alerts-manager is not in distribution.json', found)
 
+    def test_module_config(self):
+        self.assertEqual(self.problems({'modules': {'@moh-sso/users': {'config': {'pageSize': 50}}}}), [])
+        # A hosted module is not in distribution.json: it can be configured...
+        self.assertEqual(self.problems({'modules': {'@partner/reports': {'config': {'a': 1}}}}), [])
+        # ...but not turned off here.
+        self.assertIn('modules: @partner/reports is not in distribution.json',
+                      self.problems({'modules': {'@partner/reports': {'enabled': False}}}))
+        self.assertTrue(self.problems({'modules': {'@moh-sso/users': {'config': []}}}))
+
     def test_extension_modules_must_export_extensions(self):
         found = self.problems({'extensions': {'modules': ['@moh-sso/users']}})
         self.assertIn('extensions.modules: @moh-sso/users has no ./extensions export', found)
@@ -120,6 +129,12 @@ class ContainerScript(unittest.TestCase):
                 self.assertIsNone(config)
                 self.assertIn('features', error)
 
+    def test_module_config_reaches_the_browser(self):
+        modules = {'@moh-sso/users': {'enabled': True, 'config': {'pageSize': 50}},
+                   '@partner/reports': {'config': {'formats': ['csv']}}}
+        config, _ = self.run_script({'modules': modules})
+        self.assertEqual(config['portal']['modules'], modules)
+
     def test_devtools_stay_off_unless_set(self):
         config, _ = self.run_script()
         self.assertFalse(config['devtools'])
@@ -140,6 +155,8 @@ class ContainerScript(unittest.TestCase):
     def test_invalid_file_stops_the_container(self):
         for data in ([], {'theme': {}}, {'branding': {'logo': 5}},
                      {'modules': {'@moh-sso/users': {'enabled': 'no'}}},
+                     {'modules': {'@moh-sso/users': {'config': 'x'}}},
+                     {'modules': {'@moh-sso/users': {'settings': {}}}},
                      {'extensions': {'modules': [1]}}):
             with self.subTest(data=data):
                 config, error = self.run_script(data)

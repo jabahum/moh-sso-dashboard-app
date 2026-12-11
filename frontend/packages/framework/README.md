@@ -106,6 +106,40 @@ flag with its value and where it comes from, and `setFeatureFlagOverride(name,
 true | false | null)` sets this browser's override. The registry is shared by
 every copy of the package on the page.
 
+## Module configuration
+
+Declare the settings your module reads, and each portal sets them in
+`portal-config.json` without a rebuild, after OpenMRS's esm-config:
+
+```ts
+import { defineConfigSchema, Type, validators, useModuleConfig } from "@moh-sso/framework";
+
+export const reportsConfig = defineConfigSchema("@partner/reports", {
+  pageSize: { _type: Type.Number, _default: 25, _validators: [validators.range(5, 200)] },
+  export: {
+    formats: { _type: Type.Array, _elements: { _type: Type.String }, _default: ["csv"] },
+  },
+});
+
+function ReportList() {
+  const { pageSize, export: exportSettings } = useModuleConfig(reportsConfig); // typed from the schema
+}
+```
+
+```json
+{ "modules": { "@partner/reports": { "config": { "pageSize": 50 } } } }
+```
+
+Types: `String`, `Number`, `Boolean`, `Array` (with `_elements`) and `Object`;
+group fields by nesting them. Validators: `range`, `oneOf`, `isUrl`, `matches`,
+or any `(value) => message | undefined`. A value is taken from this browser's
+override (developer tools only), then the deployment, then `_default`. A value
+of the wrong type or that fails a validator is skipped, as is an undeclared key,
+and the console says why; `getConfigProblems()` lists them. Outside React,
+`reportsConfig.get()` reads the values, and `getConfigEntries()` lists every
+module's settings with their sources. Call `defineConfigSchema` when the module
+loads (in `bootstrap` or at the top of the entry), before anything reads it.
+
 ## Build settings: `@moh-sso/framework/vite`
 
 The Vite settings a hosted module needs, kept in step with the portal's import

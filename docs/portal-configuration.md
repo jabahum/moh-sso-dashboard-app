@@ -33,7 +33,8 @@ Every key is optional.
     "favicon": "/portal-assets/favicon.png"
   },
   "modules": {
-    "@moh-sso/issue-tracker": { "enabled": false }
+    "@moh-sso/issue-tracker": { "enabled": false },
+    "@partner/reports": { "config": { "pageSize": 50 } }
   },
   "extensions": {
     "enabled": true,
@@ -55,6 +56,12 @@ Every key is optional.
   is not loaded, and its pages say it is not available in this portal. Modules
   that are not listed stay on. Only modules in `distribution.json` can be named.
   This does not turn off the module's backend API; use `DISABLED_MODULES` for that.
+  `config` sets the module's own settings, the ones it declares with
+  `defineConfigSchema` (see the [framework](../frontend/packages/framework/README.md#module-configuration)).
+  Hosted modules, which are not in `distribution.json`, can be given `config`
+  but not turned off here. The browser ignores a value of the wrong type or a
+  key the module doesn't declare, uses the module's default, and logs why in the
+  console.
 - **`extensions`**: `enabled` shows extension slots and `slots` configures them;
   both override `FRONTEND_DASHBOARD_EXTENSIONS` and `FRONTEND_EXTENSION_SLOTS`.
   `modules` lists the modules whose extensions load, instead of the built-in list.
@@ -68,10 +75,12 @@ Every key is optional.
 Developer tools are a container setting, not part of this file:
 `FRONTEND_DEVTOOLS=true` (Helm: `frontend.devtools: true`) lets developers load
 their own build of a module in this portal
-([hosted modules](hosted-modules.md#test-against-a-deployed-portal)), and turn
-feature flags on or off in their own browser from the console
-(`portalFeatures.list()`, `portalFeatures.set("reports.bulk-export")`,
-`portalFeatures.reset(...)`). Keep it off in production.
+([hosted modules](hosted-modules.md#test-against-a-deployed-portal)), and try
+feature flags and module settings in their own browser from the console:
+`portalFeatures.list()`, `portalFeatures.set("reports.bulk-export")`,
+`portalFeatures.reset(...)`, and `portalConfig.show()`,
+`portalConfig.set("@partner/reports", "pageSize", 10)`, `portalConfig.reset(...)`
+and `portalConfig.problems()`. Keep it off in production.
 
 ## Apply a change
 
