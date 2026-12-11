@@ -1,5 +1,5 @@
 // Tests for the extension registry and configuration resolver in
-// packages/microfrontend/src/extensions. Node runs the TypeScript source directly
+// packages/extensions/src. Node runs the TypeScript source directly
 // (type stripping), so these need no build.
 import assert from "node:assert/strict";
 import process from "node:process";
@@ -13,7 +13,7 @@ if (!process.features?.typescript) {
 }
 
 const registryUrl = new URL(
-  "../packages/microfrontend/src/extensions/registry.ts",
+  "../packages/extensions/src/registry.ts",
   import.meta.url,
 );
 const {

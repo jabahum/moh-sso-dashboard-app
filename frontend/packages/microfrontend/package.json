@@ -31,6 +31,7 @@
     "access": "public"
   },
   "dependencies": {
+    "@moh-sso/extensions": "^1.19.0",
     "@moh-sso/state": "^1.19.0",
     "@moh-sso/ui": "^1.19.0",
     "@moh-sso/auth": "^1.19.0"

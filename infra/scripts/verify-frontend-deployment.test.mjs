@@ -4,7 +4,7 @@ import { verifyFrontend } from "./verify-frontend-deployment.mjs";
 
 const names = ["announcements", "audit", "clients", "data-validation", "data-visualizer",
   "documents", "e-services", "email", "issue-tracker", "report-browser", "rbac",
-  "report-scheduler", "surveillance", "users", "utilities", "api", "auth", "config", "microfrontend",
+  "report-scheduler", "surveillance", "users", "utilities", "api", "auth", "config", "extensions", "microfrontend",
   "state", "types", "ui", "utils"];
 
 function fixture(failure) {
@@ -38,10 +38,10 @@ function fixture(failure) {
 }
 
 test("accepts a complete staged frontend", async () => {
-  assert.equal(await verifyFrontend("http://localhost:3000/", fixture()), 28);
+  assert.equal(await verifyFrontend("http://localhost:3000/", fixture()), 29);
 });
 test("accepts an empty types-only JavaScript module", async () => {
-  assert.equal(await verifyFrontend("http://localhost:3000/", fixture("empty types")), 28);
+  assert.equal(await verifyFrontend("http://localhost:3000/", fixture("empty types")), 29);
 });
 for (const failure of ["empty runtime module", "missing types", "invalid types MIME", "404", "SPA fallback", "disguised HTML", "missing import", "missing scheduler"]) {
   test("rejects " + failure, async () => {

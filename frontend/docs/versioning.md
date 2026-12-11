@@ -9,6 +9,7 @@ Shared packages release together with the same version:
 - `@moh-sso/api`
 - `@moh-sso/auth`
 - `@moh-sso/config`
+- `@moh-sso/extensions`
 - `@moh-sso/microfrontend`
 - `@moh-sso/state`
 - `@moh-sso/types`

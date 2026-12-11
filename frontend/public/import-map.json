@@ -31,6 +31,7 @@
     "@moh-sso/api": "/packages/api/index.js",
     "@moh-sso/auth": "/packages/auth/index.js",
     "@moh-sso/config": "/packages/config/index.js",
+    "@moh-sso/extensions": "/packages/extensions/index.js",
     "@moh-sso/microfrontend": "/packages/microfrontend/index.js",
     "@moh-sso/state": "/packages/state/index.js",
     "@moh-sso/types": "/packages/types/index.js",

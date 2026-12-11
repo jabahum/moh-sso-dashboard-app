@@ -1,4 +1,4 @@
-import type { MountParcel, SingleSpaParcel } from "../props";
+import type { MountParcel, SingleSpaParcel } from "./host";
 import type { ExtensionFailure, ExtensionMountProps, ExtensionParcel } from "./types";
 
 export type ExtensionInstanceState = "loading" | "mounting" | "mounted" | "failed" | "unmounted";

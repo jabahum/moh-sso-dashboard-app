@@ -29,6 +29,10 @@ export function definePackageConfig({ packageUrl, name }: PackageConfigOptions) 
         { find: "@moh-sso/auth", replacement: pathFromFrontend("packages/auth/src") },
         { find: "@moh-sso/config", replacement: pathFromFrontend("packages/config/src") },
         {
+          find: "@moh-sso/extensions",
+          replacement: pathFromFrontend("packages/extensions/src"),
+        },
+        {
           find: "@moh-sso/microfrontend",
           replacement: pathFromFrontend("packages/microfrontend/src"),
         },
@@ -60,6 +64,9 @@ export function definePackageConfig({ packageUrl, name }: PackageConfigOptions) 
           "@moh-sso/api",
           "@moh-sso/auth",
           "@moh-sso/config",
+          // @moh-sso/extensions is left out on purpose: @moh-sso/microfrontend
+          // bundles it, so the import map needs no entry for it. Its registry and
+          // host context are page-wide, so every bundled copy shares them.
           "@moh-sso/microfrontend",
           "@moh-sso/state",
           "@moh-sso/types",
