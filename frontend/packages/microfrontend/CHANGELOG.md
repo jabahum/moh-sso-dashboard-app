@@ -1,5 +1,27 @@
 # @moh-sso/microfrontend
 
+## 1.22.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- ddcf7c2: Documents that the shell passes each `launch.config` entry of a hosted application's manifest as a top-level prop as well as under `config`, as single-spa passes customProps, so existing single-spa modules read their settings unchanged. The shell's own props (`basename`, `auth`, `apiBaseUrl`, and so on) take precedence.
+- Updated dependencies
+  - @moh-sso/auth@1.22.0
+  - @moh-sso/extensions@1.22.0
+  - @moh-sso/state@1.22.0
+  - @moh-sso/ui@1.22.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.20.0`.
+
+- Onboard the Partners Portal as a hosted module (`ddcf7c2b`)
+
 ## 1.21.0
 
 ### Minor Changes
@@ -18,6 +40,7 @@
   - @moh-sso/ui@1.21.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.19.0`.

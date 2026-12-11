@@ -1,10 +1,10 @@
-# Backend 1.20.0
+# Backend 1.21.0
 
 <!-- scoped-source-changes -->
 ### Source changes
 
-Changes since `backend/v1.19.0`.
+Changes since `backend/v1.20.0`.
 
-- Fix the cross-tab health context loop, OIDC return-to hashes and loopback redirect ports (`7afc23d4`)
-- Add a hosted microfrontend starter and make module-check (`b83e69e8`)
-- Let hosted microfrontend manifests carry public runtime settings (`f335d340`)
+- Stop seeding the demo systems into every deployment (`ff6ae2e9`)
+- Partners Portal: create its client with portal onboarding drafts (`fb9bcd95`)
+- Onboard the Partners Portal as a hosted module (`ddcf7c2b`)
