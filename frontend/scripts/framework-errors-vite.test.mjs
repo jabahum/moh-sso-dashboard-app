@@ -125,3 +125,29 @@ test("hostedModuleConfig builds one relative ES module and honours extra externa
   assert.equal(config.build.rollupOptions.external("date-fns"), false);
   assert.equal(vitePreset.hostedModuleConfig().define["process.env.NODE_ENV"], '"production"');
 });
+
+test("hostedModuleConfig adds the CSS guard, which fails a build that would restyle the portal", () => {
+  const plugins = vitePreset.hostedModuleConfig({ plugins: ["react"] }).plugins;
+  assert.equal(plugins[0], "react");
+  assert.equal(plugins.at(-1).name, "moh-sso-css-guard");
+  assert.equal(vitePreset.hostedModuleConfig({ cssGuard: false }).plugins.length, 0);
+
+  const guard = vitePreset.portalCssGuard({ allow: ["body"] });
+  const errors = [];
+  const context = {
+    error(message) {
+      errors.push(message);
+      throw new Error(message);
+    },
+  };
+  const bundle = (css) => ({
+    "single-spa.js": { type: "chunk", fileName: "single-spa.js" },
+    "style.css": { type: "asset", fileName: "style.css", source: css },
+  });
+  guard.generateBundle.call(context, {}, bundle(".reports-app .cds--btn { a: b } body { a: b }"));
+  assert.deepEqual(errors, []);
+  assert.throws(
+    () => guard.generateBundle.call(context, {}, bundle(".cds--btn { a: b }")),
+    /style\.css has CSS that would restyle the portal/,
+  );
+});

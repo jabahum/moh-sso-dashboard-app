@@ -92,3 +92,20 @@ export function bundledReactMarker(source) {
 export function isJavaScriptContentType(value) {
   return /^(?:text|application)\/(?:javascript|ecmascript|x-javascript)\b/i.test(value ?? "");
 }
+
+/**
+ * Stylesheets a module's code refers to: string literals naming a .css file,
+ * such as `new URL("./style.css", import.meta.url)` or `assetUrl("style.css")`,
+ * resolved against the module file's URL.
+ */
+export function stylesheetUrls(source, moduleUrl) {
+  const urls = new Set();
+  for (const match of source.matchAll(/["'`]([^"'`\s]+\.css)(?:\?[^"'`\s]*)?["'`]/g)) {
+    try {
+      urls.add(new URL(match[1], moduleUrl).href);
+    } catch {
+      // Not a URL (for example a template fragment); skip it.
+    }
+  }
+  return [...urls];
+}

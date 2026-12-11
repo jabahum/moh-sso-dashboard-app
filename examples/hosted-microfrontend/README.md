@@ -31,7 +31,7 @@ A hosted module works in the portal when it does these six things. The
 | 3 | **Settings come from the manifest.** Read `props.config` (the manifest's `launch.config`) and `props.apiBaseUrl`; don't read portal environment variables or hard-code hosts. Never put secrets in config. | `HostedExampleRoot` in `src/root.component.tsx`. |
 | 4 | **Load your own files relative to the module**, never the page, because the page is the portal on another host. | `assetUrl()` in `src/assets.ts` (uses `import.meta.url`); `public/` is copied next to the entry. CSS is loaded the same way in `bootstrap`. |
 | 5 | **Serve with CORS** (`Access-Control-Allow-Origin: *` or the portal origin), JavaScript files as `text/javascript`, over HTTPS. Loopback HTTP is only accepted for `development` and `test` manifests. | `preview.cors` for local work; configure your web server or CDN the same way. |
-| 6 | **Stay in your container.** Render only into `props.domElement`, scope CSS under your root class, keep routes under `props.basename`, and clean up in `unmount`. | Scoped `.hosted-example` styles; the React lifecycle unmounts its root. |
+| 6 | **Stay in your container.** Render only into `props.domElement`, scope CSS under your root class (no rules that start with an element, `:root` or a Carbon class such as `.cds--btn`; the module check reports them), keep routes under `props.basename`, and clean up in `unmount`. | Scoped `.hosted-example` styles; the React lifecycle unmounts its root. |
 
 The shell also passes `auth` (the signed-in user), `eventBus` and
 `healthContext`. Types are in `@moh-sso/framework` (`MicrofrontendRuntimeProps`),

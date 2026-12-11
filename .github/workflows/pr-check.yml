@@ -420,6 +420,8 @@ jobs:
             | xargs -P 3 -I{} npm run build -w {}
       - name: Verify packed npm modules in an isolated consumer
         run: npm run audit:publishability && npm run audit:packed
+      - name: Check that no app ships CSS that restyles the portal
+        run: npm run css:guard
       - name: Test the framework package and its testing harness
         run: npm run test:framework
       - name: Exercise npm module selection in development and production

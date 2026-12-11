@@ -110,9 +110,10 @@
     "build:docker:npm-prepared": "npm run generate:import-map && npm run generate:versions && npm run build:shell && npm run stage:mf:npm && MF_CSS_AUDIT_TARGET=staged npm run audit:mf-css && npm run audit:import-map",
     "test:extensions": "node --test scripts/extension-registry.test.mjs scripts/extension-parcels.test.mjs",
     "test:auth": "node --test scripts/login-url.test.mjs",
-    "test:framework": "node --test scripts/framework-testing.test.mjs scripts/framework-errors-vite.test.mjs",
+    "test:framework": "node --test scripts/framework-testing.test.mjs scripts/framework-errors-vite.test.mjs scripts/css-guard.test.mjs",
     "test:module-sources": "node --test scripts/module-source.test.mjs scripts/vite-test-server.test.mjs scripts/microfrontend-packaging.test.mjs scripts/module-check.test.mjs",
     "module:check": "node scripts/module-check.mjs",
+    "css:guard": "node scripts/check-app-css.mjs",
     "test:module-consumption": "node scripts/test-module-consumption.mjs"
   },
   "lint-staged": {

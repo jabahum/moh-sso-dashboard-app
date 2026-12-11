@@ -13,6 +13,8 @@
  *   );
  */
 
+import { cssGuardProblems, formatCssGuardProblems, type CssGuardOptions } from "./css-guard";
+
 /**
  * Libraries the portal's import map provides. A module must not bundle them: it
  * then shares the portal's single React, router, store, Carbon and single-spa.
@@ -41,6 +43,38 @@ export function isPortalProvided(id: string): boolean {
   );
 }
 
+export {
+  cssGuardProblems,
+  formatCssGuardProblems,
+  type CssGuardOptions,
+  type CssGuardProblem,
+} from "./css-guard";
+
+type EmittedFile = { type: string; fileName: string; source?: string | Uint8Array };
+
+/**
+ * A Vite (Rollup) plugin that fails the build when an emitted stylesheet would
+ * restyle the whole portal; see cssGuardProblems. hostedModuleConfig adds it.
+ */
+export function portalCssGuard(options: CssGuardOptions = {}) {
+  return {
+    name: "moh-sso-css-guard",
+    generateBundle(
+      this: { error: (message: string) => never },
+      _options: unknown,
+      bundle: Record<string, EmittedFile>,
+    ) {
+      for (const file of Object.values(bundle)) {
+        if (file.type !== "asset" || !file.fileName.endsWith(".css")) continue;
+        const css =
+          typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source);
+        const problems = cssGuardProblems(css, options);
+        if (problems.length) this.error(formatCssGuardProblems(file.fileName, problems));
+      }
+    },
+  };
+}
+
 export type HostedModuleConfigOptions = {
   /** Vite's mode; "development" builds unminified React warnings in. */
   mode?: string;
@@ -52,12 +86,18 @@ export type HostedModuleConfigOptions = {
   plugins?: unknown[];
   /** Further imports to leave out of the bundle. */
   external?: (id: string) => boolean;
+  /**
+   * The CSS guard (portalCssGuard): on by default. Pass options to set a
+   * `scope` or `allow` selectors, or false to turn it off.
+   */
+  cssGuard?: CssGuardOptions | false;
 };
 
 /**
  * A Vite config for a hosted module: one browser ES module with relative URLs,
  * portal libraries left external, CORS on the preview server and
- * process.env.NODE_ENV replaced. Spread or extend the result for anything else.
+ * process.env.NODE_ENV replaced, and stylesheets checked by the CSS guard.
+ * Spread or extend the result for anything else.
  */
 export function hostedModuleConfig(options: HostedModuleConfigOptions = {}) {
   const {
@@ -66,9 +106,10 @@ export function hostedModuleConfig(options: HostedModuleConfigOptions = {}) {
     fileName = "single-spa.js",
     plugins = [],
     external,
+    cssGuard = {},
   } = options;
   return {
-    plugins,
+    plugins: cssGuard === false ? plugins : [...plugins, portalCssGuard(cssGuard)],
     // Relative URLs, so the build works from any host or path.
     base: "./",
     build: {

@@ -10,6 +10,7 @@ import {
   importSpecifiers,
   isBareSpecifier,
   isJavaScriptContentType,
+  stylesheetUrls,
 } from "./module-check-lib.mjs";
 
 test("import specifiers are found in readable and minified modules", () => {
@@ -109,4 +110,12 @@ test("module scripts need a JavaScript content type", () => {
   assert.ok(isJavaScriptContentType("application/javascript"));
   assert.ok(!isJavaScriptContentType("text/html"));
   assert.ok(!isJavaScriptContentType(undefined));
+});
+
+test("stylesheets a module refers to are found and resolved against the module", () => {
+  const source = `const a = assetUrl("style.css"); const b = new URL('./chunks/extra.css?v=2', import.meta.url); const c = "not-css.js";`;
+  assert.deepEqual(stylesheetUrls(source, "https://cdn.example.org/m/single-spa.js"), [
+    "https://cdn.example.org/m/style.css",
+    "https://cdn.example.org/m/chunks/extra.css",
+  ]);
 });
