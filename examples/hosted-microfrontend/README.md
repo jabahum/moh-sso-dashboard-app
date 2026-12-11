@@ -6,6 +6,10 @@ portal loads it from the `entryUrl` in its
 [application manifest](../../docs/application-manifests.md) and mounts it at
 `/apps/extensions/<id>`.
 
+The [hosted modules guide](../../docs/hosted-modules.md) covers the same ground in
+more depth: sample manifests for each environment, every prop the shell passes,
+hosting and caching, calling your own backend, and troubleshooting.
+
 Copy this folder to start a new module. It is not part of the portal's npm
 workspaces or build.
 

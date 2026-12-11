@@ -15,7 +15,7 @@ config="$(jq -cn \
   '{API_BASE_URL:$api,microfrontendMode:$mode,singleSpaOrchestration:($orchestration == "true"),microfrontendMountMode:$mount,sidePanelDocking:($docking != "false"),dashboardExtensions:($extensions == "true"),extensionSlots:$slots}')"
 
 # portal-config.json customises branding, modules and extensions (see
-# infra/portal/README.md). Its settings win over the FRONTEND_* variables above.
+# docs/portal-configuration.md). Its settings win over the FRONTEND_* variables above.
 # A file that is not valid stops the container rather than half-applying.
 portal_file="${PORTAL_CONFIG_FILE:-/etc/moh-sso/portal/portal-config.json}"
 if [ -f "$portal_file" ]; then

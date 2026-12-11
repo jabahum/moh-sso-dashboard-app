@@ -48,6 +48,7 @@ export default {
         },
         'docs/system-onboarding',
         'docs/application-manifests',
+        'docs/hosted-modules',
         'docs/identity-environments',
         'docs/cross-application-sso',
         'docs/external-app-header',
@@ -146,7 +147,17 @@ export default {
           label: 'Module operations',
         },
         'docs/modular-distribution',
+        'docs/portal-configuration',
         'docs/module-coverage',
+        {
+          type: 'category',
+          label: 'Portal extensions',
+          items: [
+            'docs/portal-extension-system',
+            'docs/portal-extension-authoring',
+            'docs/operations/portal-extensions-runbook',
+          ],
+        },
         'docs/backend-microservice-readiness',
         {
           type: 'doc',

@@ -7,6 +7,13 @@ in [portal-extension-system.md](portal-extension-system.md). For enabling and di
 extensions in a deployment, see the
 [operator runbook](operations/portal-extensions-runbook.md).
 
+The extension API ships in two packages. `@moh-sso/extensions` holds the registry,
+`ExtensionSlot`, the types and the parcel helpers, and depends only on React. A
+module that only contributes or hosts extensions can depend on it alone.
+`@moh-sso/microfrontend` re-exports all of it alongside the application lifecycle
+helpers, so the `@moh-sso/microfrontend` imports in this guide work unchanged.
+Both share one registry on the page.
+
 The working reference is Report Scheduler's scheduled-reports summary:
 
 | File | What it holds |
