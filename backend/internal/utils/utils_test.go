@@ -154,3 +154,32 @@ func TestJWTClaimNames(t *testing.T) {
 		}
 	})
 }
+
+func TestValidateRedirectURIsLoopbackHTTP(t *testing.T) {
+	// Host includes the port, so loopback is checked on the host name alone.
+	for _, uri := range []string{
+		"https://portal.example.org/callback",
+		"http://localhost/callback",
+		"http://localhost:3000/callback",
+		"http://127.0.0.1:5173/*",
+		"http://[::1]:8080/callback",
+	} {
+		if err := ValidateRedirectURIs([]string{uri}); err != nil {
+			t.Errorf("%s rejected: %v", uri, err)
+		}
+	}
+	for _, uri := range []string{
+		"http://portal.example.org/callback",
+		"http://localhost.example.org/callback",
+		"http://127.0.0.2/callback",
+		"http://10.0.0.5:3000/callback",
+		"*",
+		"",
+		"/relative",
+		"ftp://localhost/callback",
+	} {
+		if err := ValidateRedirectURIs([]string{uri}); err == nil {
+			t.Errorf("%q accepted", uri)
+		}
+	}
+}
