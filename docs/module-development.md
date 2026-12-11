@@ -231,9 +231,12 @@ Select released versions in `distribution.json` at the repository root and run
 `make distro-sync`, which writes the pins and runs `npm run modules:lock`; review
 the lock and commit it with the pins. Add every new publishable workspace
 to the catalogue and to both environments in `distribution.json`. Keep the shell private and
-built from the checkout. For separately hosted applications, follow
-`examples/manifests/README.md`; they can be registered without adding a workspace
-or making a new backend package.
+built from the checkout. For separately hosted applications, start from
+[`examples/hosted-microfrontend`](../examples/hosted-microfrontend/README.md)
+and register them with an [application manifest](application-manifests.md); they
+need no workspace, npm pin, shell route or new backend package.
+`make module-check URL=<entryUrl> PORTAL=<portal URL>` checks that a portal can
+load one.
 
 ## Checks and review
 

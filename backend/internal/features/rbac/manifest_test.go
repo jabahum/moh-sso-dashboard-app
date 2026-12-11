@@ -74,6 +74,20 @@ func TestApplicationManifestExamplesAndValidation(t *testing.T) {
 	}
 }
 
+func TestHostedMicrofrontendTemplateManifest(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "examples", "hosted-microfrontend", "manifest.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, _, err := parseApplicationManifest(string(raw), "development", nil)
+	if err != nil {
+		t.Fatalf("template manifest is invalid: %v", err)
+	}
+	if manifest.Spec.Launch.Mode != "microfrontend" || manifest.Spec.Launch.Config["apiBaseUrl"] == "" {
+		t.Fatalf("template manifest should show a microfrontend with launch.config: %+v", manifest.Spec.Launch)
+	}
+}
+
 func TestApplicationManifestLaunchConfig(t *testing.T) {
 	microfrontend := manifestFixture(t, "microfrontend")
 	manifest, _, err := parseApplicationManifest(microfrontend, "development", nil)
