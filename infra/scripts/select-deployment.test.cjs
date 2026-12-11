@@ -14,7 +14,8 @@ test('deployment subscribes to the current build and release workflow names', ()
 function fixture() {
   const run = { id: 123, run_attempt: 1, head_sha: sha, head_branch: 'main', conclusion: 'success',
     event: 'push', path: '.github/workflows/build.yml', head_repository: { full_name: 'org/repo' } };
-  const state = { published: true, buildReady: true, taggedSha: sha, prerelease: false };
+  const state = { published: true, buildReady: true, taggedSha: sha, prerelease: false,
+    compare: { status: 'ahead', files: [] }, commitFiles: [{ filename: 'distribution.json' }] };
   const context = { repo: { owner: 'org', repo: 'repo' }, eventName: 'workflow_run', payload: { workflow_run: run } };
   const env = { AUTO_DEPLOY_PRODUCTION_ON_RELEASE: 'true', BUILD_RUN_ID: '123', TARGET_ENVIRONMENT: 'production' };
   const github = { rest: {
@@ -30,9 +31,20 @@ function fixture() {
         return { data: { draft: false, prerelease: state.prerelease, published_at: '2026-11-04' } };
       }
     },
-    git: { getRef: async () => ({ data: { object: { type: 'tag', sha: 'annotated' } } }),
-      getTag: async () => ({ data: { object: { type: 'commit', sha: state.taggedSha } } }) }
+    // Only reached when the tag is on another commit; the pin-only cases set state.compare.
   } };
+  github.rest.repos.compareCommits = async ({ base, head }) => {
+    assert.equal(base, state.taggedSha);
+    assert.equal(head, sha);
+    return { data: state.compare };
+  };
+  github.rest.repos.getCommit = async ({ ref }) => {
+    assert.equal(ref, sha);
+    return { data: { files: state.commitFiles } };
+  };
+  github.rest.git = {
+    getRef: async () => ({ data: { object: { type: 'tag', sha: 'annotated' } } }),
+    getTag: async () => ({ data: { object: { type: 'commit', sha: state.taggedSha } } }) };
   return { run, state, context, env, github };
 }
 function releaseEvent(f) {
@@ -98,4 +110,37 @@ test('manual promotion retains provenance validation and optional published-rele
   assert.equal((await selectDeployment(f)).automatic, 'true');
   f.run.event = 'pull_request';
   await assert.rejects(selectDeployment(f), /Only successful trusted/);
+});
+test('a release pin merged after the tags deploys that release to production', async () => {
+  const f = fixture(); f.state.taggedSha = 'b'.repeat(40);
+  f.state.compare = { status: 'ahead', files: [
+    { filename: 'distribution.json' }, { filename: 'frontend/module-sources.json' },
+    { filename: 'frontend/module-locks/production/package-lock.json' },
+    { filename: 'frontend/module-locks/production/package.json' },
+    { filename: 'docs/module-coverage.md' }, { filename: 'docs/module-catalog.json' },
+    { filename: 'infra/distribution.md' }] };
+  assert.equal((await selectDeployment(f)).environment, 'production');
+  f.context.eventName = 'workflow_dispatch'; f.env.RELEASE_ONLY = 'true';
+  assert.equal((await selectDeployment(f)).automatic, 'true');
+});
+test('code changes after the tags, or a diverged or oversized history, do not deploy', async () => {
+  for (const compare of [
+    { status: 'ahead', files: [{ filename: 'distribution.json' }, { filename: 'backend/go.mod' }] },
+    { status: 'ahead', files: [{ filename: 'frontend/apps/shell/src/main.tsx' }] },
+    { status: 'ahead', files: [{ filename: 'docs/x.md', previous_filename: 'backend/main.go' }] },
+    { status: 'ahead', files: [] },
+    { status: 'diverged', files: [{ filename: 'distribution.json' }] },
+    { status: 'behind', files: [{ filename: 'distribution.json' }] },
+    { status: 'ahead', files: Array.from({ length: 300 }, (_, i) => ({ filename: `docs/${i}.md` })) }]) {
+    const f = fixture(); f.state.taggedSha = 'b'.repeat(40); f.state.compare = compare;
+    assert.equal(await selectDeployment(f), null, JSON.stringify(compare).slice(0, 80));
+  }
+});
+test('documentation commits after a deployed pin do not redeploy automatically', async () => {
+  const f = fixture(); f.state.taggedSha = 'b'.repeat(40);
+  f.state.compare = { status: 'ahead', files: [{ filename: 'distribution.json' }, { filename: 'docs/a.md' }] };
+  f.state.commitFiles = [{ filename: 'docs/a.md' }];
+  assert.equal(await selectDeployment(f), null);
+  f.context.eventName = 'workflow_dispatch'; f.env.RELEASE_ONLY = 'true';
+  assert.equal((await selectDeployment(f)).environment, 'production');
 });

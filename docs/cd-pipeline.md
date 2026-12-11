@@ -27,7 +27,7 @@ flowchart LR
 | Package release | Final job in `build.yml` | Upload `deployment-bundle`: image manifest, deployment archive and SHA-256 checksum. No runtime secrets, certificates or private env files. |
 | Prepare deployment | `deploy-to-server.yaml` prepare job | Validate the producing workflow/repository/main commit, archive contents and manifest; publish a reviewable plan. No server credentials used. |
 | Deploy staging | Same workflow, staging environment | Automatic after a successful main image build only when `AUTO_DEPLOY_STAGING=true`; can also be dispatched manually. |
-| Deploy production | Same workflow, release/build completion or manual dispatch | With `AUTO_DEPLOY_PRODUCTION_ON_RELEASE=true`, wait for both published component releases and the matching successful main build. Manual promotion remains available. Environment protection still applies. No image rebuild. |
+| Deploy production | Same workflow, release/build completion or manual dispatch | With `AUTO_DEPLOY_PRODUCTION_ON_RELEASE=true`, wait for both published component releases and the matching successful main build. A main commit that follows the release tags with only pin and documentation changes (the release pin PR) also counts as the release; see [Automatic production delivery](#automatic-production-delivery). Manual promotion remains available. Environment protection still applies. No image rebuild. |
 | Restore previous release | Automatic on rollout failure, or `rollback-server.yml` | Restore the previous recorded infrastructure/env snapshot and application digests, then verify. Database changes are not reversed. |
 | Configure server/proxy | Operator, one time | Install Docker/SSH, fill server-local settings, registry access, backups, Nginx/TLS, DNS and firewall rules. Not repeated by image builds. |
 
@@ -302,6 +302,31 @@ the server, and runs the locked transaction. It snapshots runtime settings,
 validates Compose, pulls exact digests, verifies OCI version/commit labels,
 runs the optional pre-deploy hook, reconciles containers with `--wait`, checks
 runtime metadata/modules/public HTTPS, then records the verified release.
+
+### Automatic production delivery
+
+With `AUTO_DEPLOY_PRODUCTION_ON_RELEASE=true`, production deploys without a
+manual dispatch when a successful main build's commit carries a published
+release. A commit carries the release when, for both `backend/vX.Y.Z` (from
+`backend/VERSION`) and `frontend/vX.Y.Z` (from the shell version), the GitHub
+Release is published and either:
+
+- the tag points at that commit, or
+- the commit is ahead of the tag and differs from it only in release-pin and
+  documentation files: `distribution.json`, `frontend/module-sources.json`,
+  `frontend/module-locks/production/package*.json`, anything under `docs/`, and
+  Markdown files. For automatic delivery the commit must also change
+  `distribution.json` or `frontend/module-sources.json` itself, so a later
+  documentation-only commit does not redeploy the same release. A manual
+  dispatch with `release_only` accepts it.
+
+The second rule covers the usual flow. `make release` tags the prepared commit,
+Frontend Release publishes the modules, and the pin PR from `make distro-sync`
+merges afterwards. The main build of the pin merge then deploys that release to
+production automatically. Any other change after the tag, such as source,
+workflows or infrastructure, stops automatic delivery until the next release; a
+diverged history or a comparison of 300 or more files does too. Dispatch the
+workflow manually to deploy such a commit.
 
 Release artifacts are retained for 30 days by default. Promote/download/archive a
 bundle before expiry if long-term promotion is required. Existing server releases
