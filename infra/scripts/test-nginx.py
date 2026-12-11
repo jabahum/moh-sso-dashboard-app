@@ -434,7 +434,33 @@ server {
             assert status == 302 and headers['Location'] == 'https://identity.example/login'
             assert len(headers.get_all('Set-Cookie')) == 2
             assert request('/api/v1/ws', headers={'Upgrade': 'websocket', 'Connection': 'upgrade'})[0] == 101
-            print('PASS: Compose bindings, gateway, same-host and remote-IP HTTPS Nginx; routing, SSO, uploads, WebSocket, caching, security headers, proxy trust, safe logs and DNS recovery')
+            # The old shared host (Report Browser) keeps its redirects relative
+            # behind a proxy that reaches it over plain HTTP.
+            legacy_site = tmp / 'legacy-site.conf'
+            legacy_site.write_text('''server {
+ listen 80;
+ server_name dashboards.example;
+ include /etc/nginx/moh-sso/legacy-portal-host.locations.conf;
+ location = / { return 301 /report-browser/; }
+ location /report-browser/ { proxy_pass http://frontend:3000/; }
+}''')
+            legacy = start('legacy', 'legacy', [
+                (legacy_site, '/etc/nginx/conf.d/default.conf'),
+                (ROOT / 'infra/nginx/host', '/etc/nginx/moh-sso')], port=True)
+            docker('exec', legacy, 'nginx', '-t')
+            port = int(docker('port', legacy, '80/tcp').rsplit(':', 1)[1])
+            use_tls = False
+            wait_for('/report-browser/', lambda r: r[0] == 200)
+            for path, status_code, location in (
+                ('/', 301, '/report-browser/'),
+                ('/report-browser', 301, '/report-browser/'),
+                ('/portal/apps/x?tab=2', 308, 'https://portals.health.go.ug/apps/x?tab=2'),
+                ('/ssobackend/api/v1/probe', 308, 'https://portals.health.go.ug/api/v1/probe'),
+                ('/docs/guide/', 308, 'https://portals.health.go.ug/docs/guide/'),
+            ):
+                status, headers, _ = request(path, headers={'Host': 'dashboards.example'})
+                assert status == status_code and headers['Location'] == location, (path, status, dict(headers))
+            print('PASS: Compose bindings, gateway, same-host and remote-IP HTTPS Nginx; routing, SSO, uploads, WebSocket, caching, security headers, proxy trust, safe logs, DNS recovery and legacy-host redirects')
     finally:
         for container in reversed(containers):
             subprocess.run(['docker', 'rm', '-f', container], capture_output=True)

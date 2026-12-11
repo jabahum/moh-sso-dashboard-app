@@ -295,6 +295,11 @@ instead of `portal.locations.conf`. It sends old portal traffic to the new host:
 /docs/*            -> 308 https://portals.health.go.ug/docs/*
 ```
 
+It also turns off absolute redirects on that host, so Report Browser's
+`/ -> /report-browser/` and trailing-slash redirects stay on HTTPS when a proxy
+such as Cloudflare reaches the host over plain HTTP. After changing the snippet,
+copy it to `/etc/nginx/moh-sso/` on the old host, then run `nginx -t` and reload.
+
 #### Documentation site
 
 The frontend image builds and carries the documentation. For an existing host
