@@ -1,5 +1,45 @@
 # @moh-sso/shell
 
+## 1.19.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [4323abc]
+  - @moh-sso/announcements@1.19.0
+  - @moh-sso/audit@1.19.0
+  - @moh-sso/clients@1.19.0
+  - @moh-sso/data-validation@1.19.0
+  - @moh-sso/data-visualizer@1.19.0
+  - @moh-sso/documents@1.19.0
+  - @moh-sso/e-services@1.19.0
+  - @moh-sso/email@1.19.0
+  - @moh-sso/issue-tracker@1.19.0
+  - @moh-sso/rbac@1.19.0
+  - @moh-sso/report-browser@1.19.0
+  - @moh-sso/report-scheduler@0.20.0
+  - @moh-sso/surveillance@1.19.0
+  - @moh-sso/users@1.19.0
+  - @moh-sso/utilities@1.19.0
+  - @moh-sso/api@1.20.0
+  - @moh-sso/auth@1.20.0
+  - @moh-sso/config@1.20.0
+  - @moh-sso/microfrontend@1.20.0
+  - @moh-sso/state@1.20.0
+  - @moh-sso/types@1.20.0
+  - @moh-sso/ui@1.20.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.18.0`.
+
+- Customise a deployment with infra/portal/portal-config.json (`7fe60842`)
+
 ## 1.18.0
 
 ### Minor Changes
@@ -36,6 +76,7 @@
   - @moh-sso/ui@1.19.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.17.0`.

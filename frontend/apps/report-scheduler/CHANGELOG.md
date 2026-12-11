@@ -1,5 +1,27 @@
 # @moh-sso/report-scheduler
 
+## 0.20.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [4323abc]
+  - @moh-sso/api@1.20.0
+  - @moh-sso/auth@1.20.0
+  - @moh-sso/microfrontend@1.20.0
+  - @moh-sso/ui@1.20.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.18.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
 ## 0.19.0
 
 ### Minor Changes
@@ -17,6 +39,7 @@
   - @moh-sso/ui@1.19.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.17.0`.
