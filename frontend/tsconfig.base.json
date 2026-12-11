@@ -20,6 +20,8 @@
       "@moh-sso/config/*": ["packages/config/src/*"],
       "@moh-sso/extensions": ["packages/extensions/src/index.ts"],
       "@moh-sso/extensions/*": ["packages/extensions/src/*"],
+      "@moh-sso/framework": ["packages/framework/src/index.ts"],
+      "@moh-sso/framework/*": ["packages/framework/src/*"],
       "@moh-sso/microfrontend": ["packages/microfrontend/src/index.ts"],
       "@moh-sso/microfrontend/*": ["packages/microfrontend/src/*"],
       "@moh-sso/state": ["packages/state/src/index.ts"],

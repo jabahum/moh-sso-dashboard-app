@@ -162,6 +162,12 @@ The microfrontend-specific ones:
 The module is one browser ES module (the entry) plus any chunks, CSS and data files
 next to it.
 
+- **Depend on `@moh-sso/framework`.** It re-exports every `@moh-sso` shared package
+  (auth, API, config, UI, the microfrontend and extension runtime), so a module
+  needs one portal dependency instead of nine. Its `@moh-sso/framework/testing`
+  entry tests a module outside the portal; see the
+  [package README](../frontend/packages/framework/README.md).
+
 - **Export the lifecycle by name** from the entry: `bootstrap`, `mount` and
   `unmount`. `createReactMicrofrontendLifecycle(Root)` from `@moh-sso/microfrontend`
   builds them for a React component.

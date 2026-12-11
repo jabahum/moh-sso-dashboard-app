@@ -26,6 +26,7 @@ const requiredPackages = [
   "auth",
   "config",
   "extensions",
+  "framework",
   "microfrontend",
   "state",
   "types",

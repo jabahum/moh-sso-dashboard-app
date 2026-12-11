@@ -6,9 +6,15 @@ import { defineConfig } from "vite";
 type PackageConfigOptions = {
   packageUrl: string;
   name: string;
+  /** Entry points by output name, relative to the package. Defaults to `{ index: "./src/index.ts" }`. */
+  entries?: Record<string, string>;
 };
 
-export function definePackageConfig({ packageUrl, name }: PackageConfigOptions) {
+export function definePackageConfig({
+  packageUrl,
+  name,
+  entries = { index: "./src/index.ts" },
+}: PackageConfigOptions) {
   const pathFromPackage = (path: string) => fileURLToPath(new URL(path, packageUrl));
   const pathFromFrontend = (path: string) => fileURLToPath(new URL(`../../${path}`, packageUrl));
   const shell = JSON.parse(readFileSync(pathFromFrontend("apps/shell/package.json"), "utf8"));
@@ -46,10 +52,12 @@ export function definePackageConfig({ packageUrl, name }: PackageConfigOptions) 
       outDir: pathFromPackage("./dist"),
       emptyOutDir: true,
       lib: {
-        entry: pathFromPackage("./src/index.ts"),
+        entry: Object.fromEntries(
+          Object.entries(entries).map(([entryName, path]) => [entryName, pathFromPackage(path)]),
+        ),
         name,
         formats: ["es"],
-        fileName: () => "index.js",
+        fileName: (_format, entryName) => `${entryName}.js`,
       },
       rollupOptions: {
         external: [
@@ -67,6 +75,7 @@ export function definePackageConfig({ packageUrl, name }: PackageConfigOptions) 
           // @moh-sso/extensions is left out on purpose: @moh-sso/microfrontend
           // bundles it, so the import map needs no entry for it. Its registry and
           // host context are page-wide, so every bundled copy shares them.
+          "@moh-sso/framework",
           "@moh-sso/microfrontend",
           "@moh-sso/state",
           "@moh-sso/types",

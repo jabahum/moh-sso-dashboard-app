@@ -1,0 +1,82 @@
+# @moh-sso/framework
+
+One import for Integrated Health Portal modules. It re-exports the public API of
+every `@moh-sso` shared package, as `@openmrs/esm-framework` does for OpenMRS:
+
+```ts
+import {
+  createReactMicrofrontendLifecycle, // @moh-sso/microfrontend
+  ExtensionSlot, // @moh-sso/extensions (through microfrontend)
+  useAuthorization, // @moh-sso/auth
+  baseApi, // @moh-sso/api
+  API, // @moh-sso/config
+  ErrorState, // @moh-sso/ui
+} from "@moh-sso/framework";
+```
+
+| Re-exported package      | Provides                                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| `@moh-sso/api`           | `baseApi`, the shared RTK Query API and cache.                                                |
+| `@moh-sso/auth`          | The signed-in user, permissions, `useAuthorization`, `PermissionGuard`, health context hooks. |
+| `@moh-sso/config`        | `API` endpoint URLs, app metadata, error types.                                               |
+| `@moh-sso/microfrontend` | Lifecycles, mount props, navigation, and the extension runtime from `@moh-sso/extensions`.    |
+| `@moh-sso/state`         | The portal store types and shared slices.                                                     |
+| `@moh-sso/types`         | Shared domain types.                                                                          |
+| `@moh-sso/ui`            | Carbon-based components, the portal shell pieces and date formatting.                         |
+| `@moh-sso/utils`         | General helpers.                                                                              |
+
+`formatDateTime` and `formatRelativeTime` exist in both `@moh-sso/ui` and
+`@moh-sso/utils`; the framework exports the `ui` versions, which also accept Unix
+timestamps.
+
+## How it loads
+
+The package bundles nothing. Its `index.js` only re-exports the packages above,
+which the portal's import map already provides, so a page still has one store,
+one extension registry and one React tree. Mark `@moh-sso/framework` (and React,
+React Router, Redux and Carbon) as external in a module's build; see the
+[hosted microfrontend starter](../../../examples/hosted-microfrontend/README.md).
+
+Install it as a dependency, at the version the target portal runs (its
+`/import-map.json` and the repository's `distribution.json` list it):
+
+```sh
+npm install @moh-sso/framework
+```
+
+## Testing: `@moh-sso/framework/testing`
+
+A harness for testing a module outside the portal, in any test runner. It uses
+no runner-specific mocking.
+
+```ts
+import {
+  createTestStore,
+  mockApi,
+  portalApiRoutes,
+  TestProviders,
+  testUser,
+} from "@moh-sso/framework/testing";
+
+const user = testUser({ permissions: ["reports:read"] });
+const api = mockApi({ ...portalApiRoutes(user), "GET /reports": [{ id: "r1" }] });
+const store = createTestStore({ user });
+
+render(
+  <TestProviders store={store} route="/apps/reports">
+    <ReportsPage />
+  </TestProviders>,
+);
+// ...assertions; api.calls lists every request.
+api.restore();
+```
+
+| Export                                                 | Use                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `testUser(overrides)`, `testHealthContext(overrides)`  | A signed-in user (no permissions unless given) and a health context (Uganda, national).                                                                                                                                                                      |
+| `createTestStore({ user, reducers })`                  | The portal's store with auth and the API cache, signed in as `user` (`null` for signed out). Add a module's own slices with `reducers`.                                                                                                                      |
+| `mockApi(routes)`                                      | Replaces `fetch`. Keys are `"METHOD /path"` relative to `/api/v1`; values are wrapped in the portal's `{ success, data }` envelope, functions receive the request, a `Response` is returned as is, unmatched requests get 404. Returns `{ calls, restore }`. |
+| `portalApiRoutes(user)`                                | The calls every signed-in page makes (the user's health contexts), to spread into `mockApi`.                                                                                                                                                                 |
+| `TestProviders`                                        | Store, router (`route` sets the URL) and health context, as the shell provides them.                                                                                                                                                                         |
+| `createMicrofrontendProps({ user, config, basename })` | The props the shell passes to a hosted module's lifecycle, with `config` entries also as top-level props.                                                                                                                                                    |
+| `createTestEventBus()`                                 | An event bus that records `published` events.                                                                                                                                                                                                                |

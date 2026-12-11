@@ -43,7 +43,7 @@ prerequisites and first-run problems, see [Getting started](docs/getting-started
 | --- | --- |
 | Frontend shell | Hosts layouts, routing, sign-in, the app launcher, import maps and single-spa orchestration. |
 | Frontend apps | Product modules such as users, clients, RBAC, surveillance, documents, audit and email, each published to npm. |
-| Frontend packages | Shared UI, API hooks, auth helpers, runtime config, state, types, utilities, microfrontend contracts and the extension runtime (`@moh-sso/extensions`). |
+| Frontend packages | Shared UI, API hooks, auth helpers, runtime config, state, types, utilities, microfrontend contracts and the extension runtime (`@moh-sso/extensions`). `@moh-sso/framework` re-exports them all for modules, with a test harness. |
 | Hosted modules | Frontends built and hosted by other teams, registered by [application manifest](docs/application-manifests.md) and loaded by the shell at runtime. |
 | Go backend | Gin API server with feature modules, Keycloak integration, RBAC sync, notifications, email, audit, documents and surveillance APIs. |
 | Keycloak | Identity source of truth for users, credentials, realm roles, clients and client roles. Keycloak clients are the portal's systems. |

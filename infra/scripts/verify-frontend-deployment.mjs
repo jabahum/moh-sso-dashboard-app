@@ -5,7 +5,7 @@ const requiredApps = [
   "documents", "e-services", "email", "issue-tracker", "report-browser",
   "rbac", "report-scheduler", "surveillance", "users", "utilities",
 ];
-const requiredPackages = ["api", "auth", "config", "extensions", "microfrontend", "state", "types", "ui", "utils"];
+const requiredPackages = ["api", "auth", "config", "extensions", "framework", "microfrontend", "state", "types", "ui", "utils"];
 
 export async function verifyFrontend(baseURL, fetchImpl = fetch) {
   const base = new URL(baseURL);
