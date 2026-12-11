@@ -6,6 +6,7 @@ import { API } from "@moh-sso/config";
 import { UserHeader, useHeaderPanel } from "@moh-sso/ui";
 
 import { HeaderExtensionActions } from "@/app/extensions/HeaderExtensionActions";
+import { BRAND } from "@/portal";
 
 import { ConnectedAccountPanel } from "./ConnectedAccountPanel";
 import { ConnectedAppMenu } from "./ConnectedAppMenu";
@@ -33,6 +34,7 @@ export function ConnectedUserHeader({
 
   return (
     <UserHeader
+      appName={BRAND.name}
       username={user?.username}
       // Production builds the shell against the published @moh-sso/ui, so the
       // module actions and the bell ride in the existing contextSelector slot

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Integrated Health Portal configuration",
+  "description": "Branding, frontend modules and extensions for one portal deployment. Every key is optional.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": {
+      "type": "string",
+      "description": "A label for this configuration; not shown in the portal."
+    },
+    "branding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Product name in headers, the page title and the About page."
+        },
+        "prefix": {
+          "type": "string",
+          "description": "Short prefix before the name in headers, e.g. MOH. Empty hides it."
+        },
+        "logo": {
+          "type": "string",
+          "description": "Logo URL, e.g. /portal-assets/logo.png."
+        },
+        "favicon": {
+          "type": "string",
+          "description": "Favicon URL, e.g. /portal-assets/favicon.png."
+        }
+      }
+    },
+    "modules": {
+      "type": "object",
+      "description": "Frontend modules by package name. A module set to enabled: false leaves the navigation and its pages show that it is not available. Unlisted modules stay on.",
+      "propertyNames": { "pattern": "^@[a-z0-9-]+/[a-z0-9-]+$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "enabled": { "type": "boolean" } }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Shows extension slots. Overrides FRONTEND_DASHBOARD_EXTENSIONS."
+        },
+        "modules": {
+          "type": "array",
+          "description": "Modules whose extensions are loaded. Unset keeps the built-in list.",
+          "items": { "type": "string", "pattern": "^@[a-z0-9-]+/[a-z0-9-]+$" },
+          "uniqueItems": true
+        },
+        "slots": {
+          "type": "object",
+          "description": "Slot configuration by slot name. Overrides FRONTEND_EXTENSION_SLOTS."
+        }
+      }
+    }
+  }
+}

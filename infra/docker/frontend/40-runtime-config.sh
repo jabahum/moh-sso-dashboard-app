@@ -13,6 +13,41 @@ config="$(jq -cn \
   --arg extensions "${FRONTEND_DASHBOARD_EXTENSIONS:-false}" \
   --argjson slots "$extension_slots" \
   '{API_BASE_URL:$api,microfrontendMode:$mode,singleSpaOrchestration:($orchestration == "true"),microfrontendMountMode:$mount,sidePanelDocking:($docking != "false"),dashboardExtensions:($extensions == "true"),extensionSlots:$slots}')"
+
+# portal-config.json customises branding, modules and extensions (see
+# infra/portal/README.md). Its settings win over the FRONTEND_* variables above.
+# A file that is not valid stops the container rather than half-applying.
+portal_file="${PORTAL_CONFIG_FILE:-/etc/moh-sso/portal/portal-config.json}"
+if [ -f "$portal_file" ]; then
+  config="$(jq -c --argjson base "$config" '
+    def fail($message): error("portal-config.json: " + $message);
+    def strings: type == "array" and all(.[]; type == "string");
+    if type != "object" then fail("must be a JSON object") else . end
+    | ((keys - ["$schema", "name", "branding", "modules", "extensions"]) as $extra
+       | if ($extra | length) > 0 then fail("unknown keys \($extra)") else . end)
+    | (.branding // {}) as $branding
+    | (.modules // {}) as $modules
+    | (.extensions // {}) as $extensions
+    | if ($branding | type) != "object"
+        or any($branding | to_entries[]; (.key | IN("name", "prefix", "logo", "favicon") | not) or (.value | type) != "string")
+      then fail("branding takes only name, prefix, logo and favicon, as strings") else . end
+    | if ($modules | type) != "object"
+        or any($modules | to_entries[]; ((.key | startswith("@")) | not) or (.value | type) != "object" or ((.value.enabled // true) | type) != "boolean")
+      then fail("modules maps package names to {\"enabled\": true|false}") else . end
+    | if ($extensions | type) != "object"
+        or ((($extensions | keys) - ["enabled", "modules", "slots"]) | length) > 0
+        or (($extensions.enabled // false) | type) != "boolean"
+        or (($extensions.modules // []) | strings | not)
+        or (($extensions.slots // {}) | type) != "object"
+      then fail("extensions takes enabled (boolean), modules (package names) and slots (object)") else . end
+    | $base
+      + (if $extensions.enabled != null then {dashboardExtensions: $extensions.enabled} else {} end)
+      + (if $extensions.slots != null then {extensionSlots: $extensions.slots} else {} end)
+      + {portal: ({branding: $branding, modules: $modules}
+          + (if $extensions.modules != null then {extensionModules: $extensions.modules} else {} end))}
+  ' "$portal_file")"
+fi
+
 write_config() {
   # Helm supplies an existing config.js through a read-only ConfigMap mount.
   if [ -f "$1" ] && [ ! -w "$1" ]; then

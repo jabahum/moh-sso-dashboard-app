@@ -49,6 +49,13 @@ Backend modules are compiled into the server, so a backend version change takes
 effect when a new backend image is built and deployed; nothing is downloaded at
 runtime.
 
+## Customise a deployment
+
+`distribution.json` decides which module versions are built in. To brand a
+deployment, choose which frontend modules it offers and which contribute
+extensions, without rebuilding, use `infra/portal/portal-config.json`. See
+[Portal configuration](portal/README.md).
+
 ## Requirements
 
 Use Docker with BuildKit and Compose 2.24.4 or newer. Configure the existing

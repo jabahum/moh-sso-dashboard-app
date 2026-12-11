@@ -8,6 +8,9 @@ import "leaflet/dist/leaflet.css";
 import "./index.scss";
 import { AuthBootstrap } from "@moh-sso/auth";
 import { preloadActiveMicrofrontend } from "./app/microfrontends/orchestrator";
+import { applyBranding } from "./portal";
+
+applyBranding();
 
 // Fetch the current route's microfrontend while authentication runs.
 preloadActiveMicrofrontend();

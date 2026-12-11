@@ -22,6 +22,7 @@ import {
   utilitiesLifecycles,
 } from "./lifecycles";
 import { getMicrofrontendContainer } from "./containers";
+import { isModuleEnabled } from "../../portal";
 import { registeredMicrofrontends } from "./registerApps";
 
 type MicrofrontendMountMode = "hybrid" | "orchestrated";
@@ -193,8 +194,10 @@ export function preloadActiveMicrofrontend(pathname = window.location.pathname) 
       return;
     }
 
-    const route = registeredMicrofrontends.find((candidate) =>
-      routeActivePaths(candidate).some((isActive) => isActive(pathname)),
+    const route = registeredMicrofrontends.find(
+      (candidate) =>
+        isModuleEnabled(candidate.appName) &&
+        routeActivePaths(candidate).some((isActive) => isActive(pathname)),
     );
     const manifestText = document.getElementById("moh-microfrontend-preloads")?.textContent;
     if (!route || !manifestText) {
@@ -271,7 +274,9 @@ async function startMicrofrontendOrchestrationOnce() {
     return false;
   }
 
-  registeredMicrofrontends.forEach((route) => registerRoute(singleSpa, route));
+  registeredMicrofrontends
+    .filter((route) => isModuleEnabled(route.appName))
+    .forEach((route) => registerRoute(singleSpa, route));
   singleSpa.start();
   orchestrationStarted = true;
   orchestrationUnavailable = false;

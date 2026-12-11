@@ -4,3 +4,15 @@
   background-color: var(--cds-support-error-inverse, #fff1f1);
   color: var(--cds-support-error, #da1e28);
 }
+
+.microfrontend-unavailable {
+  padding: 2rem 1rem;
+
+  h2 {
+    margin-bottom: 0.5rem;
+  }
+
+  p {
+    color: var(--cds-text-secondary, #525252);
+  }
+}

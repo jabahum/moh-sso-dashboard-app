@@ -57,6 +57,7 @@ infra-help:
 	@echo '  make distro-show                            List distribution.json module versions'
 	@echo '  make distro-sync [DRY_RUN=1]                Apply distribution.json to go.mod, npm pins and locks'
 	@echo '  make distro-check                           Fail if pins differ from distribution.json'
+	@echo '  make portal-config-check [PORTAL_CONFIG=f]  Validate portal-config.json (branding, modules, extensions)'
 	@echo '  make scheduler-env COMPOSE_ENV=external     Generate private portal/Health BI scheduler settings'
 	@echo '  make scheduler-env-check                    Test env generation and credential preservation'
 	@echo ''
@@ -142,6 +143,12 @@ distro-sync:
 	$(PYTHON) "$(REPO_ROOT)/infra/scripts/distribution.py" sync $(if $(DRY_RUN),--dry-run,)
 distro-test:
 	$(PYTHON) "$(REPO_ROOT)/infra/scripts/test-distribution.py"
+# portal-config.json: one deployment's branding, modules and extensions.
+PORTAL_CONFIG ?=
+portal-config-check:
+	$(PYTHON) "$(REPO_ROOT)/infra/scripts/portal_config.py" check $(PORTAL_CONFIG)
+portal-config-test:
+	$(PYTHON) "$(REPO_ROOT)/infra/scripts/test-portal-config.py"
 
 HEALTHBI_ENV_FILE ?=
 HEALTH_BI_URL ?=
