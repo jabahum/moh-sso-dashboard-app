@@ -130,7 +130,10 @@ Additional rules:
   application (checked at preview).
 - `entryUrl` (microfrontend) must serve a browser ES module that exports
   `bootstrap`, `mount` and `unmount`, with CORS for cross-origin hosting. The
-  shell refuses to mount a module that lacks any of the three.
+  shell refuses to mount a module that lacks any of the three. Start from the
+  [hosted microfrontend starter](../examples/hosted-microfrontend/README.md),
+  which documents the full module contract, and run
+  `make module-check URL=<entryUrl> PORTAL=<portal URL>` before importing.
 - `config` (microfrontend, optional) holds public runtime settings; see
   [Runtime settings](#runtime-settings-launchconfig).
 

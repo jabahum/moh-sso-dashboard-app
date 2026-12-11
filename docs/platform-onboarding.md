@@ -457,6 +457,14 @@ Hosted modules keep the existing single-spa lifecycle contract. Registering a
 `hosted_module` system is only the governance half of the work. The shell does
 not discover and execute arbitrary frontend packages from the registry database.
 
+> **Separately hosted modules need none of this section.** A team that builds
+> and hosts its own module can start from the
+> [hosted microfrontend starter](../examples/hosted-microfrontend/README.md),
+> register it with an [application manifest](application-manifests.md)
+> (`launch.mode: microfrontend`), and check it with `make module-check`. The
+> shell loads it from the manifest's `entryUrl`, with no workspace, npm pin or
+> shell route. The steps below are for modules compiled into the portal.
+
 ### 8.1 Create the module
 
 Copy the [hosted starter](../examples/platform/hosted-module/) into

@@ -1,0 +1,11 @@
+/* Scope every rule under the module's root class: the page is shared with the
+   portal and other modules. */
+.hosted-example {
+  padding: 1rem;
+}
+
+.hosted-example dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}

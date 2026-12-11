@@ -16,7 +16,7 @@ ifndef INFRA_EMBEDDED
 .DEFAULT_GOAL := infra-help
 endif
 
-.PHONY: scheduler-env scheduler-env-check workflow-check migrations-check cd-runtime-check cd-check cd-preflight cd-status cd-verify cd-rollback infra-help compose-config compose-up compose-down compose-logs compose-ps compose-pull compose-restart \
+.PHONY: module-check scheduler-env scheduler-env-check workflow-check migrations-check cd-runtime-check cd-check cd-preflight cd-status cd-verify cd-rollback infra-help compose-config compose-up compose-down compose-logs compose-ps compose-pull compose-restart \
  compose-dev-up compose-prod-up compose-gateway-up compose-remote-up compose-external-up \
  dev-https-setup dev-https-up dev-https-secrets dev-https-trust \
  infra-check infra-runtime-check infra-nginx-check infra-test docker-build docker-run backend-dev backend-dev-logs \
@@ -58,6 +58,8 @@ infra-help:
 	@echo '  make distro-sync [DRY_RUN=1]                Apply distribution.json to go.mod, npm pins and locks'
 	@echo '  make distro-check                           Fail if pins differ from distribution.json'
 	@echo '  make portal-config-check [PORTAL_CONFIG=f]  Validate portal-config.json (branding, modules, extensions)'
+	@echo '  make module-check URL=entry PORTAL=url [MOUNT=1] [MODULE_CONFIG=json]'
+	@echo '                                              Check a hosted microfrontend loads in that portal'
 	@echo '  make scheduler-env COMPOSE_ENV=external     Generate private portal/Health BI scheduler settings'
 	@echo '  make scheduler-env-check                    Test env generation and credential preservation'
 	@echo ''
@@ -149,6 +151,18 @@ portal-config-check:
 	$(PYTHON) "$(REPO_ROOT)/infra/scripts/portal_config.py" check $(PORTAL_CONFIG)
 portal-config-test:
 	$(PYTHON) "$(REPO_ROOT)/infra/scripts/test-portal-config.py"
+
+# A separately hosted microfrontend (application manifest entryUrl): checks CORS,
+# shared imports against PORTAL's import map, and the lifecycle exports in
+# Chromium. MOUNT=1 also mounts and unmounts it; MODULE_CONFIG passes launch.config.
+# Needs the frontend dependencies and Playwright's Chromium (npx playwright install chromium).
+URL ?=
+PORTAL ?=
+MOUNT ?=
+MODULE_CONFIG ?=
+module-check:
+	@test -n "$(URL)" -a -n "$(PORTAL)" || { echo 'Usage: make module-check URL=https://host/single-spa.js PORTAL=https://portal.example.org [MOUNT=1] [MODULE_CONFIG='"'"'{"apiBaseUrl":"..."}'"'"']'; exit 2; }
+	cd "$(REPO_ROOT)/frontend" && node scripts/module-check.mjs "$(URL)" --portal "$(PORTAL)" $(if $(MOUNT),--mount,) $(if $(MODULE_CONFIG),--config '$(MODULE_CONFIG)',)
 
 HEALTHBI_ENV_FILE ?=
 HEALTH_BI_URL ?=

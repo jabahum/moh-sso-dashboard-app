@@ -38,7 +38,7 @@ Credentials remain in the existing server and identity configuration.
 | --- | --- | --- |
 | `external` | `url` | Opens the hosted application in a new tab |
 | `internal` | `route`, `module` | Opens an existing portal route associated with an enabled compiled backend module |
-| `microfrontend` | `route`, `appName`, `entryUrl`; optional `config` | Loads a separately hosted ES module in the portal shell and passes it `config` (public settings such as `apiBaseUrl`) |
+| `microfrontend` | `route`, `appName`, `entryUrl`; optional `config` (start from [the hosted starter](../hosted-microfrontend/README.md)) | Loads a separately hosted ES module in the portal shell and passes it `config` (public settings such as `apiBaseUrl`) |
 
 Launch fields from different modes cannot be combined. External applications
 use a launcher tile. The existing registry reserves portal side navigation for
