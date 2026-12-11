@@ -1,11 +1,53 @@
 # Building and running the modular distribution
 
 The distribution produces two images: the Go server and the Nginx-hosted portal.
-Backend dependencies are pinned in `backend/go.mod` and checked with `go.sum`.
-Frontend apps and shared libraries are pinned in `frontend/module-sources.json`;
-the production npm lock records transitive dependencies and integrity hashes.
+Which version of each module goes into them is declared in one file,
+[`distribution.json`](../distribution.json) at the repository root (see
+[Choose module versions](#choose-module-versions)). From it, backend dependencies
+are pinned in `backend/go.mod` and checked with `go.sum`, and frontend apps and
+shared libraries are pinned in `frontend/module-sources.json`, with the production
+npm lock recording transitive dependencies and integrity hashes.
 Go and npm fetch packages at image build time. Runtime containers use the compiled
 binary and staged bundles. Separately hosted apps use the manifest workflow.
+
+## Choose module versions
+
+`distribution.json` lists every backend Go module and every publishable frontend
+npm module with an exact version, like an OpenMRS distro file:
+
+```json
+{
+  "name": "moh-integrated-health-portal",
+  "backend": { "modules": { "announcements": "v0.3.0", "audit": "v0.2.0" } },
+  "frontend": {
+    "production": { "@moh-sso/users": "1.18.0", "@moh-sso/ui": "1.19.0" },
+    "development": { "@moh-sso/users": "1.4.0", "@moh-sso/ui": "1.4.1" }
+  }
+}
+```
+
+To change the distribution, edit the versions and run:
+
+```sh
+make distro-sync DRY_RUN=1   # list what would change
+make distro-sync             # update go.mod/go.sum, the OpenAPI contract,
+                             # module-sources.json, the npm lock and the coverage guide
+```
+
+Commit `distribution.json` with the files it updated. The image build then
+fetches exactly those versions. CI runs `make distro-check`, which fails when
+`go.mod` or `module-sources.json` differ from `distribution.json`, so do not edit
+those pins by hand. `make distro-show` lists the current distribution.
+
+Every version must already be published: backend modules as tagged Go modules,
+frontend modules on npm. Every module must be listed, so adding a backend module
+or a publishable frontend package means adding it here too. The Module Release
+workflow records each newly tagged backend module in `distribution.json` in the
+pin pull request it opens.
+
+Backend modules are compiled into the server, so a backend version change takes
+effect when a new backend image is built and deployed; nothing is downloaded at
+runtime.
 
 ## Requirements
 

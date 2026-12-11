@@ -264,6 +264,15 @@ package automatically and vets and tests it. The normal backend test command and
 backend release/PR checks include this step because `go test ./...` on the host
 does not traverse nested Go modules.
 
+### Distribution file
+
+`distribution.json` at the repository root lists the version of every backend
+module and every frontend module in one place. `infra/scripts/distribution.py`
+(`make distro-sync`) writes `backend/go.mod`, `frontend/module-sources.json`, the
+production npm lock, the OpenAPI contract and the coverage guide from it, and CI
+(`make distro-check`) fails when they drift. See
+[Choose module versions](../infra/distribution.md#choose-module-versions).
+
 ### Frontend packages
 
 Production consumes released npm modules using a committed npm lock and

@@ -68,10 +68,10 @@ jobs:
             fi
             git checkout -q -B "$branch" "$GITHUB_SHA"
             python3 infra/scripts/module_release.py pin --module "$module"
-            git add backend/go.mod backend/go.sum backend/docs infra/modules/releases.json
+            git add backend/go.mod backend/go.sum backend/docs infra/modules/releases.json distribution.json
             git commit -q -m "feat(${module}): integrate ${version}"
             git push -q origin "$branch"
             gh pr create --base main --head "$branch" \
               --title "Pin ${module} module ${version}" \
-              --body "Pins \`backend/modules/${module}\` to the newly tagged \`${version}\`, regenerates the OpenAPI contract and removes the pending entry from \`infra/modules/releases.json\`. The Module Release workflow verified the published artifact matches the merged source. Merge with a merge commit or squash; the tag is already on \`main\`."
+              --body "Pins \`backend/modules/${module}\` to the newly tagged \`${version}\`, regenerates the OpenAPI contract, records it in \`distribution.json\` and removes the pending entry from \`infra/modules/releases.json\`. The Module Release workflow verified the published artifact matches the merged source. Merge with a merge commit or squash; the tag is already on \`main\`."
           done

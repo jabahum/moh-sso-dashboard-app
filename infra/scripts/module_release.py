@@ -9,7 +9,8 @@ become in infra/modules/releases.json. The tooling then:
   tag     (on main)   tags every pending module at HEAD and pushes the tag.
   pin     (on main)   pins the backend to a tagged version, verifies the
                       published artifact matches the source, regenerates the
-                      OpenAPI contract and removes the pending entry.
+                      OpenAPI contract, records the version in distribution.json
+                      and removes the pending entry.
 
 Run from anywhere; paths are resolved from the repository root.
 """
@@ -25,6 +26,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from backend_module_pins import MODULE_PREFIX, module_pins  # noqa: E402
+from distribution import set_backend_pin  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / 'backend'
@@ -246,6 +248,7 @@ def pin(module_id):
     env = {**os.environ, 'GOWORK': 'off'}
     subprocess.run([go, 'get', f'{module_path}@{version}'], cwd=BACKEND, env=env, check=True)
     subprocess.run([go, 'run', './cmd/cli', 'openapi', 'generate'], cwd=BACKEND, env=env, check=True)
+    set_backend_pin(module_id, version, ROOT)
     write_pending_without(module_id)
     print(f'pinned {module_path} {version}')
 

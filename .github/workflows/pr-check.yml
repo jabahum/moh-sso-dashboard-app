@@ -204,8 +204,10 @@ jobs:
           go mod download
           go list -mod=readonly -m all > /dev/null
 
-      - name: Module coverage catalogue and guide
+      - name: Distribution pins and module coverage catalogue
         run: |
+          python3 infra/scripts/distribution.py check
+          python3 infra/scripts/test-distribution.py
           python3 infra/scripts/check-module-catalog.py
           python3 infra/scripts/test-module-catalog.py
 
