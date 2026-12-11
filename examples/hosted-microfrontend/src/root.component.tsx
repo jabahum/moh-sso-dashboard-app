@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import type { MicrofrontendRuntimeProps } from "@moh-sso/microfrontend";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 import { assetUrl } from "./assets";
 import "./styles.css";
 
 /**
  * Props the shell passes. `config` is the manifest's spec.launch.config:
  * public, string-valued settings. Declared here as well so the template builds
- * against @moh-sso/microfrontend versions that predate the field.
+ * against @moh-sso/framework versions that predate the field.
  */
 export type HostedProps = MicrofrontendRuntimeProps & {
   config?: Readonly<Record<string, string>>;

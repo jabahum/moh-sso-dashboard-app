@@ -145,7 +145,7 @@ The microfrontend-specific ones:
 ## What the shell passes to the module
 
 `bootstrap`, `mount` and `unmount` each receive these props. The types are in
-`@moh-sso/microfrontend` (`MicrofrontendRuntimeProps`).
+`@moh-sso/framework` (`MicrofrontendRuntimeProps`).
 
 | Prop | Type | Contents |
 | --- | --- | --- |
@@ -170,7 +170,7 @@ next to it.
   [package README](../frontend/packages/framework/README.md).
 
 - **Export the lifecycle by name** from the entry: `bootstrap`, `mount` and
-  `unmount`. `createReactMicrofrontendLifecycle(Root)` from `@moh-sso/microfrontend`
+  `unmount`. `createReactMicrofrontendLifecycle(Root)` from `@moh-sso/framework`
   builds them for a React component.
 - **Use the portal's shared libraries instead of bundling them.** The portal's import
   map already provides React, React DOM, React Router, React Redux, Redux Toolkit,

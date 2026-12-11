@@ -54,6 +54,7 @@ The shell is built from the checkout. This table covers every publishable applic
 | @moh-sso/e-services | application | published | 1.21.0 | clients, rbac |
 | @moh-sso/email | application | published | 1.21.0 | email |
 | @moh-sso/extensions | shared | published | 1.22.0 | frontend/shared or external integration |
+| @moh-sso/framework | shared | published | 1.22.0 | frontend/shared or external integration |
 | @moh-sso/issue-tracker | application | published | 1.21.0 | data_quality |
 | @moh-sso/microfrontend | shared | published | 1.22.0 | frontend/shared or external integration |
 | @moh-sso/rbac | application | published | 1.21.0 | rbac, health_context |
