@@ -17,6 +17,10 @@ import imagePath from "../assets/logo.png";
 
 export type UserHeaderProps = {
   appName?: string;
+  /** Short prefix before the name; an empty string hides it. */
+  brandPrefix?: string;
+  /** Logo URL; defaults to the Ministry of Health logo. */
+  logoSrc?: string;
   homeHref?: string;
   username?: string | null;
   appMenu?: ReactNode;
@@ -31,6 +35,8 @@ export type UserHeaderProps = {
 
 const UserHeader: React.FC<UserHeaderProps> = ({
   appName = "Integrated Health Portal",
+  brandPrefix = "MOH",
+  logoSrc = imagePath,
   homeHref = "/apps",
   username,
   appMenu,
@@ -42,6 +48,7 @@ const UserHeader: React.FC<UserHeaderProps> = ({
   onToggleNavigation,
   onGlobalAction,
 }) => {
+  const fullName = [brandPrefix, appName].filter(Boolean).join(" ");
   const handleHomeClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (onNavigateHome && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
@@ -50,7 +57,7 @@ const UserHeader: React.FC<UserHeaderProps> = ({
   };
 
   return (
-    <Header aria-label={`MOH ${appName}`} className="moh-shell-header">
+    <Header aria-label={fullName} className="moh-shell-header">
       <SkipToContent />
       {onToggleNavigation && (
         <HeaderMenuButton
@@ -66,13 +73,13 @@ const UserHeader: React.FC<UserHeaderProps> = ({
       <a
         href={homeHref}
         className="moh-header-logo-link"
-        aria-label={`MOH ${appName} home`}
+        aria-label={`${fullName} home`}
         onClick={handleHomeClick}
       >
-        <img src={imagePath} className="moh-image-style" alt="" aria-hidden="true" />
+        <img src={logoSrc} className="moh-image-style" alt="" aria-hidden="true" />
       </a>
       <HeaderName
-        prefix="MOH"
+        prefix={brandPrefix}
         href={homeHref}
         onClick={handleHomeClick}
         className="moh-header-name"

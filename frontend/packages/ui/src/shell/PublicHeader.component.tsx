@@ -5,25 +5,38 @@ import type React from "react";
 import "./public-header.scss";
 import imagePath from "../assets/logo.png";
 
-type PublicHeaderProps = {
+export type PublicHeaderProps = {
   onNavigateHome?: () => void;
   homeHref?: string;
   onLogin?: () => void;
+  /** Product name next to the logo. */
+  appName?: string;
+  /** Short prefix before the name; an empty string hides it. */
+  brandPrefix?: string;
+  /** Logo URL; defaults to the Ministry of Health logo. */
+  logoSrc?: string;
+  /** Logo alternative text. */
+  logoAlt?: string;
 };
 
 const PublicHeader: React.FC<PublicHeaderProps> = ({
   onNavigateHome,
   onLogin,
   homeHref = "/",
+  appName = "Integrated Health Portal",
+  brandPrefix = "MOH",
+  logoSrc = imagePath,
+  logoAlt = "Ministry of Health logo",
 }) => {
+  const fullName = [brandPrefix, appName].filter(Boolean).join(" ");
   return (
-    <Header aria-label="MOH Integrated Health Portal" className="moh-shell-header">
+    <Header aria-label={fullName} className="moh-shell-header">
       <SkipToContent />
 
-      <img src={imagePath} className="moh-image-style" alt="Ministry of Health logo" />
+      <img src={logoSrc} className="moh-image-style" alt={logoAlt} />
 
       <HeaderName
-        prefix="MOH"
+        prefix={brandPrefix}
         href={homeHref}
         onClick={(event) => {
           if (
@@ -39,7 +52,7 @@ const PublicHeader: React.FC<PublicHeaderProps> = ({
         }}
         className="moh-header-name"
       >
-        Integrated Health Portal
+        {appName}
       </HeaderName>
 
       <HeaderGlobalBar>
