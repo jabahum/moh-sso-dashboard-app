@@ -77,7 +77,7 @@ Keycloak clients must set `portal.system=true` for automatic enrollment. Configu
 
 For the Integrated Health Portal itself, keep the ordinary public URL in `ui.launchUrl` and configure `ui.authenticatedLaunchUrl` separately. External applications should use the authenticated launch URL when they do not already hold a portal backend session. See [Cross-Application SSO](./cross-application-sso.md).
 
-Newly discovered roles remain inert until they are explicitly configured as access roles. Development fixtures demonstrate all modes through `demo-platform-system`, `demo-external-new-tab`, and `demo-external-same-tab`; they are absent from the production realm export.
+Newly discovered roles remain inert until they are explicitly configured as access roles. The local development realm exports (`.local-sso/realm.express.json`, `infra/keycloak/realm-export.json`) demonstrate all modes through the Keycloak clients `demo-platform-system`, `demo-external-new-tab` and `demo-external-same-tab`. The startup seed (`backend/config/system-rbac.seed.yaml`) does not register them, so no deployment gets them as portal systems.
 
 ## 1. Create or confirm the Keycloak client
 
