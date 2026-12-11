@@ -1,0 +1,47 @@
+# Partners Portal as a hosted module of the production portal.
+# Import in Admin → Systems → Import manifest; see README.md for the full checklist.
+# Values marked CONFIRM are placeholders (.invalid hosts never resolve): replace
+# them before importing.
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  # The Keycloak client in moh-realm that holds the access role below.
+  id: partners-portal
+  name: Partners Portal
+  # The @moh-sso/partners-portal version the entry URL points at.
+  version: 1.0.3
+  description: Implementing partner registration, support details and reporting
+spec:
+  environment: production
+  owner:
+    team: Partners Portal team
+    name: Partners Portal administrator
+    email: partners-portal@partners.invalid # CONFIRM: support mailbox
+  supportUrl: https://partners.invalid/support # CONFIRM: support page
+  category: Partners
+  launch:
+    mode: microfrontend
+    route: /apps/extensions/partners-portal
+    # The npm package's name stays @moh-sso/partners-portal; this is only the
+    # portal's registration name, which must be outside the @moh-sso scope.
+    appName: "@moh-extensions/partners-portal"
+    # The published package, served from jsDelivr: immutable per version, CORS
+    # open, text/javascript. To self-host, copy the package's dist/ folder to a
+    # server and point entryUrl and assetsBaseUrl there.
+    entryUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist/single-spa.js
+    config:
+      # The partners backend, as the module calls it.
+      apiBaseUrl: https://partners-api.invalid/api # CONFIRM: partners API base URL
+      # Maps (data/*.geojson, data/*.csv) and Excel templates (templates/*.xlsm).
+      assetsBaseUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist
+      # The module signs in to its backend with keycloak-js. Using the portal's
+      # realm lets it reuse the portal session without a second sign-in.
+      keycloakUrl: https://auth.health.go.ug
+      keycloakRealm: moh-realm # CONFIRM: the realm the partners API trusts
+      keycloakClientId: partners-portal
+  access:
+    roles: [partners_portal_access]
+  navigation:
+    - id: partners-portal-home
+      label: Partners Portal
+      path: /apps/extensions/partners-portal

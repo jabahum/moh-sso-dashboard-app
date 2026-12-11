@@ -151,7 +151,7 @@ The microfrontend-specific ones:
 | --- | --- | --- |
 | `domElement` | `HTMLElement` | The container to render into. Render nothing outside it. |
 | `basename` | `string` | `/apps/extensions/<id>`; root your router here. |
-| `config` | `Record<string, string>` | The manifest's `launch.config`. |
+| `config` | `Record<string, string>` | The manifest's `launch.config`. Each entry is also passed as a top-level prop (`props.keycloakUrl`), as single-spa does with customProps, unless it names a prop in this table. |
 | `apiBaseUrl` | `string \| undefined` | `config.apiBaseUrl`, if set. |
 | `auth` | `{ isAuthenticated, user? }` | The signed-in portal user. Display only: it is not a credential (see [calling your backend](#call-your-own-backend)). |
 | `healthContext` | `{ activeContext?, contexts, selectContext? }` | The user's selected health context (national, region, district) and the ones they can choose. When the user switches context, the shell also fires a `moh:health-context-changed` event on `window`. |
@@ -328,6 +328,13 @@ and take it through review again. Releasing new module code at the same
 | Data or CSS 404s on the portal's host | A path was resolved against the page. Use `new URL(path, import.meta.url)`. |
 | `check-sso` never authenticates | The redirect URI or web origin is missing on the Keycloak client, or third-party cookies are blocked (see [calling your backend](#call-your-own-backend)). |
 | Import rejects `launch.config` | See the [manifest errors](application-manifests.md#errors-and-fixes). |
+
+## Worked example
+
+[`infra/applications/partners-portal/`](../infra/applications/partners-portal/README.md)
+onboards the Partners Portal, an existing single-spa module published to npm. It has
+production and development manifests that load the module from jsDelivr, the
+Keycloak client to import, and the checklist the administrators follow.
 
 ## Related
 

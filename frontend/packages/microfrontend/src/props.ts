@@ -12,7 +12,9 @@ export type MicrofrontendRuntimeProps = {
   healthContext?: HostHealthContext;
   /**
    * Public runtime settings from a hosted application's manifest
-   * (`spec.launch.config`). Values are strings; never secrets.
+   * (`spec.launch.config`). Values are strings; never secrets. The shell also
+   * passes each entry as a top-level prop, as single-spa does with customProps,
+   * unless it names one of the props above.
    */
   config?: Readonly<Record<string, string>>;
 };

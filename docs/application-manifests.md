@@ -155,9 +155,13 @@ launch:
 ```
 
 The shell passes the map to the module's `bootstrap`, `mount` and `unmount` as
-`props.config`. `apiBaseUrl`, when present, also fills `props.apiBaseUrl`, the
-prop the portal's own modules use. Each environment imports its own manifest,
-so staging and production can point at different hosts.
+`props.config`. It also passes each entry as a top-level prop, as single-spa passes
+customProps, so an existing single-spa module that reads `props.keycloakUrl` works
+unchanged. A key that names one of the shell's own props (`basename`, `auth`,
+`domElement`, `healthContext`, `eventBus`, `config`) does not replace it.
+`apiBaseUrl`, when present, fills `props.apiBaseUrl`, the prop the portal's own
+modules use. Each environment imports its own manifest, so staging and production
+can point at different hosts.
 
 | Rule | Detail |
 | --- | --- |
@@ -398,7 +402,9 @@ validator.
 
 A module built and hosted by another team, rendered inside the portal. The
 [hosted modules guide](hosted-modules.md) has production and development versions
-of this manifest and explains how to build, host and check the module.
+of this manifest and explains how to build, host and check the module. The
+[Partners Portal manifests](../infra/applications/partners-portal/README.md) are a
+complete real example, with the Keycloak client and onboarding checklist.
 
 ```yaml
 apiVersion: portal.moh.go.ug/v1alpha1

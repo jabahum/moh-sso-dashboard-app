@@ -1,0 +1,35 @@
+# Partners Portal on a developer machine, for a local portal (ENVIRONMENT=development).
+# Serve the module's dist/ with CORS on port 4116 (for example `vite preview`)
+# from the partners-portal repository, and its API on port 7088.
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  id: partners-portal
+  name: Partners Portal
+  version: 1.0.3
+  description: Implementing partner registration, support details and reporting
+spec:
+  environment: development
+  owner:
+    team: Partners Portal team
+    name: Partners Portal developer
+    email: partners-portal@example.org
+  supportUrl: https://partners.example.org/support
+  category: Partners
+  launch:
+    mode: microfrontend
+    route: /apps/extensions/partners-portal
+    appName: "@moh-extensions/partners-portal"
+    entryUrl: http://localhost:4116/single-spa.js
+    config:
+      apiBaseUrl: http://localhost:7088
+      assetsBaseUrl: http://localhost:4116
+      keycloakUrl: https://localhost:8443
+      keycloakRealm: moh-dev
+      keycloakClientId: partners-portal
+  access:
+    roles: [partners_portal_access]
+  navigation:
+    - id: partners-portal-home
+      label: Partners Portal
+      path: /apps/extensions/partners-portal

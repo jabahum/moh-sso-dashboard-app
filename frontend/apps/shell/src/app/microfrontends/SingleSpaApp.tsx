@@ -152,7 +152,18 @@ function MountedSingleSpaApp({
     }
 
     let disposed = false;
-    const props = { apiBaseUrl, auth, basename, config, eventBus, healthContext, domElement };
+    // launch.config entries are also top-level props, as single-spa passes customProps,
+    // so existing single-spa modules read them unchanged. The shell's own props win.
+    const props = {
+      ...config,
+      apiBaseUrl,
+      auth,
+      basename,
+      config,
+      eventBus,
+      healthContext,
+      domElement,
+    };
     let mountedLifecycles: MicrofrontendLifecycle | null = null;
 
     const loadAndMount = async () => {
