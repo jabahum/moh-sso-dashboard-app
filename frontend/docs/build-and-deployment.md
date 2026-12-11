@@ -182,7 +182,7 @@ Build it from the workspace with `FRONTEND_MODULE_SOURCE=workspace`. More detail
 
 ### npm package module deployment
 
-Publish apps/packages to npm first, pin them in the `production` entry of `module-sources.json` (and refresh the lock with `npm run modules:lock`), then build an artifact that stages the installed package artifacts:
+Publish apps/packages to npm first, set their versions in `distribution.json` at the repository root and run `make distro-sync` (it writes the `production` entry of `module-sources.json` and refreshes the lock), then build an artifact that stages the installed package artifacts:
 
 ```bash
 npm run build:docker

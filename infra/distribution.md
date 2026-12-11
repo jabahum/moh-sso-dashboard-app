@@ -120,10 +120,10 @@ changes require rebuilding the image.
 
 ## Upgrade and recovery
 
-Back up both databases and uploads before schema upgrades. Select released npm
-versions, run `npm run modules:lock` from `frontend`, review the lock, then rebuild
-with a new immutable distribution tag. Go updates use `go get` and `go.sum`
-review. Keep previous images and environment configuration available.
+Back up both databases and uploads before schema upgrades. Select released
+versions in `distribution.json`, run `make distro-sync` (it runs `go get` and
+`npm run modules:lock`), review `go.sum` and the npm lock, then rebuild with a new
+immutable distribution tag. Keep previous images and environment configuration available.
 
 `down` preserves named volumes; `down -v` destroys them. Reverting images does
 not reverse migrations. Restore a verified backup if an older image cannot use

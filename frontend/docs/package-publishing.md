@@ -22,7 +22,7 @@ Published packages should ship built `dist` artifacts, not source files.
 Current versions (each `package.json`):
 
 ```text
-@moh-sso/<package> (8 shared packages, fixed release train) -> 1.6.0
+@moh-sso/<package> (9 shared packages, fixed release train) -> 1.6.0
 @moh-sso/<app> (14 apps)                                    -> 1.5.1
 @moh-sso/report-scheduler                                   -> 0.6.1
 @moh-sso/shell                                              -> private, not published

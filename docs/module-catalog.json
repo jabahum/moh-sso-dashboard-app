@@ -512,6 +512,12 @@
       "backendFeatures": []
     },
     {
+      "package": "@moh-sso/extensions",
+      "kind": "shared",
+      "stage": "published",
+      "backendFeatures": []
+    },
+    {
       "package": "@moh-sso/microfrontend",
       "kind": "shared",
       "stage": "published",
