@@ -102,7 +102,16 @@ async function inspectModules(entry, origin, imports) {
         "Mark react, react-dom and the other portal-shared libraries as external; see examples/hosted-microfrontend/vite.config.ts.",
       );
     }
-    for (const specifier of importSpecifiers(source)) {
+    let specifiers = [];
+    try {
+      specifiers = importSpecifiers(source);
+    } catch (error) {
+      fail(
+        `${label}: is not a valid ES module (${error.message})`,
+        'The entry and its chunks must be ES modules; build with formats: ["es"].',
+      );
+    }
+    for (const specifier of specifiers) {
       if (isBareSpecifier(specifier)) {
         if (!bare.has(specifier)) bare.set(specifier, label);
       } else if (/^\.{1,2}\//.test(specifier) || specifier.startsWith("/")) {
@@ -176,7 +185,9 @@ async function importInBrowser({ entry, portal, map, mount, config }) {
         if (!mount || Object.values(result.exports).some((type) => type !== "function"))
           return result;
         const domElement = document.getElementById("host");
+        // Mirrors the shell: config entries are also top-level props, shell props win.
         const props = {
+          ...config,
           name: "module-check",
           basename: "/apps/extensions/module-check",
           domElement,

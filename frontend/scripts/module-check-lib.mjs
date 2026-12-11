@@ -1,17 +1,21 @@
 /* global URL */
 // Pure helpers for module-check.mjs, kept separate so they can be unit tested.
+import { initSync, parse } from "es-module-lexer";
 
-/** Static and dynamic import specifiers in an ES module's source (minified or not). */
+/**
+ * Static and dynamic import specifiers in an ES module's source (minified or not).
+ * Uses a real lexer, so text in comments and strings is never taken for an import.
+ * Throws when the source is not a valid ES module.
+ */
 export function importSpecifiers(source) {
-  const found = new Set();
-  const patterns = [
-    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g, // import("x")
-    /\b(?:import|export)\s*(?:[\w*{}\s,$]+?\s*from\s*)?["']([^"']+)["']/g, // import x from "x", import "x", export * from "x"
+  initSync();
+  const [imports] = parse(source);
+  // `n` is undefined for a dynamic import of a computed value, which cannot be checked.
+  return [
+    ...new Set(
+      imports.filter((entry) => entry.n !== undefined && entry.d !== -2).map((entry) => entry.n),
+    ),
   ];
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) found.add(match[1]);
-  }
-  return [...found];
 }
 
 /** A bare specifier is resolved by the import map rather than as a URL or path. */

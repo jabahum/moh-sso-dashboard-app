@@ -160,6 +160,7 @@
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^5.1.0",
     "baseline-browser-mapping": "^2.9.11",
+    "es-module-lexer": "^1.7.0",
     "esbuild": "0.27.7",
     "eslint": "^9.39.2",
     "eslint-config-prettier": "^10.1.8",

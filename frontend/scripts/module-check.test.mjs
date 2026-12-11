@@ -29,6 +29,25 @@ test("import specifiers are found in readable and minified modules", () => {
   ]);
 });
 
+test("import-like text in comments and strings is not an import", () => {
+  // Both shapes come from @moh-sso/partners-portal 1.0.3: a JSDoc type import and
+  // the word "export" followed by a string in bundled library code.
+  const source = [
+    `import { a } from "react";`,
+    `/** @type {import('./keycloak-dpop.js').DPoPSignatureProvider=} */`,
+    `const labels = { export: ", ", exportFileName: "data" };`,
+    `const text = "you can export " + "rows";`,
+    `const lazy = () => import("./keycloak-dpop-RgxaGDZb.js");`,
+    `const meta = import.meta.url;`,
+    `const computed = (name) => import(name);`,
+  ].join("\n");
+  assert.deepEqual(importSpecifiers(source).sort(), ["./keycloak-dpop-RgxaGDZb.js", "react"]);
+});
+
+test("a source that is not an ES module is reported", () => {
+  assert.throws(() => importSpecifiers("import { from 'x"));
+});
+
 test("bare specifiers exclude paths and URLs", () => {
   for (const value of ["react", "@moh-sso/ui", "react-dom/client"])
     assert.ok(isBareSpecifier(value));

@@ -88,6 +88,28 @@ func TestHostedMicrofrontendTemplateManifest(t *testing.T) {
 	}
 }
 
+func TestPartnersPortalManifests(t *testing.T) {
+	for _, environment := range []string{"production", "development"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "infra", "applications", "partners-portal", environment+".yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		manifest, _, err := parseApplicationManifest(string(raw), environment, nil)
+		if err != nil {
+			t.Fatalf("%s manifest is invalid: %v", environment, err)
+		}
+		launch := manifest.Spec.Launch
+		if manifest.Metadata.ID != "partners-portal" || launch.Route != "/apps/extensions/partners-portal" {
+			t.Fatalf("%s manifest has the wrong id or route: %+v", environment, manifest)
+		}
+		for _, key := range []string{"apiBaseUrl", "assetsBaseUrl", "keycloakUrl", "keycloakRealm", "keycloakClientId"} {
+			if launch.Config[key] == "" {
+				t.Fatalf("%s manifest is missing launch.config.%s", environment, key)
+			}
+		}
+	}
+}
+
 func TestApplicationManifestLaunchConfig(t *testing.T) {
 	microfrontend := manifestFixture(t, "microfrontend")
 	manifest, _, err := parseApplicationManifest(microfrontend, "development", nil)
