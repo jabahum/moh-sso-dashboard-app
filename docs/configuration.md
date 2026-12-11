@@ -116,3 +116,10 @@ The keys that decide how microfrontends load:
 at `/` usually means the wrong config is active; see
 [frontend troubleshooting](../frontend/docs/troubleshooting.md) and
 [import maps](../frontend/docs/import-maps.md).
+
+### Per-deployment portal settings
+
+`infra/portal/portal-config.json` sets one deployment's branding, which frontend
+modules it offers and which modules contribute extensions, without a rebuild. The
+container merges it into `config.js` at startup, and its values win over the
+`FRONTEND_*` variables. See [Portal configuration](portal-configuration.md).

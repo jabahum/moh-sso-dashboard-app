@@ -374,6 +374,8 @@ export default defineConfig(({ mode }) => {
           /^\/realms\//,
           /^\/auth\//,
           /^\/visualizer[-_]proxy\//,
+          // Hosted modules' keycloak-js silent sign-in target; never the SPA shell.
+          /^\/silent-check-sso\.html$/,
         ],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: [

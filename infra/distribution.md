@@ -54,7 +54,7 @@ runtime.
 `distribution.json` decides which module versions are built in. To brand a
 deployment, choose which frontend modules it offers and which contribute
 extensions, without rebuilding, use `infra/portal/portal-config.json`. See
-[Portal configuration](portal/README.md).
+[Portal configuration](../docs/portal-configuration.md).
 
 ## Requirements
 

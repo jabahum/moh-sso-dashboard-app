@@ -15,9 +15,12 @@ that hosts independently published microfrontend apps.
 | --- | --- | --- |
 | A developer new to the project | [Getting started](docs/getting-started.md) | [Configuration reference](docs/configuration.md), [Make commands](docs/make.md) |
 | Connecting an application or system to the portal | [Onboarding handbook](docs/platform-onboarding.md) | [System onboarding](docs/system-onboarding.md), [onboarding record template](docs/templates/application-onboarding-record.md); for CLIMS and POES, [Connected applications](docs/integrations/connected-applications.md) |
+| Building a module that renders inside the portal, hosted by your team | [Hosted modules](docs/hosted-modules.md) | [Application manifests](docs/application-manifests.md), [hosted starter](examples/hosted-microfrontend/README.md) |
+| Adding a widget to a portal screen | [Writing portal extensions](docs/portal-extension-authoring.md) | [Extension system](docs/portal-extension-system.md), [operator runbook](docs/operations/portal-extensions-runbook.md) |
 | Connecting another backend to shared portal services | [Platform client guide](docs/integrations/platform-client.md) | [Platform API reference](docs/integrations/platform-api.md), [client onboarding](docs/integrations/client-onboarding.md) |
 | Managing users, roles and access | [RBAC usage](docs/rbac-usage.md) | [RBAC and Keycloak sync](docs/rbac-keycloak-sync.md), [RBAC governance](docs/rbac-governance.md) |
 | Deploying or operating the portal | [Deployment](docs/deployment.md) | [Platform runbook](docs/operations/platform-runbook.md), [releasing](docs/releasing.md), [rollback](docs/rollback.md) |
+| Branding a deployment or choosing its modules | [Portal configuration](docs/portal-configuration.md) | [`distribution.json`](infra/distribution.md) for module versions |
 | Looking up an endpoint | [API reference](docs/api-reference.md) | Swagger UI at `/swagger/` on a running backend |
 
 All guides are also published as a documentation site with a sidebar and search; see
@@ -40,7 +43,8 @@ prerequisites and first-run problems, see [Getting started](docs/getting-started
 | --- | --- |
 | Frontend shell | Hosts layouts, routing, sign-in, the app launcher, import maps and single-spa orchestration. |
 | Frontend apps | Product modules such as users, clients, RBAC, surveillance, documents, audit and email, each published to npm. |
-| Frontend packages | Shared UI, API hooks, auth helpers, runtime config, state, types, utilities and microfrontend contracts. |
+| Frontend packages | Shared UI, API hooks, auth helpers, runtime config, state, types, utilities, microfrontend contracts and the extension runtime (`@moh-sso/extensions`). |
+| Hosted modules | Frontends built and hosted by other teams, registered by [application manifest](docs/application-manifests.md) and loaded by the shell at runtime. |
 | Go backend | Gin API server with feature modules, Keycloak integration, RBAC sync, notifications, email, audit, documents and surveillance APIs. |
 | Keycloak | Identity source of truth for users, credentials, realm roles, clients and client roles. Keycloak clients are the portal's systems. |
 | PostgreSQL | Portal data: RBAC metadata, announcements, audit logs, notifications, the email queue and feature data. |
@@ -60,7 +64,8 @@ frontend/       Shell, microfrontend apps, shared packages and frontend tooling
 infra/          Compose, Dockerfiles, Nginx, Helm, Keycloak, environment files and deployment scripts
 docs/           Platform guides (onboarding, identity, operations, releases, API reference)
 documentation/  Docusaurus site that publishes docs/ and frontend/docs/
-examples/       Application manifests and platform onboarding examples
+examples/       Application manifests, the hosted microfrontend starter and onboarding examples
+distribution.json  Backend and frontend module versions each release ships
 scripts/        Repository release and versioning tooling
 Makefile        App commands, contract generation and the included infra targets
 ```
@@ -74,6 +79,8 @@ Each area has its own README with details for people working in it:
 | `frontend/apps/*/README.md`, `frontend/packages/*/README.md` | One app or shared package. |
 | [infra/README.md](infra/README.md) | Deployment file layout. |
 | [examples/platform/README.md](examples/platform/README.md) | Developer onboarding examples. |
+| [examples/hosted-microfrontend/README.md](examples/hosted-microfrontend/README.md) | Starter for a separately hosted module and its contract. |
+| [infra/portal/README.md](infra/portal/README.md) | One deployment's `portal-config.json` and branding files. |
 
 ## Documentation site
 

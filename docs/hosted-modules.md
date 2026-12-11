@@ -1,0 +1,340 @@
+# Hosted modules
+
+A **hosted module** is a frontend that another team builds, deploys and hosts on its
+own server, and that appears inside the portal as if it were built in. The portal
+needs no code change, rebuild or release to add one: an administrator imports the
+module's [application manifest](application-manifests.md), and the shell loads the
+module from the manifest's `entryUrl` at `/apps/extensions/<id>`.
+
+This guide is for the developers of such a module. It covers the manifest, what the
+shell gives the module, how to build and host it, how it calls its own backend, and
+how to check it before it goes live. Start from the
+[hosted microfrontend starter](../examples/hosted-microfrontend/README.md), which
+already follows every rule here.
+
+## Choose the right kind of integration
+
+| You are building | Use | Portal change |
+| --- | --- | --- |
+| A web application with its own pages and sign-in, opened from the launcher | An `external` manifest ([onboarding handbook](platform-onboarding.md)) | None |
+| UI that should render **inside** the portal, built and hosted by your team | A hosted module (this guide): a `microfrontend` manifest | None |
+| A module owned and released with the portal itself | A workspace app ([module development](module-development.md)) | A portal PR and release |
+| A widget in an existing portal screen | An extension ([writing portal extensions](portal-extension-authoring.md)) | Built-in modules only (see [limits](#limits)) |
+
+## How the portal loads a hosted module
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant S as Portal shell
+  participant B as Portal backend
+  participant M as Module host
+  U->>S: Opens /apps/extensions/partners
+  S->>B: GET /applications/partners/manifest
+  B-->>S: launch: entryUrl, appName, config (only if the user has access)
+  S->>M: import(entryUrl) with the portal's import map
+  M-->>S: bootstrap, mount, unmount
+  S->>S: mount(props) into the page
+```
+
+The backend answers only for an **active** application that the user can access, so
+the manifest's `access.roles` gate the page as well as the launcher tile.
+
+## Sample manifests
+
+Import one manifest per environment. Only `spec.environment`, the URLs and `config`
+usually differ between them.
+
+### Production
+
+```yaml
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  # Lowercase letters, digits and dashes. Must equal the Keycloak client ID.
+  id: partners
+  name: Partners portal
+  # Your module's version. Bump it when you change the manifest.
+  version: 1.4.0
+  description: Implementing partner registration and reporting
+spec:
+  # Must equal the backend's ENVIRONMENT setting exactly.
+  environment: production
+  owner:
+    team: Partnerships unit
+    name: Partners portal administrator
+    email: partners-support@example.org
+  supportUrl: https://partners.example.org/support
+  icon: partnership
+  category: Partners
+  launch:
+    mode: microfrontend
+    # Always /apps/extensions/<metadata.id>.
+    route: /apps/extensions/partners
+    # Scoped, unique, and not in the @moh-sso scope.
+    appName: "@moh-extensions/partners"
+    # The built entry file. HTTPS, no query or fragment.
+    entryUrl: https://partners.example.org/portal/single-spa.js
+    # Public settings, passed to the module as props.config. Strings only;
+    # never secrets. apiBaseUrl also becomes props.apiBaseUrl.
+    config:
+      apiBaseUrl: https://partners.example.org/api
+      keycloakUrl: https://sso.health.go.ug
+      keycloakRealm: moh
+      keycloakClientId: partners
+  access:
+    # Client roles on the Keycloak client "partners". A user needs any one.
+    roles: [partners_viewer, partners_editor]
+  navigation:
+    # Side navigation entries; every path stays under the route.
+    - id: partners-home
+      label: Partners
+      path: /apps/extensions/partners
+    - id: partners-reports
+      label: Partner reports
+      path: /apps/extensions/partners/reports
+      # Optional. Each permission must already exist and be active.
+      requiredPermissions: [surveillance:read]
+```
+
+### Development
+
+The same module running on a developer's machine. Loopback HTTP URLs are accepted
+only when `environment` is `development` or `test`.
+
+```yaml
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  id: partners
+  name: Partners portal
+  version: 1.4.0
+spec:
+  environment: development
+  owner:
+    team: Partnerships unit
+    name: Partners portal developer
+    email: partners-dev@example.org
+  supportUrl: https://partners.example.org/support
+  launch:
+    mode: microfrontend
+    route: /apps/extensions/partners
+    appName: "@moh-extensions/partners"
+    entryUrl: http://localhost:4317/single-spa.js
+    config:
+      apiBaseUrl: http://localhost:4318/api
+      keycloakUrl: https://localhost:8443
+      keycloakRealm: moh
+      keycloakClientId: partners
+  access:
+    roles: [partners_viewer]
+```
+
+The full field rules are in the [manifest field reference](application-manifests.md#field-reference).
+The microfrontend-specific ones:
+
+| Field | Rule |
+| --- | --- |
+| `metadata.id` | `^[a-z][a-z0-9-]{1,99}$`; equals the Keycloak client ID. |
+| `launch.route` | Exactly `/apps/extensions/<metadata.id>`. |
+| `launch.appName` | `@scope/name` in lowercase, outside `@moh-sso/`, unique across manifests. |
+| `launch.entryUrl` | Absolute HTTPS without credentials, query or fragment; loopback HTTP in development and test. |
+| `launch.config` | Optional; at most 32 camelCase keys with one-line string values. Keys that look like secrets are rejected. See [runtime settings](application-manifests.md#runtime-settings-launchconfig). |
+| `spec.navigation[].path` | Under `launch.route`. |
+
+## What the shell passes to the module
+
+`bootstrap`, `mount` and `unmount` each receive these props. The types are in
+`@moh-sso/microfrontend` (`MicrofrontendRuntimeProps`).
+
+| Prop | Type | Contents |
+| --- | --- | --- |
+| `domElement` | `HTMLElement` | The container to render into. Render nothing outside it. |
+| `basename` | `string` | `/apps/extensions/<id>`; root your router here. |
+| `config` | `Record<string, string>` | The manifest's `launch.config`. |
+| `apiBaseUrl` | `string \| undefined` | `config.apiBaseUrl`, if set. |
+| `auth` | `{ isAuthenticated, user? }` | The signed-in portal user. Display only: it is not a credential (see [calling your backend](#call-your-own-backend)). |
+| `healthContext` | `{ activeContext?, contexts, selectContext? }` | The user's selected health context (national, region, district) and the ones they can choose. When the user switches context, the shell also fires a `moh:health-context-changed` event on `window`. |
+| `eventBus` | `{ publish, subscribe }` | The portal's application event bus, for events between modules. |
+
+## Build the module
+
+The module is one browser ES module (the entry) plus any chunks, CSS and data files
+next to it.
+
+- **Export the lifecycle by name** from the entry: `bootstrap`, `mount` and
+  `unmount`. `createReactMicrofrontendLifecycle(Root)` from `@moh-sso/microfrontend`
+  builds them for a React component.
+- **Use the portal's shared libraries instead of bundling them.** The portal's import
+  map already provides React, React DOM, React Router, React Redux, Redux Toolkit,
+  Carbon (`@carbon/react`), single-spa, single-spa-react and every `@moh-sso/*`
+  package. Mark them external so the page has one React (a second copy breaks hooks)
+  and one auth and extension registry. Bundle everything else, such as
+  `keycloak-js`, chart libraries or date libraries.
+
+  ```ts
+  // vite.config.ts (excerpt; the starter has the full file)
+  const shared = ["react", "react-dom", "react-redux", "react-router-dom",
+    "@reduxjs/toolkit", "@carbon/react", "single-spa", "single-spa-react"];
+  export default defineConfig({
+    base: "./",
+    build: {
+      lib: { entry: "src/single-spa.tsx", formats: ["es"], fileName: () => "single-spa.js" },
+      rollupOptions: {
+        external: (id) => id.startsWith("@moh-sso/") ||
+          shared.some((name) => id === name || id.startsWith(`${name}/`)),
+      },
+    },
+  });
+  ```
+
+- **Match the portal's versions.** Build against the React and `@moh-sso/*`
+  versions the target portal runs. Its `/import-map.json` lists them, and
+  [`distribution.json`](../distribution.json) pins the `@moh-sso/*` versions of each
+  release.
+- **Load your own files relative to the module**, never the page. The page is the
+  portal, on another host:
+
+  ```ts
+  const url = new URL("data/regions.json", import.meta.url);
+  ```
+
+- **Stay in your container.** Scope CSS under a root class, keep routes under
+  `basename`, and remove timers, listeners and DOM in `unmount`.
+
+## Host the module
+
+Serve the build output from any static host or CDN:
+
+- `Access-Control-Allow-Origin: *`, or the portal's origin, on every file;
+- `.js` files as `text/javascript`;
+- HTTPS outside development.
+
+Keep `entryUrl` stable and let the entry file revalidate, while hashed chunks are
+cached long-term. A new deployment then reaches users without a manifest change:
+
+```nginx
+location /portal/ {
+    add_header Access-Control-Allow-Origin "*" always;
+    location = /portal/single-spa.js {
+        add_header Access-Control-Allow-Origin "*" always;
+        add_header Cache-Control "no-cache" always;
+    }
+    location ~* \.(js|css)$ {
+        add_header Access-Control-Allow-Origin "*" always;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+}
+```
+
+Change the manifest only when `entryUrl`, `config`, roles or navigation change.
+
+## Call your own backend
+
+The portal keeps its session in a server-side cookie and gives modules no access
+token. `props.auth.user` says who is signed in, but your backend cannot trust
+anything the browser sends about the user. Get a token of your own:
+
+1. **Use the application's Keycloak client** (the one whose client ID is
+   `metadata.id`) as a **public** client with the standard flow and PKCE S256. Set:
+   - **Valid redirect URIs:** `https://<portal host>/silent-check-sso.html`
+   - **Web origins:** `https://<portal host>`
+   - An audience mapper for your backend, if it checks `aud`.
+2. **Sign in silently with `keycloak-js`** (bundled in your module). The user
+   already has a Keycloak session from signing in to the portal, so `check-sso`
+   returns a token without a prompt. The portal serves `/silent-check-sso.html` for
+   this.
+
+   ```ts
+   import Keycloak from "keycloak-js";
+
+   const keycloak = new Keycloak({
+     url: props.config.keycloakUrl,
+     realm: props.config.keycloakRealm,
+     clientId: props.config.keycloakClientId,
+   });
+   await keycloak.init({
+     onLoad: "check-sso",
+     pkceMethod: "S256",
+     silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
+     checkLoginIframe: false,
+   });
+
+   async function api(path: string, init: RequestInit = {}) {
+     await keycloak.updateToken(30);
+     return fetch(`${props.apiBaseUrl}${path}`, {
+       ...init,
+       headers: { ...init.headers, Authorization: `Bearer ${keycloak.token}` },
+     });
+   }
+   ```
+
+3. **Validate the token in your backend:** signature, issuer, audience, expiry, and
+   your client roles for each operation. The
+   [identity contract](platform-identity.md#interactive-client) covers token
+   validation. Its [access decision endpoint](platform-identity.md#access-decisions)
+   makes a portal suspension take effect at once.
+
+Keep tokens in memory; never store them in `localStorage`. Never use, request or
+forward the portal's own cookies or tokens.
+
+If Keycloak is on a different **site** from the portal (another registrable domain,
+not just another subdomain), browsers that block third-party cookies can make
+`check-sso` return "not authenticated". Then call `keycloak.login()` from a button,
+or host Keycloak and the portal on the same site.
+
+## Register and release
+
+1. Create the Keycloak client (`metadata.id`) and its access roles
+   ([system onboarding](system-onboarding.md#1-create-or-confirm-the-keycloak-client)).
+2. Check the deployed module against the target portal:
+
+   ```sh
+   make module-check URL=https://partners.example.org/portal/single-spa.js \
+     PORTAL=https://portal.example.org MOUNT=1 \
+     MODULE_CONFIG='{"apiBaseUrl":"https://partners.example.org/api"}'
+   ```
+
+   It reports missing CORS, a wrong content type, a bundled React, imports the
+   portal does not provide, and missing lifecycle exports. With `MOUNT=1` it also
+   mounts and unmounts the module.
+3. In the portal: **Admin → Systems → Import manifest**. Review the preview, import,
+   then move the application through configured → validated → approved → active.
+4. Assign the access roles to users or groups.
+
+To change the manifest later, suspend the application, import the new manifest
+and take it through review again. Releasing new module code at the same
+`entryUrl` needs no portal step.
+
+## Limits
+
+- The route is always `/apps/extensions/<id>`.
+- `config` values are public strings. Keep credentials in your backend.
+- Hosted modules cannot yet contribute extensions to portal screens:
+  [`portal-config.json`](portal-configuration.md) loads extensions only from
+  modules in `distribution.json`.
+- The shell mounts a hosted module directly, not through single-spa orchestration,
+  so `props.mountParcel` is not set.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| "Application unavailable" in the portal | The application is not active, the user lacks every `access.roles` role, or the manifest's `route` does not match. Check its lifecycle status and the user's roles in Admin → RBAC. |
+| "Unable to load @scope/name. Failed to fetch dynamically imported module" | The entry is unreachable or CORS blocks it. Run `make module-check`; the browser console shows the blocked URL. |
+| "The application must export bootstrap, mount and unmount functions." | The entry does not export all three as named functions. |
+| "Invalid hook call" or two Reacts in the console | React was bundled into the module. Mark it external. `make module-check` reports `contains a bundled copy of React`. |
+| `Failed to resolve module specifier "x"` | The module imports a library the portal's import map does not provide. Bundle it. |
+| Data or CSS 404s on the portal's host | A path was resolved against the page. Use `new URL(path, import.meta.url)`. |
+| `check-sso` never authenticates | The redirect URI or web origin is missing on the Keycloak client, or third-party cookies are blocked (see [calling your backend](#call-your-own-backend)). |
+| Import rejects `launch.config` | See the [manifest errors](application-manifests.md#errors-and-fixes). |
+
+## Related
+
+- [Application manifests](application-manifests.md): every field, the import
+  workflow and the errors.
+- [Hosted microfrontend starter](../examples/hosted-microfrontend/README.md).
+- [Onboarding handbook](platform-onboarding.md): registry, roles and lifecycle.
+- [Identity and authorization contract](platform-identity.md).
+- [Portal configuration](portal-configuration.md): branding, modules and extensions
+  per deployment.

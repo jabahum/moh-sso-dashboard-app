@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+  <body>
+    <!--
+      keycloak-js silent sign-in target for hosted modules (docs/hosted-modules.md).
+      A module running in the portal page calls check-sso with this file as its
+      redirect URI; the page hands the result back to the portal window.
+    -->
+    <script>
+      parent.postMessage(location.href, location.origin);
+    </script>
+  </body>
+</html>

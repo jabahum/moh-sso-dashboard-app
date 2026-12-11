@@ -394,6 +394,48 @@ owners and roles are placeholders, and all use `environment: development`.
 The backend tests parse all three, so they stay valid against the current
 validator.
 
+### Hosted module (microfrontend)
+
+A module built and hosted by another team, rendered inside the portal. The
+[hosted modules guide](hosted-modules.md) has production and development versions
+of this manifest and explains how to build, host and check the module.
+
+```yaml
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  id: partners
+  name: Partners portal
+  version: 1.4.0
+spec:
+  environment: production
+  owner:
+    team: Partnerships unit
+    name: Partners portal administrator
+    email: partners-support@example.org
+  supportUrl: https://partners.example.org/support
+  launch:
+    mode: microfrontend
+    route: /apps/extensions/partners
+    appName: "@moh-extensions/partners"
+    entryUrl: https://partners.example.org/portal/single-spa.js
+    config:
+      apiBaseUrl: https://partners.example.org/api
+  access:
+    roles: [partners_viewer, partners_editor]
+  navigation:
+    - id: partners-home
+      label: Partners
+      path: /apps/extensions/partners
+```
+
+- `metadata.id` `partners` is the Keycloak client that holds the two access roles.
+- `route` is fixed by the ID, and the navigation path stays under it.
+- `config` reaches the module as `props.config`; `apiBaseUrl` also becomes
+  `props.apiBaseUrl`.
+- Check the deployed entry first with
+  `make module-check URL=<entryUrl> PORTAL=<portal URL>`.
+
 ### CLIMS (external application)
 
 The CLIMS repository ships `infra/sso/clims.application.yaml`:
@@ -490,3 +532,5 @@ Other responses:
 - [Connected applications](integrations/connected-applications.md): CLIMS and POES.
 - [RBAC usage](rbac-usage.md) and [API reference](api-reference.md#rbac-governance).
 - [`examples/manifests/README.md`](../examples/manifests/README.md).
+- [Hosted modules](hosted-modules.md): building, hosting and checking a module for a
+  `microfrontend` manifest.

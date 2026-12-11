@@ -123,6 +123,11 @@ Frontend receives public runtime settings only; its entrypoint writes JSON-escap
   including registered Keycloak callbacks, receive a 308 redirect to the same
   path without the prefix.
 
+To brand a deployment, hide modules or choose which modules contribute extensions,
+use `infra/portal/portal-config.json` instead of rebuilding; see
+[Portal configuration](portal-configuration.md). To choose which module versions a
+release ships, see [`distribution.json`](../infra/distribution.md).
+
 ### Secrets
 
 The backend entrypoint reads DB and Keycloak client secrets from mounted files,
