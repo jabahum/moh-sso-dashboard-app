@@ -32,7 +32,7 @@ const apps = [
   "utilities",
 ];
 
-const packages = ["api", "auth", "config", "microfrontend", "state", "types", "ui", "utils"];
+const packages = ["api", "auth", "config", "extensions", "microfrontend", "state", "types", "ui", "utils"];
 const basePath = (process.env.FRONTEND_BASE_PATH ?? "/").replace(/^\/?/, "/").replace(/\/$/, "");
 
 function copyRequired(from, to) {
