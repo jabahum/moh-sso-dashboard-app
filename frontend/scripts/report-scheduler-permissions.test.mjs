@@ -18,10 +18,23 @@ function load(path, dependencies = {}) {
       jsx: ts.JsxEmit.ReactJSX,
     },
   });
+  // Apps import the shared packages through @moh-sso/framework: give it the
+  // union of the @moh-sso package stubs passed in.
+  const framework = Object.assign(
+    {},
+    ...Object.entries(dependencies)
+      .filter(([name]) => name.startsWith("@moh-sso/"))
+      .map(([, stub]) => stub),
+  );
   const exports = {};
   runInNewContext(outputText, {
     exports,
-    require: (name) => (name in dependencies ? dependencies[name] : require(name)),
+    require: (name) =>
+      name in dependencies
+        ? dependencies[name]
+        : name === "@moh-sso/framework"
+          ? framework
+          : require(name),
   });
   return exports;
 }
