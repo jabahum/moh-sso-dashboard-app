@@ -54,6 +54,9 @@ infra-help:
 	@echo '  make workflow-check                        Lint active Actions workflows and deployment shell scripts'
 	@echo '  make migrations-check                      Test fresh and previous-schema PostgreSQL migrations'
 	@echo '  make cd-runtime-check                      Test rollout/rollback with isolated container fixtures'
+	@echo '  make distro-show                            List distribution.json module versions'
+	@echo '  make distro-sync [DRY_RUN=1]                Apply distribution.json to go.mod, npm pins and locks'
+	@echo '  make distro-check                           Fail if pins differ from distribution.json'
 	@echo '  make scheduler-env COMPOSE_ENV=external     Generate private portal/Health BI scheduler settings'
 	@echo '  make scheduler-env-check                    Test env generation and credential preservation'
 	@echo ''
@@ -128,6 +131,17 @@ migrations-check:
 	GO_CMD="$(if $(GO_CMD),$(GO_CMD),go)" $(PYTHON) "$(REPO_ROOT)/infra/scripts/test-migrations.py"
 cd-runtime-check:
 	$(PYTHON) "$(REPO_ROOT)/infra/scripts/test-cd-runtime.py"
+
+# The distribution: distribution.json lists every backend and frontend module
+# version; distro-sync writes go.mod, module-sources.json and the locks from it.
+distro-show:
+	$(PYTHON) "$(REPO_ROOT)/infra/scripts/distribution.py" show
+distro-check:
+	$(PYTHON) "$(REPO_ROOT)/infra/scripts/distribution.py" check
+distro-sync:
+	$(PYTHON) "$(REPO_ROOT)/infra/scripts/distribution.py" sync $(if $(DRY_RUN),--dry-run,)
+distro-test:
+	$(PYTHON) "$(REPO_ROOT)/infra/scripts/test-distribution.py"
 
 HEALTHBI_ENV_FILE ?=
 HEALTH_BI_URL ?=

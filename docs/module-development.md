@@ -227,9 +227,10 @@ released versions. Production uses exact pins in `frontend/module-sources.json`
 and a committed npm dependency lock. Source version bumps do not automatically
 change deployment pins.
 
-After selecting released versions, run `npm run modules:lock` from `frontend`,
-review the lock and commit it with the pins. Add every new publishable workspace
-to the catalogue and both environment selections. Keep the shell private and
+Select released versions in `distribution.json` at the repository root and run
+`make distro-sync`, which writes the pins and runs `npm run modules:lock`; review
+the lock and commit it with the pins. Add every new publishable workspace
+to the catalogue and to both environments in `distribution.json`. Keep the shell private and
 built from the checkout. For separately hosted applications, follow
 `examples/manifests/README.md`; they can be registered without adding a workspace
 or making a new backend package.

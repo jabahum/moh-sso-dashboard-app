@@ -65,7 +65,7 @@ Without the build argument this Dockerfile follows `production.source` in `modul
 
 ## Optional npm module Docker job
 
-After packages are published, set exact production pins in `module-sources.json`, refresh `module-locks/production/` with `npm run modules:lock`, and build the npm-module image:
+After packages are published, set their exact versions in `distribution.json` at the repository root and run `make distro-sync`, which writes the production pins in `module-sources.json` and refreshes `module-locks/production/`. Then build the npm-module image:
 
 ```bash
 docker build \
