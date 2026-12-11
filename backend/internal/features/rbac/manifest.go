@@ -58,6 +58,10 @@ type ManifestLaunch struct {
 	Module   string `json:"module,omitempty" yaml:"module,omitempty"`
 	AppName  string `json:"appName,omitempty" yaml:"appName,omitempty"`
 	EntryURL string `json:"entryUrl,omitempty" yaml:"entryUrl,omitempty"`
+	// Config holds public runtime settings for a microfrontend, such as its API
+	// base URL. The shell passes it to the module's lifecycles as props.config.
+	// Every user who can open the application can read it: never put secrets here.
+	Config map[string]string `json:"config,omitempty" yaml:"config,omitempty"`
 }
 
 // Roles are an any-of gate using this application's client ID. This maps to
@@ -83,6 +87,41 @@ var manifestID = regexp.MustCompile(`^[a-z][a-z0-9-]{1,99}$`)
 var manifestRole = regexp.MustCompile(`^[a-z0-9][a-z0-9_.:-]{0,99}$`)
 var manifestVersionShape = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+([-+].*)?$`)
 var manifestAppName = regexp.MustCompile(`^@[a-z0-9-]+/[a-z0-9-]+$`)
+
+const (
+	maxManifestConfigKeys  = 32
+	maxManifestConfigValue = 2048
+)
+
+var (
+	manifestConfigKey    = regexp.MustCompile(`^[a-z][A-Za-z0-9]{0,63}$`)
+	manifestConfigSecret = regexp.MustCompile(`(?i)secret|password|passwd|token|apikey|privatekey|credential`)
+)
+
+// validateManifestConfig checks launch.config: public, string-valued settings
+// with camelCase keys. apiBaseUrl follows the same URL rules as entryUrl.
+func validateManifestConfig(config map[string]string, environment string) error {
+	if len(config) > maxManifestConfigKeys {
+		return fmt.Errorf("launch.config is limited to %d keys", maxManifestConfigKeys)
+	}
+	for key, value := range config {
+		if !manifestConfigKey.MatchString(key) {
+			return fmt.Errorf("launch.config key %q must be camelCase letters and digits, at most 64 characters", key)
+		}
+		if manifestConfigSecret.MatchString(key) {
+			return fmt.Errorf("launch.config key %q looks like a secret; config is readable by every user of the application", key)
+		}
+		if len(value) > maxManifestConfigValue || strings.ContainsAny(value, "\x00\r\n\t") {
+			return fmt.Errorf("launch.config value for %q must be one line of at most %d bytes", key, maxManifestConfigValue)
+		}
+		if key == "apiBaseUrl" {
+			if err := manifestURL(value, environment); err != nil {
+				return fmt.Errorf("launch.config.apiBaseUrl: %w", err)
+			}
+		}
+	}
+	return nil
+}
 
 func parseApplicationManifest(document, environment string, modules []module.Info) (ApplicationManifest, UpsertSystemInput, error) {
 	var manifest ApplicationManifest
@@ -139,7 +178,16 @@ func parseApplicationManifest(document, environment string, modules []module.Inf
 	for index := range manifest.Spec.Navigation {
 		manifest.Spec.Navigation[index].Path = systemrbac.NormalizePortalPath(manifest.Spec.Navigation[index].Path)
 	}
+	if len(manifest.Spec.Launch.Config) == 0 {
+		manifest.Spec.Launch.Config = nil
+	}
 	launch := manifest.Spec.Launch
+	if launch.Config != nil && launch.Mode != "microfrontend" {
+		return invalid("launch.config is only available for microfrontend launches")
+	}
+	if err := validateManifestConfig(launch.Config, environment); err != nil {
+		return invalid(err.Error())
+	}
 	launcher, sideNav, enabled := true, len(manifest.Spec.Navigation) > 0, false
 	input := UpsertSystemInput{ClientID: manifest.Metadata.ID, DisplayName: strings.TrimSpace(manifest.Metadata.Name), Description: manifest.Metadata.Description,
 		Icon: manifest.Spec.Icon, Category: manifest.Spec.Category, OwnerTeam: manifest.Spec.Owner.Team, OwnerName: manifest.Spec.Owner.Name, OwnerEmail: manifest.Spec.Owner.Email,

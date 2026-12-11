@@ -3,6 +3,7 @@ package rbac
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -70,6 +71,59 @@ func TestApplicationManifestExamplesAndValidation(t *testing.T) {
 		if _, _, err := parseApplicationManifest(document, "development", nil); err == nil {
 			t.Fatal("accepted invalid microfrontend")
 		}
+	}
+}
+
+func TestApplicationManifestLaunchConfig(t *testing.T) {
+	microfrontend := manifestFixture(t, "microfrontend")
+	manifest, _, err := parseApplicationManifest(microfrontend, "development", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Spec.Launch.Config["apiBaseUrl"] != "https://reports.example.org/api" {
+		t.Fatalf("config not parsed: %+v", manifest.Spec.Launch.Config)
+	}
+	empty := strings.Replace(microfrontend, "    config:\n", "    config: {}\n    ignored:\n", 1)
+	empty = strings.Replace(empty, "    ignored:\n      apiBaseUrl: https://reports.example.org/api\n      assetsBaseUrl: https://reports.example.org/assets\n", "", 1)
+	if manifest, _, err := parseApplicationManifest(empty, "development", nil); err != nil || manifest.Spec.Launch.Config != nil {
+		t.Fatalf("empty config not normalised: %+v %v", manifest.Spec.Launch.Config, err)
+	}
+	configLine := "      assetsBaseUrl: https://reports.example.org/assets\n"
+	tooMany := ""
+	for index := 0; index < maxManifestConfigKeys; index++ {
+		tooMany += fmt.Sprintf("      key%d: value\n", index)
+	}
+	for name, document := range map[string]string{
+		"snake key":     strings.Replace(microfrontend, configLine, "      assets_base: x\n", 1),
+		"upper key":     strings.Replace(microfrontend, configLine, "      AssetsBase: x\n", 1),
+		"secret key":    strings.Replace(microfrontend, configLine, "      clientSecret: x\n", 1),
+		"token key":     strings.Replace(microfrontend, configLine, "      accessToken: x\n", 1),
+		"nested value":  strings.Replace(microfrontend, configLine, "      assets:\n        base: x\n", 1),
+		"number value":  strings.Replace(microfrontend, configLine, "      retries: [1]\n", 1),
+		"multiline":     strings.Replace(microfrontend, configLine, "      banner: \"one\\ntwo\"\n", 1),
+		"long value":    strings.Replace(microfrontend, configLine, "      banner: "+strings.Repeat("x", maxManifestConfigValue+1)+"\n", 1),
+		"api URL":       strings.Replace(microfrontend, "apiBaseUrl: https://reports.example.org/api", "apiBaseUrl: javascript:alert(1)", 1),
+		"api URL query": strings.Replace(microfrontend, "apiBaseUrl: https://reports.example.org/api", "apiBaseUrl: https://reports.example.org/api?x=1", 1),
+		"too many":      strings.Replace(microfrontend, configLine, tooMany, 1),
+	} {
+		if document == microfrontend {
+			t.Fatalf("%s: fixture changed; update this test", name)
+		}
+		if _, _, err := parseApplicationManifest(document, "development", nil); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	scalars := strings.Replace(microfrontend, configLine, "      retries: 3\n      beta: true\n", 1)
+	if manifest, _, err := parseApplicationManifest(scalars, "development", nil); err != nil || manifest.Spec.Launch.Config["retries"] != "3" || manifest.Spec.Launch.Config["beta"] != "true" {
+		t.Errorf("YAML scalars should arrive as strings: %+v %v", manifest.Spec.Launch.Config, err)
+	}
+	external := manifestFixture(t, "external")
+	withConfig := strings.Replace(external, "    url: https://health-bi.example.org/\n", "    url: https://health-bi.example.org/\n    config:\n      apiBaseUrl: https://health-bi.example.org/api\n", 1)
+	if withConfig == external {
+		t.Fatal("external fixture changed; update this test")
+	}
+	if _, _, err := parseApplicationManifest(withConfig, "development", nil); err == nil {
+		t.Error("accepted config on an external launch")
 	}
 }
 
