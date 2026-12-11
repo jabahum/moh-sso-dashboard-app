@@ -518,6 +518,12 @@
       "backendFeatures": []
     },
     {
+      "package": "@moh-sso/framework",
+      "kind": "shared",
+      "stage": "published",
+      "backendFeatures": []
+    },
+    {
       "package": "@moh-sso/microfrontend",
       "kind": "shared",
       "stage": "published",

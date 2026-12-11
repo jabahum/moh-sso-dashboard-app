@@ -34,7 +34,10 @@ A hosted module works in the portal when it does these six things. The
 | 6 | **Stay in your container.** Render only into `props.domElement`, scope CSS under your root class, keep routes under `props.basename`, and clean up in `unmount`. | Scoped `.hosted-example` styles; the React lifecycle unmounts its root. |
 
 The shell also passes `auth` (the signed-in user), `eventBus` and
-`healthContext`. Types are in `@moh-sso/microfrontend` (`MicrofrontendRuntimeProps`).
+`healthContext`. Types are in `@moh-sso/framework` (`MicrofrontendRuntimeProps`),
+the one portal package a module depends on: it re-exports every `@moh-sso`
+package, and `@moh-sso/framework/testing` tests a module outside the portal
+([package README](../../frontend/packages/framework/README.md)).
 Your own API must check the user's token itself; showing a page in the portal
 is not authorization.
 

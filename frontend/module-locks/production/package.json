@@ -21,6 +21,7 @@
     "@moh-sso/auth": "1.22.0",
     "@moh-sso/config": "1.22.0",
     "@moh-sso/extensions": "1.22.0",
+    "@moh-sso/framework": "1.22.0",
     "@moh-sso/microfrontend": "1.22.0",
     "@moh-sso/state": "1.22.0",
     "@moh-sso/types": "1.22.0",

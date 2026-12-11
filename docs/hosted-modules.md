@@ -145,7 +145,7 @@ The microfrontend-specific ones:
 ## What the shell passes to the module
 
 `bootstrap`, `mount` and `unmount` each receive these props. The types are in
-`@moh-sso/microfrontend` (`MicrofrontendRuntimeProps`).
+`@moh-sso/framework` (`MicrofrontendRuntimeProps`).
 
 | Prop | Type | Contents |
 | --- | --- | --- |
@@ -162,8 +162,15 @@ The microfrontend-specific ones:
 The module is one browser ES module (the entry) plus any chunks, CSS and data files
 next to it.
 
+- **Depend on `@moh-sso/framework`.** It re-exports every `@moh-sso` shared package
+  (auth, API, config, UI, the microfrontend and extension runtime), so a module
+  needs one portal dependency instead of nine. Its `@moh-sso/framework/testing`
+  entry tests a module outside the portal, `@moh-sso/framework/vite` gives the
+  build settings below, and `reportError` shows errors the portal's way; see the
+  [package README](../frontend/packages/framework/README.md).
+
 - **Export the lifecycle by name** from the entry: `bootstrap`, `mount` and
-  `unmount`. `createReactMicrofrontendLifecycle(Root)` from `@moh-sso/microfrontend`
+  `unmount`. `createReactMicrofrontendLifecycle(Root)` from `@moh-sso/framework`
   builds them for a React component.
 - **Use the portal's shared libraries instead of bundling them.** The portal's import
   map already provides React, React DOM, React Router, React Redux, Redux Toolkit,

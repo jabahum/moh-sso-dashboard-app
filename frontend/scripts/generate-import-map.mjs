@@ -33,7 +33,7 @@ const apps = [
   "utilities",
 ];
 
-const packages = ["api", "auth", "config", "extensions", "microfrontend", "state", "types", "ui", "utils"];
+const packages = ["api", "auth", "config", "extensions", "framework", "microfrontend", "state", "types", "ui", "utils"];
 const versionedImports = process.env.FRONTEND_VERSIONED_IMPORTS === "true";
 const assetBaseUrl = (process.env.FRONTEND_ASSET_BASE_URL ?? "").replace(/\/$/, "");
 

@@ -1,0 +1,58 @@
+{
+  "name": "@moh-sso/framework",
+  "description": "One import for Integrated Health Portal modules: the public API of every @moh-sso shared package, plus a test harness.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "version": "1.22.0",
+  "license": "UNLICENSED",
+  "module": "./dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "package.json"
+  ],
+  "scripts": {
+    "build": "vite build --config vite.config.ts && node ../../scripts/write-package-declarations.mjs package framework"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
+    }
+  },
+  "dependencies": {
+    "@moh-sso/api": "^1.22.0",
+    "@moh-sso/auth": "^1.22.0",
+    "@moh-sso/config": "^1.22.0",
+    "@moh-sso/microfrontend": "^1.22.0",
+    "@moh-sso/state": "^1.22.0",
+    "@moh-sso/types": "^1.22.0",
+    "@moh-sso/ui": "^1.22.0",
+    "@moh-sso/utils": "^1.22.0"
+  },
+  "peerDependencies": {
+    "@reduxjs/toolkit": "^2.11.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-redux": "^9.2.0",
+    "react-router-dom": "^7.9.6"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "private": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mohuganda/moh-sso-dashboard.git",
+    "directory": "frontend/packages/framework"
+  }
+}

@@ -53,7 +53,7 @@
     "build:mf:clients": "npm run build -w @moh-sso/clients",
     "build:mf:documents": "npm run build -w @moh-sso/documents",
     "build:mf:surveillance": "npm run build -w @moh-sso/surveillance",
-    "build:packages": "npm run build -w @moh-sso/api && npm run build -w @moh-sso/auth && npm run build -w @moh-sso/config && npm run build -w @moh-sso/extensions && npm run build -w @moh-sso/microfrontend && npm run build -w @moh-sso/state && npm run build -w @moh-sso/types && npm run build -w @moh-sso/ui && npm run build -w @moh-sso/utils",
+    "build:packages": "npm run build -w @moh-sso/api && npm run build -w @moh-sso/auth && npm run build -w @moh-sso/config && npm run build -w @moh-sso/extensions && npm run build -w @moh-sso/microfrontend && npm run build -w @moh-sso/state && npm run build -w @moh-sso/types && npm run build -w @moh-sso/ui && npm run build -w @moh-sso/utils && npm run build -w @moh-sso/framework",
     "build:mf": "npm run generate:import-map && npm run build:apps",
     "build:all": "npm run build:packages && npm run build:mf && FRONTEND_MODULE_SOURCE=workspace npm run build:shell",
     "generate:import-map": "node scripts/generate-import-map.mjs",
@@ -110,6 +110,7 @@
     "build:docker:npm-prepared": "npm run generate:import-map && npm run generate:versions && npm run build:shell && npm run stage:mf:npm && MF_CSS_AUDIT_TARGET=staged npm run audit:mf-css && npm run audit:import-map",
     "test:extensions": "node --test scripts/extension-registry.test.mjs scripts/extension-parcels.test.mjs",
     "test:auth": "node --test scripts/login-url.test.mjs",
+    "test:framework": "node --test scripts/framework-testing.test.mjs scripts/framework-errors-vite.test.mjs",
     "test:module-sources": "node --test scripts/module-source.test.mjs scripts/vite-test-server.test.mjs scripts/microfrontend-packaging.test.mjs scripts/module-check.test.mjs",
     "module:check": "node scripts/module-check.mjs",
     "test:module-consumption": "node scripts/test-module-consumption.mjs"
