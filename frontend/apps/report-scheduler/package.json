@@ -29,7 +29,7 @@
       "import": "./dist/extensions.js"
     }
   },
-  "version": "0.20.0",
+  "version": "0.21.0",
   "license": "UNLICENSED",
   "module": "./dist/index.js",
   "files": [
@@ -46,10 +46,10 @@
     "access": "public"
   },
   "dependencies": {
-    "@moh-sso/api": "^1.20.0",
-    "@moh-sso/auth": "^1.20.0",
-    "@moh-sso/microfrontend": "^1.20.0",
-    "@moh-sso/ui": "^1.20.0"
+    "@moh-sso/api": "^1.21.0",
+    "@moh-sso/auth": "^1.21.0",
+    "@moh-sso/microfrontend": "^1.21.0",
+    "@moh-sso/ui": "^1.21.0"
   },
   "private": false,
   "peerDependencies": {

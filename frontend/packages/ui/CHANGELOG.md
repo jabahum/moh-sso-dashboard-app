@@ -1,5 +1,24 @@
 # @moh-sso/ui
 
+## 1.21.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+- 29e752e: `UserHeader` and `PublicHeader` take optional `logoSrc` and `brandPrefix` props, and `PublicHeader` also takes `appName` and `logoAlt`, so a deployment can brand them. The defaults keep the Ministry of Health logo and "MOH Integrated Health Portal". `PublicHeaderProps` is now exported.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.21.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.19.0`.
+
+- Let UserHeader and PublicHeader take a logo and brand name (`29e752e5`)
+
 ## 1.20.0
 
 ### Minor Changes
@@ -12,6 +31,7 @@
   - @moh-sso/types@1.20.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.18.0`.
