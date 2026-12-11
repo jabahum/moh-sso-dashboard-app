@@ -1,4 +1,4 @@
-/* global document, localStorage, URL, window */
+/* global document, Event, localStorage, URL, window */
 // Developer tools: load chosen modules from another URL, such as a developer's
 // machine, inside a deployed portal. OpenMRS's dev tools work the same way.
 //
@@ -47,6 +47,48 @@
     current.insertAdjacentElement("afterend", map);
     window.console.info("Portal devtools: overriding " + names.join(", "));
   }
+
+  // Feature flags (registerFeatureFlag in @moh-sso/config): this browser's
+  // overrides, from the console. The names match @moh-sso/config.
+  var flagPrefix = "moh-sso:feature:";
+  var flagEvent = "moh-sso:feature-flags";
+  function setFlag(name, value) {
+    if (value === null) localStorage.removeItem(flagPrefix + name);
+    else localStorage.setItem(flagPrefix + name, value ? "on" : "off");
+    window.dispatchEvent(new Event(flagEvent));
+  }
+  window.portalFeatures = {
+    /** Prints every known flag and where its value comes from. */
+    list: function () {
+      var registry = window[Symbol.for("@moh-sso/config/feature-flags")];
+      var deployed = window.__APP_CONFIG__.features || {};
+      var names = Object.keys(deployed);
+      if (registry)
+        registry.forEach(function (_value, name) {
+          names.push(name);
+        });
+      var rows = {};
+      names.sort().forEach(function (name) {
+        var flag = registry && registry.get(name);
+        var override = localStorage.getItem(flagPrefix + name);
+        rows[name] = {
+          label: flag ? flag.label : "(not registered)",
+          override: override || "",
+          deployment: name in deployed ? deployed[name] : "",
+          default: flag ? flag.defaultEnabled === true : "",
+        };
+      });
+      window.console.table(rows);
+    },
+    /** Turns a flag on or off in this browser. */
+    set: function (name, enabled) {
+      setFlag(name, enabled !== false);
+    },
+    /** Clears this browser's override of a flag. */
+    reset: function (name) {
+      setFlag(name, null);
+    },
+  };
 
   var panelUrl = new URL("devtools/import-map-overrides.js", current.src).href;
   window.addEventListener("DOMContentLoaded", function () {

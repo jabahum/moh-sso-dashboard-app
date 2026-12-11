@@ -138,6 +138,9 @@ frontend:
   # Developer tools: load chosen modules from another URL (docs/hosted-modules.md).
   # Keep off in production.
   devtools: false
+  # Feature flags by name, e.g. {"reports.bulk-export": true}; see
+  # docs/portal-configuration.md. Unset flags keep their module's default.
+  features: {}
   # Per-slot configuration: remove, add, configure and order instances.
   extensionSlots: {}
   enabled: true

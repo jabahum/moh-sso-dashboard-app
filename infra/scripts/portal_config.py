@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT = ROOT / 'infra/portal/portal-config.json'
 EXAMPLE = ROOT / 'infra/portal/portal-config.example.json'
 PACKAGE = re.compile(r'^@[a-z0-9-]+/[a-z0-9-]+$')
-TOP_LEVEL = {'$schema', 'name', 'branding', 'modules', 'extensions'}
+TOP_LEVEL = {'$schema', 'name', 'branding', 'modules', 'extensions', 'features'}
+FLAG = re.compile(r'^[a-z0-9]+(?:[.-][a-z0-9]+)*$')
 BRANDING = {'name', 'prefix', 'logo', 'favicon'}
 EXTENSIONS = {'enabled', 'modules', 'slots'}
 ASSET_PREFIX = '/portal-assets/'
@@ -100,6 +101,16 @@ def problems(path, root=ROOT):
             found.append(f'extensions.modules: {name} has no ./extensions export')
         if modules.get(name, {}).get('enabled') is False:
             found.append(f'extensions.modules: {name} is turned off in modules')
+
+    features = data.get('features', {})
+    if not isinstance(features, dict):
+        found.append('features must be an object of flag names to true or false')
+        features = {}
+    for name, value in features.items():
+        if not FLAG.match(name):
+            found.append(f'features: {name} is not a flag name (lowercase words joined by . or -)')
+        if not isinstance(value, bool):
+            found.append(f'features.{name} must be true or false')
     return found
 
 

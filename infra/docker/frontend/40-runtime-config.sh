@@ -24,11 +24,12 @@ if [ -f "$portal_file" ]; then
     def fail($message): error("portal-config.json: " + $message);
     def strings: type == "array" and all(.[]; type == "string");
     if type != "object" then fail("must be a JSON object") else . end
-    | ((keys - ["$schema", "name", "branding", "modules", "extensions"]) as $extra
+    | ((keys - ["$schema", "name", "branding", "modules", "extensions", "features"]) as $extra
        | if ($extra | length) > 0 then fail("unknown keys \($extra)") else . end)
     | (.branding // {}) as $branding
     | (.modules // {}) as $modules
     | (.extensions // {}) as $extensions
+    | (.features // {}) as $features
     | if ($branding | type) != "object"
         or any($branding | to_entries[]; (.key | IN("name", "prefix", "logo", "favicon") | not) or (.value | type) != "string")
       then fail("branding takes only name, prefix, logo and favicon, as strings") else . end
@@ -41,9 +42,13 @@ if [ -f "$portal_file" ]; then
         or (($extensions.modules // []) | strings | not)
         or (($extensions.slots // {}) | type) != "object"
       then fail("extensions takes enabled (boolean), modules (package names) and slots (object)") else . end
+    | if ($features | type) != "object"
+        or any($features | to_entries[]; (.key | test("^[a-z0-9]+([.-][a-z0-9]+)*$") | not) or (.value | type) != "boolean")
+      then fail("features maps flag names (such as reports.bulk-export) to true or false") else . end
     | $base
       + (if $extensions.enabled != null then {dashboardExtensions: $extensions.enabled} else {} end)
       + (if $extensions.slots != null then {extensionSlots: $extensions.slots} else {} end)
+      + (if ($features | length) > 0 then {features: $features} else {} end)
       + {portal: ({branding: $branding, modules: $modules}
           + (if $extensions.modules != null then {extensionModules: $extensions.modules} else {} end))}
   ' "$portal_file")"

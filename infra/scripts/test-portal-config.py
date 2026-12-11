@@ -35,6 +35,12 @@ class Validator(unittest.TestCase):
         path.write_text(json.dumps(data))
         return portal_config.problems(path)
 
+    def test_feature_flags_are_checked(self):
+        self.assertEqual(self.problems({'features': {'reports.bulk-export': True}}), [])
+        found = self.problems({'features': {'Bad Name': True, 'ok': 'yes'}})
+        self.assertEqual(len(found), 2)
+        self.assertIn('Bad Name', found[0])
+
     def test_committed_example_is_valid(self):
         self.assertEqual(portal_config.problems(portal_config.EXAMPLE), [])
 
@@ -102,6 +108,17 @@ class ContainerScript(unittest.TestCase):
             'modules': VALID['modules'],
             'extensionModules': ['@moh-sso/report-scheduler'],
         })
+
+    def test_features_pass_through_and_are_validated(self):
+        config, _ = self.run_script({'features': {'reports.bulk-export': True, 'map-v2': False}})
+        self.assertEqual(config['features'], {'reports.bulk-export': True, 'map-v2': False})
+        config, _ = self.run_script({'branding': {'name': 'X'}})
+        self.assertNotIn('features', config)
+        for data in ({'features': []}, {'features': {'Bad Name': True}}, {'features': {'ok': 'yes'}}):
+            with self.subTest(data=data):
+                config, error = self.run_script(data)
+                self.assertIsNone(config)
+                self.assertIn('features', error)
 
     def test_devtools_stay_off_unless_set(self):
         config, _ = self.run_script()

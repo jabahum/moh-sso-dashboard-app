@@ -5,3 +5,4 @@ export * from "./lib/errors/errorMessages";
 export * from "./lib/errors/errorSeverity";
 export * from "./lib/errors/errorTypes";
 export * from "./lib/errors/reportError";
+export * from "./lib/features/featureFlags";
