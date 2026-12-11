@@ -1,5 +1,18 @@
 # @moh-sso/extensions
 
+## 1.22.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.20.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
 ## 1.21.0
 
 ### Minor Changes
@@ -7,6 +20,7 @@
 - Automatic minor release of all frontend apps and shared packages.
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.19.0`.
