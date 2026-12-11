@@ -34,8 +34,10 @@ if [ -f "$portal_file" ]; then
         or any($branding | to_entries[]; (.key | IN("name", "prefix", "logo", "favicon") | not) or (.value | type) != "string")
       then fail("branding takes only name, prefix, logo and favicon, as strings") else . end
     | if ($modules | type) != "object"
-        or any($modules | to_entries[]; ((.key | startswith("@")) | not) or (.value | type) != "object" or ((.value.enabled // true) | type) != "boolean")
-      then fail("modules maps package names to {\"enabled\": true|false}") else . end
+        or any($modules | to_entries[]; ((.key | startswith("@")) | not) or (.value | type) != "object"
+          or (((.value | keys) - ["enabled", "config"]) | length) > 0
+          or ((.value.enabled // true) | type) != "boolean" or ((.value.config // {}) | type) != "object")
+      then fail("modules maps package names to {\"enabled\": true|false, \"config\": {...}}") else . end
     | if ($extensions | type) != "object"
         or ((($extensions | keys) - ["enabled", "modules", "slots"]) | length) > 0
         or (($extensions.enabled // false) | type) != "boolean"

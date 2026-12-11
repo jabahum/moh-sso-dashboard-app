@@ -73,10 +73,17 @@ def problems(path, root=ROOT):
     for name, setting in modules.items():
         if not PACKAGE.fullmatch(name):
             found.append(f'modules: {name!r} is not a package name')
-        elif name not in known:
+        elif name not in known and not (isinstance(setting, dict) and set(setting) == {'config'}):
+            # A hosted module (added by manifest) is not in distribution.json:
+            # it can be configured, but not turned off here.
             found.append(f'modules: {name} is not in distribution.json')
-        if not isinstance(setting, dict) or set(setting) - {'enabled'} or not isinstance(setting.get('enabled', True), bool):
-            found.append(f'modules.{name} must be {{"enabled": true|false}}')
+        if (
+            not isinstance(setting, dict)
+            or set(setting) - {'enabled', 'config'}
+            or not isinstance(setting.get('enabled', True), bool)
+            or not isinstance(setting.get('config', {}), dict)
+        ):
+            found.append(f'modules.{name} takes "enabled": true|false and "config": {{...}}')
 
     extensions = data.get('extensions', {})
     if not isinstance(extensions, dict):
