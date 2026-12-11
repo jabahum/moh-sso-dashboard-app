@@ -283,6 +283,35 @@ not just another subdomain), browsers that block third-party cookies can make
 `check-sso` return "not authenticated". Then call `keycloak.login()` from a button,
 or host Keycloak and the portal on the same site.
 
+## Test against a deployed portal
+
+A portal with developer tools on loads chosen modules from another URL, such as
+your machine, while everything else stays as deployed. Developer tools are off
+unless the deployment sets `FRONTEND_DEVTOOLS=true` (Helm: `frontend.devtools`);
+keep them off in production.
+
+1. Serve your build with CORS: `npm run dev` in the starter serves
+   `http://localhost:4317/single-spa.js`.
+2. In the portal, open the browser console and run
+   `localStorage.setItem("devtools", "true")`, then reload. A dev tools button
+   appears at the bottom left.
+3. Add an override. The module name is your manifest's `entryUrl` (for a portal
+   app or package, its import map name, such as `@moh-sso/users`); the URL is your
+   local build. Or from the console:
+
+   ```js
+   importMapOverrides.addOverride(
+     "https://partners.example.org/portal/single-spa.js",
+     "http://localhost:4317/single-spa.js",
+   );
+   ```
+
+4. Reload. The portal now imports your local build. Remove the override in the
+   panel, or with `importMapOverrides.resetOverrides()`, to go back.
+
+Overrides live in your browser only. They need a browser that accepts more than
+one import map on a page, such as current Chrome or Edge (133 or later).
+
 ## Register and release
 
 1. Create the Keycloak client (`metadata.id`) and its access roles

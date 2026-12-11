@@ -8,6 +8,8 @@ type ShellRuntimeConfig = {
   dashboardExtensions?: boolean;
   /** Deployment configuration for extension slots, keyed by slot name. */
   extensionSlots?: Record<string, unknown>;
+  /** Loads public/devtools.js's module overrides and panel. Off by default. */
+  devtools?: boolean;
   /** The deployment's portal-config.json: branding, modules and extension modules. */
   portal?: PortalRuntimeConfig;
 };
@@ -17,6 +19,7 @@ const DEFAULT_DEV_CONFIG: Required<ShellRuntimeConfig> = {
   microfrontendMode: "local",
   microfrontendMountMode: "hybrid",
   dashboardExtensions: false,
+  devtools: false,
   extensionSlots: {},
   portal: {},
 };

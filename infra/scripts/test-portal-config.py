@@ -103,6 +103,12 @@ class ContainerScript(unittest.TestCase):
             'extensionModules': ['@moh-sso/report-scheduler'],
         })
 
+    def test_devtools_stay_off_unless_set(self):
+        config, _ = self.run_script()
+        self.assertFalse(config['devtools'])
+        config, _ = self.run_script(FRONTEND_DEVTOOLS='true')
+        self.assertTrue(config['devtools'])
+
     def test_file_wins_over_environment(self):
         config, _ = self.run_script({'extensions': {'enabled': False}}, FRONTEND_DASHBOARD_EXTENSIONS='true')
         self.assertFalse(config['dashboardExtensions'])

@@ -2,11 +2,34 @@ import { createHash } from "node:crypto";
 import react from "@vitejs/plugin-react";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { moduleSelection, npmModulePlugin } from "./scripts/module-source.mjs";
 
 const pathFromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+// The import-map-overrides panel that public/devtools.js loads when the runtime
+// config turns devtools on. Served from the installed package, never a CDN.
+const devtoolsPanelFile = "devtools/import-map-overrides.js";
+function devtoolsPanelPlugin(): Plugin {
+  const source = () =>
+    readFileSync(
+      pathFromRoot("./node_modules/import-map-overrides/dist/import-map-overrides.js"),
+      "utf8",
+    );
+  return {
+    name: "portal-devtools-panel",
+    configureServer(server) {
+      server.middlewares.use(`/${devtoolsPanelFile}`, (_request, response) => {
+        response.setHeader("Content-Type", "text/javascript");
+        response.end(source());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: devtoolsPanelFile, source: source() });
+    },
+  };
+}
 
 function readEnvLocalOverrides(localEnvPath: string): Record<string, string> {
   if (!existsSync(localEnvPath)) {
@@ -280,6 +303,7 @@ export default defineConfig(({ mode }) => {
 
   plugins: [
     ...(modules.source === "npm" ? [npmModulePlugin(modules)] : []),
+    devtoolsPanelPlugin(),
     {
       name: "portal-base-redirect",
       configureServer(server) {
