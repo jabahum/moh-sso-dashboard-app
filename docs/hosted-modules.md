@@ -165,7 +165,8 @@ next to it.
 - **Depend on `@moh-sso/framework`.** It re-exports every `@moh-sso` shared package
   (auth, API, config, UI, the microfrontend and extension runtime), so a module
   needs one portal dependency instead of nine. Its `@moh-sso/framework/testing`
-  entry tests a module outside the portal; see the
+  entry tests a module outside the portal, `@moh-sso/framework/vite` gives the
+  build settings below, and `reportError` shows errors the portal's way; see the
   [package README](../frontend/packages/framework/README.md).
 
 - **Export the lifecycle by name** from the entry: `bootstrap`, `mount` and

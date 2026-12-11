@@ -44,6 +44,51 @@ Install it as a dependency, at the version the target portal runs (its
 npm install @moh-sso/framework
 ```
 
+## Reporting errors
+
+`reportError` logs an error and the portal shows it to the user as an error
+toast, with the backend's message for portal API errors and the request id to
+quote to support. It is the counterpart of OpenMRS's `esm-error-handling`.
+
+```ts
+import { createErrorHandler, reportError } from "@moh-sso/framework";
+
+try {
+  await saveReport(draft).unwrap();
+} catch (error) {
+  reportError(error, { source: "reports", title: "Could not save the report" });
+}
+
+refreshInBackground().catch(createErrorHandler("reports", { notify: false })); // log only
+```
+
+`describeError(error)` gives the message, backend `code` and `requestId` of any
+thrown value (an RTK Query error, an `Error` or a string), and
+`onReportedError(listener)` subscribes to every report on the page. Reports
+travel as a `moh-sso:error` window event, so they reach the portal whatever
+copy or version of the package a module bundles.
+
+## Build settings: `@moh-sso/framework/vite`
+
+The Vite settings a hosted module needs, kept in step with the portal's import
+map: one ES module with relative URLs, the portal's libraries left out of the
+bundle, CORS on the preview server.
+
+```ts
+// vite.config.ts
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { hostedModuleConfig } from "@moh-sso/framework/vite";
+
+export default defineConfig(({ mode }) =>
+  hostedModuleConfig({ mode, entry: "src/single-spa.tsx", plugins: [react()] }),
+);
+```
+
+Options: `entry`, `fileName` (default `single-spa.js`, the manifest's
+`entryUrl`), `plugins`, and `external` for more imports to leave out.
+`portalSharedLibraries` and `isPortalProvided(id)` are exported for other bundlers.
+
 ## Testing: `@moh-sso/framework/testing`
 
 A harness for testing a module outside the portal, in any test runner. It uses
