@@ -3,7 +3,7 @@
 // Configuration is data only; it adds, removes, orders and configures instances.
 // See docs/portal-extension-system.md.
 
-import type { EventBus, MicrofrontendRuntimeProps } from "../props";
+import type { EventBus, HostAuthState, HostHealthContext } from "./host";
 
 /** A JSON value, so settings and configuration stay serializable data. */
 export type ExtensionSettingValue =
@@ -67,10 +67,10 @@ export type ExtensionInstanceProps<S extends ExtensionSettings = ExtensionSettin
  * reaching into the host's contexts or router.
  */
 export type ExtensionRuntimeServices = {
-  auth?: MicrofrontendRuntimeProps["auth"];
+  auth?: HostAuthState;
   apiBaseUrl?: string;
   eventBus?: EventBus;
-  healthContext?: MicrofrontendRuntimeProps["healthContext"];
+  healthContext?: HostHealthContext;
   /** Navigate the portal to a path, through the host's router. */
   navigate?: (to: string) => void;
   /** Data the host shares with every instance in the slot, e.g. a selected period. */

@@ -2,16 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { selectUser } from "@moh-sso/auth";
 
-import type { ExtensionSlotServices } from "./ExtensionSlot";
+import {
+  type ExtensionAccessContext,
+  type ExtensionConfigurationLayer,
+  type ExtensionRegistry,
+  type ExtensionSlotServices,
+  getExtensionRegistry,
+  type ResolvedExtensionInstance,
+  type SlotConfiguration,
+  type SlotDefinition,
+} from "@moh-sso/extensions";
+
 import { createExtensionAccessContext } from "./access";
-import { type ExtensionRegistry, getExtensionRegistry } from "./registry";
-import type {
-  ExtensionAccessContext,
-  ExtensionConfigurationLayer,
-  ResolvedExtensionInstance,
-  SlotConfiguration,
-  SlotDefinition,
-} from "./types";
 
 type RuntimeExtensionConfig = {
   dashboardExtensions?: boolean;

@@ -17,6 +17,7 @@ Shared packages are fixed together (the `fixed` group in `config.json`) and rele
 - `@moh-sso/api`
 - `@moh-sso/auth`
 - `@moh-sso/config`
+- `@moh-sso/extensions`
 - `@moh-sso/microfrontend`
 - `@moh-sso/state`
 - `@moh-sso/types`

@@ -2,8 +2,12 @@ import { Component, type ComponentType, type ErrorInfo, type ReactNode } from "r
 import ReactDOMClient from "react-dom/client";
 
 import { withProviders, type ReactLifecycleOptions } from "../react-lifecycle";
-import { createParcelRoots } from "./parcel-roots";
-import type { ExtensionMountProps, ExtensionParcel, ExtensionSettings } from "./types";
+import {
+  createParcelRoots,
+  type ExtensionMountProps,
+  type ExtensionParcel,
+  type ExtensionSettings,
+} from "@moh-sso/extensions";
 
 /**
  * Providers each extension root gets. Redux (the page's shared store) and the

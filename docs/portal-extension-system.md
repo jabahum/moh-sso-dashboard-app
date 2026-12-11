@@ -16,8 +16,12 @@ To turn the pilot on or off in a deployment, see the
 
 The plan and task list are in [PR #268](https://github.com/mohuganda/moh-sso-dashboard/pull/268)
 (`docs/portal-extension-system-plan.md`). This document is the contract (EXT-01).
-The registry and resolver (EXT-02) are in `@moh-sso/microfrontend`
-(`frontend/packages/microfrontend/src/extensions`).
+The registry, resolver, parcel lifecycle and `ExtensionSlot` are in their own
+package, `@moh-sso/extensions` (`frontend/packages/extensions`), which needs only
+React. A module outside this repository can install it from npm to declare
+extensions and host slots. `@moh-sso/microfrontend` bundles it and re-exports it,
+and adds the helpers that need the portal's store and theme
+(`createReactExtensionParcel`, `useAppExtensionSlot`, `createExtensionAccessContext`).
 
 ## Status
 

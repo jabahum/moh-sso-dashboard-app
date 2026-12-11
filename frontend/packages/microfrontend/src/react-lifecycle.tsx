@@ -13,7 +13,7 @@ import {
   ToastProvider,
 } from "@moh-sso/ui";
 
-import { ExtensionHostContext } from "./extensions/context";
+import { ExtensionHostContext } from "@moh-sso/extensions";
 import type { MicrofrontendLifecycle } from "./lifecycle";
 import type { MicrofrontendMountProps, MicrofrontendRuntimeProps } from "./props";
 

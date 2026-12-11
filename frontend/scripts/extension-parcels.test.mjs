@@ -1,4 +1,4 @@
-// Tests for mounting extension instances (packages/microfrontend/src/extensions/
+// Tests for mounting extension instances (packages/extensions/src/
 // instance.ts) and per-element parcel roots (parcel-roots.ts). Node runs the
 // TypeScript source directly (type stripping); the DOM and parcels are fakes.
 import assert from "node:assert/strict";
@@ -14,7 +14,7 @@ if (!process.features?.typescript) {
 }
 
 const source = (file) =>
-  new URL(`../packages/microfrontend/src/extensions/${file}`, import.meta.url).href;
+  new URL(`../packages/extensions/src/${file}`, import.meta.url).href;
 const { mountExtensionInstance } = await import(source("instance.ts"));
 const { createParcelRoots } = await import(source("parcel-roots.ts"));
 

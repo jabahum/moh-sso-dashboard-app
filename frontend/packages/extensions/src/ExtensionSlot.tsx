@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 
-import type { MountParcel } from "../props";
+import type { MountParcel } from "./host";
 import { useMountParcel } from "./context";
 import { type ExtensionInstanceHandle, mountExtensionInstance } from "./instance";
 import { type ExtensionRegistry, getExtensionRegistry } from "./registry";

@@ -7,7 +7,7 @@ import {
   type Permission,
 } from "@moh-sso/auth";
 
-import type { ExtensionAccessContext } from "./types";
+import type { ExtensionAccessContext } from "@moh-sso/extensions";
 
 /**
  * Access context for a signed-in user, using the same checks as the shell's

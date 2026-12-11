@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T17:21:46.805Z",
+  "generatedAt": "2026-12-11T06:23:00.870Z",
   "service": {
     "name": "moh-sso-dashboard-frontend",
     "version": "1.18.0",
@@ -83,6 +83,10 @@
     },
     "config": {
       "name": "@moh-sso/config",
+      "version": "1.19.0"
+    },
+    "extensions": {
+      "name": "@moh-sso/extensions",
       "version": "1.19.0"
     },
     "microfrontend": {
