@@ -35,6 +35,8 @@ export function ConnectedUserHeader({
   return (
     <UserHeader
       appName={BRAND.name}
+      brandPrefix={BRAND.prefix}
+      logoSrc={BRAND.logo}
       username={user?.username}
       // Production builds the shell against the published @moh-sso/ui, so the
       // module actions and the bell ride in the existing contextSelector slot
