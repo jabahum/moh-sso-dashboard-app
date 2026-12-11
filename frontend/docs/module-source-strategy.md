@@ -4,7 +4,7 @@ This page explains how development and production builds choose between workspac
 
 Development and production independently choose workspace modules or published npm modules in [`module-sources.json`](../module-sources.json). The shell is always built from this checkout. Development defaults to workspace modules. Production defaults to published npm modules with exact pins and a committed dependency lock.
 
-To use npm in either environment, change that environment's `source` to `"npm"` and set its `versions` map to the exact published version of every app and shared package. The file includes all 23 modules, so development can test new package versions while production keeps older pins. Ranges, tags such as `latest`, missing modules and incompatible internal dependencies are rejected.
+To use npm in either environment, change that environment's `source` to `"npm"` and set its `versions` map to the exact published version of every app and shared package. Set these versions in `distribution.json` and run `make distro-sync` rather than editing this file. The file includes all 24 modules, so development can test new package versions while production keeps older pins. Ranges, tags such as `latest`, missing modules and incompatible internal dependencies are rejected.
 
 ```json
 {
@@ -66,11 +66,11 @@ With no build argument it follows `production.source` (currently `npm`).
 
 Npm modules live in independent projects under `.npm-modules/development` and `.npm-modules/production`. They never replace the monorepo's workspace links. Production uses the reviewed `module-locks/production/package-lock.json`, including registry URLs and integrity hashes, with `npm ci`. A missing or stale configured lock fails the build. Existing installations are reused only when the manifest, lock and installed module contracts match. Configurations without a `lockfile` retain the local development installation behavior. Standard npm registry/authentication settings apply, and install lifecycle scripts are disabled.
 
-After selecting newly published production versions, deliberately regenerate and review the lock:
+Select newly published production versions in `distribution.json` at the repository root and run `make distro-sync`, which writes the pins and regenerates the lock. Review the lock, then prepare the installation:
 
 ```bash
-npm run modules:lock
-npm run modules:prepare
+make distro-sync          # from the repository root
+npm run modules:prepare   # from frontend/
 ```
 
 Commit `module-sources.json` and both files in `module-locks/production/` together. Normal builds never update this committed lock. `Dockerfile.npm-modules` caches the shell toolchain and published module installation in separate layers before copying source. Its preinstalled layer uses the default production lock location; custom selections are still validated by the normal preparation step.

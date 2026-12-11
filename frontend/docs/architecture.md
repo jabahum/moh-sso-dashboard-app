@@ -59,7 +59,7 @@ Each app under `frontend/apps/<app>` owns its feature UI:
 - `src/single-spa.tsx`
 - public exports from `src/index.ts`
 
-Standalone apps can run inside the shell or build as independent package artifacts. There are 15 standalone apps plus the shell, and 8 shared packages.
+Standalone apps can run inside the shell or build as independent package artifacts. There are 15 standalone apps plus the shell, and 9 shared packages.
 
 ## Shared packages
 

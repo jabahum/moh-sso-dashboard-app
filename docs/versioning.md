@@ -43,7 +43,7 @@ The Go backend is one module: its API server, management CLI, and internal featu
 
 ## Frontend
 
-All 16 apps (15 public apps plus the private shell) and eight shared packages have semantic versions in their `package.json`; the 23 public modules are published to npm. Shared packages use a fixed Changesets release group; apps release independently. Internal shared dependencies use compatible caret ranges, and app dependencies use tilde ranges. See [frontend versioning](../frontend/docs/versioning.md).
+All 16 apps (15 public apps plus the private shell) and nine shared packages have semantic versions in their `package.json`; the 24 public modules are published to npm. Shared packages use a fixed Changesets release group; apps release independently. Internal shared dependencies use compatible caret ranges, and app dependencies use tilde ranges. See [frontend versioning](../frontend/docs/versioning.md).
 
 The shell version identifies the frontend service. Its runtime metadata and module manifest use that version by default. The production image workflow uses the numeric shell version on `main`, with no development or commit suffix. A `frontend/v<version>` tag must match `frontend/apps/shell/package.json` and builds a semantic frontend image tag. Backend and frontend release tags build only their own image. The frontend image is built from the published npm module pins (`infra/docker/frontend/Dockerfile.npm-modules`), not from workspace sources.
 

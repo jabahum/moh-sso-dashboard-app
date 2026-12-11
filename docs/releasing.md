@@ -97,8 +97,9 @@ Pushing `frontend/v<shell-version>` automatically runs **Frontend Release** in `
 To publish prepared package versions before updating deployment pins, manually
 run **Frontend Release** from `main`. This runs the same build, publishing and
 registry checks without creating a component tag or GitHub release notes. After
-the versions are confirmed on npm, update the reviewed production pins and lock,
-then build the frontend image. Tag-triggered releases retain their normal notes.
+the versions are confirmed on npm, set them in `distribution.json` and run
+`make distro-sync`, which updates the reviewed production pins and lock, then
+build the frontend image. Tag-triggered releases retain their normal notes.
 
 ### Registry authentication
 
