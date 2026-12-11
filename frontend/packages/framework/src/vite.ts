@@ -33,7 +33,7 @@ export const portalSharedLibraries = [
 
 /**
  * True for an import the portal provides: a shared library, one of its subpaths
- * (such as react/jsx-runtime), or any @moh-sso package (whose registries, such as
+ * (such as `react/jsx-runtime`), or any `@moh-sso` package (whose registries, such as
  * the extension registry and auth state, must be the portal's own).
  */
 export function isPortalProvided(id: string): boolean {

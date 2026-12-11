@@ -76,4 +76,6 @@ const authSlice = createSlice({
 
 export const { loginSuccess, logout, setAccessToken, authLoaded } = authSlice.actions;
 
-export default authSlice.reducer;
+/** The auth slice's reducer: the portal store mounts it at `auth`. */
+export const authReducer = authSlice.reducer;
+export default authReducer;
