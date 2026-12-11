@@ -57,6 +57,12 @@ Every key is optional.
   `modules` lists the modules whose extensions load, instead of the built-in list.
   Each must export `./extensions`.
 
+Developer tools are a container setting, not part of this file:
+`FRONTEND_DEVTOOLS=true` (Helm: `frontend.devtools: true`) lets developers load
+their own build of a module in this portal
+([hosted modules](hosted-modules.md#test-against-a-deployed-portal)). Keep it off
+in production.
+
 ## Apply a change
 
 1. Copy `portal-config.example.json` to `portal-config.json` and edit it.

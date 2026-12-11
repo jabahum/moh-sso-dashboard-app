@@ -5,4 +5,5 @@ window.__APP_CONFIG__ = {
   microfrontendMode: "local",
   singleSpaOrchestration: false,
   microfrontendMountMode: "hybrid",
+  devtools: true,
 };

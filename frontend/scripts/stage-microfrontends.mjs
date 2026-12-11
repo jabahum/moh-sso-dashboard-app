@@ -102,6 +102,8 @@ if (basePath && basePath !== "/") {
     "packages",
     "config.js",
     "config.production.js",
+    "devtools",
+    "devtools.js",
     "icons",
     "import-map.json",
     "import-map.local.json",

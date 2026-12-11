@@ -12,6 +12,7 @@ data:
       API_BASE_URL: "{{ include "moh-sso.backend.publicUrl" . }}",
       sidePanelDocking: {{ .Values.frontend.sidePanelDocking | toJson }},
       dashboardExtensions: {{ .Values.frontend.dashboardExtensions | default false | toJson }},
+      devtools: {{ .Values.frontend.devtools | default false | toJson }},
       extensionSlots: {{ .Values.frontend.extensionSlots | default dict | toJson }},
       ENVIRONMENT: "{{ include "moh-sso.environment" . }}"
     };

@@ -135,6 +135,9 @@ frontend:
   # and account panel links
   # (docs/portal-extension-system.md). Off by default.
   dashboardExtensions: false
+  # Developer tools: load chosen modules from another URL (docs/hosted-modules.md).
+  # Keep off in production.
+  devtools: false
   # Per-slot configuration: remove, add, configure and order instances.
   extensionSlots: {}
   enabled: true
