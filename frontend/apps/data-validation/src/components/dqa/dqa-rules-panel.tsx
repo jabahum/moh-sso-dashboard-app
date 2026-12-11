@@ -17,7 +17,7 @@ import {
 import { Add, TrashCan } from "@carbon/react/icons";
 import { useState } from "react";
 
-import { TableStatusTag, useToast } from "@moh-sso/ui";
+import { TableStatusTag, useToast } from "@moh-sso/framework";
 
 import {
   useDeleteDQARuleMutation,

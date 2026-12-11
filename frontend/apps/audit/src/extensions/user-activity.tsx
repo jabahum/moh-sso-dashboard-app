@@ -2,7 +2,8 @@ import { Button, InlineLoading, InlineNotification } from "@carbon/react";
 import { ArrowRight } from "@carbon/react/icons";
 import { useMemo } from "react";
 
-import { createReactExtensionParcel, type ExtensionMountProps } from "@moh-sso/microfrontend";
+import { createReactExtensionParcel } from "@moh-sso/framework";
+import type { ExtensionMountProps } from "@moh-sso/framework";
 
 import { useListAuditLogsQuery } from "../api";
 import "./user-activity.scss";

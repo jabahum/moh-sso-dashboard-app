@@ -1,4 +1,4 @@
-import type { MicrofrontendRoute } from "@moh-sso/microfrontend";
+import type { MicrofrontendRoute } from "@moh-sso/framework";
 
 export const rbacRoute: MicrofrontendRoute = {
   appName: "@moh-sso/rbac",

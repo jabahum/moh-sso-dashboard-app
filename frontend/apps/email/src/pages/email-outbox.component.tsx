@@ -36,7 +36,7 @@ import {
   useHeaderPanel,
   useModal,
   useToast,
-} from "@moh-sso/ui";
+} from "@moh-sso/framework";
 
 import EmailPanelComponent from "../components/email-outbox-panel/email-outbox-panel.component";
 import { EmailDetailsContent } from "../components/email-outbox-detail/email-outbox-details-modal.component";

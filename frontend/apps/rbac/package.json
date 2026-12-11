@@ -42,11 +42,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@moh-sso/api": "^1.22.0",
-    "@moh-sso/auth": "^1.22.0",
-    "@moh-sso/microfrontend": "^1.22.0",
-    "@moh-sso/ui": "^1.22.0",
-    "@moh-sso/types": "^1.22.0",
+    "@moh-sso/framework": "^1.22.0",
     "@moh-sso/users": "~1.21.0"
   },
   "peerDependencies": {

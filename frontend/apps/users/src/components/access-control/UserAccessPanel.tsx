@@ -6,7 +6,7 @@ import {
   useUpdateUserAccessMutation,
 } from "@moh-sso/rbac/api";
 import type { RbacAssignableSystemAccess, RbacPermission } from "@moh-sso/rbac/types";
-import { FormInlineAlert, useToast } from "@moh-sso/ui";
+import { FormInlineAlert, useToast } from "@moh-sso/framework";
 import "../user-components.scss";
 
 type Props = {

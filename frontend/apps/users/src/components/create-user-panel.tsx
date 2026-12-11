@@ -11,12 +11,11 @@ import {
 } from "@carbon/react";
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
-import { selectUser } from "@moh-sso/auth";
+import { FormInlineAlert, selectUser, useToast } from "@moh-sso/framework";
 
 import { useCreateUserMutation, useUpdateUserMutation } from "../api";
 import { useGetAssignableUserAccessQuery } from "@moh-sso/rbac/api";
 import type { User } from "../types";
-import { FormInlineAlert, useToast } from "@moh-sso/ui";
 
 export type UserFormMode = "create" | "edit";
 

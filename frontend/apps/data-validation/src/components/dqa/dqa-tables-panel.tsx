@@ -15,7 +15,7 @@ import {
 import { Add, TrashCan } from "@carbon/react/icons";
 import { useState } from "react";
 
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 
 import { useDeleteDQATableMutation, useListDQATablesQuery, useUpsertDQATableMutation } from "../../api";
 import type { DQATableMapping } from "../../dqa.types";

@@ -25,8 +25,7 @@ import type {
   CreateAnnouncementRequest,
   UpdateAnnouncementRequest,
 } from "../types";
-import { useAvailableHealthContexts } from "@moh-sso/auth";
-import { useToast } from "@moh-sso/ui";
+import { useAvailableHealthContexts, useToast } from "@moh-sso/framework";
 import {
   useListRbacGroupsQuery,
   useListRbacSystemsQuery,

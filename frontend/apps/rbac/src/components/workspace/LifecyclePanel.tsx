@@ -7,7 +7,7 @@ import {
   Tag,
   TextArea,
 } from "@carbon/react";
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 
 import { useTransitionRbacSystemMutation } from "../../api";
 import type { ApplicationLifecycleStatus, RbacSystemDetail } from "../../types";

@@ -11,7 +11,7 @@ import { useCreateAnnouncementMutation, useUpdateAnnouncementMutation } from "..
 
 import { AnnouncementForm } from "./announcements-form.component";
 import { AnnouncementAttachments } from "./announcement-attachments.component";
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 import "./announcements.components.scss";
 
 function apiErrorMessage(error: unknown): string | null {

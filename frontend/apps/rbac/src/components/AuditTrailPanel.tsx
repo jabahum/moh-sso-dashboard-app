@@ -17,7 +17,7 @@ import { useMemo, useState } from "react";
 
 import { useListRbacAuditEventsQuery } from "../api";
 import type { RbacAuditEvent } from "../types";
-import { DataTableShell } from "@moh-sso/ui";
+import { DataTableShell } from "@moh-sso/framework";
 
 const headers = [
   { key: "createdAt", header: "Date" },

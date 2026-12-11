@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 
 type QueryNotice = {
   id: string;

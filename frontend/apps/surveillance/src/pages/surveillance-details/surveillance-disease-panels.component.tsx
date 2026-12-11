@@ -1,6 +1,6 @@
 import { Button, InlineLoading } from "@carbon/react";
 import { useMemo } from "react";
-import { ExtensionSlot, useAppExtensionSlot } from "@moh-sso/microfrontend";
+import { ExtensionSlot, useAppExtensionSlot } from "@moh-sso/framework";
 
 /** Panels other modules add to a disease's page (docs/portal-extension-system.md). */
 export const DISEASE_PANELS_SLOT = {

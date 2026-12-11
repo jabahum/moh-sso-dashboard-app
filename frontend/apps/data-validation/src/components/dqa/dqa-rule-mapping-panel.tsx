@@ -18,7 +18,7 @@ import {
 } from "@carbon/react";
 import { useState } from "react";
 
-import { TableStatusTag, useToast } from "@moh-sso/ui";
+import { TableStatusTag, useToast } from "@moh-sso/framework";
 
 import {
   useApplyRuleMappingMutation,

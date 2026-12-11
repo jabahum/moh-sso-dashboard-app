@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@carbon/react";
-import { DataTablePagination } from "@moh-sso/ui";
+import { DataTablePagination } from "@moh-sso/framework";
 
 interface ListProps {
   columns: Array<{ key: string; header: string }>;

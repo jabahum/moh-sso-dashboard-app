@@ -1,7 +1,11 @@
-import { resolveRuntimeBasename, type MicrofrontendRuntimeProps } from "@moh-sso/microfrontend";
+import {
+  ComingSoon,
+  MohThemeProvider,
+  PageShell,
+  resolveRuntimeBasename,
+} from "@moh-sso/framework";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-
-import { ComingSoon, MohThemeProvider, PageShell } from "@moh-sso/ui";
 
 function UtilityPage({ title }: { title: string }) {
   return (

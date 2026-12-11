@@ -14,7 +14,7 @@ import {
 import { Play, ChevronDown, ChevronUp } from "@carbon/react/icons";
 import { useState } from "react";
 
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 
 import {
   useCancelDQAScheduledRunMutation,

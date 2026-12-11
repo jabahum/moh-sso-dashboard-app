@@ -1,4 +1,4 @@
-import type { MicrofrontendRuntimeProps } from "@moh-sso/microfrontend";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 
 import UsersPage from "./pages/user.component";
 

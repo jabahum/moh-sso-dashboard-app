@@ -8,7 +8,7 @@ import {
   useCreateRoleFromTemplateMutation,
   useListSystemRolesQuery,
 } from "../api";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import type { RbacRoleTemplate } from "../types";
 import { useConfirm } from "./workspace/feedback";
 

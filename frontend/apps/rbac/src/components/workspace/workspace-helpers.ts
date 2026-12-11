@@ -1,4 +1,4 @@
-import type { SystemNavigationItem } from "@moh-sso/types";
+import type { SystemNavigationItem } from "@moh-sso/framework";
 
 import type { ApplicationLifecycleStatus, RbacPermission, RbacSystem } from "../../types";
 

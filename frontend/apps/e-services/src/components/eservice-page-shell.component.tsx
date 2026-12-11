@@ -1,4 +1,4 @@
-import { PageShell } from "@moh-sso/ui";
+import { PageShell } from "@moh-sso/framework";
 import { Button, Tile } from "@carbon/react";
 import { Add } from "@carbon/react/icons";
 import type { ReactNode } from "react";

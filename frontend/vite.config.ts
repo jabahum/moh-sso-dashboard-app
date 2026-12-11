@@ -210,7 +210,16 @@ export function rewriteVisualizerProxyPath(path: string, target: string): string
 // @moh-sso/microfrontend: it imports @moh-sso/ui for the apps' React
 // lifecycle, and loading it from /packages/ would pull a second copy of
 // @moh-sso/ui into every page, for helpers the shell bundles in a few bytes.
-const bundledPackages = new Set(["@moh-sso/ui", "@moh-sso/microfrontend"]);
+// @moh-sso/framework too: app code the shell renders itself (such as the users
+// panel) imports through it, and from /packages/ its re-exports would reach the
+// import map's @moh-sso/ui, a different copy with no ToastProvider above it.
+// Its index names every export (scripts/generate-framework-index.mjs), so the
+// bundler knows which external package each one comes from.
+const bundledPackages = new Set([
+  "@moh-sso/ui",
+  "@moh-sso/microfrontend",
+  "@moh-sso/framework",
+]);
 const sharedImportMap: Record<string, string> = JSON.parse(
   readFileSync(pathFromRoot("./public/import-map.json"), "utf8"),
 ).imports;

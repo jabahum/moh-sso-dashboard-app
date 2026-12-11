@@ -1,10 +1,7 @@
 import { InlineLoading, Button } from "@carbon/react";
 import { useMemo } from "react";
-import {
-  type AppExtensionSlot,
-  ExtensionSlot,
-  type ResolvedExtensionInstance,
-} from "@moh-sso/microfrontend";
+import { ExtensionSlot } from "@moh-sso/framework";
+import type { AppExtensionSlot, ResolvedExtensionInstance } from "@moh-sso/framework";
 
 import type { User } from "../types";
 

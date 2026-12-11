@@ -15,7 +15,7 @@ import {
   useUpdateAnnouncementAttachmentMutation,
   useUploadAnnouncementAttachmentMutation,
 } from "../api";
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 import "./announcements.components.scss";
 
 type AnnouncementAttachmentsProps = {

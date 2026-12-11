@@ -17,9 +17,8 @@ import { TrashCan } from "@carbon/react/icons";
 
 import { useQueueEmailMutation, useSendEmailMutation } from "../../api";
 import type { EmailAttachment } from "../../types";
-import { useToast } from "@moh-sso/ui";
+import { useAvailableHealthContexts, useToast } from "@moh-sso/framework";
 import { useListRbacGroupsQuery } from "@moh-sso/rbac";
-import { useAvailableHealthContexts } from "@moh-sso/auth";
 import "./email-outbox-panel.scss";
 
 type DeliveryMode = "send" | "queue";

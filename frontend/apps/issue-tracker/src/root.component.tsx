@@ -1,7 +1,5 @@
-import {
-  resolveRuntimeBasename,
-  type MicrofrontendRuntimeProps,
-} from "@moh-sso/microfrontend";
+import { resolveRuntimeBasename } from "@moh-sso/framework";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 import {
   BrowserRouter,
   Route,

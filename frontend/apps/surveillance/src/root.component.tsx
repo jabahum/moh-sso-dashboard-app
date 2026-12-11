@@ -1,10 +1,11 @@
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
 import {
+  MohThemeProvider,
   notifyMicrofrontendNavigation,
+  PermissionGuard,
+  PERMISSIONS,
   resolveRuntimeBasename,
-  type MicrofrontendRuntimeProps,
-} from "@moh-sso/microfrontend";
-import { MohThemeProvider } from "@moh-sso/ui";
+} from "@moh-sso/framework";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 import { useEffect, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 

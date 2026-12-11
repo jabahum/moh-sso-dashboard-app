@@ -1,4 +1,4 @@
-import { useModal } from "@moh-sso/ui";
+import { useModal } from "@moh-sso/framework";
 import { UploadDocumentModal } from "./UploadDocumentModal";
 
 export function useUploadDocumentModal() {

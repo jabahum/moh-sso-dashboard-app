@@ -13,7 +13,7 @@ import {
   TableSelectAll,
   TableSelectRow,
 } from "@carbon/react";
-import { DataTablePagination, TableStatusTag } from "@moh-sso/ui";
+import { DataTablePagination, TableStatusTag } from "@moh-sso/framework";
 import IssueDetail, {
   mapIssueStatusToTagKind,
 } from "../pages/issue-detail/issue-detail.component";

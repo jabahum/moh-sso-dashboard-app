@@ -1,5 +1,5 @@
 import { Button, CodeSnippet, Tag } from "@carbon/react";
-import { formatDateTime } from "@moh-sso/ui";
+import { formatDateTime } from "@moh-sso/framework";
 import { Close } from "@carbon/react/icons";
 import type { ReactNode } from "react";
 

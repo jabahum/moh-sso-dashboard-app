@@ -27,7 +27,7 @@ import {
   useScanDocumentStructureMutation,
 } from "../api";
 import type { DocumentTemplate, TemplateColumnStructure } from "../types";
-import { PermissionGuard, PERMISSIONS } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import "./documents-components.scss";
 
 // ── Constants ─────────────────────────────────────────────────────────────────

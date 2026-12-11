@@ -48,7 +48,7 @@ import type {
   RbacUserAccessProfile,
 } from "../types";
 
-import { baseApi } from "@moh-sso/api";
+import { baseApi } from "@moh-sso/framework";
 
 type ApiEnvelope<T> = {
   success: boolean;

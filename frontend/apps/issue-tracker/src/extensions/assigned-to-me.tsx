@@ -3,8 +3,8 @@ import { TaskView } from "@carbon/react/icons";
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
 
-import { selectUser } from "@moh-sso/auth";
-import { createReactExtensionParcel, type ExtensionMountProps } from "@moh-sso/microfrontend";
+import { createReactExtensionParcel, selectUser } from "@moh-sso/framework";
+import type { ExtensionMountProps } from "@moh-sso/framework";
 
 import { useGetIssuesQuery } from "../api";
 import { isIssueResolved, safeLower } from "../lib/issueAggregation";

@@ -14,8 +14,7 @@ import type {
   SetAnnouncementPinnedRequest,
   SetAnnouncementPriorityRequest,
 } from "../types";
-import { API } from "@moh-sso/config";
-import { baseApi } from "@moh-sso/api";
+import { API, baseApi } from "@moh-sso/framework";
 
 const ADMIN_PAGE_SIZE = 200;
 

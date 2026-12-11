@@ -1,7 +1,6 @@
-import { resolveRuntimeBasename, type MicrofrontendRuntimeProps } from "@moh-sso/microfrontend";
+import { MohThemeProvider, PageShell, resolveRuntimeBasename } from "@moh-sso/framework";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-
-import { MohThemeProvider, PageShell } from "@moh-sso/ui";
 
 import ActionTrackerPage from "./pages/action-tracker.page";
 import ActivityReportingPage from "./pages/activity-reporting.page";

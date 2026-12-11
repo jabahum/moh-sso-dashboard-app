@@ -11,8 +11,8 @@ import {
   TextInput,
   Tag,
 } from "@carbon/react";
-import type { Client } from "@moh-sso/types";
-import { FormInlineAlert, useHeaderPanel, useToast } from "@moh-sso/ui";
+import { FormInlineAlert, useHeaderPanel, useToast } from "@moh-sso/framework";
+import type { Client } from "@moh-sso/framework";
 import {
   useApplyOnboardingMutation,
   useOnboardingContextQuery,

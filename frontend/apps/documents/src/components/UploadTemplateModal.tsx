@@ -17,8 +17,7 @@ import {
 } from "@carbon/react";
 import { TrashCan } from "@carbon/react/icons";
 
-import { PermissionGuard, PERMISSIONS, selectUser } from "@moh-sso/auth";
-import { formatFileSize } from "@moh-sso/utils";
+import { formatFileSize, PermissionGuard, PERMISSIONS, selectUser } from "@moh-sso/framework";
 
 import {
   useCreateDocumentMutation,

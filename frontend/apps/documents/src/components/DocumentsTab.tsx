@@ -19,8 +19,7 @@ import {
 } from "@carbon/react";
 import { Upload } from "@carbon/react/icons";
 
-import { PermissionGuard, PERMISSIONS } from "@moh-sso/auth";
-import { EmptyState, useHeaderPanel } from "@moh-sso/ui";
+import { EmptyState, PermissionGuard, PERMISSIONS, useHeaderPanel } from "@moh-sso/framework";
 
 import { UploadDocumentModal } from "./UploadDocumentModal";
 import { DocumentRow } from "./document-row.component";

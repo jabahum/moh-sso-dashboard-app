@@ -22,7 +22,7 @@ import {
 } from "@carbon/react/icons";
 import { AreaChart, LineChart } from "@carbon/charts-react";
 import { ScaleTypes } from "@carbon/charts";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 
 import type {
   ActionableAgingIssue,

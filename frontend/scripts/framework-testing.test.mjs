@@ -22,8 +22,9 @@ test("the framework entry re-exports the shared packages and bundles none of the
     new URL("../packages/framework/dist/index.js", import.meta.url),
     "utf8",
   );
-  for (const name of ["api", "auth", "config", "microfrontend", "state", "types", "ui", "utils"]) {
-    assert.match(source, new RegExp(`export \\* from "@moh-sso/${name}"`));
+  // @moh-sso/types exports only types, so the JavaScript has no import from it.
+  for (const name of ["api", "auth", "config", "microfrontend", "state", "ui", "utils"]) {
+    assert.match(source, new RegExp(`from "@moh-sso/${name}"`));
   }
   assert.match(source, /from "@moh-sso\/ui"/);
   assert.doesNotMatch(source, /function |=>/, "index.js should contain only re-exports");

@@ -1,5 +1,5 @@
-import type { MicrofrontendRuntimeProps } from "@moh-sso/microfrontend";
-import { PageLoading, PageShell } from "@moh-sso/ui";
+import { PageLoading, PageShell } from "@moh-sso/framework";
+import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 
 import { useListDQATablesQuery } from "./api";
 

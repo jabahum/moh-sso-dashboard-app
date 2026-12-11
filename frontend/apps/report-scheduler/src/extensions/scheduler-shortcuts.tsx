@@ -1,7 +1,8 @@
 import { Button } from "@carbon/react";
 import { ArrowRight, CalendarAdd } from "@carbon/react/icons";
 
-import { createReactExtensionParcel, type ExtensionMountProps } from "@moh-sso/microfrontend";
+import { createReactExtensionParcel } from "@moh-sso/framework";
+import type { ExtensionMountProps } from "@moh-sso/framework";
 
 const SCHEDULER_PATH = "/apps/dwh/report-scheduler";
 

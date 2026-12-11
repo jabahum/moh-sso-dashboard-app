@@ -1,7 +1,7 @@
 import { Button, Tag } from "@carbon/react";
 
 import { useDecideAccessRequestMutation } from "../api";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
 import type { RbacAccessRequest } from "../types";
 
 type AccessRequestsPanelProps = {

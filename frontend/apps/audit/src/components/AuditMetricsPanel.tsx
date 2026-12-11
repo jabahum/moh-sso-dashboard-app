@@ -1,5 +1,5 @@
 import { InlineLoading } from "@carbon/react";
-import { StatTile, StatTileGroup } from "@moh-sso/ui";
+import { StatTile, StatTileGroup } from "@moh-sso/framework";
 import type React from "react";
 
 import { useAuditOverviewQuery } from "../api";

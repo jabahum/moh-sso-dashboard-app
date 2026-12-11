@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Button, Search, TextInput } from "@carbon/react";
 import { Add } from "@carbon/react/icons";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
+import { PermissionGuard, PERMISSIONS, useToast } from "@moh-sso/framework";
 import { useListUsersQuery } from "@moh-sso/users";
-import { useToast } from "@moh-sso/ui";
 
 import { useListRbacGroupsQuery, useUpsertRbacGroupMutation } from "../../api";
 import type { RbacSystem } from "../../types";

@@ -15,7 +15,7 @@ import type {
   ScheduleRecipient,
   RecipientOption,
 } from "../types";
-import { useToast } from "@moh-sso/ui";
+import { useToast } from "@moh-sso/framework";
 import { useSchedulerQueryToasts } from "../hooks/useSchedulerQueryToasts";
 import { parameterInputValue, populateReportParameters } from "../utils/report-parameters";
 import { RecipientSelect } from "./RecipientSelect";

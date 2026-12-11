@@ -1,7 +1,5 @@
-import { API } from "@moh-sso/config";
-import type { Client, CreateClientPayload, UpdateClientPayload } from "@moh-sso/types";
-
-import { baseApi } from "@moh-sso/api";
+import { API, baseApi } from "@moh-sso/framework";
+import type { Client, CreateClientPayload, UpdateClientPayload } from "@moh-sso/framework";
 
 type ApiEnvelope<T> = {
   success: boolean;

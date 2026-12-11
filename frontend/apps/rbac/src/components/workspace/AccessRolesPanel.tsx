@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Button, TextInput } from "@carbon/react";
 import { Add, TrashCan } from "@carbon/react/icons";
-import { PERMISSIONS, PermissionGuard } from "@moh-sso/auth";
-import { useToast } from "@moh-sso/ui";
+import { PermissionGuard, PERMISSIONS, useToast } from "@moh-sso/framework";
 
 import { useAddSystemAccessRoleMutation, useRemoveSystemAccessRoleMutation } from "../../api";
 import type { RbacSystemDetail } from "../../types";

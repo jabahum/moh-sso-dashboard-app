@@ -8,7 +8,7 @@ import {
 } from "@carbon/react";
 import { useState } from "react";
 
-import { FormInlineAlert } from "@moh-sso/ui";
+import { FormInlineAlert } from "@moh-sso/framework";
 
 type ImportOptions = {
   enabled: boolean;

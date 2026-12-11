@@ -12,19 +12,22 @@ import {
 } from "@carbon/react";
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
-import { selectUser } from "@moh-sso/auth";
-
 import {
+  API,
   DataTablePagination,
   DataTableShell,
   ErrorState,
   formatDateTime,
   PageLoading,
   RowActionsCell,
+  selectUser,
   TableStatusTag,
+  useAppExtensionSlot,
   useHeaderPanel,
+  useResolvedSlot,
   useToast,
-} from "@moh-sso/ui";
+} from "@moh-sso/framework";
+
 import { UserAccessPanel } from "../components/access-control/UserAccessPanel";
 import { UserFormPanel } from "../components/create-user-panel";
 import { useEnableUserModal } from "../components/useEnableUserModal";
@@ -34,8 +37,6 @@ import { useListUsersQuery, useResetUserPasswordMutation, useToggleUserMutation 
 import type { User } from "../types";
 
 import { UserActionsMenu } from "./user-actions-menu.component";
-import { API } from "@moh-sso/config";
-import { useAppExtensionSlot, useResolvedSlot } from "@moh-sso/microfrontend";
 import { USER_ACTIONS_SLOT, UserExtensionActionPanel } from "../components/user-extension-actions";
 import { UserBulkActions } from "./user-bulk-actions.component";
 

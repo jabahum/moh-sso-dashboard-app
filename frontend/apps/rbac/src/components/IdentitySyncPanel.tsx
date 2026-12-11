@@ -16,7 +16,7 @@ import {
   Toggle,
 } from "@carbon/react";
 import { Play, Renew, Save } from "@carbon/react/icons";
-import { formatDateTime, useModal } from "@moh-sso/ui";
+import { formatDateTime, useModal } from "@moh-sso/framework";
 
 import {
   useApplyIdentitySyncRunMutation,
