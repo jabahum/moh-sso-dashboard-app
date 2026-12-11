@@ -208,6 +208,13 @@ next to it.
 
 - **Stay in your container.** Scope CSS under a root class, keep routes under
   `basename`, and remove timers, listeners and DOM in `unmount`.
+- **Ship no CSS that restyles the portal.** A module's stylesheet stays on the
+  page after the user leaves it, so a rule such as `.cds--btn { ... }` or
+  `body { ... }` changes every page. Start each rule with your own class
+  (`.reports-app .cds--btn`), and don't bundle Carbon's stylesheet or IBM Plex
+  fonts: the portal loads them. The CSS guard in `hostedModuleConfig`
+  (`@moh-sso/framework/vite`) fails the build on such rules, and
+  `make module-check` checks a deployed module's stylesheets the same way.
 
 ## Host the module
 
@@ -332,7 +339,8 @@ one import map on a page, such as current Chrome or Edge (133 or later).
    ```
 
    It reports missing CORS, a wrong content type, a bundled React, imports the
-   portal does not provide, and missing lifecycle exports. With `MOUNT=1` it also
+   portal does not provide, CSS that would restyle the portal, and missing
+   lifecycle exports. With `MOUNT=1` it also
    mounts and unmounts the module.
 3. In the portal: **Admin → Systems → Import manifest**. Review the preview, import,
    then move the application through configured → validated → approved → active.

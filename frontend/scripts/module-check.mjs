@@ -21,7 +21,9 @@ import {
   importSpecifiers,
   isBareSpecifier,
   isJavaScriptContentType,
+  stylesheetUrls,
 } from "./module-check-lib.mjs";
+import { loadCssGuard } from "./css-guard-loader.mjs";
 
 const usage =
   "Usage: node scripts/module-check.mjs <entryUrl> --portal <portalUrl> [--mount] [--config JSON]";
@@ -59,6 +61,7 @@ async function loadImportMap(portal) {
 async function inspectModules(entry, origin, imports) {
   const queue = [entry];
   const seen = new Set();
+  const stylesheets = new Set();
   const bare = new Map();
   while (queue.length && seen.size < 100) {
     const url = queue.shift();
@@ -95,6 +98,7 @@ async function inspectModules(entry, origin, imports) {
       );
     }
     const source = await response.text();
+    for (const stylesheet of stylesheetUrls(source, url)) stylesheets.add(stylesheet);
     const marker = bundledReactMarker(source);
     if (marker) {
       fail(
@@ -135,6 +139,33 @@ async function inspectModules(entry, origin, imports) {
     }
   }
   pass(`Fetched ${seen.size} module file(s)`);
+  await inspectStylesheets([...stylesheets]);
+}
+
+/** Runs the CSS guard over the stylesheets the module refers to. */
+async function inspectStylesheets(urls) {
+  if (!urls.length) return;
+  const { cssGuardProblems, formatCssGuardProblems } = await loadCssGuard();
+  let clean = 0;
+  for (const url of urls) {
+    const label = new URL(url).pathname;
+    const response = await fetch(url).catch((error) => error);
+    if (response instanceof Error || !response.ok) {
+      warn(
+        `${label}: could not be fetched (${response instanceof Error ? response.message : `HTTP ${response.status}`})`,
+        "The module refers to this stylesheet; check that it is deployed next to the entry.",
+      );
+      continue;
+    }
+    const problems = cssGuardProblems(await response.text());
+    if (problems.length) {
+      fail(
+        formatCssGuardProblems(label, problems),
+        "Build with hostedModuleConfig from @moh-sso/framework/vite, which runs the same check.",
+      );
+    } else clean++;
+  }
+  if (clean) pass(`${clean} stylesheet(s) style only the module's own markup`);
 }
 
 async function importInBrowser({ entry, portal, map, mount, config }) {

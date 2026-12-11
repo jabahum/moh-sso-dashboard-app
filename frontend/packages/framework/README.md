@@ -86,8 +86,26 @@ export default defineConfig(({ mode }) =>
 ```
 
 Options: `entry`, `fileName` (default `single-spa.js`, the manifest's
-`entryUrl`), `plugins`, and `external` for more imports to leave out.
+`entryUrl`), `plugins`, `external` for more imports to leave out, and `cssGuard`.
 `portalSharedLibraries` and `isPortalProvided(id)` are exported for other bundlers.
+
+### CSS guard
+
+`hostedModuleConfig` fails the build when a stylesheet would restyle the whole
+portal, after OpenMRS's `carbon-css-guard`. A module's CSS stays on the page
+after the user leaves it, so these rules change every page:
+
+- selectors that start with an element, `*`, `:root`, `html` or `body`;
+- selectors that start with a Carbon class (`.cds--btn`), usually from bundling
+  Carbon's own stylesheet;
+- `@font-face` rules for IBM Plex, which the portal already loads.
+
+Start each rule with the module's own class (`.reports-app .cds--btn` passes).
+Carbon Charts' classes (`.cds--cc--*`) pass. Options: `cssGuard: { scope:
+".reports-app" }` requires every rule to start with that selector;
+`cssGuard: { allow: [".lib-reset td"] }` accepts third-party selectors you have
+checked; `cssGuard: false` turns the guard off. `portalCssGuard(options)` is the
+plugin on its own, and `cssGuardProblems(css, options)` the check.
 
 ## Testing: `@moh-sso/framework/testing`
 

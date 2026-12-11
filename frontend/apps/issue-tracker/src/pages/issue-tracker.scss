@@ -164,7 +164,7 @@
   width: 100%;
 }
 
-.cds--tree-node__label {
+.issue-tracker-module .cds--tree-node__label {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -230,11 +230,11 @@
   white-space: nowrap;
 }
 
-.cds--data-table-container {
+.issue-tracker-module .cds--data-table-container {
   margin-bottom: 1.5rem;
 }
 
-.cds--pagination {
+.issue-tracker-module .cds--pagination {
   margin-bottom: 2.5rem;
 }
 
