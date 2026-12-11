@@ -113,9 +113,9 @@ rejected.
 
 | Mode | Required fields | Must be absent | Registry result |
 | --- | --- | --- | --- |
-| `external` | `url` (URL rules) | `route`, `module`, `appName`, `entryUrl`, and `spec.navigation` | `systemType: external`, `integrationType: external`, `launchMode: new_tab`, `launchUrl` = `url`. Launcher tile only; opens in a new tab. |
-| `internal` | `route`, `module` | `url`, `appName`, `entryUrl` | `systemType: platform`, `integrationType: hosted_module`, `launchMode: internal`, `launchUrl` = `route`. |
-| `microfrontend` | `route`, `appName`, `entryUrl` | `url`, `module` | Same as `internal`, with `launchUrl` = `route`. The shell loads `entryUrl` as a single-spa application. |
+| `external` | `url` (URL rules) | `route`, `module`, `appName`, `entryUrl`, `config`, and `spec.navigation` | `systemType: external`, `integrationType: external`, `launchMode: new_tab`, `launchUrl` = `url`. Launcher tile only; opens in a new tab. |
+| `internal` | `route`, `module` | `url`, `appName`, `entryUrl`, `config` | `systemType: platform`, `integrationType: hosted_module`, `launchMode: internal`, `launchUrl` = `route`. |
+| `microfrontend` | `route`, `appName`, `entryUrl` (optional `config`) | `url`, `module` | Same as `internal`, with `launchUrl` = `route`. The shell loads `entryUrl` as a single-spa application and passes `config` to it. |
 
 Additional rules:
 
@@ -131,6 +131,40 @@ Additional rules:
 - `entryUrl` (microfrontend) must serve a browser ES module that exports
   `bootstrap`, `mount` and `unmount`, with CORS for cross-origin hosting. The
   shell refuses to mount a module that lacks any of the three.
+- `config` (microfrontend, optional) holds public runtime settings; see
+  [Runtime settings](#runtime-settings-launchconfig).
+
+### Runtime settings (`launch.config`)
+
+A hosted microfrontend usually needs settings that differ per environment, such
+as its API address or where its static files live. Put them in `launch.config`
+instead of adding portal environment variables or shell code:
+
+```yaml
+launch:
+  mode: microfrontend
+  route: /apps/extensions/example-reports
+  appName: "@moh-extensions/example-reports"
+  entryUrl: https://reports.example.org/single-spa.js
+  config:
+    apiBaseUrl: https://reports.example.org/api
+    assetsBaseUrl: https://reports.example.org/assets
+```
+
+The shell passes the map to the module's `bootstrap`, `mount` and `unmount` as
+`props.config`. `apiBaseUrl`, when present, also fills `props.apiBaseUrl`, the
+prop the portal's own modules use. Each environment imports its own manifest,
+so staging and production can point at different hosts.
+
+| Rule | Detail |
+| --- | --- |
+| Values | Strings, one line, at most 2048 bytes. YAML numbers and booleans arrive as strings (`3`, `true`). Lists and maps are rejected. |
+| Keys | camelCase letters and digits starting with a lowercase letter, at most 64 characters; at most 32 keys. |
+| `apiBaseUrl` | Same rules as `entryUrl`: absolute HTTPS, no credentials, query or fragment. |
+| Secrets | Not allowed. Every user who can open the application can read the config, so keys containing `secret`, `password`, `token`, `apikey`, `privatekey` or `credential` are rejected. Keep credentials in the module's own backend. |
+
+Changing `config` is a manifest change like any other: suspend an active
+application, import the new manifest and take it back through review.
 
 ### Navigation entries
 
@@ -423,6 +457,9 @@ prefixed by `invalid input: `.
 | `internal launch requires a portal route and a compiled module` | Set a canonical root-relative route such as `/apps/...` and remove `url`, `appName` and `entryUrl`. |
 | `launch.module must identify an enabled compiled backend module` | Use the ID of a module compiled into and enabled in this backend. |
 | `microfrontend requires a unique scoped appName and route /apps/extensions/<metadata.id>` | Set `route` to `/apps/extensions/<metadata.id>`, use a scoped `appName` outside `@moh-sso/`, and remove `url` and `module`. |
+| `launch.config is only available for microfrontend launches` | Remove `config`, or use `mode: microfrontend`. |
+| `launch.config key "x" must be camelCase ...`, `... looks like a secret ...`, `launch.config value for "x" must be one line ...`, `launch.config is limited to 32 keys` | Follow the [runtime settings](#runtime-settings-launchconfig) rules; move secrets to the module's backend. |
+| `launch.config.apiBaseUrl: ...` | Use an absolute HTTPS URL without credentials, query or fragment. |
 | `launch.mode must be external, internal or microfrontend` | Fix `launch.mode`. |
 | `navigation is limited to 50 entries` | Reduce `spec.navigation`. |
 | `navigation paths must be canonical portal paths` | Use root-relative paths such as `/apps/...` without `..`, trailing `/`, `%`, `?` or `#`. |

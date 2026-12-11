@@ -65,13 +65,11 @@ for (const width of [1280, 390]) {
     });
     await page.goto("/admin/systems");
     await page.getByRole("button", { name: "Import manifest", exact: true }).click();
-    await page
-      .getByLabel("YAML or JSON manifest")
-      .setInputFiles({
-        name: "app.yaml",
-        mimeType: "application/yaml",
-        buffer: Buffer.from(document),
-      });
+    await page.getByLabel("YAML or JSON manifest").setInputFiles({
+      name: "app.yaml",
+      mimeType: "application/yaml",
+      buffer: Buffer.from(document),
+    });
     const editor = page.getByLabel("Manifest document", { exact: true });
     await expect(editor).toHaveValue(document);
     await page.getByRole("button", { name: "Validate and preview" }).click();
@@ -108,7 +106,7 @@ for (const authorized of [true, false]) {
       await route.fulfill({
         contentType: "application/javascript",
         headers: { "access-control-allow-origin": "*" },
-        body: `export async function bootstrap() {}\nexport async function mount(props) { props.domElement.textContent = 'Approved reports at ' + props.basename; }\nexport async function unmount(props) { window.__manifestUnmounts = (window.__manifestUnmounts || 0) + 1; props.domElement.textContent = ''; }`,
+        body: `export async function bootstrap() {}\nexport async function mount(props) { props.domElement.textContent = 'Approved reports at ' + props.basename + ' via ' + props.apiBaseUrl + ' assets ' + props.config?.assetsBaseUrl; }\nexport async function unmount(props) { window.__manifestUnmounts = (window.__manifestUnmounts || 0) + 1; props.domElement.textContent = ''; }`,
       });
     });
     await page.route("http://127.0.0.1:5417/ssobackend/**", async (route) => {
@@ -133,6 +131,10 @@ for (const authorized of [true, false]) {
             appName: "@moh-extensions/example-reports",
             entryUrl: "https://reports.example.org/single-spa.js",
             route: "/apps/extensions/example-reports",
+            config: {
+              apiBaseUrl: "https://reports.example.org/api",
+              assetsBaseUrl: "https://reports.example.org/assets",
+            },
           },
         };
       } else if (path.includes("unread")) data = { count: 0 };
@@ -141,15 +143,21 @@ for (const authorized of [true, false]) {
     await page.goto("/apps/extensions/example-reports/chapter-one");
     if (authorized) {
       await expect(
-        page.getByText("Approved reports at /apps/extensions/example-reports", {
-          exact: true,
-        }),
+        page.getByText(
+          "Approved reports at /apps/extensions/example-reports via https://reports.example.org/api assets https://reports.example.org/assets",
+          {
+            exact: true,
+          },
+        ),
       ).toBeVisible();
       await page.reload();
       await expect(
-        page.getByText("Approved reports at /apps/extensions/example-reports", {
-          exact: true,
-        }),
+        page.getByText(
+          "Approved reports at /apps/extensions/example-reports via https://reports.example.org/api assets https://reports.example.org/assets",
+          {
+            exact: true,
+          },
+        ),
       ).toBeVisible();
       await page.evaluate(() => {
         window.history.pushState({}, "", "/apps/news");

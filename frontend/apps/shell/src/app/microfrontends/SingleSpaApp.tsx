@@ -21,6 +21,8 @@ import { isModuleEnabled } from "../../portal";
 import "./microfrontends.scss";
 
 type SingleSpaAppProps = MicrofrontendRuntimeProps & {
+  /** Public settings from a hosted application's manifest (launch.config). */
+  config?: Readonly<Record<string, string>>;
   orchestrate?: boolean;
   appName: string;
   lifecycles: MicrofrontendLifecycle | (() => Promise<MicrofrontendLifecycle>);
@@ -53,7 +55,7 @@ function MountedSingleSpaApp({
   const shellUser = useSelector(selectUser);
   const shellAuthenticated = useSelector(selectAuthenticated);
   const shellHealthContext = useHealthContext();
-  const { apiBaseUrl, eventBus } = runtimeProps;
+  const { apiBaseUrl, config, eventBus } = runtimeProps;
   const auth = useMemo(
     () =>
       runtimeProps.auth ?? {
@@ -150,7 +152,7 @@ function MountedSingleSpaApp({
     }
 
     let disposed = false;
-    const props = { apiBaseUrl, auth, basename, eventBus, healthContext, domElement };
+    const props = { apiBaseUrl, auth, basename, config, eventBus, healthContext, domElement };
     let mountedLifecycles: MicrofrontendLifecycle | null = null;
 
     const loadAndMount = async () => {
@@ -196,6 +198,7 @@ function MountedSingleSpaApp({
     appName,
     auth,
     basename,
+    config,
     eventBus,
     healthContext,
     lifecycles,

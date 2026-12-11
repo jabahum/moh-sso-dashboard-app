@@ -247,3 +247,50 @@ func TestConcurrentApplicationManifestImportsPostgres(t *testing.T) {
 		}
 	}
 }
+
+func TestApplicationManifestLaunchConfigPostgres(t *testing.T) {
+	repo, _ := manifestTestRepository(t)
+	ctx := context.Background()
+	manifest, input, err := parseApplicationManifest(manifestFixture(t, "microfrontend"), "development", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview, err := repo.ReviewManifest(ctx, manifest, input, "", false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.ReviewManifest(ctx, manifest, input, preview.ReviewToken, true, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	// The stored config survives the JSON round trip, so an unchanged import is a no-op.
+	repeated, err := repo.ReviewManifest(ctx, manifest, input, "", false, "")
+	if err != nil || repeated.Operation != "noop" {
+		t.Fatalf("unchanged config was not a no-op: %+v %v", repeated, err)
+	}
+	service := NewService(repo)
+	actor := authz.Context{UserID: "admin", Permissions: []authz.Permission{authz.PermissionRBACWrite, authz.PermissionRBACRolesWrite}}
+	for _, status := range []string{"configured", "validated", "approved", "active"} {
+		if _, err := service.TransitionSystem(ctx, manifest.Metadata.ID, LifecycleTransitionInput{Status: status, Reason: "integration test review"}, actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Set(authz.ContextKey, authz.Context{UserID: "reader", Permissions: []authz.Permission{authz.PermissionSystemsLaunch}, AccessibleSystems: []string{manifest.Metadata.ID}})
+	})
+	r.GET("/applications/:clientId/manifest", NewHandler(service).GetApplicationManifestRuntime)
+	response := httptest.NewRecorder()
+	r.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/applications/"+manifest.Metadata.ID+"/manifest", nil))
+	var body struct {
+		Data ManifestRuntime `json:"data"`
+	}
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &body) != nil || body.Data.Launch.Config["apiBaseUrl"] != "https://reports.example.org/api" {
+		t.Fatalf("runtime did not return config: %d %s", response.Code, response.Body.String())
+	}
+	// A config-only change is an update, reviewed like any other manifest change.
+	manifest.Spec.Launch.Config = map[string]string{"apiBaseUrl": "https://reports.example.org/v2"}
+	changed, err := repo.ReviewManifest(ctx, manifest, input, "", false, "")
+	if err != nil || changed.Operation != "update" {
+		t.Fatalf("config change was not an update: %+v %v", changed, err)
+	}
+}

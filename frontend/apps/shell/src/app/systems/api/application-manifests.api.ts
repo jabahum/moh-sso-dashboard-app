@@ -8,6 +8,8 @@ export type ManifestLaunch = {
   module?: string;
   appName?: string;
   entryUrl?: string;
+  /** Public runtime settings for a microfrontend, passed to it as props.config. */
+  config?: Record<string, string>;
 };
 
 export type ApplicationManifest = {

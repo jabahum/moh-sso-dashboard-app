@@ -10,6 +10,11 @@ export type MicrofrontendRuntimeProps = {
   apiBaseUrl?: string;
   eventBus?: EventBus;
   healthContext?: HostHealthContext;
+  /**
+   * Public runtime settings from a hosted application's manifest
+   * (`spec.launch.config`). Values are strings; never secrets.
+   */
+  config?: Readonly<Record<string, string>>;
 };
 
 export type MicrofrontendMountProps = MicrofrontendRuntimeProps & {

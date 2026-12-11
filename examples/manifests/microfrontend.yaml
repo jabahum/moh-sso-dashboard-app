@@ -19,6 +19,11 @@ spec:
     route: /apps/extensions/example-reports
     appName: "@moh-extensions/example-reports"
     entryUrl: https://reports.example.org/single-spa.js
+    # Public runtime settings, passed to the lifecycles as props.config.
+    # apiBaseUrl also sets props.apiBaseUrl. Never put secrets here.
+    config:
+      apiBaseUrl: https://reports.example.org/api
+      assetsBaseUrl: https://reports.example.org/assets
   access:
     roles: [report_viewer]
   navigation:

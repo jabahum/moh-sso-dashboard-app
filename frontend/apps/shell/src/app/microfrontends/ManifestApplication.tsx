@@ -12,6 +12,7 @@ export function ManifestApplication() {
     refetchOnMountOrArgChange: true,
   });
   const entryUrl = data?.launch.entryUrl;
+  const config = data?.launch.config;
   const loader = useMemo(
     () => async (): Promise<MicrofrontendLifecycle> => {
       if (!entryUrl) throw new Error("The application entry URL is unavailable.");
@@ -50,6 +51,8 @@ export function ManifestApplication() {
       key={`${clientId}:${entryUrl}`}
       appName={data.launch.appName}
       basename={data.launch.route}
+      apiBaseUrl={config?.apiBaseUrl}
+      config={config}
       lifecycles={loader}
       orchestrate={false}
     />
