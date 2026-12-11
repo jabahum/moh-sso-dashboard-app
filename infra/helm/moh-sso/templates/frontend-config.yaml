@@ -13,6 +13,7 @@ data:
       sidePanelDocking: {{ .Values.frontend.sidePanelDocking | toJson }},
       dashboardExtensions: {{ .Values.frontend.dashboardExtensions | default false | toJson }},
       devtools: {{ .Values.frontend.devtools | default false | toJson }},
+      features: {{ .Values.frontend.features | default dict | toJson }},
       extensionSlots: {{ .Values.frontend.extensionSlots | default dict | toJson }},
       ENVIRONMENT: "{{ include "moh-sso.environment" . }}"
     };

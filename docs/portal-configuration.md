@@ -39,6 +39,9 @@ Every key is optional.
     "enabled": true,
     "modules": ["@moh-sso/report-scheduler", "@moh-sso/audit"],
     "slots": {}
+  },
+  "features": {
+    "reports.bulk-export": true
   }
 }
 ```
@@ -56,12 +59,19 @@ Every key is optional.
   both override `FRONTEND_DASHBOARD_EXTENSIONS` and `FRONTEND_EXTENSION_SLOTS`.
   `modules` lists the modules whose extensions load, instead of the built-in list.
   Each must export `./extensions`.
+- **`features`**: turns feature flags on (`true`) or off (`false`). A module
+  ships an unfinished or optional feature behind a named flag
+  (`registerFeatureFlag`, see the [framework](../frontend/packages/framework/README.md#feature-flags));
+  flags not listed keep the module's default, which is usually off. Names are
+  lowercase words joined by `.` or `-`. Helm: `frontend.features`.
 
 Developer tools are a container setting, not part of this file:
 `FRONTEND_DEVTOOLS=true` (Helm: `frontend.devtools: true`) lets developers load
 their own build of a module in this portal
-([hosted modules](hosted-modules.md#test-against-a-deployed-portal)). Keep it off
-in production.
+([hosted modules](hosted-modules.md#test-against-a-deployed-portal)), and turn
+feature flags on or off in their own browser from the console
+(`portalFeatures.list()`, `portalFeatures.set("reports.bulk-export")`,
+`portalFeatures.reset(...)`). Keep it off in production.
 
 ## Apply a change
 

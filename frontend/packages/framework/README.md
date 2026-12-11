@@ -77,6 +77,35 @@ attaches it as the `framework-api-reference` artifact. The build fails when an
 export has no page or a doc comment links to something that doesn't exist, so
 write doc comments on what you export.
 
+## Feature flags
+
+Ship an unfinished or optional feature turned off, and let each deployment turn
+it on, after OpenMRS's feature flags:
+
+```ts
+import { registerFeatureFlag, isFeatureEnabled, useFeatureFlag } from "@moh-sso/framework";
+
+registerFeatureFlag({
+  name: "reports.bulk-export", // prefix it with your module
+  label: "Bulk export",
+  description: "Export several reports at once.",
+});
+
+function Toolbar() {
+  const bulkExport = useFeatureFlag("reports.bulk-export"); // re-renders when it changes
+  return bulkExport ? <BulkExportButton /> : null;
+}
+```
+
+A flag is on when, in order: this browser overrides it (only while the
+deployment has developer tools on); the deployment sets it in
+`portal-config.json` `features` ([portal configuration](../../../docs/portal-configuration.md));
+or it was registered with `defaultEnabled: true`. Otherwise it is off.
+`isFeatureEnabled(name)` reads it outside React, `getFeatureFlags()` lists every
+flag with its value and where it comes from, and `setFeatureFlagOverride(name,
+true | false | null)` sets this browser's override. The registry is shared by
+every copy of the package on the page.
+
 ## Build settings: `@moh-sso/framework/vite`
 
 The Vite settings a hosted module needs, kept in step with the portal's import

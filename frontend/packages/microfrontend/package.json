@@ -34,7 +34,8 @@
     "@moh-sso/extensions": "^1.22.0",
     "@moh-sso/state": "^1.22.0",
     "@moh-sso/ui": "^1.22.0",
-    "@moh-sso/auth": "^1.22.0"
+    "@moh-sso/auth": "^1.22.0",
+    "@moh-sso/config": "^1.22.0"
   },
   "private": false,
   "repository": {

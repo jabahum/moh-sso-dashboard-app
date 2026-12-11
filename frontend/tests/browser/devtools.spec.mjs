@@ -55,3 +55,27 @@ test("with devtools off, overrides are ignored and the panel is not loaded", asy
     await page.evaluate(() => document.querySelectorAll('script[type="importmap"]').length),
   ).toBe(1);
 });
+
+test("with devtools on, portalFeatures turns feature flags on and off in this browser", async ({
+  page,
+}) => {
+  await openPortal(page, { devtools: true });
+  const result = await page.evaluate(() => {
+    const events = [];
+    window.addEventListener("moh-sso:feature-flags", () => events.push("change"));
+    window.portalFeatures.set("reports.bulk-export");
+    const on = localStorage.getItem("moh-sso:feature:reports.bulk-export");
+    window.portalFeatures.set("reports.bulk-export", false);
+    const off = localStorage.getItem("moh-sso:feature:reports.bulk-export");
+    window.portalFeatures.reset("reports.bulk-export");
+    const cleared = localStorage.getItem("moh-sso:feature:reports.bulk-export");
+    window.portalFeatures.list();
+    return { on, off, cleared, events: events.length };
+  });
+  expect(result).toEqual({ on: "on", off: "off", cleared: null, events: 3 });
+});
+
+test("with devtools off, there is no portalFeatures helper", async ({ page }) => {
+  await openPortal(page, { devtools: false });
+  expect(await page.evaluate(() => typeof window.portalFeatures)).toBe("undefined");
+});

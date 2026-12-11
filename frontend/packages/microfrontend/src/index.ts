@@ -12,3 +12,4 @@ export type { ReactExtensionOptions } from "./extensions/react-parcel";
 export { createReactExtensionParcel } from "./extensions/react-parcel";
 export type { AppExtensionSlot, AppExtensionSlotOptions } from "./extensions/app-slot";
 export { navigateToPortalUrl, useAppExtensionSlot, useResolvedSlot } from "./extensions/app-slot";
+export { useFeatureFlag } from "./feature-flags";

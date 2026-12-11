@@ -42,6 +42,12 @@
         "properties": { "enabled": { "type": "boolean" } }
       }
     },
+    "features": {
+      "type": "object",
+      "description": "Feature flags by name: true turns a feature on, false off. Flags not listed keep their module's default.",
+      "propertyNames": { "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$" },
+      "additionalProperties": { "type": "boolean" }
+    },
     "extensions": {
       "type": "object",
       "additionalProperties": false,
