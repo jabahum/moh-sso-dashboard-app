@@ -102,10 +102,19 @@ func TestPartnersPortalManifests(t *testing.T) {
 		if manifest.Metadata.ID != "partners-portal" || launch.Route != "/apps/extensions/partners-portal" {
 			t.Fatalf("%s manifest has the wrong id or route: %+v", environment, manifest)
 		}
-		for _, key := range []string{"apiBaseUrl", "assetsBaseUrl", "keycloakUrl", "keycloakRealm", "keycloakClientId"} {
+		required := []string{"assetsBaseUrl", "keycloakUrl", "keycloakRealm", "keycloakClientId"}
+		if environment == "development" {
+			// Production runs screens-only until the partners API URL is known.
+			required = append(required, "apiBaseUrl")
+		}
+		for _, key := range required {
 			if launch.Config[key] == "" {
 				t.Fatalf("%s manifest is missing launch.config.%s", environment, key)
 			}
+		}
+		// The production manifest is imported as-is: no placeholder hosts.
+		if environment == "production" && strings.Contains(string(raw), ".invalid") {
+			t.Fatalf("production manifest still has a .invalid placeholder")
 		}
 	}
 }
