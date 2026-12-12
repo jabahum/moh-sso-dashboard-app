@@ -949,7 +949,7 @@ func (s *notificationsService) createNotificationDelivery(
 		maxAttempts = 5
 	}
 
-	_, err = s.notificationDeliveryRepo.Create(
+	created, err := s.notificationDeliveryRepo.Create(
 		ctx,
 		db.CreateNotificationDeliveryParams{
 			NotificationID: notificationID,
@@ -979,8 +979,28 @@ func (s *notificationsService) createNotificationDelivery(
 		return fmt.Errorf("create notification delivery: %w", err)
 	}
 
+	// An in-app notification is delivered once it is stored: the bell reads
+	// it from the notifications table. No worker claims in_app deliveries, so
+	// record the delivery as sent here instead of leaving it pending forever.
+	if delivery.Channel == model.NotificationChannelInApp {
+		if err := s.notificationDeliveryRepo.MarkSentWithProvider(
+			ctx,
+			notificationDeliveryRepository.MarkSentWithProviderParams{
+				ID:             created.ID,
+				Provider:       sql.NullString{String: InAppDeliveryProvider, Valid: true},
+				ProviderStatus: sql.NullString{String: "STORED", Valid: true},
+			},
+		); err != nil {
+			return fmt.Errorf("mark in-app notification delivery sent: %w", err)
+		}
+	}
+
 	return nil
 }
+
+// InAppDeliveryProvider names the provider of in-app deliveries: the portal's
+// own notification inbox.
+const InAppDeliveryProvider = "portal_inbox"
 
 func buildInAppDelivery(
 	targetRole string,

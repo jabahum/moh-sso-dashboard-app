@@ -21,6 +21,7 @@ type fakeNotificationDeliveryRepo struct {
 	markCancel  bool
 	retryParams db.MarkNotificationDeliveryRetryParams
 	cancelledID uuid.UUID
+	sent        []notificationDeliveryRepository.MarkSentWithProviderParams
 }
 
 func (f *fakeNotificationDeliveryRepo) Create(_ context.Context, arg db.CreateNotificationDeliveryParams) (db.NotificationDelivery, error) {
@@ -59,7 +60,8 @@ func (f *fakeNotificationDeliveryRepo) ClaimPending(context.Context, string, int
 	return nil, nil
 }
 func (f *fakeNotificationDeliveryRepo) MarkSent(context.Context, uuid.UUID) error { return nil }
-func (f *fakeNotificationDeliveryRepo) MarkSentWithProvider(context.Context, notificationDeliveryRepository.MarkSentWithProviderParams) error {
+func (f *fakeNotificationDeliveryRepo) MarkSentWithProvider(_ context.Context, arg notificationDeliveryRepository.MarkSentWithProviderParams) error {
+	f.sent = append(f.sent, arg)
 	return nil
 }
 func (f *fakeNotificationDeliveryRepo) MarkRetry(_ context.Context, arg db.MarkNotificationDeliveryRetryParams) error {
@@ -240,5 +242,47 @@ func TestCancelNotificationDeliveryMarksCancelled(t *testing.T) {
 	}
 	if !repo.markCancel || repo.cancelledID != deliveryID {
 		t.Fatal("expected delivery to be cancelled")
+	}
+}
+
+func TestNotifyMarksInAppDeliverySentAndLeavesOtherChannelsPending(t *testing.T) {
+	notifications := &fakeNotificationsRepo{}
+	deliveries := &fakeNotificationDeliveryRepo{}
+	svc := NewNotificationsService(
+		&config.Config{SMS: config.SMSConfig{Enabled: true}},
+		notifications,
+		deliveries,
+		nil,
+		nil,
+	)
+
+	// One in-app and one SMS delivery.
+	if _, err := svc.QueueTestSMS(context.Background(), "+256700000000", "hello"); err != nil {
+		t.Fatalf("queue test sms: %v", err)
+	}
+	if len(deliveries.sent) != 1 {
+		t.Fatalf("expected only the in-app delivery to be marked sent, got %d", len(deliveries.sent))
+	}
+	var inApp db.NotificationDelivery
+	for _, created := range deliveries.created {
+		if created.Channel == string(model.NotificationChannelInApp) {
+			inApp = created
+		}
+	}
+	marked := deliveries.sent[0]
+	if marked.ID != inApp.ID {
+		t.Fatalf("marked delivery %s, want in-app delivery %s", marked.ID, inApp.ID)
+	}
+	if marked.Provider.String != InAppDeliveryProvider || marked.ProviderStatus.String != "STORED" {
+		t.Fatalf("unexpected provider fields: %+v", marked)
+	}
+
+	// The default delivery (no explicit deliveries) is in-app and is marked too.
+	deliveries.sent = nil
+	if _, err := svc.Notify(context.Background(), model.Notification{Type: "INFO", Title: "t", Message: "m", TargetRole: "admin"}); err != nil {
+		t.Fatalf("notify: %v", err)
+	}
+	if len(deliveries.sent) != 1 {
+		t.Fatalf("expected the default in-app delivery to be marked sent, got %d", len(deliveries.sent))
 	}
 }
