@@ -3,14 +3,18 @@
 The Partners Portal (`@moh-sso/partners-portal` on npm) runs inside the portal as a
 [hosted module](../../../docs/hosted-modules.md). The portal needs no code, build or
 release for it: an administrator imports a manifest from this folder and the shell
-loads the module from its entry URL at `/apps/extensions/partners-portal`.
+loads the module from its entry URL at `/apps/extensions/partners`.
 
 | File | Use |
 | --- | --- |
 | [`production.yaml`](production.yaml) | The manifest for `portals.health.go.ug`, ready for a screens-only trial: it has no `apiBaseUrl` yet and uses the portal's support contact. |
 | [`development.yaml`](development.yaml) | The manifest for a local portal, with the module and its API on the developer's machine. |
-| [`onboarding-draft.production.json`](onboarding-draft.production.json) | Creates the `partners-portal` Keycloak client through **Admin → Clients → Onboard application → Import a draft**. |
+| [`onboarding-draft.production.json`](onboarding-draft.production.json) | Creates the `partners` Keycloak client through **Admin → Clients → Onboard application → Import a draft**. |
 | [`onboarding-draft.development.json`](onboarding-draft.development.json) | The same for a local portal at `http://localhost:5173`. |
+
+The portal entry and Keycloak client are named `partners`. The first production
+entry, `partners-portal`, was retired on 2026-12-12. Retirement is permanent and
+keeps that entry's id, route and single-spa name, so they can't be reused.
 
 ## What the module expects
 
@@ -20,7 +24,7 @@ Read from version 1.0.3 of the published package:
 | --- | --- | --- |
 | `apiBaseUrl` | Every call to the partners backend. | The partners API base URL (**to confirm**). |
 | `assetsBaseUrl` | Maps (`data/*.geojson`, `data/*.csv`) and Excel templates (`templates/*.xlsm`). | The folder that holds the package's `dist/`. |
-| `keycloakUrl`, `keycloakRealm`, `keycloakClientId` | keycloak-js sign-in for the partners backend. Without them the module falls back to `http://localhost:8080`, realm `moh-intranet`. | `https://auth.health.go.ug`, `MoH` (the portal's realm), `partners-portal`. |
+| `keycloakUrl`, `keycloakRealm`, `keycloakClientId` | keycloak-js sign-in for the partners backend. Without them the module falls back to `http://localhost:8080`, realm `moh-intranet`. | `https://auth.health.go.ug`, `MoH` (the portal's realm), `partners`. |
 
 The module reads these as top-level props. The shell passes `launch.config` entries
 both as top-level props and under `props.config`, from the portal release that
@@ -40,7 +44,7 @@ package's `dist/` folder to a server and change `entryUrl` and `assetsBaseUrl`.
    `moh-intranet`, is a separate realm: users would sign in a second time inside the
    module.
 3. **Whether the API checks the token audience.** If it does, add an audience mapper
-   for the API to the `partners-portal` client.
+   for the API to the `partners` client.
 4. **The support mailbox and page** (`owner.email`, `supportUrl`).
 
 ## Onboarding checklist
@@ -70,12 +74,12 @@ package's `dist/` folder to a server and change `entryUrl` and `assetsBaseUrl`.
    Version 1.0.3 passes, mounts and unmounts.
 3. **Import the manifest.** In the portal, open **Admin → Systems → Import manifest**
    and paste `production.yaml`. The preview should show **Proposed create** for
-   `partners-portal`, with `partners_portal_access` as the access role.
+   `partners`, with `partners_portal_access` as the access role.
 4. **Review the application** through configured → validated → approved → active.
 5. **Grant access.** Give users or groups the `partners_portal_access` role on the
-   `partners-portal` client. The module still applies its own permissions to each
+   `partners` client. The module still applies its own permissions to each
    page.
-6. **Open** `https://portals.health.go.ug/apps/extensions/partners-portal`.
+6. **Open** `https://portals.health.go.ug/apps/extensions/partners`.
 
 ## Sign-in fallback
 

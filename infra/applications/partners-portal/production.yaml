@@ -7,7 +7,7 @@ apiVersion: portal.moh.go.ug/v1alpha1
 kind: Application
 metadata:
   # The Keycloak client in the MoH realm that holds the access role below.
-  id: partners-portal
+  id: partners
   name: Partners Portal
   # The @moh-sso/partners-portal version the entry URL points at.
   version: 1.0.3
@@ -26,10 +26,10 @@ spec:
   category: Partners
   launch:
     mode: microfrontend
-    route: /apps/extensions/partners-portal
+    route: /apps/extensions/partners
     # The npm package's name stays @moh-sso/partners-portal; this is only the
     # portal's registration name, which must be outside the @moh-sso scope.
-    appName: "@moh-extensions/partners-portal"
+    appName: "@moh-extensions/partners"
     # The published package, served from jsDelivr: immutable per version, CORS
     # open, text/javascript. To self-host, copy the package's dist/ folder to a
     # server and point entryUrl and assetsBaseUrl there.
@@ -44,11 +44,11 @@ spec:
       # realm lets it reuse the portal session without a second sign-in.
       keycloakUrl: https://auth.health.go.ug
       keycloakRealm: MoH
-      keycloakClientId: partners-portal
+      keycloakClientId: partners
   access:
     roles: [partners_portal_access]
   navigation:
-    - id: partners-portal-home
+    - id: partners-home
       label: Partners Portal
-      path: /apps/extensions/partners-portal
+      path: /apps/extensions/partners
       icon: user

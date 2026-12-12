@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "clientId": "partners-portal",
+  "clientId": "partners",
   "name": "Partners Portal",
   "description": "Implementing partner registration, support details and reporting. Hosted module: keycloak-js signs in from the portal page with PKCE.",
   "owner": "Partners Portal team",
   "supportEmail": "admin@moh.go.ug",
   "profile": "public-web",
   "environment": "production",
-  "rootUrl": "https://portals.health.go.ug/apps/extensions/partners-portal",
+  "rootUrl": "https://portals.health.go.ug/apps/extensions/partners",
   "redirectUris": [
     "https://portals.health.go.ug/silent-check-sso.html",
-    "https://portals.health.go.ug/apps/extensions/partners-portal"
+    "https://portals.health.go.ug/apps/extensions/partners"
   ],
   "logoutUris": ["https://portals.health.go.ug/"],
   "webOrigins": ["https://portals.health.go.ug"],

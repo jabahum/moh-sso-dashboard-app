@@ -99,7 +99,7 @@ func TestPartnersPortalManifests(t *testing.T) {
 			t.Fatalf("%s manifest is invalid: %v", environment, err)
 		}
 		launch := manifest.Spec.Launch
-		if manifest.Metadata.ID != "partners-portal" || launch.Route != "/apps/extensions/partners-portal" {
+		if manifest.Metadata.ID != "partners" || launch.Route != "/apps/extensions/partners" {
 			t.Fatalf("%s manifest has the wrong id or route: %+v", environment, manifest)
 		}
 		required := []string{"assetsBaseUrl", "keycloakUrl", "keycloakRealm", "keycloakClientId"}
