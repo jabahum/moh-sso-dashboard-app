@@ -22,6 +22,7 @@ contribution yet changes nothing until one arrives:
 | `admin.home.quick-actions` | Admin Overview, in Quick actions, after the portal's own cards | 6 | `report-scheduler.schedule-report`: "Schedule a report" (`report_scheduler:create`, `data-statistics`) |
 | `shell.account.links` | The "Your account" panel, after the portal's own links | 6 | `report-scheduler.my-scheduled-reports`: "My scheduled reports" (`report_scheduler:read`, `data-statistics`) |
 | `settings.home.sections` | The Settings overview, after the portal's own sections | 8 | — |
+| `shell.app-rail` | The application rail's extension section, after hosted modules from the registry | 4 | — |
 | `users.user.actions` | The Users list's row menu, after the app's own actions | 5 | `audit.user-activity`: "Recent activity" (`audit:read`) |
 | `surveillance.disease.panels` | A disease's surveillance page, in its aside, after the page's own resources | 4 | — |
 

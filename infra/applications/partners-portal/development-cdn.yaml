@@ -1,0 +1,38 @@
+# Partners Portal on a local portal (ENVIRONMENT=development), loading the
+# published package from jsDelivr: for trying the portal's hosted-module support
+# (the rail's extension section, the launcher, access roles) without the
+# partners-portal repository. Screens only: there is no partners API, so pages
+# that load data show errors. To work on the module itself, use development.yaml.
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  id: partners
+  name: Partners Portal
+  version: 1.0.3
+  description: Implementing partner registration, support details and reporting
+spec:
+  environment: development
+  owner:
+    team: Partners Portal team
+    name: Partners Portal developer
+    email: partners-portal@example.org
+  supportUrl: https://partners.example.org/support
+  icon: user
+  category: Partners
+  launch:
+    mode: microfrontend
+    route: /apps/extensions/partners
+    appName: "@moh-extensions/partners"
+    entryUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist/single-spa.js
+    config:
+      assetsBaseUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist
+      keycloakUrl: https://localhost:8443
+      keycloakRealm: moh-dev
+      keycloakClientId: partners
+  access:
+    roles: [partners_portal_access]
+  navigation:
+    - id: partners-home
+      label: Partners Portal
+      path: /apps/extensions/partners
+      icon: user

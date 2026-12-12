@@ -18,6 +18,9 @@ export const SHELL_ACCOUNT_LINKS = "shell.account.links";
 /** Section cards on the Settings overview, after the portal's own. */
 export const SETTINGS_HOME_SECTIONS = "settings.home.sections";
 
+/** Applications in the rail's extension section, after hosted extensions from the registry. */
+export const SHELL_APP_RAIL = "shell.app-rail";
+
 type SlotDefinition = {
   name: string;
   owner: string;
@@ -57,6 +60,13 @@ const SHELL_SLOTS: SlotDefinition[] = [
     owner: "@moh-sso/shell",
     description: "Cards for module settings on the Settings overview, after the portal's own.",
     maxInstances: 8,
+  },
+  {
+    name: SHELL_APP_RAIL,
+    owner: "@moh-sso/shell",
+    description:
+      "Compact application entries (an icon and a short label) in the rail's extension section, after hosted extensions from the registry.",
+    maxInstances: 4,
   },
 ];
 

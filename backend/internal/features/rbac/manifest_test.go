@@ -89,27 +89,30 @@ func TestHostedMicrofrontendTemplateManifest(t *testing.T) {
 }
 
 func TestPartnersPortalManifests(t *testing.T) {
-	for _, environment := range []string{"production", "development"} {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "infra", "applications", "partners-portal", environment+".yaml"))
+	// development-cdn.yaml is a development manifest that loads the published
+	// package, screens only like production.
+	for _, file := range []string{"production", "development", "development-cdn"} {
+		environment := strings.TrimSuffix(file, "-cdn")
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "infra", "applications", "partners-portal", file+".yaml"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		manifest, _, err := parseApplicationManifest(string(raw), environment, nil)
 		if err != nil {
-			t.Fatalf("%s manifest is invalid: %v", environment, err)
+			t.Fatalf("%s manifest is invalid: %v", file, err)
 		}
 		launch := manifest.Spec.Launch
 		if manifest.Metadata.ID != "partners" || launch.Route != "/apps/extensions/partners" {
-			t.Fatalf("%s manifest has the wrong id or route: %+v", environment, manifest)
+			t.Fatalf("%s manifest has the wrong id or route: %+v", file, manifest)
 		}
 		required := []string{"assetsBaseUrl", "keycloakUrl", "keycloakRealm", "keycloakClientId"}
-		if environment == "development" {
+		if file == "development" {
 			// Production runs screens-only until the partners API URL is known.
 			required = append(required, "apiBaseUrl")
 		}
 		for _, key := range required {
 			if launch.Config[key] == "" {
-				t.Fatalf("%s manifest is missing launch.config.%s", environment, key)
+				t.Fatalf("%s manifest is missing launch.config.%s", file, key)
 			}
 		}
 		// The production manifest is imported as-is: no placeholder hosts.

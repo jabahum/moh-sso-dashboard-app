@@ -9,6 +9,7 @@ loads the module from its entry URL at `/apps/extensions/partners`.
 | --- | --- |
 | [`production.yaml`](production.yaml) | The manifest for `portals.health.go.ug`, ready for a screens-only trial: it has no `apiBaseUrl` yet and uses the portal's support contact. |
 | [`development.yaml`](development.yaml) | The manifest for a local portal, with the module and its API on the developer's machine. |
+| [`development-cdn.yaml`](development-cdn.yaml) | The manifest for a local portal with the published module from jsDelivr, to try it without the partners-portal repository (screens only). |
 | [`onboarding-draft.production.json`](onboarding-draft.production.json) | Creates the `partners` Keycloak client through **Admin → Clients → Onboard application → Import a draft**. |
 | [`onboarding-draft.development.json`](onboarding-draft.development.json) | The same for a local portal at `http://localhost:5173`. |
 

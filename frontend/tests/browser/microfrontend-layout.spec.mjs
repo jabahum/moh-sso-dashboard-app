@@ -26,10 +26,13 @@ async function shell(page) {
       * { box-sizing: border-box; }
       ${layoutCSS}
     </style>
-    <div class="user-layout">
+    <div class="user-layout user-layout--with-panel">
       <header style="position:fixed;height:3rem;top:0">Portal header</header>
       <div class="user-layout__body">
-        <aside class="cds--side-nav" style="position:fixed">Navigation</aside>
+        <div class="user-layout__navigation">
+          <nav class="app-rail">Applications</nav>
+          <nav class="app-nav-panel">Application pages</nav>
+        </div>
         <div class="user-layout__content-shell">
           <main class="user-layout__content cds--content" id="main-content"></main>
         </div>
@@ -65,7 +68,8 @@ test("early orchestrated content attaches near the header inside the shell", asy
   const bounds = await heading.boundingBox();
   expect(bounds.y).toBeGreaterThanOrEqual(48);
   expect(bounds.y).toBeLessThan(160);
-  expect(bounds.x).toBeGreaterThanOrEqual(248);
+  // After the rail (5.5rem) and the application panel (17.5rem).
+  expect(bounds.x).toBeGreaterThanOrEqual(368);
   await expect(page.locator("[id^='single-spa-application-']")).toHaveCount(1);
 });
 

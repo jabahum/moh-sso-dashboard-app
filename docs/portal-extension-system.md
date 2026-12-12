@@ -36,11 +36,12 @@ and adds the helpers that need the portal's store and theme
 | EXT-07 | Authoring guide and pilot flag | Done: [authoring guide](portal-extension-authoring.md), [operator runbook](operations/portal-extensions-runbook.md) |
 
 Admin Overview has the pilot slot, `admin.home.widgets`, with Report Scheduler's
-scheduled-reports summary as its first extension. The shell has four more slots:
+scheduled-reports summary as its first extension. The shell has five more slots:
 `shell.header.actions` on the navigation bar (see [Navigation bar actions](#navigation-bar-actions)),
 `admin.home.quick-actions` and `shell.account.links` (see
 [Quick actions and account links](#quick-actions-and-account-links)), and
-`settings.home.sections` (see [Settings sections](#settings-sections)). All are off unless
+`settings.home.sections` (see [Settings sections](#settings-sections)), and
+`shell.app-rail` in the application rail (see [Rail applications](#rail-applications)). All are off unless
 the deployment sets `dashboardExtensions` (see [Pilot host](#pilot-host)).
 
 ## Example
@@ -634,6 +635,43 @@ shell.
 ```
 
 `tests/browser/settings-extensions.spec.mjs` covers the slot.
+
+## Rail applications
+
+The signed-in pages have an application rail on the left: Home, the user's
+applications, an extension section, **More apps**, then Admin and Help. The rail
+builds its applications from the registry systems the user may open, so most
+applications need no slot:
+
+- A portal application with pages (`navigation`) appears with a short label under its
+  icon, and opens its pages in the application panel beside the rail. External
+  systems appear too and open as their `launchMode` says. The first six in registry
+  order fit; the rest are under **More apps**.
+- A **hosted module imported from a manifest** (route `/apps/extensions/<id>`, such
+  as the Partners Portal) appears in the extension section, up to four, as soon as
+  it is active and the user has its access role. A module whose only page is the
+  application itself opens without the panel.
+
+**`shell.app-rail`** adds entries that are not registry systems, after those hosted
+modules:
+
+- **Where.** The rail's extension section. Host component: `RailExtensionApps`.
+- **Route policy.** Every signed-in user page; use `access` for who sees an entry.
+- **`maxInstances`** is 4. With no instances, nothing is rendered.
+- **Loading and errors.** Nothing while an entry loads or when it fails, so the rail
+  does not shift.
+
+**Writing a rail entry.** Render one link or button with the rail's classes, an icon
+of 20px over a label of a word or two, and use `navigate` to open the page:
+
+```html
+<button type="button" class="app-rail__item">
+  <!-- 20px icon -->
+  <span class="app-rail__label">Reports</span>
+</button>
+```
+
+`tests/browser/app-rail.spec.mjs` covers the rail and the slot.
 
 ## Slots in an application
 

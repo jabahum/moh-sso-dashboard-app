@@ -11,8 +11,9 @@ export function ManifestApplication() {
   const { data, isFetching, isError, refetch } = useGetApplicationManifestRuntimeQuery(clientId, {
     refetchOnMountOrArgChange: true,
   });
-  const entryUrl = data?.launch.entryUrl;
-  const config = data?.launch.config;
+  // An unexpected reply must not take the rest of the portal down with it.
+  const entryUrl = data?.launch?.entryUrl;
+  const config = data?.launch?.config;
   const loader = useMemo(
     () => async (): Promise<MicrofrontendLifecycle> => {
       if (!entryUrl) throw new Error("The application entry URL is unavailable.");
@@ -32,7 +33,7 @@ export function ManifestApplication() {
   if (isFetching) return <InlineLoading description="Checking application access…" />;
   if (
     isError ||
-    !data ||
+    !data?.launch ||
     data.launch.mode !== "microfrontend" ||
     data.launch.route !== `/apps/extensions/${clientId}` ||
     !data.launch.appName

@@ -167,9 +167,11 @@ async function fixture(page, account = user) {
   return failures;
 }
 
-for (const [route, navLabel] of [
-  ["/admin/users", "Admin navigation"],
-  ["/apps/dwh/data-validation", "Application navigation"],
+// The admin navigation, and the user pages' application rail with the open
+// application's pages beside it.
+for (const [route, navLabel, pagesLabel] of [
+  ["/admin/users", "Admin navigation", "Admin navigation"],
+  ["/apps/dwh/data-validation", "Applications", "Data & Statistics pages"],
 ]) {
   test(`mobile navigation closes on Escape and route changes: ${navLabel}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -188,7 +190,9 @@ for (const [route, navLabel] of [
     await expect(page.locator("body")).not.toHaveCSS("overflow", "hidden");
     await toggle.click();
     const destination = navLabel === "Admin navigation" ? "Clients" : "Data Visualizer";
-    const link = nav.getByRole("link", { name: destination, exact: true });
+    const link = page
+      .getByRole("navigation", { name: pagesLabel })
+      .getByRole("link", { name: destination, exact: true });
     await expect(link).toHaveAttribute(
       "href",
       navLabel === "Admin navigation" ? "/admin/clients" : "/apps/dwh/data-visualizer",
@@ -213,17 +217,20 @@ for (const [route, navLabel] of [
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.locator("body")).not.toHaveCSS("overflow", "hidden");
     await expect(page.getByRole("navigation", { name: navLabel })).toBeVisible();
+    if (navLabel === "Applications") {
+      // The rail and the application panel have no collapsed state on wide
+      // screens, so they stay in place whatever happened on a narrow one.
+      await expect(page.getByRole("navigation", { name: pagesLabel })).toBeVisible();
+      await expect(toggle).toHaveCount(0);
+      return;
+    }
     await page.getByRole("button", { name: "Collapse navigation", exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(toggle).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
     const rail = page.getByRole("navigation", { name: navLabel });
     await expect(rail).toBeVisible();
-    await expect(rail).toHaveClass(
-      navLabel === "Admin navigation"
-        ? /admin-layout__sidenav--collapsed/
-        : /moh-client-sidenav--collapsed/,
-    );
+    await expect(rail).toHaveClass(/admin-layout__sidenav--collapsed/);
     await expect(
       page.getByRole("button", { name: "Expand navigation", exact: true }),
     ).toBeVisible();
@@ -411,7 +418,9 @@ test("grouped external applications retain their new-tab launch behavior", async
   await expect(menu).toHaveCount(0);
 });
 
-test("nested sidebar groups and pages share label columns at every level", async ({ page }) => {
+test("nested groups in the application panel share label columns at every level", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await fixture(page, {
     ...user,
@@ -459,37 +468,30 @@ test("nested sidebar groups and pages share label columns at every level", async
     ],
   });
   await page.goto("/apps/dwh/data-validation");
-  const nav = page.getByRole("navigation", { name: "Application navigation" });
-  const selfService = nav.getByRole("button", { name: "Self Service", exact: true });
-  await selfService.click();
-  const requests = nav.getByRole("button", { name: "eService Requests", exact: true });
-  await requests.click();
+  const nav = page.getByRole("navigation", { name: "Data & Statistics pages" });
   const labelX = (row) =>
-    row
-      .locator(".cds--side-nav__submenu-title, .cds--side-nav__link-text")
-      .evaluate((label) => label.getBoundingClientRect().x);
-  expect(
-    Math.abs(
-      (await labelX(selfService)) -
-        (await labelX(nav.getByRole("link", { name: "Data Validation", exact: true }))),
-    ),
-  ).toBeLessThan(1);
-  expect(
-    Math.abs(
-      (await labelX(requests)) -
-        (await labelX(nav.getByRole("link", { name: "My Timesheet", exact: true }))),
-    ),
-  ).toBeLessThan(1);
-  const access = nav.getByRole("link", { name: "Service Access", exact: true });
-  const equipment = nav.getByRole("link", { name: "Equipment Request", exact: true });
+    row.evaluate((element) => {
+      const style = globalThis.getComputedStyle(element);
+      return element.getBoundingClientRect().x + Number.parseFloat(style.paddingLeft);
+    });
+  const page_ = (name) => nav.getByRole("link", { name, exact: true });
+  const group = (name) => nav.locator(".app-nav-panel__group-label", { hasText: name });
+  // A top-level group's label and pages line up with the other pages.
+  const column = await labelX(page_("Data Validation"));
+  for (const row of [group("Issue Tracking"), page_("Issue Summary"), group("Self Service")]) {
+    expect(Math.abs((await labelX(row)) - column)).toBeLessThan(1);
+  }
+  expect(Math.abs((await labelX(group("eService Requests"))) - column)).toBeLessThan(1);
+  // A deeper group's pages indent, together.
+  const access = page_("Service Access");
+  const equipment = page_("Equipment Request");
   expect(Math.abs((await labelX(access)) - (await labelX(equipment)))).toBeLessThan(1);
-  expect(await labelX(access)).toBeGreaterThan(await labelX(requests));
+  expect(await labelX(access)).toBeGreaterThan(column);
   const bounds = await nav.boundingBox();
-  for (const row of [selfService, requests, access, equipment]) {
+  for (const row of [group("Self Service"), access, equipment]) {
     const box = await row.boundingBox();
     expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
   }
-  await page.screenshot({ path: "/tmp/moh-sidebar-indentation.png" });
 });
 
 for (const sidePanelDocking of [true, false]) {
@@ -578,7 +580,7 @@ test("collapsed admin navigation keeps an accessible icon rail and restores its 
   expect(failures).toEqual([]);
 });
 
-test("application icon rail preserves permitted nested destinations, navigation and layout", async ({
+test("application panel lists permitted nested pages and keeps the rail beside them", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -613,40 +615,27 @@ test("application icon rail preserves permitted nested destinations, navigation 
   };
   const failures = await fixture(page, account);
   await page.goto("/apps/dwh/data-validation");
-  const nav = page.getByRole("navigation", { name: "Application navigation" });
-  const folder = nav.getByRole("button", { name: "Reference", exact: true });
-  await folder.click();
-  await nav.getByRole("button", { name: "Collapse navigation", exact: true }).click();
-  await expect(nav).toBeVisible();
-  await expect(nav).toHaveClass(/moh-client-sidenav--collapsed/);
-  await expect(nav).toHaveCSS("width", "76px");
-  const nested = nav.getByRole("link", { name: "Reference Library", exact: true });
-  await expect(nested).toHaveAttribute(
-    "title",
-    "Data & Statistics › Reference › Reference Library",
+  const rail = page.getByRole("navigation", { name: "Applications" });
+  const nav = page.getByRole("navigation", { name: "Data & Statistics pages" });
+  await expect(rail.getByRole("link", { name: "Data & Stats" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
-  await expect(nested.locator("svg")).toBeVisible();
+  // Nested pages the user may open are listed under their group; others are not.
+  await expect(nav.getByText("Reference", { exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Reference Library", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Restricted Reference", exact: true })).toHaveCount(0);
   const destination = nav.getByRole("link", { name: "Data Visualizer", exact: true });
   await destination.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/apps\/dwh\/data-visualizer$/);
   await expect(destination).toHaveAttribute("aria-current", "page");
-  await expect(nav).toHaveCSS("width", "76px");
-  const arrow = await nav
-    .getByRole("button", { name: "Expand navigation", exact: true })
-    .boundingBox();
-  const rail = await nav.boundingBox();
-  expect(arrow.y + arrow.height).toBeGreaterThanOrEqual(rail.y + rail.height - 2);
+  await expect(rail).toHaveCSS("width", "88px");
+  const panel = await nav.boundingBox();
   const content = await page.locator(".user-layout__content-shell").boundingBox();
-  expect(content.x).toBeGreaterThanOrEqual(rail.width);
-  await expect(nav.locator("img")).toHaveCount(0);
-  await nav.getByRole("button", { name: "Expand navigation", exact: true }).click();
-  await expect(folder).toHaveAttribute("aria-expanded", "true");
-  await nav.getByRole("button", { name: "Collapse navigation", exact: true }).click();
+  expect(content.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+  await expect(rail.locator("img")).toHaveCount(0);
   await page.reload();
-  await expect(nav).toHaveClass(/moh-client-sidenav--collapsed/);
-  await expect(nav).toHaveCSS("width", "76px");
-  await page.screenshot({ path: "/tmp/moh-application-icon-rail.png" });
+  await expect(destination).toHaveAttribute("aria-current", "page");
   expect(failures).toEqual([]);
 });

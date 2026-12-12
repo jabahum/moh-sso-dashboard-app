@@ -1,35 +1,62 @@
 import { Content } from "@carbon/react";
-import { Outlet } from "react-router-dom";
-import { useMemo } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import { useMemo, useRef } from "react";
 
 import { useAuthorization } from "@moh-sso/auth";
-import { HeaderPanelProvider, PublicFooter, hasVisibleClientSideNav } from "@moh-sso/ui";
-import { buildAccessibleSideNavClients } from "@/app/access/accessClients";
+import { HeaderPanelProvider, PublicFooter, useFocusTrap } from "@moh-sso/ui";
 
 import { RouteBreadcrumbBar } from "@/app/navigation/RouteBreadcrumbBar";
-import { ConnectedClientSideNav, ConnectedUserHeader } from "@/app/ui-containers";
+import { ConnectedUserHeader } from "@/app/ui-containers";
 import { useVersionInfo } from "@/app/version/useVersionInfo";
 
 import { useShellNavigation } from "../useShellNavigation";
 import { PanelRouteReset } from "../PanelRouteReset";
+import { AppNavPanel, hasAppNavPanel } from "./AppNavPanel";
+import { AppRail } from "./AppRail";
+import { buildRailApps, findActiveRailApp } from "./railApps";
 import "./user-layout.scss";
 
 const USER_SIDENAV_STORAGE_KEY = "moh.userLayout.sideNavVisible";
 
 export default function UserLayout() {
   const { accessibleSystems, can } = useAuthorization();
+  const { pathname } = useLocation();
   const versionInfo = useVersionInfo();
-  const clients = useMemo(
-    () => buildAccessibleSideNavClients({ accessibleSystems }),
-    [accessibleSystems],
+  const rail = useMemo(
+    () => buildRailApps(accessibleSystems, (permission) => can(permission as never)),
+    [accessibleSystems, can],
   );
-  const hasSideNav = hasVisibleClientSideNav(clients, (permission) => can(permission as never));
-  const navigation = useShellNavigation(USER_SIDENAV_STORAGE_KEY, hasSideNav);
-  const isSideNavVisible = navigation.visible;
+  const active = useMemo(
+    () => findActiveRailApp([...rail.apps, ...rail.extensions, ...rail.more], pathname),
+    [rail, pathname],
+  );
+  // The open application stays reachable in the rail even when it is under More apps.
+  const shownRail = useMemo(
+    () =>
+      active && rail.more.includes(active)
+        ? active.extension
+          ? { ...rail, extensions: [...rail.extensions, active] }
+          : { ...rail, apps: [...rail.apps, active] }
+        : rail,
+    [rail, active],
+  );
+  const panelApp = hasAppNavPanel(active) ? active : undefined;
+  // Opens the drawer that holds the rail and the panel on narrow screens. Wide
+  // screens always show both: the rail has no collapsed state, and a preference
+  // stored by the previous side navigation must not hide the panel for good.
+  const navigation = useShellNavigation(USER_SIDENAV_STORAGE_KEY, true);
+  const drawerOpen = navigation.compact && navigation.visible;
+  const panelShown = Boolean(panelApp);
+  const navigationRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap({ active: drawerOpen, containerRef: navigationRef });
+  const closeDrawer = navigation.compact ? () => navigation.setVisible(false) : undefined;
+  const hrefPrefix = import.meta.env.BASE_URL;
+
   const layoutClassName = [
     "user-layout app-side-panel-layout",
-    !hasSideNav ? "user-layout--without-sidenav" : "",
-    hasSideNav && !isSideNavVisible ? "user-layout--sidenav-hidden" : "",
+    panelShown ? "user-layout--with-panel" : "",
+    navigation.compact ? "user-layout--compact" : "",
+    drawerOpen ? "user-layout--drawer-open" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -39,21 +66,37 @@ export default function UserLayout() {
       <HeaderPanelProvider>
         <PanelRouteReset />
         <ConnectedUserHeader
-          navigationExpanded={isSideNavVisible}
-          onGlobalAction={navigation.compact ? () => navigation.setVisible(false) : undefined}
-          onToggleNavigation={hasSideNav ? navigation.toggle : undefined}
+          navigationExpanded={drawerOpen}
+          onGlobalAction={closeDrawer}
+          onToggleNavigation={navigation.compact ? navigation.toggle : undefined}
         />
 
         <div className="user-layout__body app-side-panel-content">
-          {hasSideNav && (
-            <ConnectedClientSideNav
-              visible={isSideNavVisible}
-              collapsed={!isSideNavVisible && !navigation.compact}
-              onToggleVisibility={navigation.toggle}
+          <div
+            ref={navigationRef}
+            id="user-sidenav"
+            className="user-layout__navigation"
+            aria-hidden={navigation.compact && !drawerOpen ? true : undefined}
+            inert={navigation.compact && !drawerOpen ? true : undefined}
+          >
+            <AppRail
+              rail={shownRail}
+              active={active}
+              pathname={pathname}
+              hrefPrefix={hrefPrefix}
+              onNavigate={closeDrawer}
             />
-          )}
+            {panelShown && panelApp ? (
+              <AppNavPanel
+                app={panelApp}
+                pathname={pathname}
+                hrefPrefix={hrefPrefix}
+                onNavigate={closeDrawer}
+              />
+            ) : null}
+          </div>
 
-          {hasSideNav && isSideNavVisible ? (
+          {drawerOpen ? (
             <button
               type="button"
               className="user-layout__sidenav-backdrop"
@@ -68,14 +111,14 @@ export default function UserLayout() {
             <Content id="main-content" className="user-layout__content">
               <Outlet />
             </Content>
+
+            <PublicFooter
+              frontendVersion={versionInfo.frontend.version}
+              backendVersion={versionInfo.backend?.version}
+              backendUnavailable={!versionInfo.isLoading && !versionInfo.backend}
+            />
           </div>
         </div>
-
-        <PublicFooter
-          frontendVersion={versionInfo.frontend.version}
-          backendVersion={versionInfo.backend?.version}
-          backendUnavailable={!versionInfo.isLoading && !versionInfo.backend}
-        />
       </HeaderPanelProvider>
     </div>
   );
