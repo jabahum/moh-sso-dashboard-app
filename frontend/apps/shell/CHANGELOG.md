@@ -1,5 +1,53 @@
 # @moh-sso/shell
 
+## 1.22.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies [9ada614]
+- Updated dependencies [f3a45d6]
+- Updated dependencies
+- Updated dependencies [d3facd1]
+- Updated dependencies [d9a6468]
+- Updated dependencies [89c3aec]
+- Updated dependencies [8e35178]
+  - @moh-sso/auth@1.23.0
+  - @moh-sso/announcements@1.22.0
+  - @moh-sso/audit@1.22.0
+  - @moh-sso/clients@1.22.0
+  - @moh-sso/data-validation@1.22.0
+  - @moh-sso/data-visualizer@1.22.0
+  - @moh-sso/documents@1.22.0
+  - @moh-sso/e-services@1.22.0
+  - @moh-sso/email@1.22.0
+  - @moh-sso/issue-tracker@1.22.0
+  - @moh-sso/rbac@1.22.0
+  - @moh-sso/report-browser@1.22.0
+  - @moh-sso/report-scheduler@0.23.0
+  - @moh-sso/surveillance@1.22.0
+  - @moh-sso/users@1.22.0
+  - @moh-sso/utilities@1.22.0
+  - @moh-sso/api@1.23.0
+  - @moh-sso/config@1.23.0
+  - @moh-sso/microfrontend@1.23.0
+  - @moh-sso/state@1.23.0
+  - @moh-sso/types@1.23.0
+  - @moh-sso/ui@1.23.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.21.0`.
+
+- Merge pull request #500 from jabahum/feat/shell-branding (`df46511a`)
+- Brand the public and user headers from portal-config.json (`b372cf01`)
+- Error reporting and a hosted-module build preset, after OpenMRS (`d9a6468f`)
+- Portal developer tools: load a module from another URL in a deployed portal (`a4586cb6`)
+
 ## 1.21.0
 
 ### Minor Changes
@@ -34,6 +82,7 @@
   - @moh-sso/ui@1.22.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.20.0`.

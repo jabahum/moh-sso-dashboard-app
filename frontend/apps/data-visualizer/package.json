@@ -17,7 +17,7 @@
       "import": "./dist/routes.js"
     }
   },
-  "version": "1.21.0",
+  "version": "1.22.0",
   "license": "UNLICENSED",
   "module": "./dist/index.js",
   "files": [
@@ -34,7 +34,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@moh-sso/framework": "^1.22.0"
+    "@moh-sso/framework": "^1.23.0"
   },
   "peerDependencies": {
     "@carbon/react": "^1.95.0",

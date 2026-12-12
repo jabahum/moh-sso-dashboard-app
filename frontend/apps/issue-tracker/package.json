@@ -29,7 +29,7 @@
       "import": "./dist/extensions.js"
     }
   },
-  "version": "1.21.0",
+  "version": "1.22.0",
   "license": "UNLICENSED",
   "module": "./dist/index.js",
   "files": [
@@ -46,8 +46,8 @@
     "access": "public"
   },
   "dependencies": {
-    "@moh-sso/data-visualizer": "~1.21.0",
-    "@moh-sso/framework": "^1.22.0",
+    "@moh-sso/data-visualizer": "~1.22.0",
+    "@moh-sso/framework": "^1.23.0",
     "xlsx": "^0.18.5"
   },
   "peerDependencies": {

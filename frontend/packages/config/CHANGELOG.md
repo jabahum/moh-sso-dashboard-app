@@ -1,5 +1,28 @@
 # @moh-sso/config
 
+## 1.23.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+- d9a6468: Error reporting, after OpenMRS's esm-error-handling: `reportError(error, { source, title, notify })` logs an error and dispatches a `moh-sso:error` window event, which the portal shell shows as an error toast. `describeError` reads the message, backend code and request id from RTK Query errors, the portal API's error envelope, `Error`s and strings. `createErrorHandler(source)` makes a catch handler, and `onReportedError` subscribes to reports.
+- 89c3aec: Feature flags, after OpenMRS's esm-feature-flags. `@moh-sso/config` adds `registerFeatureFlag`, `isFeatureEnabled`, `getFeatureFlags`, `setFeatureFlagOverride` and `onFeatureFlagsChange`; `@moh-sso/microfrontend` adds the `useFeatureFlag` hook. Deployments set flags in `portal-config.json` `features` (Helm `frontend.features`). With developer tools on, `portalFeatures.set/reset/list` in the console overrides them in one browser.
+- 8e35178: Module configuration, after OpenMRS's esm-config. `@moh-sso/config` adds `defineConfigSchema` (typed values from the schema), `Type`, `validators`, `getConfig`, `getConfigEntries`, `getConfigProblems`, `setConfigOverride` and `onConfigChange`; `@moh-sso/microfrontend` adds the `useModuleConfig` hook. Deployments set values in `portal-config.json` as `modules["<package>"].config`; hosted modules can be configured too. With developer tools on, `portalConfig.show/set/reset/problems` in the console inspects and overrides them in one browser.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.23.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.21.0`.
+
+- Module configuration: typed schemas, values per deployment, dev overrides (`8e351783`)
+- Feature flags: register in modules, set per deployment, override with dev tools (`89c3aec2`)
+- Error reporting and a hosted-module build preset, after OpenMRS (`d9a6468f`)
+
 ## 1.22.0
 
 ### Minor Changes
@@ -12,6 +35,7 @@
   - @moh-sso/types@1.22.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.20.0`.
