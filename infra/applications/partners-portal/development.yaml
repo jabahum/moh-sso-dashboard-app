@@ -4,7 +4,7 @@
 apiVersion: portal.moh.go.ug/v1alpha1
 kind: Application
 metadata:
-  id: partners-portal
+  id: partners
   name: Partners Portal
   version: 1.0.3
   description: Implementing partner registration, support details and reporting
@@ -21,19 +21,19 @@ spec:
   category: Partners
   launch:
     mode: microfrontend
-    route: /apps/extensions/partners-portal
-    appName: "@moh-extensions/partners-portal"
+    route: /apps/extensions/partners
+    appName: "@moh-extensions/partners"
     entryUrl: http://localhost:4116/single-spa.js
     config:
       apiBaseUrl: http://localhost:7088
       assetsBaseUrl: http://localhost:4116
       keycloakUrl: https://localhost:8443
       keycloakRealm: moh-dev
-      keycloakClientId: partners-portal
+      keycloakClientId: partners
   access:
     roles: [partners_portal_access]
   navigation:
-    - id: partners-portal-home
+    - id: partners-home
       label: Partners Portal
-      path: /apps/extensions/partners-portal
+      path: /apps/extensions/partners
       icon: user
