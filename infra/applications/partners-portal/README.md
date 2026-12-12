@@ -49,6 +49,12 @@ package's `dist/` folder to a server and change `entryUrl` and `assetsBaseUrl`.
 
 ## Onboarding checklist
 
+Portal releases up to 1.23.0 had a bug. When a backend restarted after the manifest
+import, it created the client itself, as a **confidential** client with no PKCE or
+redirect URIs, and onboarding then failed because the client already existed. If
+**Admin → Clients** shows `partners` as *Confidential*, delete that client first,
+then follow step 1. Later releases leave the client to onboarding.
+
 1. **Create the Keycloak client from the portal.**
    - Open **Admin → Clients → Onboard application**.
    - Under **Import a draft from another environment**, choose

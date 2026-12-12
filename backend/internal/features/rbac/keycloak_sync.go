@@ -233,9 +233,20 @@ func (s *Service) PushMissingRBACRolesToKeycloak(ctx context.Context, source Key
 		return KeycloakPushResult{}, err
 	}
 
+	// Clients of systems registered by manifest import come from onboarding,
+	// which sets their profile (public or confidential, PKCE, exact redirect
+	// URIs). Creating one here would make a confidential client with none of
+	// that, which then blocks onboarding, so such a system waits for its client.
+	awaitingOnboarding := map[string]bool{}
 	for _, system := range systems {
 		clientID := strings.TrimSpace(system.ClientID)
 		if clientID == "" {
+			continue
+		}
+		if _, ok := discoveredSystems[clientID]; !ok && system.LifecycleManaged {
+			awaitingOnboarding[clientID] = true
+			result.Warnings = append(result.Warnings, fmt.Sprintf(
+				"keycloak client %q does not exist; onboard it from Admin -> Clients -> Onboard application", clientID))
 			continue
 		}
 		detail, err := s.repository.GetSystem(ctx, clientID)
@@ -329,6 +340,9 @@ func (s *Service) PushMissingRBACRolesToKeycloak(ctx context.Context, source Key
 		return KeycloakPushResult{}, err
 	}
 	for _, mapping := range realmSystemRoles {
+		if awaitingOnboarding[strings.TrimSpace(mapping.ClientID)] {
+			continue
+		}
 		if err := source.EnsureRealmRoleClientRoleComposite(
 			ctx,
 			mapping.RealmRole,
