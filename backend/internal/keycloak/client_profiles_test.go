@@ -87,8 +87,8 @@ func TestPartnersPortalOnboardingDrafts(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s onboarding draft is invalid: %v", environment, err)
 		}
-		if client.ClientID != "partners-portal" || !client.PublicClient || client.Attributes["pkce.code.challenge.method"] != "S256" {
-			t.Fatalf("%s draft should create the public partners-portal client: %+v", environment, client)
+		if client.ClientID != "partners" || !client.PublicClient || client.Attributes["pkce.code.challenge.method"] != "S256" {
+			t.Fatalf("%s draft should create the public partners client: %+v", environment, client)
 		}
 	}
 }
