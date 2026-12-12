@@ -1,5 +1,25 @@
 # @moh-sso/auth
 
+## 1.24.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/api@1.24.0
+  - @moh-sso/config@1.24.0
+  - @moh-sso/state@1.24.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.22.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
 ## 1.23.0
 
 ### Minor Changes
@@ -18,6 +38,7 @@
   - @moh-sso/state@1.23.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.21.0`.

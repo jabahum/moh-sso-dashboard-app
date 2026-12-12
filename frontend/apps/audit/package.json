@@ -29,7 +29,7 @@
       "import": "./dist/extensions.js"
     }
   },
-  "version": "1.22.0",
+  "version": "1.23.0",
   "license": "UNLICENSED",
   "module": "./dist/index.js",
   "files": [
@@ -46,7 +46,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@moh-sso/framework": "^1.23.0"
+    "@moh-sso/framework": "^1.24.0"
   },
   "peerDependencies": {
     "@carbon/react": "^1.95.0",
