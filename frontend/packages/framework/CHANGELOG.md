@@ -1,5 +1,30 @@
 # @moh-sso/framework
 
+## 1.24.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/api@1.24.0
+  - @moh-sso/auth@1.24.0
+  - @moh-sso/config@1.24.0
+  - @moh-sso/microfrontend@1.24.0
+  - @moh-sso/state@1.24.0
+  - @moh-sso/types@1.24.0
+  - @moh-sso/ui@1.24.0
+  - @moh-sso/utils@1.24.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.22.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
 ## 1.23.0
 
 ### Minor Changes
@@ -30,6 +55,7 @@
   - @moh-sso/utils@1.23.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.21.0`.
@@ -44,4 +70,3 @@ Changes since `frontend/v1.21.0`.
 - CSS guard: fail builds and module checks on CSS that restyles the portal (`d3facd1f`)
 - Error reporting and a hosted-module build preset, after OpenMRS (`d9a6468f`)
 - Add @moh-sso/framework: one import for portal modules, with a test harness (`b1520f51`)
-
