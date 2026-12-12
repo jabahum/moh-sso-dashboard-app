@@ -1,7 +1,8 @@
 # Partners Portal as a hosted module of the production portal.
 # Import in Admin → Systems → Import manifest; see README.md for the full checklist.
-# Values marked CONFIRM are placeholders (.invalid hosts never resolve): replace
-# them before importing.
+# Ready to import for a screens-only trial: the partners API is not connected
+# yet, so pages that load data show errors. Add launch.config.apiBaseUrl when the
+# partners team gives its URL, then import the manifest again.
 apiVersion: portal.moh.go.ug/v1alpha1
 kind: Application
 metadata:
@@ -16,8 +17,9 @@ spec:
   owner:
     team: Partners Portal team
     name: Partners Portal administrator
-    email: partners-portal@partners.invalid # CONFIRM: support mailbox
-  supportUrl: https://partners.invalid/support # CONFIRM: support page
+    # The portal's own support until the partners team gives its contacts.
+    email: admin@moh.go.ug
+  supportUrl: https://portals.health.go.ug/settings/about
   category: Partners
   launch:
     mode: microfrontend
@@ -30,14 +32,15 @@ spec:
     # server and point entryUrl and assetsBaseUrl there.
     entryUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist/single-spa.js
     config:
-      # The partners backend, as the module calls it.
-      apiBaseUrl: https://partners-api.invalid/api # CONFIRM: partners API base URL
+      # The partners backend, as the module calls it. Not set yet: add it when
+      # the partners team confirms the URL, e.g.
+      # apiBaseUrl: https://partners-api.example/api
       # Maps (data/*.geojson, data/*.csv) and Excel templates (templates/*.xlsm).
       assetsBaseUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist
       # The module signs in to its backend with keycloak-js. Using the portal's
       # realm lets it reuse the portal session without a second sign-in.
       keycloakUrl: https://auth.health.go.ug
-      keycloakRealm: moh-realm # CONFIRM: the realm the partners API trusts
+      keycloakRealm: moh-realm
       keycloakClientId: partners-portal
   access:
     roles: [partners_portal_access]
