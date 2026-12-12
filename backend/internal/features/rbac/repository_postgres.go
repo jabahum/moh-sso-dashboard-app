@@ -27,7 +27,7 @@ func (r *postgresRepository) ListSystems(ctx context.Context) ([]System, error) 
 		       COALESCE(metadata->>'navigation', ''),
 		       COALESCE(metadata->>'authenticatedLaunchUrl', ''),
 		       system_type, display_in_launcher, display_in_sidenav, launch_mode,
-		       enabled, sort_order, lifecycle_status, integration_type, contract_version
+		       enabled, sort_order, lifecycle_status, integration_type, contract_version, lifecycle_managed
 		FROM ihp_systems
 		ORDER BY sort_order, display_name, client_id
 	`)
@@ -62,7 +62,7 @@ func (r *postgresRepository) ListSystems(ctx context.Context) ([]System, error) 
 			&system.LaunchMode,
 			&system.Enabled,
 			&system.SortOrder,
-			&system.LifecycleStatus, &system.IntegrationType, &system.ContractVersion,
+			&system.LifecycleStatus, &system.IntegrationType, &system.ContractVersion, &system.LifecycleManaged,
 		); err != nil {
 			return nil, err
 		}

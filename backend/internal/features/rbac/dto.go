@@ -32,6 +32,9 @@ type System struct {
 	LifecycleStatus        string `json:"lifecycleStatus"`
 	IntegrationType        string `json:"integrationType"`
 	ContractVersion        string `json:"contractVersion"`
+	// LifecycleManaged marks a system registered by manifest import. Its Keycloak
+	// client comes from onboarding, never from the startup push.
+	LifecycleManaged bool `json:"-"`
 }
 
 type SystemDetail struct {
