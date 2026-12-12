@@ -109,7 +109,7 @@ const user = {
 };
 
 const rail = (page) => page.getByRole("navigation", { name: "Applications" });
-const panel = (page) => page.getByRole("navigation", { name: "Data & Statistics pages" });
+const panel = (page) => page.getByRole("navigation", { name: "Application navigation" });
 const shot = (page, name) =>
   process.env.RAIL_SCREENSHOTS
     ? page.screenshot({ path: `${process.env.RAIL_SCREENSHOTS}/${name}.png` })
@@ -142,6 +142,16 @@ test("the rail lists the user's applications and the open one's pages", async ({
     "aria-current",
     "page",
   );
+  // Every application with pages is a folder; the open one starts expanded.
+  const folder = (name) => panel(page).getByRole("button", { name, exact: true });
+  await expect(folder("Data & Statistics")).toHaveAttribute("aria-expanded", "true");
+  await expect(folder("Outbreak Management")).toHaveAttribute("aria-expanded", "false");
+  await expect(folder("Partners Portal")).toHaveAttribute("aria-expanded", "false");
+  await expect(panel(page).getByRole("link", { name: "Signals & Alerts" })).toBeHidden();
+  await folder("Outbreak Management").click();
+  await expect(panel(page).getByRole("link", { name: "Signals & Alerts" })).toBeVisible();
+  // External systems have no pages here: they stay in the rail.
+  await expect(folder("CLIMS")).toHaveCount(0);
   // Sub-pages sit under their group's label.
   await expect(panel(page).getByText("Issue tracking", { exact: true })).toBeVisible();
   await expect(panel(page).getByRole("link", { name: "Registered Issues" })).toBeVisible();
@@ -160,7 +170,7 @@ test("the rail lists the user's applications and the open one's pages", async ({
   );
 });
 
-test("a hosted extension opens from the rail's extension section without a panel", async ({
+test("a hosted extension opens from the rail's extension section and its folder", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -187,6 +197,9 @@ test("a hosted extension opens from the rail's extension section without a panel
     "aria-current",
     "page",
   );
+  // With no application open, the folders are listed closed under "Workspace".
+  await expect(panel(page)).toContainText("Workspace");
+  await expect(panel(page).getByRole("button", { expanded: true })).toHaveCount(0);
 
   const extensions = rail(page).getByLabel("Extensions");
   const partners = extensions.getByRole("link", { name: "Partners" });
@@ -194,8 +207,13 @@ test("a hosted extension opens from the rail's extension section without a panel
   await partners.click();
   await expect(page).toHaveURL(/\/apps\/extensions\/partners$/);
   await expect(partners).toHaveAttribute("aria-current", "page");
-  // Its only page is the application itself, so no panel opens.
-  await expect(page.locator(".app-nav-panel")).toHaveCount(0);
+  // Its folder opens, with its page current.
+  await expect(
+    panel(page).getByRole("button", { name: "Partners Portal", exact: true }),
+  ).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    panel(page).getByRole("link", { name: "Partners Portal", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
   await expect(rail(page)).toBeVisible();
   await shot(page, "rail-partners");
   expect(errors).toEqual([]);

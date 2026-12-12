@@ -171,7 +171,7 @@ async function fixture(page, account = user) {
 // application's pages beside it.
 for (const [route, navLabel, pagesLabel] of [
   ["/admin/users", "Admin navigation", "Admin navigation"],
-  ["/apps/dwh/data-validation", "Applications", "Data & Statistics pages"],
+  ["/apps/dwh/data-validation", "Applications", "Application navigation"],
 ]) {
   test(`mobile navigation closes on Escape and route changes: ${navLabel}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -468,7 +468,7 @@ test("nested groups in the application panel share label columns at every level"
     ],
   });
   await page.goto("/apps/dwh/data-validation");
-  const nav = page.getByRole("navigation", { name: "Data & Statistics pages" });
+  const nav = page.getByRole("navigation", { name: "Application navigation" });
   const labelX = (row) =>
     row.evaluate((element) => {
       const style = globalThis.getComputedStyle(element);
@@ -616,7 +616,7 @@ test("application panel lists permitted nested pages and keeps the rail beside t
   const failures = await fixture(page, account);
   await page.goto("/apps/dwh/data-validation");
   const rail = page.getByRole("navigation", { name: "Applications" });
-  const nav = page.getByRole("navigation", { name: "Data & Statistics pages" });
+  const nav = page.getByRole("navigation", { name: "Application navigation" });
   await expect(rail.getByRole("link", { name: "Data & Stats" })).toHaveAttribute(
     "aria-current",
     "page",
