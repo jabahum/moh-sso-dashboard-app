@@ -20,7 +20,7 @@ Read from version 1.0.3 of the published package:
 | --- | --- | --- |
 | `apiBaseUrl` | Every call to the partners backend. | The partners API base URL (**to confirm**). |
 | `assetsBaseUrl` | Maps (`data/*.geojson`, `data/*.csv`) and Excel templates (`templates/*.xlsm`). | The folder that holds the package's `dist/`. |
-| `keycloakUrl`, `keycloakRealm`, `keycloakClientId` | keycloak-js sign-in for the partners backend. Without them the module falls back to `http://localhost:8080`, realm `moh-intranet`. | `https://auth.health.go.ug`, `moh-realm`, `partners-portal`. |
+| `keycloakUrl`, `keycloakRealm`, `keycloakClientId` | keycloak-js sign-in for the partners backend. Without them the module falls back to `http://localhost:8080`, realm `moh-intranet`. | `https://auth.health.go.ug`, `MoH` (the portal's realm), `partners-portal`. |
 
 The module reads these as top-level props. The shell passes `launch.config` entries
 both as top-level props and under `props.config`, from the portal release that
@@ -35,7 +35,7 @@ package's `dist/` folder to a server and change `entryUrl` and `assetsBaseUrl`.
 
 1. **The partners API base URL** (`apiBaseUrl`). Its server must allow CORS from
    `https://portals.health.go.ug`, including the `Authorization` header.
-2. **The realm the partners API trusts** (`keycloakRealm`). With `moh-realm`, users
+2. **The realm the partners API trusts** (`keycloakRealm`). With `MoH`, the portal's realm, users
    already signed in to the portal get a token silently. The package's default,
    `moh-intranet`, is a separate realm: users would sign in a second time inside the
    module.

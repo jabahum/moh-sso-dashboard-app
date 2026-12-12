@@ -6,7 +6,7 @@
 apiVersion: portal.moh.go.ug/v1alpha1
 kind: Application
 metadata:
-  # The Keycloak client in moh-realm that holds the access role below.
+  # The Keycloak client in the MoH realm that holds the access role below.
   id: partners-portal
   name: Partners Portal
   # The @moh-sso/partners-portal version the entry URL points at.
@@ -40,7 +40,7 @@ spec:
       # The module signs in to its backend with keycloak-js. Using the portal's
       # realm lets it reuse the portal session without a second sign-in.
       keycloakUrl: https://auth.health.go.ug
-      keycloakRealm: moh-realm
+      keycloakRealm: MoH
       keycloakClientId: partners-portal
   access:
     roles: [partners_portal_access]
