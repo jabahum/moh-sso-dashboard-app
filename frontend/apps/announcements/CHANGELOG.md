@@ -1,5 +1,26 @@
 # @moh-sso/announcements
 
+## 1.24.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/rbac@1.24.0
+  - @moh-sso/users@1.24.0
+  - @moh-sso/framework@1.25.0
+  - @moh-sso/utils@1.25.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.23.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
 ## 1.23.0
 
 ### Minor Changes
@@ -15,6 +36,7 @@
   - @moh-sso/utils@1.24.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.22.0`.
