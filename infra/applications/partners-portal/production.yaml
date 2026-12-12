@@ -20,6 +20,9 @@ spec:
     # The portal's own support until the partners team gives its contacts.
     email: admin@moh.go.ug
   supportUrl: https://portals.health.go.ug/settings/about
+  # Launcher tile icon: a name from the portal's launcher icon set
+  # (packages/ui AppGridContent ICON_MAP); unknown names fall back to the default.
+  icon: user
   category: Partners
   launch:
     mode: microfrontend
@@ -48,3 +51,4 @@ spec:
     - id: partners-portal-home
       label: Partners Portal
       path: /apps/extensions/partners-portal
+      icon: user
