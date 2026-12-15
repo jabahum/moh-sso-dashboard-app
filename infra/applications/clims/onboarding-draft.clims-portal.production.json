@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "clientId": "clims-portal",
+  "name": "CLIMS in the portal",
+  "description": "Public client the CLIMS module in the Integrated Health Portal signs in with (check-sso, PKCE). Its access tokens must name clims in aud and carry clims_roles.",
+  "owner": "CLIMS team",
+  "supportEmail": "admin@moh.go.ug",
+  "profile": "public-web",
+  "environment": "production",
+  "rootUrl": "https://portals.health.go.ug/apps/extensions/clims",
+  "redirectUris": [
+    "https://portals.health.go.ug/silent-check-sso.html",
+    "https://portals.health.go.ug/apps/extensions/clims"
+  ],
+  "logoutUris": [
+    "https://portals.health.go.ug/"
+  ],
+  "webOrigins": [
+    "https://portals.health.go.ug"
+  ],
+  "launcher": false
+}

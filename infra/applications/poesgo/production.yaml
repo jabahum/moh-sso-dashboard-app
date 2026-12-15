@@ -1,0 +1,34 @@
+# POES (Poesgo) as a launcher tile that opens POES's own site in a new tab: the
+# entry the portal's startup seed created until it stopped registering POES.
+# Import in Admin → Systems → Import manifest; see README.md for the checklist.
+#
+# No navigation: POES has no hosted module yet, and an external application
+# gets a launcher tile only (the portal rejects navigation for it). When POES
+# ships a module, switch launch to mode: microfrontend and add its pages under
+# navigation, as ../clims/production.yaml does.
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  # The Keycloak client in the MoH realm that holds the access role below.
+  id: poesgo
+  name: Poesgo
+  # POES publishes no releases yet: its frontend package version.
+  version: 0.1.0
+  description: Point-of-entry screening
+spec:
+  environment: production
+  owner:
+    team: POES
+    name: POES administrator
+    # The portal's own support until the POES team gives its contacts.
+    email: admin@moh.go.ug
+  supportUrl: https://portals.health.go.ug/settings/about
+  icon: activity
+  category: Surveillance
+  launch:
+    mode: external
+    # POES's API starts the OIDC code flow with the poesgo client and returns
+    # the user to POES signed in.
+    url: https://poes.health.go.ug/api/v1/auth/sso/start
+  access:
+    roles: [poesgo_access]

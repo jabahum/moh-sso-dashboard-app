@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "clientId": "poesgo",
+  "name": "Poesgo",
+  "description": "Point-of-entry screening. Confidential server client: the POES API runs the OIDC code flow at /api/v1/auth/sso and holds the poesgo_access and identity_sync roles.",
+  "owner": "POES team",
+  "supportEmail": "admin@moh.go.ug",
+  "profile": "confidential-web",
+  "environment": "production",
+  "rootUrl": "https://poes.health.go.ug",
+  "redirectUris": [
+    "https://poes.health.go.ug/api/v1/auth/sso/callback"
+  ],
+  "logoutUris": [
+    "https://poes.health.go.ug/"
+  ],
+  "webOrigins": [
+    "https://poes.health.go.ug"
+  ],
+  "launcher": false
+}

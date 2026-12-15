@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "clientId": "poesgo-identity-sync",
+  "name": "Poesgo identity sync",
+  "description": "MoH SSO Dashboard service client for Poesgo identity reconciliation",
+  "owner": "MoH SSO Dashboard",
+  "supportEmail": "admin@moh.go.ug",
+  "profile": "service",
+  "environment": "production",
+  "rootUrl": "",
+  "redirectUris": [],
+  "logoutUris": [],
+  "webOrigins": [],
+  "launcher": false
+}

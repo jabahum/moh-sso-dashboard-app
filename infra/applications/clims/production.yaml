@@ -1,0 +1,239 @@
+# CLIMS in the Integrated Health Portal, as a hosted module: the portal loads
+# CLIMS's screens at /apps/extensions/clims instead of opening CLIMS's own site.
+# Import in Admin → Systems → Import manifest; see README.md for the checklist.
+# external.production.yaml registers the same id as a launcher tile instead
+# (the entry the portal's startup seed used to create): importing either one
+# replaces the other.
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  # The Keycloak client in the MoH realm that holds the access role below. The
+  # module itself signs in with the separate public client clims-portal.
+  id: clims
+  name: CLIMS
+  # The @moh-sso/clims version the entry URL points at.
+  version: 2.8.0
+  description: Condom distribution, stock and hotspot management
+spec:
+  environment: production
+  owner:
+    team: CLIMS
+    name: CLIMS administrator
+    # The portal's own support until the CLIMS team gives its contacts.
+    email: admin@moh.go.ug
+  supportUrl: https://portals.health.go.ug/settings/about
+  icon: laboratory
+  category: Laboratory
+  launch:
+    mode: microfrontend
+    route: /apps/extensions/clims
+    # The npm package's name stays @moh-sso/clims; this is only the portal's
+    # registration name, which must be outside the @moh-sso scope.
+    appName: "@moh-extensions/clims"
+    # The published package, served from jsDelivr: immutable per version, CORS
+    # open, text/javascript. To self-host instead, use the copy the CLIMS image
+    # serves: https://clims.health.go.ug/portal/single-spa.js.
+    entryUrl: https://cdn.jsdelivr.net/npm/@moh-sso/clims@2.8.0/dist/single-spa.js
+    config:
+      # Absolute: the module runs on the portal's origin.
+      apiBaseUrl: https://clims.health.go.ug/api/v1
+      keycloakUrl: https://auth.health.go.ug
+      keycloakRealm: MoH
+      keycloakClientId: clims-portal
+      # Only if the CLIMS API sets PORTAL_ORIGIN (it then asks the portal about
+      # access with the module's token, which needs the platform scope):
+      # keycloakScope: identity:read
+  access:
+    roles: [clims_access]
+  # Generated from CLIMS's src/navigation/workspaces.ts at @moh-sso/clims 2.8.0:
+  # workspace → section → item → page. Everyone with clims_access sees every
+  # entry; CLIMS checks its own permissions on each page. Detail pages open from
+  # their lists. Regenerate when a CLIMS release changes its workspaces.
+  navigation:
+    - id: clims-home
+      label: CLIMS
+      path: /apps/extensions/clims
+      icon: laboratory
+    - id: clims-moh
+      label: Ministry of Health
+      icon: hospital
+      children:
+        - id: clims-moh-overview
+          label: Overview
+          children:
+            - id: clims-moh-programme-reports
+              label: Analytics
+              path: /apps/extensions/clims/moh
+        - id: clims-moh-oversight
+          label: Oversight
+          children:
+            - id: clims-moh-orders
+              label: Orders
+              children:
+                - id: clims-moh-orders-hotspot-requests
+                  label: Hotspot requests
+                  path: /apps/extensions/clims/moh/orders
+                - id: clims-moh-orders-district-orders
+                  label: District orders
+                  path: /apps/extensions/clims/moh/orders/warehouse
+            - id: clims-moh-reports
+              label: Reports
+              path: /apps/extensions/clims/moh/reports
+            - id: clims-moh-distribution
+              label: Distribution
+              children:
+                - id: clims-moh-distribution-to-hotspots
+                  label: To hotspots
+                  path: /apps/extensions/clims/moh/distribution
+                - id: clims-moh-distribution-from-nms-and-jms
+                  label: From NMS and JMS
+                  path: /apps/extensions/clims/moh/distribution/warehouses
+            - id: clims-moh-hotspots
+              label: Hotspots
+              children:
+                - id: clims-moh-hotspots-list
+                  label: List
+                  path: /apps/extensions/clims/moh/hotspots
+                - id: clims-moh-hotspots-map
+                  label: Map
+                  path: /apps/extensions/clims/moh/hotspot-map
+        - id: clims-moh-administration
+          label: Administration
+          children:
+            - id: clims-moh-users
+              label: "Users & access"
+              children:
+                - id: clims-moh-users-users
+                  label: Users
+                  path: /apps/extensions/clims/moh/users
+                - id: clims-moh-users-roles-permissions
+                  label: "Roles & permissions"
+                  path: /apps/extensions/clims/moh/users/roles
+            - id: clims-moh-catalogue
+              label: Product catalogue
+              children:
+                - id: clims-moh-catalogue-condoms
+                  label: Condoms
+                  path: /apps/extensions/clims/moh/catalogue
+                - id: clims-moh-catalogue-types
+                  label: Types
+                  path: /apps/extensions/clims/moh/catalogue/types
+                - id: clims-moh-catalogue-brands
+                  label: Brands
+                  path: /apps/extensions/clims/moh/catalogue/brands
+                - id: clims-moh-catalogue-units-of-measure
+                  label: Units of measure
+                  path: /apps/extensions/clims/moh/catalogue/units
+            - id: clims-moh-locations
+              label: "Stores & locations"
+              children:
+                - id: clims-moh-locations-stores
+                  label: Stores
+                  path: /apps/extensions/clims/moh/stores
+                - id: clims-moh-locations-geography
+                  label: Geography
+                  path: /apps/extensions/clims/moh/stores/geography
+            - id: clims-moh-audit
+              label: Audit
+              children:
+                - id: clims-moh-audit-audit-log
+                  label: Audit log
+                  path: /apps/extensions/clims/moh/audit
+                - id: clims-moh-audit-sync-log
+                  label: Sync log
+                  path: /apps/extensions/clims/moh/audit/sync-log
+    - id: clims-dcfp
+      label: District focal person
+      icon: activity
+      children:
+        - id: clims-dcfp-overview
+          label: Overview
+          children:
+            - id: clims-dcfp-dashboard
+              label: Dashboard
+              path: /apps/extensions/clims/dcfp
+        - id: clims-dcfp-fulfilment
+          label: Fulfilment
+          children:
+            - id: clims-dcfp-stockouts
+              label: Stockouts
+              path: /apps/extensions/clims/dcfp/stockouts
+            - id: clims-dcfp-restock
+              label: Restock
+              children:
+                - id: clims-dcfp-restock-warehouse-orders
+                  label: Warehouse orders
+                  path: /apps/extensions/clims/dcfp/restock
+                - id: clims-dcfp-restock-district-store
+                  label: District store
+                  path: /apps/extensions/clims/dcfp/restock/store
+        - id: clims-dcfp-network
+          label: Network
+          children:
+            - id: clims-dcfp-hotspots
+              label: Hotspots
+              children:
+                - id: clims-dcfp-hotspots-list
+                  label: List
+                  path: /apps/extensions/clims/dcfp/hotspots
+                - id: clims-dcfp-hotspots-map
+                  label: Map
+                  path: /apps/extensions/clims/dcfp/hotspot-map
+            - id: clims-dcfp-field-users
+              label: Field users
+              path: /apps/extensions/clims/dcfp/users
+        - id: clims-dcfp-reporting
+          label: Reporting
+          children:
+            - id: clims-dcfp-reports
+              label: Reports
+              path: /apps/extensions/clims/dcfp/reports
+            - id: clims-dcfp-programme-reports
+              label: Analytics
+              path: /apps/extensions/clims/dcfp/programme-reports
+    - id: clims-warehouse
+      label: Warehouse
+      icon: catalog
+      children:
+        - id: clims-warehouse-overview
+          label: Overview
+          children:
+            - id: clims-warehouse-dashboard
+              label: Dashboard
+              path: /apps/extensions/clims/warehouse
+        - id: clims-warehouse-fulfilment
+          label: Fulfilment
+          children:
+            - id: clims-warehouse-requests
+              label: District requests
+              path: /apps/extensions/clims/warehouse/requests
+        - id: clims-warehouse-inventory
+          label: Inventory
+          children:
+            - id: clims-warehouse-stock
+              label: Stock
+              path: /apps/extensions/clims/warehouse/stock
+            - id: clims-warehouse-catalogue
+              label: Product catalogue
+              children:
+                - id: clims-warehouse-catalogue-condoms
+                  label: Condoms
+                  path: /apps/extensions/clims/warehouse/catalogue
+                - id: clims-warehouse-catalogue-types
+                  label: Types
+                  path: /apps/extensions/clims/warehouse/catalogue/types
+                - id: clims-warehouse-catalogue-brands
+                  label: Brands
+                  path: /apps/extensions/clims/warehouse/catalogue/brands
+                - id: clims-warehouse-catalogue-units-of-measure
+                  label: Units of measure
+                  path: /apps/extensions/clims/warehouse/catalogue/units
+        - id: clims-warehouse-reporting
+          label: Reporting
+          children:
+            - id: clims-warehouse-reports
+              label: Reports
+              path: /apps/extensions/clims/warehouse/reports
+            - id: clims-warehouse-programme-reports
+              label: Analytics
+              path: /apps/extensions/clims/warehouse/programme-reports

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "clientId": "clims-identity-sync",
+  "name": "clims identity sync",
+  "description": "MoH SSO Dashboard reconciler: lists clims accounts and records Keycloak identity links",
+  "owner": "MoH SSO Dashboard",
+  "supportEmail": "admin@moh.go.ug",
+  "profile": "service",
+  "environment": "production",
+  "rootUrl": "",
+  "redirectUris": [],
+  "logoutUris": [],
+  "webOrigins": [],
+  "launcher": false
+}

@@ -102,8 +102,12 @@ longer define CLIMS or POES: the portal knows both only from their imported
 application manifests. Each application's four Keycloak pieces (interactive
 client, sync client, access and `identity_sync` roles with the audience mapper,
 scope mapping and service-account role assignment) come from that application
-repository's `infra/sso/` import files. A live realm does not pick changes up
-from any file, so check each item in the admin console:
+repository's `infra/sso/` import files. The portal entries themselves, with
+onboarding drafts for the clients and what the old seed entries held, are in
+[`infra/applications/clims`](../../infra/applications/clims/README.md) and
+[`infra/applications/poesgo`](../../infra/applications/poesgo/README.md).
+A live realm does not pick changes up from any file, so check each item in the
+admin console:
 
 1. `clims` and `poesgo` exist with the redirect URI
    `<origin>/api/v1/auth/sso/callback`, PKCE S256, and a client-role mapper that

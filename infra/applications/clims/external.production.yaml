@@ -1,0 +1,29 @@
+# CLIMS as a launcher tile that opens CLIMS's own site in a new tab: the entry
+# the portal's startup seed created until it stopped registering CLIMS. Import
+# this instead of production.yaml to switch the portal from the hosted module
+# back to the tile; both use the id clims, so each replaces the other.
+# Import in Admin → Systems → Import manifest; see README.md.
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  id: clims
+  name: CLIMS
+  version: 2.8.0
+  description: Condom distribution, stock and hotspot management
+spec:
+  environment: production
+  owner:
+    team: CLIMS
+    name: CLIMS administrator
+    # The portal's own support until the CLIMS team gives its contacts.
+    email: admin@moh.go.ug
+  supportUrl: https://portals.health.go.ug/settings/about
+  icon: laboratory
+  category: Laboratory
+  launch:
+    mode: external
+    # CLIMS's API starts the OIDC code flow with the clims client and returns
+    # the user to CLIMS signed in.
+    url: https://clims.health.go.ug/api/v1/auth/sso/start
+  access:
+    roles: [clims_access]

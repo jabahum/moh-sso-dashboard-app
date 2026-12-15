@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "clientId": "clims",
+  "name": "CLIMS",
+  "description": "Condom distribution, stock and hotspot management. Confidential server client: CLIMS's API runs the OIDC code flow at /api/v1/auth/sso and holds the clims_access and identity_sync roles.",
+  "owner": "CLIMS team",
+  "supportEmail": "admin@moh.go.ug",
+  "profile": "confidential-web",
+  "environment": "production",
+  "rootUrl": "https://clims.health.go.ug",
+  "redirectUris": [
+    "https://clims.health.go.ug/api/v1/auth/sso/callback"
+  ],
+  "logoutUris": [
+    "https://clims.health.go.ug/"
+  ],
+  "webOrigins": [
+    "https://clims.health.go.ug"
+  ],
+  "launcher": false
+}
