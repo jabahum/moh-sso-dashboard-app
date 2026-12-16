@@ -3,7 +3,9 @@ package rbac
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/moh-sso-dashboard/internal/authz"
@@ -78,7 +80,43 @@ func (h *Handler) reviewApplicationManifest(c *gin.Context, apply bool) {
 		writeError(c, err, "MANIFEST_IMPORT_FAILED")
 		return
 	}
+	h.reviewManifestKeycloakRoles(c, &preview, apply)
 	response.OK(c, http.StatusOK, preview)
+}
+
+// reviewManifestKeycloakRoles reports, on preview, which access roles the
+// Keycloak client lacks, and on import creates them when the client exists.
+// The registry import has already committed, so a Keycloak failure here is a
+// warning: Create in Keycloak on the application, or importing again, retries.
+func (h *Handler) reviewManifestKeycloakRoles(c *gin.Context, preview *ManifestPreview, apply bool) {
+	if h.service.keycloakRoles == nil {
+		return
+	}
+	ctx := c.Request.Context()
+	clientID, roles := preview.Manifest.Metadata.ID, preview.Manifest.Spec.Access.Roles
+	status := h.service.keycloakRoleStatus(ctx, clientID, roles)
+	actor, _ := authz.FromGin(c)
+	canCreate := actor.HasPermission(authz.PermissionClientsWrite)
+	if apply && status.ClientExists && len(status.MissingRoles) > 0 && canCreate {
+		created, err := h.service.createMissingKeycloakRoles(ctx, clientID, roles, c.GetString("user_id"))
+		status = created
+		if err != nil {
+			status = h.service.keycloakRoleStatus(ctx, clientID, roles)
+			status.CreatedRoles = created.CreatedRoles
+			preview.Warnings = append(preview.Warnings, "The application was imported, but Keycloak client roles could not all be created. Use Create in Keycloak on the application, or import again.")
+		}
+	}
+	preview.Keycloak = &status
+	switch {
+	case !status.Checked:
+		preview.Warnings = append(preview.Warnings, "Keycloak could not be reached to check the client roles. Validation will check them again.")
+	case !status.ClientExists:
+		preview.Warnings = append(preview.Warnings, fmt.Sprintf("Keycloak has no client %q yet. Onboard it on Admin → Clients; the application cannot be validated until the client and its access roles exist.", clientID))
+	case len(status.MissingRoles) > 0 && !apply && canCreate:
+		preview.Warnings = append(preview.Warnings, fmt.Sprintf("Importing creates the missing Keycloak client roles: %s.", strings.Join(status.MissingRoles, ", ")))
+	case len(status.MissingRoles) > 0:
+		preview.Warnings = append(preview.Warnings, fmt.Sprintf("Keycloak client %q lacks the access roles %s. Create them before validating the application.", clientID, strings.Join(status.MissingRoles, ", ")))
+	}
 }
 
 type ManifestRuntime struct {

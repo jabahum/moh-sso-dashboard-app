@@ -46,21 +46,31 @@ looking for a record in the wrong place.
 | **Admin → Clients →** a client **→ Client roles** (also on the onboarding result screen) | Keycloak: creates the client role |
 | **Admin → Clients →** enable switch | Keycloak: the client's enabled flag |
 | **Admin → Users →** a user **→ Roles and access → Application roles** | Keycloak: grants or removes the user's client roles |
-| **Admin → Systems → Import manifest** | Portal only |
-| **Admin → RBAC →** an application **→ Application lifecycle**, **System Roles**, **Access Roles**, permission matrix | Portal only |
+| **Admin → Systems → Import manifest** | Portal; from the release after 1.27.6 also Keycloak: it creates the access roles the client lacks, if the client exists |
+| **Admin → RBAC →** an application **→ Application lifecycle → Create in Keycloak** (after 1.27.6) | Keycloak: creates the access roles the client lacks |
+| **Admin → RBAC →** an application **→ Application lifecycle** (status changes), **System Roles**, **Access Roles**, permission matrix | Portal only |
 
 ## The full process
 
 Each step is labelled with the system it changes. Steps 1–3 are in Keycloak, 4–6
-in the portal, 7 in Keycloak again. **Step 3 is the one most often missed**,
-because nothing fails at the time: the application still reaches *active*, and
-then nobody sees it.
+in the portal, 7 in Keycloak again. **Step 3 is the one most often missed.** On
+1.27.6 and earlier nothing fails at the time: the application still reaches
+*active*, and then nobody sees it. From the release after 1.27.6 the portal
+catches it in three places:
+
+- the onboarding result screen shows **Client roles** open, with a warning while
+  the client has none;
+- the manifest import (step 4) creates the access roles the client lacks, when the
+  client already exists;
+- validation, approval and activation (step 5) refuse while the client or any
+  access role is missing in Keycloak, and the lifecycle panel offers **Create in
+  Keycloak**.
 
 | # | Step | System changed | Where you click | Done for you? |
 | --- | --- | --- | --- | --- |
 | 1 | Create the client | **Keycloak** | Admin → Clients → Onboard application | No |
 | 2 | Enable the client | **Keycloak** | Admin → Clients, enable switch | No: onboarding leaves it disabled |
-| 3 | Create the client role `partners_portal_access` | **Keycloak** | Admin → Clients → `partners` → Client roles | **No.** The manifest import does not do it |
+| 3 | Create the client role `partners_portal_access` | **Keycloak** | Admin → Clients → `partners` → Client roles | On 1.27.6 and earlier, **no**. Later, the import in step 4 creates it if the client exists |
 | 4 | Import the manifest | **Portal** | Admin → Systems → Import manifest | Creates the application entry and the portal's copy of `partners_portal_access` as its access role |
 | 5 | Review: configured → validated → approved → active | **Portal** | Admin → RBAC → `partners` → Application lifecycle | No |
 | 6 | Map permissions to the role (only if needed) | **Portal** | Admin → RBAC → `partners` → System Roles, permission matrix | No |
@@ -85,9 +95,9 @@ sign-ins to it. You can do this after step 3.
 
 ### 3. Create the client role · Keycloak
 
-Either right after onboarding, on the result screen, by expanding **Configure
-client roles (optional)**, or later from **Admin → Clients → `partners` → Client
-roles**:
+Either right after onboarding, on the result screen under **Client roles**
+(labelled **Configure client roles (optional)** and collapsed on 1.27.6 and
+earlier), or later from **Admin → Clients → `partners` → Client roles**:
 
 1. Click **Add role**.
 2. **Role name:** `partners_portal_access`, exactly as written in the manifest's
@@ -95,9 +105,10 @@ roles**:
 3. **Description:** for example *Opens the Partners Portal*.
 4. Save. The role appears in the list.
 
-The screen says *optional* because a client does not need roles to exist. An
-application with an access role in its manifest does: **every role in
-`spec.access.roles` must be created here.**
+A client doesn't need roles to exist, but an application with an access role in
+its manifest does: **every role in `spec.access.roles` must exist here.** On
+later releases you can skip this step if you import the manifest after creating
+the client: the import creates the missing roles.
 
 In Keycloak's own console the same step is **Clients → `partners` → Roles →
 Create role**.
@@ -107,8 +118,17 @@ Create role**.
 **Admin → Systems → Import manifest**, choose `production.yaml`, **Validate and
 preview**, tick the review box, **Import reviewed manifest**. The preview lists
 `partners_portal_access` under the access roles and **Local role definitions to
-create**. Those are the **portal's** records. The warning *Client roles must exist
-in Keycloak* refers to step 3.
+create**. Those are the **portal's** records.
+
+From the release after 1.27.6 the preview also has a **Keycloak:** line, and the
+import acts on it:
+
+| Preview says | On import |
+| --- | --- |
+| *client partners has every access role* | Nothing to do in Keycloak |
+| *client partners lacks partners_portal_access* | Creates the role in Keycloak (needs `clients:write`). The result says *Created in Keycloak: partners_portal_access* |
+| *no client partners yet* | Imports the portal entry only; it never creates a client. Do step 1, then **Create in Keycloak** in step 5 |
+| *could not be checked* | Imports the portal entry; validation checks again |
 
 ### 5. Review the application · Portal
 
@@ -117,8 +137,13 @@ reason and click, one step at a time: **Configure → Validate → Approve →
 Activate**. An import leaves the application *registered*. Approving and
 activating need `rbac:roles:write` as well as `rbac:write`.
 
-Validation checks the portal's records only. It passes even when the Keycloak
-role from step 3 is missing.
+From the release after 1.27.6, **Validate**, **Approve** and **Activate** also
+check Keycloak. They refuse with *Keycloak has no client partners* or *Keycloak
+client "partners" lacks the access roles partners_portal_access*, and the panel
+shows the same with a **Create in Keycloak** button (needs `rbac:roles:write` and
+`clients:write`). The button creates only the missing roles, never the client. If
+Keycloak can't be reached the step is refused; try again. On 1.27.6 and earlier,
+validation checks the portal's records only and passes with the role missing.
 
 ### 6. Map permissions to the role · Portal (only if needed)
 
@@ -171,6 +196,7 @@ Effective Access** for the user shows `partners` among their systems.
 | --- | --- | --- |
 | Partners isn't in the user's **Application roles** list | 5: the application isn't active | Portal |
 | Saving the user's access fails | 3: the client role doesn't exist | Keycloak |
+| **Validate** refused: *lacks the access roles …* or *has no client …* | 1 or 3 | Keycloak: **Create in Keycloak**, or onboard the client first |
 | The role was granted but there's no tile | 8: the user hasn't signed in again | — |
 | Still no tile after signing in again, and Effective Access doesn't list `partners` | The Keycloak role and the portal access role are spelled differently | Keycloak or portal |
 | Effective Access lists `partners` but there's no tile | 6: the user lacks `systems:launch` | Portal |

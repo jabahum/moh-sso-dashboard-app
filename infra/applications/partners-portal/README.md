@@ -82,9 +82,12 @@ side: [Keycloak or portal: where each onboarding step happens](../../../docs/onb
    - Continue to **Review**, confirm the URLs and apply. The result says
      *Provisioned and verified. Client is disabled*.
 
-   **b. Create the client role. Required, despite the label.**
-   - On the result screen expand **Configure client roles (optional)**, or later
-     open **Admin → Clients → `partners` → Client roles**.
+   **b. Create the client role.** Required. Portals after 1.27.6 also create it
+   when you import the manifest (step 3) after this client exists, and refuse
+   validation without it.
+   - On the result screen under **Client roles** (on 1.27.6, expand **Configure
+     client roles (optional)**), or later on **Admin → Clients → `partners` →
+     Client roles**.
    - **Add role**, name `partners_portal_access` (exactly), a description such as
      *Opens the Partners Portal*, save.
    - Check it is listed. Without it, step 5 fails and no one sees the tile.
@@ -118,7 +121,8 @@ side: [Keycloak or portal: where each onboarding step happens](../../../docs/onb
    import leaves it *registered*; in **Application lifecycle** take it through
    configured → validated → approved → active, one step at a time. Approving and
    activating need the RBAC roles-write permission as well as RBAC write.
-   Validation doesn't check Keycloak, so it passes even if step 1b was skipped.
+   On 1.27.6, validation doesn't check Keycloak, so it passes even if step 1b was
+   skipped. Later releases refuse it and offer **Create in Keycloak**.
 5. **Keycloak: grant access.** **Admin → Users →** user **→ Roles and access →
    Application roles**, expand *Partners Portal*, tick `partners_portal_access`,
    save. The list shows only active applications, so do this after step 4.
@@ -194,6 +198,8 @@ portal backend logs the reason on a line starting `[CLIENT ONBOARDING]`, and the
 | The Partners Portal tile doesn't appear | The user doesn't hold `partners_portal_access` on the `partners` client in Keycloak, the client is disabled, or the application isn't *active*. The portal's own copy of the role isn't enough. | Add the client role (Keycloak, step 1b), enable the client (Keycloak, 1c), activate the application (portal, step 4), and grant the role (Keycloak, step 5). The user then signs in again. |
 | Saving the user's access fails with *Unable to update user access* | The Keycloak client role `partners_portal_access` doesn't exist (step 1b skipped). | Create it on **Admin → Clients → `partners` → Client roles**, then save again. |
 | Partners isn't listed under the user's **Application roles** | The application isn't *active* in the portal. | Finish step 4. |
+| **Validate** refused: *Keycloak client "partners" lacks the access roles partners_portal_access* (portals after 1.27.6) | Step 1b was skipped. | Click **Create in Keycloak** on the lifecycle panel, or add the role on **Admin → Clients**. |
+| **Validate** refused: *Keycloak has no client "partners"* | Step 1a wasn't done in this realm. | Onboard the client, then **Create in Keycloak**. |
 
 ### Manifest import
 

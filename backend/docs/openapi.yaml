@@ -5300,6 +5300,10 @@ components:
           allOf:
             - $ref: '#/components/schemas/rbac.SystemDetail'
           nullable: true
+        keycloak:
+          allOf:
+            - $ref: '#/components/schemas/rbac.KeycloakRoleStatus'
+          nullable: true
         manifest:
           $ref: '#/components/schemas/rbac.ApplicationManifest'
         operation:

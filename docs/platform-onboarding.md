@@ -404,8 +404,11 @@ application must go through Configure → Validate → Approve → Activate agai
 
 ### 6.2 What validation does not check
 
-**Validation checks saved registry configuration.** It does not probe the remote
-application, verify all Keycloak callback settings, or certify backend authorization.
+**Validation checks saved registry configuration**, and from the release after
+1.27.6 that the Keycloak client exists with every access role (see
+[where each step happens](onboarding-keycloak-and-portal.md#5-review-the-application--portal)).
+It does not probe the remote application, verify all Keycloak callback settings,
+or certify backend authorization.
 Supply that evidence during the integration tests below. Review the audit events
 using the application filter in the governance tools or the audit API.
 

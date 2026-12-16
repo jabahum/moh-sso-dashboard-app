@@ -5,6 +5,7 @@ import {
   useImportApplicationManifestMutation,
   usePreviewApplicationManifestMutation,
   type ApplicationManifestPreview,
+  type KeycloakRoleStatus,
 } from "../api/application-manifests.api";
 import "./application-manifest-panel.scss";
 
@@ -34,6 +35,7 @@ export function ApplicationManifestPanel() {
   const [reviewed, setReviewed] = useState(false);
   const [error, setError] = useState("");
   const [imported, setImported] = useState(false);
+  const [importResult, setImportResult] = useState<ApplicationManifestPreview | null>(null);
   const [reading, setReading] = useState(false);
   const [previewManifest, { isLoading: previewing }] = usePreviewApplicationManifestMutation();
   const [importManifest, { isLoading: importing }] = useImportApplicationManifestMutation();
@@ -81,7 +83,9 @@ export function ApplicationManifestPanel() {
             onClick={async () => {
               setError("");
               try {
-                await importManifest({ document, reviewToken: preview.reviewToken }).unwrap();
+                setImportResult(
+                  await importManifest({ document, reviewToken: preview.reviewToken }).unwrap(),
+                );
                 setImported(true);
               } catch (failure) {
                 setError(errorMessage(failure));
@@ -147,8 +151,12 @@ export function ApplicationManifestPanel() {
             {preview.accessRoles.join(", ")}.
           </p>
           {preview.rolesToCreate.length > 0 && (
-            <p>Local role definitions to create: {preview.rolesToCreate.join(", ")}.</p>
+            <p>
+              <strong>Portal:</strong> role definitions to create:{" "}
+              {preview.rolesToCreate.join(", ")}.
+            </p>
           )}
+          <KeycloakRolesSummary clientId={preview.manifest.metadata.id} status={preview.keycloak} />
           {preview.warnings.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}
@@ -171,12 +179,60 @@ export function ApplicationManifestPanel() {
       )}
       {imported && (
         <InlineNotification
-          kind="success"
+          kind={keycloakReady(importResult?.keycloak) ? "success" : "warning"}
           title="Manifest imported"
-          subtitle="The registry is up to date. Review the application's lifecycle status before activation."
+          subtitle={importedSubtitle(importResult)}
           hideCloseButton
         />
       )}
     </Stack>
+  );
+}
+
+// Without Keycloak administration the check is skipped; treat that as ready so
+// the panel doesn't warn about something it couldn't check.
+function keycloakReady(status?: KeycloakRoleStatus) {
+  return !status || (status.checked && status.clientExists && status.missingRoles.length === 0);
+}
+
+function importedSubtitle(result: ApplicationManifestPreview | null) {
+  const status = result?.keycloak;
+  const created = status?.createdRoles?.length
+    ? ` Created in Keycloak: ${status.createdRoles.join(", ")}.`
+    : "";
+  if (status && !status.checked) {
+    return "The registry is up to date, but Keycloak could not be reached to check the client roles. Validation checks them again.";
+  }
+  if (status && !status.clientExists) {
+    return `The registry is up to date. Keycloak has no client ${result?.manifest.metadata.id} yet: onboard it on Admin → Clients, then use Create in Keycloak on the application. It can't be validated until then.`;
+  }
+  if (status && status.missingRoles.length > 0) {
+    return `The registry is up to date.${created} Still missing in Keycloak: ${status.missingRoles.join(", ")}. Create them before validating.`;
+  }
+  return `The registry is up to date.${created} Review the application's lifecycle status before activation.`;
+}
+
+function KeycloakRolesSummary({
+  clientId,
+  status,
+}: {
+  clientId: string;
+  status?: KeycloakRoleStatus;
+}) {
+  if (!status) return null;
+  let text: string;
+  if (!status.checked) {
+    text = "could not be checked; validation checks them again.";
+  } else if (!status.clientExists) {
+    text = `no client ${clientId} yet. Onboard it on Admin → Clients; import creates no client.`;
+  } else if (status.missingRoles.length > 0) {
+    text = `client ${clientId} lacks ${status.missingRoles.join(", ")}.`;
+  } else {
+    text = `client ${clientId} has every access role.`;
+  }
+  return (
+    <p>
+      <strong>Keycloak:</strong> {text}
+    </p>
   );
 }

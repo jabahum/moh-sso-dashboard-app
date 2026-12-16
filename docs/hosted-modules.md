@@ -384,8 +384,9 @@ Each step is labelled with the system it changes; see
 
 1. **Keycloak:** create the client (`metadata.id`) from **Admin → Clients →
    Onboard application**, enable it, and create a client role for **each** role in
-   `spec.access.roles` (**Client roles** tab). The import in step 3 does not
-   create them.
+   `spec.access.roles` (**Client roles** tab). From the release after 1.27.6
+   the import in step 3 creates missing roles once the client exists, and
+   validation refuses without them.
 2. Check the deployed module against the target portal:
 
    ```sh

@@ -57,10 +57,20 @@ for (const width of [1280, 390]) {
           rolesToCreate: ["report_viewer"],
           accessRoles: ["report_viewer"],
           warnings: ["Review the application lifecycle before activation."],
+          keycloak: { checked: true, clientExists: true, missingRoles: ["report_viewer"] },
         };
       else if (path.endsWith("/application-manifests/import")) {
         writes.push(route.request().postDataJSON());
-        data = { operation: "create", manifest: { metadata: { id: "health-bi" } } };
+        data = {
+          operation: "create",
+          manifest: { metadata: { id: "health-bi" } },
+          keycloak: {
+            checked: true,
+            clientExists: true,
+            missingRoles: [],
+            createdRoles: ["report_viewer"],
+          },
+        };
       } else if (path.includes("unread")) data = { count: 0 };
       await route.fulfill({ json: { success: true, data } });
     });
@@ -78,6 +88,8 @@ for (const width of [1280, 390]) {
     await page.getByRole("button", { name: "Validate and preview" }).click();
     const apply = page.getByRole("button", { name: "Import reviewed manifest" });
     await expect(apply).toBeDisabled();
+    // The preview says which roles exist only in the portal and which Keycloak lacks.
+    await expect(panel.getByText("client health-bi lacks report_viewer.")).toBeVisible();
     await expectPinnedPanelActions(panel);
     await page
       .getByText("I reviewed the application, environment, URLs and access roles.", { exact: true })
@@ -92,6 +104,7 @@ for (const width of [1280, 390]) {
       .click();
     await page.getByRole("button", { name: "Import reviewed manifest" }).click();
     await expect(page.getByText("Manifest imported", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Created in Keycloak: report_viewer\./)).toBeVisible();
     expect(writes).toHaveLength(1);
     expect(writes[0]).toEqual({ document: document + "\n", reviewToken: "review-fixture" });
     expect(failures).toEqual([]);

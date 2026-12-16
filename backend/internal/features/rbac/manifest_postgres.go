@@ -25,6 +25,10 @@ type ManifestPreview struct {
 	AccessRoles   []string            `json:"accessRoles"`
 	Warnings      []string            `json:"warnings"`
 	ReviewToken   string              `json:"reviewToken"`
+	// Keycloak compares the access roles with the Keycloak client. It is not
+	// part of the review token: an import creates the missing roles when the
+	// client exists.
+	Keycloak *KeycloakRoleStatus `json:"keycloak,omitempty"`
 }
 
 type manifestRepository interface {
@@ -113,7 +117,7 @@ func (r *postgresRepository) ReviewManifest(ctx context.Context, manifest Applic
 }
 
 func previewManifestTx(ctx context.Context, tx *sql.Tx, manifest ApplicationManifest, input UpsertSystemInput, lock bool) (ManifestPreview, error) {
-	result := ManifestPreview{Manifest: manifest, Operation: "create", After: input, RolesToCreate: []string{}, AccessRoles: append([]string(nil), manifest.Spec.Access.Roles...), Warnings: []string{"Registration follows the application lifecycle review before activation.", "Client roles must exist in Keycloak and be assigned through the existing access administration."}}
+	result := ManifestPreview{Manifest: manifest, Operation: "create", After: input, RolesToCreate: []string{}, AccessRoles: append([]string(nil), manifest.Spec.Access.Roles...), Warnings: []string{"Registration follows the application lifecycle review before activation.", "Users are granted the access roles as Keycloak client roles, through the existing access administration."}}
 	current, err := loadSystem(ctx, tx, manifest.Metadata.ID, lock)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return result, err

@@ -43,6 +43,21 @@ export type ApplicationManifestPreview = {
   accessRoles: string[];
   warnings: string[];
   reviewToken: string;
+  /** The access roles compared with the Keycloak client of the same id. */
+  keycloak?: KeycloakRoleStatus;
+};
+
+/**
+ * Access roles exist twice: the portal's copy and the Keycloak client role
+ * users are granted. Import creates missing Keycloak roles when the client
+ * exists; it never creates the client.
+ */
+export type KeycloakRoleStatus = {
+  checked: boolean;
+  clientExists: boolean;
+  missingRoles: string[];
+  createdRoles?: string[];
+  error?: string;
 };
 
 export type ApplicationManifestRuntime = {
