@@ -43,6 +43,7 @@ import type {
   RbacSystem,
   RbacSystemDetail,
   RbacExportedManifest,
+  RbacKeycloakRoleStatus,
   RbacSystemRole,
   UpsertRbacSystemPayload,
   RbacAssignableUserAccess,
@@ -110,6 +111,25 @@ export const rbacApi = baseApi.injectEndpoints({
         { type: "RbacAudit", id: "LIST" },
         ...(error ? [] : (["Auth"] as const)),
       ],
+    }),
+    getRbacSystemKeycloakRoles: builder.query<RbacKeycloakRoleStatus, string>({
+      query: (clientId) => `${base}/systems/${encodeURIComponent(clientId)}/keycloak-roles`,
+      transformResponse: (res: ApiEnvelope<RbacKeycloakRoleStatus>) => res.data,
+      providesTags: (_result, _error, clientId) => [{ type: "RbacSystem", id: clientId }],
+    }),
+    createRbacSystemKeycloakRoles: builder.mutation<RbacKeycloakRoleStatus, string>({
+      query: (clientId) => ({
+        url: `${base}/systems/${encodeURIComponent(clientId)}/keycloak-roles`,
+        method: "POST",
+      }),
+      transformResponse: (res: ApiEnvelope<RbacKeycloakRoleStatus>) => res.data,
+      invalidatesTags: (_result, error, clientId) =>
+        error
+          ? []
+          : [
+              { type: "RbacSystem", id: clientId },
+              { type: "RbacAudit", id: "LIST" },
+            ],
     }),
     deleteRbacSystem: builder.mutation<
       RbacDeleteSystemResult,
@@ -719,6 +739,8 @@ export const {
   useUpdateRbacSystemMutation,
   useRegisterRbacSystemMutation,
   useTransitionRbacSystemMutation,
+  useGetRbacSystemKeycloakRolesQuery,
+  useCreateRbacSystemKeycloakRolesMutation,
   useDeleteRbacSystemMutation,
   useDuplicateRbacSystemMutation,
   useDuplicateRbacGroupMutation,

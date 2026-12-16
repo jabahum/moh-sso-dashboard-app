@@ -38,6 +38,20 @@ func (s *Service) TransitionSystem(ctx context.Context, clientID string, input L
 		}
 		return System{}, ErrLifecycleForbidden
 	}
+	if core.ApplicationTransitionRequiresValidation(input.Status) && s.keycloakRoles != nil {
+		detail, err := s.GetSystem(ctx, clientID)
+		if err != nil {
+			return System{}, err
+		}
+		if core.CanTransitionApplication(detail.LifecycleStatus, input.Status) {
+			if err := s.requireKeycloakAccessRoles(ctx, detail.ClientID, detail.AccessRoles); err != nil {
+				if auditErr := s.repository.RecordAuditEvent(ctx, lifecycleAudit(clientID, actor.UserID, "system.lifecycle.denied", detail.LifecycleStatus, input, err.Error())); auditErr != nil {
+					return System{}, auditErr
+				}
+				return System{}, err
+			}
+		}
+	}
 	return s.repository.TransitionSystem(ctx, clientID, input, actor.UserID, func(system System, accessRoles int) error {
 		if !core.CanTransitionApplication(system.LifecycleStatus, input.Status) {
 			return ErrLifecycleConflict

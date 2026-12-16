@@ -276,6 +276,9 @@ func buildServices(deps serviceDependencies) services {
 	userService.SetAccessRoleRemovalHook(newIdentitySyncRevocationHook(deps.Config, deps.Databases.Primary, deps.AdminKeycloak))
 	rbacService.SetKeycloakGroupMembershipManager(deps.AdminKeycloak)
 	rbacService.SetKeycloakClientRemover(deps.AdminKeycloak)
+	if deps.AdminKeycloak != nil {
+		rbacService.SetKeycloakClientRoles(deps.AdminKeycloak)
+	}
 	clientService.SetSystemRegistry(rbacService)
 	rbacService.SetFrontendBaseURL(deps.Config.FrontendBaseURL)
 	healthContextService := healthcontextfeature.NewService(deps.Repositories.HealthContexts)

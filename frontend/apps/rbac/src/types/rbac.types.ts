@@ -536,6 +536,20 @@ export type RbacDeleteSystemResult = {
 };
 
 /** An application written out as a manifest, from GET /admin/rbac/systems/:clientId/manifest. */
+/**
+ * An application's access roles compared with its Keycloak client. The portal
+ * keeps its own copy of each access role; users are granted the Keycloak client
+ * role of the same name. `checked` is false when Keycloak administration isn't
+ * configured, or Keycloak couldn't be reached (`error`).
+ */
+export type RbacKeycloakRoleStatus = {
+  checked: boolean;
+  clientExists: boolean;
+  missingRoles: string[];
+  createdRoles?: string[];
+  error?: string;
+};
+
 export type RbacExportedManifest = {
   fileName: string;
   /** The manifest as YAML, ready to save and import. */

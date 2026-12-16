@@ -89,6 +89,28 @@ func (h *Handler) TransitionSystem(c *gin.Context) {
 	response.OK(c, http.StatusOK, system)
 }
 
+// GetKeycloakAccessRoles reports which of the application's access roles are
+// missing from its Keycloak client.
+func (h *Handler) GetKeycloakAccessRoles(c *gin.Context) {
+	status, err := h.service.GetKeycloakAccessRoles(c.Request.Context(), c.Param("clientId"))
+	if err != nil {
+		writeError(c, err, "KEYCLOAK_ROLES_FAILED")
+		return
+	}
+	response.OK(c, http.StatusOK, status)
+}
+
+// CreateKeycloakAccessRoles creates the missing access roles in the
+// application's Keycloak client.
+func (h *Handler) CreateKeycloakAccessRoles(c *gin.Context) {
+	status, err := h.service.CreateKeycloakAccessRoles(c.Request.Context(), c.Param("clientId"), c.GetString("user_id"))
+	if err != nil {
+		writeError(c, err, "KEYCLOAK_ROLES_FAILED")
+		return
+	}
+	response.OK(c, http.StatusOK, status)
+}
+
 func (h *Handler) DeleteSystem(c *gin.Context) {
 	var input DeleteSystemInput
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -768,6 +790,8 @@ func writeError(c *gin.Context, err error, code string) {
 		response.Fail(c, http.StatusConflict, "SYSTEM_NOT_RETIRED", "retire the system before deleting it")
 	case errors.Is(err, ErrSystemHasIdentitySync):
 		response.Fail(c, http.StatusConflict, "SYSTEM_HAS_IDENTITY_SYNC", "remove the system's identity sync before deleting it")
+	case errors.Is(err, ErrKeycloakUnavailable):
+		response.Fail(c, http.StatusBadGateway, "KEYCLOAK_UNAVAILABLE", "Keycloak could not be reached to check or create the application's client roles; try again")
 	case errors.Is(err, ErrLifecycleConflict):
 		response.Fail(c, http.StatusConflict, "LIFECYCLE_CONFLICT", "invalid application lifecycle transition; reload the application")
 	case errors.Is(err, ErrInvalidInput):

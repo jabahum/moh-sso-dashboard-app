@@ -23,6 +23,8 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 		rbac.GET("/systems/:clientId", middleware.RequirePermission(authz.PermissionRBACRead), handler.GetSystem)
 		rbac.PUT("/systems/:clientId", middleware.RequirePermission(authz.PermissionRBACWrite), sensitiveWriteLimit, handler.UpdateSystem)
 		rbac.POST("/systems/:clientId/lifecycle", sensitiveWriteLimit, handler.TransitionSystem)
+		rbac.GET("/systems/:clientId/keycloak-roles", middleware.RequirePermission(authz.PermissionRBACRead), handler.GetKeycloakAccessRoles)
+		rbac.POST("/systems/:clientId/keycloak-roles", middleware.RequireAllPermissions(authz.PermissionRBACRolesWrite, authz.PermissionClientsWrite), sensitiveWriteLimit, handler.CreateKeycloakAccessRoles)
 		rbac.DELETE("/systems/:clientId", middleware.RequireAllPermissions(authz.PermissionRBACWrite, authz.PermissionRBACRolesWrite), sensitiveWriteLimit, handler.DeleteSystem)
 		rbac.GET("/permissions", middleware.RequirePermission(authz.PermissionRBACRead), handler.ListPermissions)
 		rbac.PUT("/permissions/:permissionKey", middleware.RequirePermission(authz.PermissionRBACPermissionsWrite), sensitiveWriteLimit, handler.UpdatePermissionMetadata)

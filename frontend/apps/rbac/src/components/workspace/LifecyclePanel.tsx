@@ -12,6 +12,7 @@ import { useToast } from "@moh-sso/framework";
 import { useTransitionRbacSystemMutation } from "../../api";
 import type { ApplicationLifecycleStatus, RbacSystemDetail } from "../../types";
 import { DeleteSystemModal } from "./DeleteSystemModal";
+import { KeycloakRolesCheck } from "./KeycloakRolesCheck";
 import { ActionError, useConfirm } from "./feedback";
 import { getApiErrorMessage, lifecycleLabels, lifecycleTagType } from "./workspace-helpers";
 
@@ -37,7 +38,7 @@ const actionCopy: Record<
   validated: {
     label: "Validate",
     description:
-      "Checks ownership, support, launch settings, the integration contract and enabled access roles.",
+      "Checks ownership, support, launch settings, the integration contract, enabled access roles, and that each access role exists on the Keycloak client.",
   },
   approved: { label: "Approve", description: "Approves the validated configuration for launch." },
   active: {
@@ -86,6 +87,8 @@ type LifecyclePanelProps = {
   system: RbacSystemDetail;
   canWriteSystems: boolean;
   canWriteRoles: boolean;
+  /** clients:write as well as rbac:roles:write: creating roles in Keycloak. */
+  canCreateKeycloakRoles?: boolean;
   /** Called after the application is deleted, so the page can move on. */
   onDeleted?: (clientId: string) => void;
 };
@@ -94,6 +97,7 @@ export function LifecyclePanel({
   system,
   canWriteSystems,
   canWriteRoles,
+  canCreateKeycloakRoles = false,
   onDeleted,
 }: LifecyclePanelProps) {
   const toast = useToast();
@@ -197,6 +201,7 @@ export function LifecyclePanel({
           ))}
         </ProgressIndicator>
 
+        <KeycloakRolesCheck system={system} canCreate={canCreateKeycloakRoles} />
         {status === "suspended" && (
           <InlineNotification
             kind="warning"

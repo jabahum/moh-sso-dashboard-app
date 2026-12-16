@@ -95,6 +95,7 @@ function RbacWorkspace() {
   const guard = useUnsavedGuard();
   const canWriteSystems = can(PERMISSIONS.rbacWrite);
   const canWriteRoles = can(PERMISSIONS.rbacRolesWrite);
+  const canCreateKeycloakRoles = canWriteRoles && can(PERMISSIONS.clientsWrite);
   const canWritePermissions = can(PERMISSIONS.rbacPermissionsWrite);
 
   const {
@@ -229,6 +230,7 @@ function RbacWorkspace() {
             system={system}
             canWriteSystems={canWriteSystems}
             canWriteRoles={canWriteRoles}
+            canCreateKeycloakRoles={canCreateKeycloakRoles}
             onDeleted={() => setSelectedClientId("")}
           />
         ),

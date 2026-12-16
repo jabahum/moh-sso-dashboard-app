@@ -35,6 +35,7 @@ type Service struct {
 	users               UserLookup
 	keycloakGroups      KeycloakGroupMembershipManager
 	keycloakClients     KeycloakClientRemover
+	keycloakRoles       KeycloakClientRoles
 	frontendBaseURL     string
 }
 

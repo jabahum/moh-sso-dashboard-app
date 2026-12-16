@@ -26,6 +26,9 @@ func buildCoreServices(deps serviceDependencies) services {
 	rbac := rbacfeature.NewService(deps.Repositories.RBAC, users)
 	rbac.SetKeycloakGroupMembershipManager(deps.AdminKeycloak)
 	rbac.SetKeycloakClientRemover(deps.AdminKeycloak)
+	if deps.AdminKeycloak != nil {
+		rbac.SetKeycloakClientRoles(deps.AdminKeycloak)
+	}
 	rbac.SetFrontendBaseURL(deps.Config.FrontendBaseURL)
 	return services{
 		Notifications: notifications, Audit: audit,

@@ -1,9 +1,14 @@
 package keycloak
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
+	"slices"
 	"testing"
+
+	"github.com/moh-sso-dashboard/internal/model"
 )
 
 // Invoked by the disposable Docker fixture, never by a production environment.
@@ -59,6 +64,20 @@ func TestOnboardingKeycloakRuntime(t *testing.T) {
 			// An update must not clear a generated confidential client secret.
 			if profile != "public-web" && actual.Secret == "" {
 				t.Fatal("confidential client lost its secret")
+			}
+			// The access-role check reads client roles by exact clientId and
+			// tells a missing client apart from missing roles.
+			if names, err := kc.ClientRoleNames(context.Background(), spec.ClientID); err != nil || len(names) != 0 {
+				t.Fatalf("new client roles: %v %v", names, err)
+			}
+			if err := kc.CreateClientRole(context.Background(), spec.ClientID, &model.CreateClientRoleRequest{Role: "runtime_access"}); err != nil {
+				t.Fatal(err)
+			}
+			if names, err := kc.ClientRoleNames(context.Background(), spec.ClientID); err != nil || !slices.Equal(names, []string{"runtime_access"}) {
+				t.Fatalf("created role not listed: %v %v", names, err)
+			}
+			if _, err := kc.ClientRoleNames(context.Background(), spec.ClientID+"-missing"); !errors.Is(err, ErrClientNotFound) {
+				t.Fatalf("missing client: %v", err)
 			}
 		})
 	}
