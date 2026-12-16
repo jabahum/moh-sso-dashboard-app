@@ -136,7 +136,7 @@ flowchart TD
 Only the signature check (`TokenVerifier`) is done by your application, with
 your OIDC library. Cookies and API keys are never accepted. Every response,
 including errors, has `Cache-Control: no-store` and a JSON error body:
-`{"error": "...", "error_description": "..."}`.
+`{"error": {"code": "...", "message": "..."}}`, where `code` is `invalid_request`, `account_ineligible`, `link_conflict`, `rate_limited` or `unavailable`. (Back-channel logout errors use the OAuth shape `{"error": "...", "error_description": "..."}` instead.)
 
 ## 3. Identity sync: describe, list, link
 
