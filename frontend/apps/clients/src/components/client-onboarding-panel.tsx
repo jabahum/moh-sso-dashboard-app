@@ -4,6 +4,7 @@ import {
   Checkbox,
   FormGroup,
   InlineLoading,
+  InlineNotification,
   Select,
   SelectItem,
   Stack,
@@ -22,6 +23,7 @@ import type { OnboardingPreview } from "../api/onboarding.api";
 import { emptyDraft, exportOnboardingDraft, parseOnboardingDraft } from "./onboarding-draft";
 import type { OnboardingDraft } from "./onboarding-draft";
 import { ClientRolesPanel } from "./roles/client-roles-panel";
+import { useListClientRolesQuery } from "../api/clientRoles.api";
 import "./client-onboarding-panel.scss";
 
 function message(error: unknown, loadingContext = false): string {
@@ -84,7 +86,6 @@ export function ClientOnboardingPanel({
   } = useOnboardingContextQuery();
   const [draft, setDraft] = useState(() => initialDraft(initialClient));
   const [step, setStep] = useState(0);
-  const [showRoles, setShowRoles] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<OnboardingPreview | null>(null);
   const [result, setResult] = useState<{ client: Client; issuer: string; message: string } | null>(
@@ -236,18 +237,8 @@ export function ClientOnboardingPanel({
             ? "This public client does not use a secret."
             : "Retrieve or rotate this client's secret privately through this realm's Keycloak administration. Secrets are never included in onboarding drafts."}
         </p>
-        <p>
-          Test sign-in, token validation and logout. Configure portal access roles in RBAC if this
-          application has a launcher entry, then enable the client from Clients.
-        </p>
-        <details open={showRoles} onToggle={(event) => setShowRoles(event.currentTarget.open)}>
-          <summary>Configure client roles (optional)</summary>
-          <ClientRolesPanel
-            clientUuid={result.client.id}
-            clientId={result.client.clientId}
-            active={showRoles}
-          />
-        </details>
+        <p>Test sign-in, token validation and logout, then enable the client from Clients.</p>
+        <OnboardedClientRoles client={result.client} />
       </Stack>
     );
   return (
@@ -507,5 +498,30 @@ export function ClientOnboardingPanel({
         )}
       </Stack>
     </div>
+  );
+}
+
+/**
+ * Client roles are what users are granted in Keycloak, and an application's
+ * access roles (its manifest's spec.access.roles) must exist here under the
+ * same names, or no one can be given access. The step used to sit collapsed
+ * under "optional" and was easy to miss.
+ */
+function OnboardedClientRoles({ client }: { client: Client }) {
+  const { data: roles, isLoading } = useListClientRolesQuery(client.id);
+  return (
+    <section className="client-onboarding__roles" aria-labelledby="client-onboarding-roles-title">
+      <h4 id="client-onboarding-roles-title">Client roles</h4>
+      {!isLoading && (roles?.length ?? 0) === 0 && (
+        <InlineNotification
+          kind="warning"
+          lowContrast
+          hideCloseButton
+          title="Add the application's access roles"
+          subtitle={`Add a role for each access role the application's manifest lists, for example ${client.clientId}_access. Users are granted these Keycloak roles; without them no one can open the application. Importing the manifest also creates missing roles once this client exists.`}
+        />
+      )}
+      <ClientRolesPanel clientUuid={client.id} clientId={client.clientId} active />
+    </section>
   );
 }

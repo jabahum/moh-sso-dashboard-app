@@ -63,7 +63,8 @@ for (const viewport of [
           issuer: "https://auth.example.invalid/realms/moh-staging",
           message: "Provisioned and verified. Client is disabled.",
         };
-      } else if (path.includes("unread")) data = { count: 0 };
+      } else if (path.endsWith("/clients/fixture/roles")) data = [];
+      else if (path.includes("unread")) data = { count: 0 };
       await route.fulfill({ json: { success: true, data } });
     });
     await page.goto("/admin/clients");
@@ -109,6 +110,10 @@ for (const viewport of [
       .click();
     await apply.click();
     await expect(page.getByRole("heading", { name: "Application configured" })).toBeVisible();
+    // Client roles are shown, not tucked away as optional, and their absence is flagged.
+    await expect(page.getByRole("heading", { name: "Client roles", exact: true })).toBeVisible();
+    await expect(page.getByText("Add the application's access roles", { exact: true })).toBeVisible();
+    await expect(page.getByText("Configure client roles (optional)")).toHaveCount(0);
     expect(writes).toHaveLength(1);
     expect(writes[0].spec.environment).toBe("staging");
     expect(writes[0].reviewToken).toBe("fixture-review");
