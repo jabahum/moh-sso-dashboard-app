@@ -1,11 +1,9 @@
 import { Help, Home, Settings, Switcher } from "@carbon/react/icons";
 import type { ComponentType, MouseEvent } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
-import { resolveSystemLaunchUrl, selectUser } from "@moh-sso/auth";
-import { API } from "@moh-sso/config";
-import { setActiveClient } from "@moh-sso/state";
+import { selectUser } from "@moh-sso/auth";
 import { useHeaderPanel } from "@moh-sso/ui";
 
 import { RailExtensionApps } from "@/app/extensions/RailExtensionApps";
@@ -13,8 +11,10 @@ import { ConnectedAppGridContent } from "@/app/ui-containers/ConnectedAppGridCon
 
 import type { RailApp, RailApps } from "./railApps";
 import { railIcon } from "./railIcons";
+import { portalPath, useOpenRailApp } from "./useOpenRailApp";
 
-export const RAIL_HOME_PATH = "/apps/news";
+export const RAIL_HOME_PATH = "/apps/home";
+const RAIL_NEWS_PATH = "/apps/news";
 
 type RailLinkProps = {
   label: string;
@@ -61,12 +61,6 @@ function RailLink({ label, title, icon: Icon, href, active, external, onActivate
   );
 }
 
-function portalPath(href: string): string {
-  if (/^https?:\/\//i.test(href)) return href;
-  if (href === "/" || href === "/portal") return "/apps";
-  return href.startsWith("/portal/") ? href.replace(/^\/portal/, "") : href;
-}
-
 type AppRailProps = {
   rail: RailApps;
   active?: RailApp;
@@ -82,7 +76,6 @@ type AppRailProps = {
  */
 export function AppRail({ rail, active, pathname, hrefPrefix, onNavigate }: AppRailProps) {
   const navigate = useNavigate();
-  const dispatch = useDispatch();
   const user = useSelector(selectUser);
   const { openPanel, closePanel } = useHeaderPanel();
   const withPrefix = (path: string) => `${hrefPrefix.replace(/\/$/, "")}${path}`;
@@ -92,24 +85,7 @@ export function AppRail({ rail, active, pathname, hrefPrefix, onNavigate }: AppR
     onNavigate?.();
   };
 
-  const open = (app: RailApp) => {
-    dispatch(setActiveClient(app.id));
-    const target = portalPath(
-      resolveSystemLaunchUrl(
-        { launchUrl: app.href, authenticatedLaunchUrl: app.authenticatedLaunchUrl },
-        { apiBaseUrl: API.serviceBase, hasPortalSession: true },
-      ),
-    );
-    if (app.launchMode === "new_tab") {
-      window.open(target, "_blank", "noopener,noreferrer");
-      return;
-    }
-    if (app.launchMode === "same_tab") {
-      window.location.assign(target);
-      return;
-    }
-    go(target);
-  };
+  const open = useOpenRailApp(onNavigate);
 
   const renderApp = (app: RailApp) => {
     const internal = app.launchMode === "internal";
@@ -127,7 +103,12 @@ export function AppRail({ rail, active, pathname, hrefPrefix, onNavigate }: AppR
     );
   };
 
-  const homeActive = !active && (pathname === "/apps" || pathname.startsWith(RAIL_HOME_PATH));
+  // All announcements (/apps/news) is reached from Home, so Home stays current there.
+  const homeActive =
+    !active &&
+    (pathname === "/apps" ||
+      pathname.startsWith(RAIL_HOME_PATH) ||
+      pathname.startsWith(RAIL_NEWS_PATH));
   const adminActive = pathname === "/admin" || pathname.startsWith("/admin/");
 
   return (

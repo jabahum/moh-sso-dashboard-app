@@ -1,6 +1,6 @@
 import { Content } from "@carbon/react";
 import { Outlet, useLocation } from "react-router-dom";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { useAuthorization } from "@moh-sso/auth";
 import { HeaderPanelProvider, PublicFooter, useFocusTrap } from "@moh-sso/ui";
@@ -16,6 +16,7 @@ import { PanelRouteReset } from "../PanelRouteReset";
 import { AppNavPanel, hasPanelPages } from "./AppNavPanel";
 import { AppRail } from "./AppRail";
 import { buildRailApps, findActiveRailApp } from "./railApps";
+import { rememberApp } from "./useOpenRailApp";
 import "./user-layout.scss";
 
 const USER_SIDENAV_STORAGE_KEY = "moh.userLayout.sideNavVisible";
@@ -32,6 +33,11 @@ export default function UserLayout() {
     () => findActiveRailApp([...rail.apps, ...rail.extensions, ...rail.more], pathname),
     [rail, pathname],
   );
+  // Opening an application by link or bookmark counts as using it, for Home's "Recently used".
+  const activeId = active?.id;
+  useEffect(() => {
+    if (activeId) rememberApp(activeId);
+  }, [activeId]);
   // The open application stays reachable in the rail even when it is under More apps.
   const shownRail = useMemo(
     () =>

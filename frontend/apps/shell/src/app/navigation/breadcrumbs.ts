@@ -4,6 +4,7 @@ const LABEL_MAP: Record<string, string> = {
   portal: "Portal",
   apps: "Applications",
 
+  home: "Home",
   news: "News & Updates",
 
   dwh: "Data & Statistics",

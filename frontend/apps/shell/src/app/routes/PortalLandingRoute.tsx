@@ -31,7 +31,7 @@ export function PortalLandingRoute() {
   }
 
   if (user.permissions.includes(PERMISSIONS.portalAccess)) {
-    return <Navigate to="/apps/news" replace />;
+    return <Navigate to="/apps/home" replace />;
   }
 
   return <NewsFeedPage />;

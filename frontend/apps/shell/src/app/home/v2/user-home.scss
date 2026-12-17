@@ -1,0 +1,244 @@
+.user-home {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  min-width: 0;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 0 3rem;
+}
+
+.user-home__banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--cds-support-warning, #f1c21b);
+  background: var(--cds-notification-background-warning, #fcf4d6);
+  color: var(--cds-text-primary, #161616);
+
+  p {
+    flex: 1;
+    margin: 0;
+    line-height: 1.4;
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.user-home__banner--critical {
+  border-bottom-color: var(--cds-support-error, #da1e28);
+  background: var(--cds-notification-background-error, #fff1f1);
+}
+
+.user-home__header {
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  p {
+    margin: 0;
+    color: var(--cds-text-secondary, #525252);
+  }
+}
+
+.user-home__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+
+  @media (max-width: 66rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.user-home__main,
+.user-home__side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.user-home__card {
+  padding: 1.5rem;
+  border: 1px solid var(--cds-border-subtle, #e0e0e0);
+}
+
+.user-home__card-title {
+  margin: 0 0 1rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.user-home__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li + li {
+    border-top: 1px solid var(--cds-border-subtle, #e0e0e0);
+  }
+}
+
+.user-home__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 0;
+}
+
+.user-home__row-text {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.user-home__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary, #525252);
+
+  svg {
+    color: var(--cds-icon-interactive, #0f62fe);
+  }
+}
+
+.user-home__row-title {
+  font-weight: 600;
+}
+
+.user-home__row-detail,
+.user-home__muted {
+  color: var(--cds-text-secondary, #525252);
+  overflow-wrap: anywhere;
+}
+
+.user-home__muted {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.user-home__row-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  .cds--tag {
+    margin: 0;
+  }
+}
+
+.user-home__notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  padding: 1rem 0;
+
+  .cds--tag {
+    margin: 0;
+  }
+}
+
+.user-home__notice-title {
+  font-weight: 600;
+}
+
+.user-home__footnote {
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.user-home__recent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-home__recent-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid var(--cds-border-subtle, #e0e0e0);
+  background: var(--cds-layer, #fff);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--cds-layer-hover, #e8e8e8);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cds-focus, #0f62fe);
+    outline-offset: -2px;
+  }
+}
+
+.user-home__recent-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  background: var(--cds-layer-accent, #e0e0e0);
+  color: var(--cds-icon-interactive, #0f62fe);
+}
+
+.user-home__recent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.user-home__recent-name {
+  font-weight: 600;
+}
+
+.user-home__access {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  margin: 0 0 1rem;
+
+  dt {
+    color: var(--cds-text-secondary, #525252);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 1.125rem;
+    list-style: disc;
+  }
+
+  li + li {
+    margin-top: 0.25rem;
+  }
+}

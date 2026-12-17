@@ -26,6 +26,7 @@ import {
 } from "@/app/microfrontends/registry";
 
 import NewsFeedPage from "@/app/newsfeed/pages/news_feed.component";
+import UserHomePage from "@/app/home/v2/UserHomePage";
 import { SettingsLayout } from "@/app/settings/settings-layout";
 import MyProfilePage from "@/app/settings/pages/Profile/profile.component";
 import SecurityPage from "@/app/settings/pages/security/security.component";
@@ -120,9 +121,10 @@ export const userRoutes = (
       </ProtectedRoute>
     }
   >
-    <Route index element={<Navigate to="news" replace />} />
+    <Route index element={<Navigate to="home" replace />} />
     <Route path="extensions/:clientId/*" element={userPage(<ManifestApplication />)} />
 
+    <Route path="home" element={userPage(<UserHomePage />)} />
     <Route path="news" element={userPage(<NewsFeedPage />)} />
 
     <Route
@@ -449,6 +451,6 @@ export const userRoutes = (
     {/* =========================
         FALLBACK
        ========================= */}
-    <Route path="*" element={<Navigate to="news" replace />} />
+    <Route path="*" element={<Navigate to="home" replace />} />
   </Route>
 );
