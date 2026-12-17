@@ -36,7 +36,8 @@ export function RouteBreadcrumbBar() {
       : pathname;
   const items = buildBreadcrumbs(routePath);
 
-  if (items.length <= 1) {
+  // Home is the top of the portal: a trail there would only point back at itself.
+  if (items.length <= 1 || routePath === "/apps/home") {
     return null;
   }
 
