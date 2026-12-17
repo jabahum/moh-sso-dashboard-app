@@ -10,6 +10,11 @@ type ShellRuntimeConfig = {
   extensionSlots?: Record<string, unknown>;
   /** Loads public/devtools.js's module overrides and panel. Off by default. */
   devtools?: boolean;
+  /**
+   * Fills Home's panels that have no backend yet (data-check tasks, access requests,
+   * due dates, affected systems) with labelled sample data, for previews. Off by default.
+   */
+  homeSampleData?: boolean;
   /** The deployment's portal-config.json: branding, modules and extension modules. */
   portal?: PortalRuntimeConfig;
 };
@@ -20,6 +25,7 @@ const DEFAULT_DEV_CONFIG: Required<ShellRuntimeConfig> = {
   microfrontendMountMode: "hybrid",
   dashboardExtensions: false,
   devtools: false,
+  homeSampleData: false,
   extensionSlots: {},
   portal: {},
 };

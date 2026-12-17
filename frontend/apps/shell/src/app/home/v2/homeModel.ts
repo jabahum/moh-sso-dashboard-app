@@ -221,3 +221,48 @@ export function issueBadge(issue: AssignedIssue): {
   const status = issue.status?.trim().replace(/_/g, " ") || "Open";
   return { label: status.charAt(0).toUpperCase() + status.slice(1), tone: "info" };
 }
+
+// ------------------------------------------------------------- action items
+
+export type Tone = "error" | "warning" | "info";
+
+export type AppRef = { id: string; name: string; icon?: string };
+
+/** One row of "Needs your action", whatever its source. */
+export type ActionItem = {
+  id: string;
+  app: AppRef;
+  section: string;
+  title: string;
+  detail: string;
+  badge: { label: string; tone: Tone };
+  link: { label: string; to: string };
+  sample?: boolean;
+};
+
+export const ISSUE_TRACKER_PATH = "/apps/dwh/issue-tracker/issues";
+
+export function issueToAction(issue: AssignedIssue, app: AppRef): ActionItem {
+  const where = [issue.program, issue.district].filter(Boolean).join(", ");
+  return {
+    id: `issue-${issue.issue_id}`,
+    app,
+    section: "Registered Issues",
+    title: "Issue assigned to you",
+    detail: `${issue.issue}${where ? ` · ${where}` : ""}`,
+    badge: issueBadge(issue),
+    link: {
+      label: "Open issue",
+      to: `${ISSUE_TRACKER_PATH}?issueCode=${encodeURIComponent(issue.issue_code)}`,
+    },
+  };
+}
+
+/** "Due today", "Due in 2 days", "Overdue", from a due time. */
+export function dueBadge(due: number, now: number): { label: string; tone: Tone } {
+  const days = Math.ceil((due - now) / 86_400_000);
+  if (days < 0) return { label: "Overdue", tone: "error" };
+  if (days === 0) return { label: "Due today", tone: "warning" };
+  if (days === 1) return { label: "Due tomorrow", tone: "warning" };
+  return { label: `Due in ${days} days`, tone: days <= 3 ? "warning" : "info" };
+}

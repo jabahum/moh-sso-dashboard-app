@@ -2,11 +2,12 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useSelector } from "react-redux";
 import { Link as RouterLink } from "react-router-dom";
 import { InlineLoading, Link, SkeletonText } from "@carbon/react";
-import { Time, WarningAlt } from "@carbon/react/icons";
+import { Home, Time, WarningAlt } from "@carbon/react/icons";
 
 import { PERMISSIONS, selectUser, useAuthorization, useHealthContext } from "@moh-sso/auth";
 import { useListMyAnnouncementsQuery } from "@moh-sso/announcements/api";
 
+import { APP_CONFIG } from "../../../config";
 import { buildRailApps, type RailApp } from "@/app/layouts/user/railApps";
 import { railIcon } from "@/app/layouts/user/railIcons";
 import { useOpenRailApp } from "@/app/layouts/user/useOpenRailApp";
@@ -15,7 +16,7 @@ import { useGetMyAssignedIssuesQuery } from "./home.api";
 import {
   actionSummary,
   greeting,
-  issueBadge,
+  issueToAction,
   noticeKind,
   openAssignedIssues,
   plainAbilities,
@@ -23,18 +24,26 @@ import {
   selectBannerNotice,
   selectForYou,
   usedLabel,
-  type AssignedIssue,
+  type ActionItem,
+  type AppRef,
   type Notice,
+  type Tone,
 } from "./homeModel";
+import {
+  REQUEST_ACCESS_PATH,
+  SAMPLE_APPS,
+  SAMPLE_WAITING,
+  sampleActions,
+  sampleNotices,
+  sampleRecent,
+} from "./sampleData";
 import "./user-home.scss";
 
-const ISSUE_TRACKER = "/apps/dwh/issue-tracker/issues";
 const ALL_ANNOUNCEMENTS = "/apps/news";
-/** The application the issue tracker belongs to, for the row's source line and icon. */
-const ISSUES_APP = { id: "data-statistics", name: "Data & Statistics" };
 const ACCESS_PREVIEW = 4;
 
-type Tone = "error" | "warning" | "info";
+/** A notice as Home shows it: optionally the systems it affects and when. */
+type ShownNotice = Notice & { link_url?: string | null; affects?: string[]; when?: string };
 
 function formatDay(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -64,7 +73,7 @@ function NoticeLink({
   className,
   children,
 }: {
-  notice: Notice & { link_url?: string | null };
+  notice: ShownNotice;
   className?: string;
   children: string;
 }) {
@@ -82,9 +91,12 @@ function NoticeLink({
   );
 }
 
-function MaintenanceBanner({ notice }: { notice: Notice }) {
+function MaintenanceBanner({ notice }: { notice: ShownNotice }) {
   const critical = notice.level === "CRITICAL";
   const Icon = critical ? WarningAlt : Time;
+  const lead = notice.affects?.length
+    ? `${notice.affects.join(", ")} will be unavailable`
+    : notice.title;
   return (
     <div
       className={`user-home__banner${critical ? " user-home__banner--critical" : ""}`}
@@ -93,7 +105,7 @@ function MaintenanceBanner({ notice }: { notice: Notice }) {
       <div className="user-home__banner-inner">
         <Icon size={20} aria-hidden="true" className="user-home__banner-icon" />
         <p>
-          <strong>{notice.title}</strong>
+          <strong>{lead}</strong>
           {notice.summary ? ` ${notice.summary}` : null}
         </p>
         <NoticeLink notice={notice} className="user-home__banner-link">
@@ -104,62 +116,47 @@ function MaintenanceBanner({ notice }: { notice: Notice }) {
   );
 }
 
-function SourceLine({
-  app,
-  section,
-}: {
-  app: { id: string; name: string; icon?: string };
-  section: string;
-}) {
-  const Icon = railIcon(app.id, app.icon);
-  return (
-    <span className="user-home__source">
-      <Icon size={16} aria-hidden="true" />
-      <span>
-        {app.name} · {section}
-      </span>
-    </span>
-  );
-}
-
-function ActionRow({
-  issue,
-  app,
-}: {
-  issue: AssignedIssue;
-  app: { id: string; name: string; icon?: string };
-}) {
-  const badge = issueBadge(issue);
-  const where = [issue.program, issue.district].filter(Boolean).join(", ");
+function ActionRow({ item }: { item: ActionItem }) {
+  // The rail maps a "home" icon to a chart for legacy registry entries; the portal's
+  // own rows (such as access requests) use the house the rail's Home item shows.
+  const Icon = item.app.id === SAMPLE_APPS.portal.id ? Home : railIcon(item.app.id, item.app.icon);
   return (
     <li className="user-home__row">
       <div className="user-home__row-text">
-        <SourceLine app={app} section="Registered Issues" />
-        <span className="user-home__row-title">Issue assigned to you</span>
-        <span className="user-home__row-detail">
-          {issue.issue}
-          {where ? ` · ${where}` : ""}
+        <span className="user-home__source">
+          <Icon size={16} aria-hidden="true" />
+          <span>
+            {item.app.name} · {item.section}
+          </span>
         </span>
+        <span className="user-home__row-title">{item.title}</span>
+        <span className="user-home__row-detail">{item.detail}</span>
       </div>
       <div className="user-home__row-actions">
-        <Pill tone={badge.tone}>{badge.label}</Pill>
-        <Link
-          className="user-home__row-link"
-          as={RouterLink}
-          to={`${ISSUE_TRACKER}?issueCode=${encodeURIComponent(issue.issue_code)}`}
-        >
-          Open issue
+        <Pill tone={item.badge.tone}>{item.badge.label}</Pill>
+        <Link className="user-home__row-link" as={RouterLink} to={item.link.to}>
+          {item.link.label}
         </Link>
       </div>
     </li>
   );
 }
 
-function RecentApps({ apps, onOpen }: { apps: RailApp[]; onOpen: (app: RailApp) => void }) {
+type RecentEntry = { id: string; at: number; status?: string };
+
+function RecentApps({
+  apps,
+  entries,
+  onOpen,
+}: {
+  apps: RailApp[];
+  entries: RecentEntry[];
+  onOpen: (app: RailApp) => void;
+}) {
   const now = Date.now();
-  const recent = readRecentApps(typeof window === "undefined" ? undefined : window.localStorage)
+  const recent = entries
     .map((entry) => ({ entry, app: apps.find((a) => a.id === entry.id) }))
-    .filter((r): r is { entry: { id: string; at: number }; app: RailApp } => !!r.app)
+    .filter((r): r is { entry: RecentEntry; app: RailApp } => !!r.app)
     .slice(0, 3);
 
   return (
@@ -182,7 +179,11 @@ function RecentApps({ apps, onOpen }: { apps: RailApp[]; onOpen: (app: RailApp) 
                   </span>
                   <span className="user-home__recent-text">
                     <span className="user-home__recent-name">{app.name}</span>
-                    <span className="user-home__muted">{usedLabel(entry.at, now)}</span>
+                    {entry.status ? (
+                      <span className="user-home__recent-status">{entry.status}</span>
+                    ) : (
+                      <span className="user-home__muted">{usedLabel(entry.at, now)}</span>
+                    )}
                   </span>
                 </button>
               </li>
@@ -194,7 +195,17 @@ function RecentApps({ apps, onOpen }: { apps: RailApp[]; onOpen: (app: RailApp) 
   );
 }
 
-function YourAccess({ area, abilities }: { area?: string; abilities: string[] }) {
+function YourAccess({
+  area,
+  abilities,
+  waiting,
+  canRequest,
+}: {
+  area?: string;
+  abilities: string[];
+  waiting: string[];
+  canRequest: boolean;
+}) {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? abilities : abilities.slice(0, ACCESS_PREVIEW);
   const hidden = abilities.length - shown.length;
@@ -216,7 +227,7 @@ function YourAccess({ area, abilities }: { area?: string; abilities: string[] })
                   <li key={ability}>{ability}</li>
                 ))}
               </ul>
-              {(hidden > 0 || showAll) && abilities.length > ACCESS_PREVIEW ? (
+              {abilities.length > ACCESS_PREVIEW ? (
                 <button
                   type="button"
                   className="user-home__more"
@@ -229,8 +240,20 @@ function YourAccess({ area, abilities }: { area?: string; abilities: string[] })
             </>
           )}
         </dd>
+        {waiting.length > 0 ? (
+          <>
+            <dt>Waiting</dt>
+            <dd>{waiting.join("; ")}</dd>
+          </>
+        ) : null}
       </dl>
-      <p className="user-home__muted">Need more access? Ask your system administrator.</p>
+      {canRequest ? (
+        <Link as={RouterLink} to={REQUEST_ACCESS_PATH} className="user-home__request" inline>
+          Request more access
+        </Link>
+      ) : (
+        <p className="user-home__muted">Need more access? Ask your system administrator.</p>
+      )}
     </Card>
   );
 }
@@ -240,13 +263,17 @@ export default function UserHomePage() {
   const { accessibleSystems, can } = useAuthorization();
   const { activeContext } = useHealthContext();
   const openApp = useOpenRailApp();
+  const sample = APP_CONFIG.homeSampleData === true;
 
   const rail = useMemo(
     () => buildRailApps(accessibleSystems, (permission) => can(permission as never)),
     [accessibleSystems, can],
   );
   const allApps = useMemo(() => [...rail.apps, ...rail.extensions, ...rail.more], [rail]);
-  const issuesApp = allApps.find((a) => a.id === ISSUES_APP.id) ?? ISSUES_APP;
+  const appRef = (fallback: AppRef): AppRef => {
+    const app = allApps.find((a) => a.id === fallback.id);
+    return app ? { id: app.id, name: app.name, icon: app.icon } : fallback;
+  };
 
   const announcements = useListMyAnnouncementsQuery(
     { limit: 50, offset: 0 },
@@ -258,12 +285,35 @@ export default function UserHomePage() {
     { skip: !canSeeIssues },
   );
 
-  // The server scopes /announcements/me to the person's audience, so no client-side system filter.
   const now = Date.now();
-  const notices = (announcements.data ?? []) as Notice[];
-  const banner = selectBannerNotice(notices, undefined, now);
-  const forYou = selectForYou(notices, undefined, now);
-  const issues = openAssignedIssues(issuesQuery.data ?? []).slice(0, 5);
+  const dataApp = appRef(SAMPLE_APPS.data);
+
+  // Real work first. With homeSampleData, sample rows fill the parts that have no
+  // backend yet (data-check tasks, access requests), and a sample issue stands in
+  // when nothing real is assigned.
+  const realActions = openAssignedIssues(issuesQuery.data ?? [])
+    .slice(0, 5)
+    .map((issue) => issueToAction(issue, dataApp));
+  const actions: ActionItem[] = sample
+    ? (() => {
+        const [dqa, issue, access] = sampleActions(now, { data: dataApp });
+        return [dqa, ...(realActions.length ? realActions : [issue]), access];
+      })()
+    : realActions;
+
+  // The server scopes /announcements/me to the person's audience, so no client-side system filter.
+  const notices = (announcements.data ?? []) as ShownNotice[];
+  const samples: ShownNotice[] = sample ? sampleNotices(now) : [];
+  const banner = selectBannerNotice(notices, undefined, now) ?? samples[0];
+  const forYou: ShownNotice[] = sample
+    ? [...samples, ...selectForYou(notices, undefined, now)].slice(0, 3)
+    : selectForYou(notices, undefined, now);
+
+  const stored = readRecentApps(typeof window === "undefined" ? undefined : window.localStorage);
+  const recent: RecentEntry[] = sample
+    ? [...stored, ...sampleRecent(now).filter((s) => !stored.some((e) => e.id === s.id))]
+    : stored;
+
   const abilities = plainAbilities(
     user?.permissions ?? [],
     allApps.map((a) => a.name),
@@ -274,6 +324,7 @@ export default function UserHomePage() {
   }
 
   const name = user.firstName || user.username;
+  const waitingForIssues = canSeeIssues && issuesQuery.isLoading;
 
   return (
     <div className="user-home">
@@ -285,29 +336,34 @@ export default function UserHomePage() {
             {greeting(new Date().getHours())}
             {name ? `, ${name}` : ""}
           </h1>
-          <p>{issuesQuery.isLoading ? "Checking what needs you…" : actionSummary(issues.length)}</p>
+          <p>{waitingForIssues ? "Checking what needs you…" : actionSummary(actions.length)}</p>
+          {sample ? (
+            <p className="user-home__sample-note">
+              Showing sample data where the portal has none yet.
+            </p>
+          ) : null}
         </header>
 
         <div className="user-home__grid">
           <div className="user-home__main">
             <Card title="Needs your action">
-              {issuesQuery.isLoading ? (
+              {waitingForIssues ? (
                 <SkeletonText paragraph lineCount={3} />
-              ) : issues.length === 0 ? (
+              ) : actions.length === 0 ? (
                 <p className="user-home__muted">
                   You're all caught up. Work assigned to you will appear here.
                 </p>
               ) : (
                 <ul className="user-home__rows">
-                  {issues.map((issue) => (
-                    <ActionRow key={issue.issue_id} issue={issue} app={issuesApp} />
+                  {actions.map((item) => (
+                    <ActionRow key={item.id} item={item} />
                   ))}
                 </ul>
               )}
             </Card>
 
             <Card title="For you">
-              {announcements.isLoading ? (
+              {announcements.isLoading && !sample ? (
                 <SkeletonText paragraph lineCount={3} />
               ) : forYou.length === 0 ? (
                 <p className="user-home__muted">No notices for you right now.</p>
@@ -318,12 +374,17 @@ export default function UserHomePage() {
                     const from = formatDay(notice.published_at ?? notice.publish_at);
                     return (
                       <li key={notice.id} className="user-home__notice">
-                        <Pill tone={kind.tone}>{kind.label}</Pill>
+                        <span className="user-home__notice-meta">
+                          <Pill tone={kind.tone}>{kind.label}</Pill>
+                          {notice.affects?.length ? (
+                            <span>Affects: {notice.affects.join(", ")}</span>
+                          ) : null}
+                        </span>
                         <NoticeLink notice={notice} className="user-home__notice-title">
                           {notice.title}
                         </NoticeLink>
                         <span className="user-home__row-detail">
-                          {notice.summary || (from ? `From ${from}` : "")}
+                          {notice.when || notice.summary || (from ? `From ${from}` : "")}
                         </span>
                       </li>
                     );
@@ -331,7 +392,7 @@ export default function UserHomePage() {
                 </ul>
               )}
               <p className="user-home__footnote">
-                Showing notices meant for you.{" "}
+                Showing notices for the systems you use.{" "}
                 <Link as={RouterLink} to={ALL_ANNOUNCEMENTS} inline>
                   All announcements
                 </Link>
@@ -340,8 +401,13 @@ export default function UserHomePage() {
           </div>
 
           <aside className="user-home__side" aria-label="Your applications and access">
-            <RecentApps apps={allApps} onOpen={openApp} />
-            <YourAccess area={activeContext?.name} abilities={abilities} />
+            <RecentApps apps={allApps} entries={recent} onOpen={openApp} />
+            <YourAccess
+              area={activeContext?.name}
+              abilities={abilities}
+              waiting={sample ? SAMPLE_WAITING : []}
+              canRequest={sample}
+            />
           </aside>
         </div>
       </div>

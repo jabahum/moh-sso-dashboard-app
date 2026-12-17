@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   actionSummary,
+  dueBadge,
+  issueToAction,
   affectedSystemNames,
   greeting,
   issueBadge,
@@ -13,6 +15,11 @@ import {
   selectForYou,
   usedLabel,
 } from "../apps/shell/src/app/home/v2/homeModel.ts";
+import {
+  sampleActions,
+  sampleMaintenanceWindow,
+  sampleNotices,
+} from "../apps/shell/src/app/home/v2/sampleData.ts";
 
 const NOW = Date.parse("2026-12-17T09:00:00Z");
 const notice = (over) => ({
@@ -136,4 +143,48 @@ test("greeting, summary and issue badges", () => {
   );
   assert.deepEqual(issueBadge(issues[0]), { label: "High priority", tone: "error" });
   assert.deepEqual(issueBadge(issues[2]), { label: "In progress", tone: "info" });
+});
+
+test("due badges read like the design", () => {
+  const day = 86_400_000;
+  assert.deepEqual(dueBadge(NOW - day, NOW), { label: "Overdue", tone: "error" });
+  assert.deepEqual(dueBadge(NOW + 1000, NOW), { label: "Due tomorrow", tone: "warning" });
+  assert.deepEqual(dueBadge(NOW + 2 * day, NOW), { label: "Due in 2 days", tone: "warning" });
+  assert.deepEqual(dueBadge(NOW + 9 * day, NOW), { label: "Due in 9 days", tone: "info" });
+});
+
+test("an assigned issue becomes an action row that opens it", () => {
+  const item = issueToAction(
+    {
+      issue_id: "7",
+      issue_code: "ISS 7",
+      issue: "Stock-out",
+      district: "Masaka",
+      priority: "High",
+    },
+    { id: "data-statistics", name: "Data & Statistics" },
+  );
+  assert.equal(item.section, "Registered Issues");
+  assert.equal(item.detail, "Stock-out · Masaka");
+  assert.equal(item.link.to, "/apps/dwh/issue-tracker/issues?issueCode=ISS%207");
+  assert.equal(item.badge.label, "High priority");
+});
+
+test("sample data is labelled, covers the missing panels and stays in the future", () => {
+  const actions = sampleActions(NOW);
+  assert.ok(actions.every((a) => a.sample));
+  assert.deepEqual(
+    actions.map((a) => a.badge.label),
+    ["Overdue", "Due in 2 days", "Approved, not active yet"],
+  );
+  const { start, end } = sampleMaintenanceWindow(NOW);
+  assert.ok(start > NOW + 86_400_000);
+  assert.equal(new Date(start).getDay(), 6);
+  assert.equal(end - start, 12 * 3_600_000);
+  const notices = sampleNotices(NOW);
+  assert.deepEqual(
+    notices.map((n) => n.affects),
+    [["CLIMS"], ["Data & Statistics"]],
+  );
+  assert.equal(selectBannerNotice(notices, undefined, NOW)?.id, "sample-maintenance");
 });

@@ -105,8 +105,18 @@ const issues = [
   { issue_id: "2", issue_code: "ISS-102", issue: "Closed already", status: "resolved" },
 ];
 
-async function fixture(page, { assigned = issues } = {}) {
+async function fixture(page, { assigned = issues, notices = announcements, config } = {}) {
   const errors = [];
+  if (config) {
+    await page.route("**/config.js", async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      await route.fulfill({
+        response,
+        body: `${body}\nObject.assign(window.__APP_CONFIG__, ${JSON.stringify(config)});`,
+      });
+    });
+  }
   const issueQueries = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/ssobackend/**", async (route) => {
@@ -115,7 +125,7 @@ async function fixture(page, { assigned = issues } = {}) {
     let data = [];
     if (path.endsWith("/auth/me")) data = { user };
     else if (path.endsWith("/me/health-contexts")) data = { healthContexts: [masaka] };
-    else if (path.endsWith("/announcements/me")) data = announcements;
+    else if (path.endsWith("/announcements/me")) data = notices;
     else if (path.endsWith("/issues")) {
       issueQueries.push(url.searchParams.get("assigned_to"));
       data = assigned;
@@ -196,4 +206,46 @@ test("home is calm when nothing is assigned and nothing was used yet", async ({ 
   await expect(page.getByText("Applications you open will appear here.")).toBeVisible();
   await shot(page, "home-empty");
   expect(errors).toEqual([]);
+});
+
+test("sample data fills the panels the portal has no data for yet", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors } = await fixture(page, {
+    assigned: [],
+    notices: [],
+    config: { homeSampleData: true },
+  });
+  await page.goto("/apps/home");
+
+  await expect(page.getByText("Showing sample data where the portal has none yet.")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("CLIMS will be unavailable");
+  await expect(page.getByText("3 things need you today.")).toBeVisible();
+
+  const rows = page.getByRole("region", { name: "Needs your action" }).getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText("Flagged records in Masaka district");
+  await expect(rows.nth(0)).toContainText("Overdue");
+  await expect(rows.nth(0).getByRole("link", { name: "Review flags" })).toBeVisible();
+  await expect(rows.nth(1)).toContainText("Due in 2 days");
+  await expect(rows.nth(2)).toContainText("Approved, not active yet");
+
+  await expect(page.getByText("Affects: CLIMS")).toBeVisible();
+  await expect(page.getByText("Affects: Data & Statistics")).toBeVisible();
+  await expect(page.getByRole("button", { name: /CLIMS\s*Maintenance on/ })).toBeVisible();
+
+  const access = page.getByRole("complementary", { name: "Your applications and access" });
+  await expect(access.getByText("Partner Portal, approved, not switched on yet")).toBeVisible();
+  await expect(access.getByRole("link", { name: "Request more access" })).toBeVisible();
+  await shot(page, "home-sample");
+  expect(errors).toEqual([]);
+});
+
+test("without the switch no sample data is shown", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page, { assigned: [], notices: [] });
+  await page.goto("/apps/home");
+  await expect(page.getByText("You're all caught up", { exact: false })).toBeVisible();
+  await expect(page.getByText("Flagged records in Masaka district")).toHaveCount(0);
+  await expect(page.getByText("Showing sample data", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Request more access" })).toHaveCount(0);
 });

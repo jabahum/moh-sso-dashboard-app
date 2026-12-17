@@ -82,6 +82,12 @@ feature flags and module settings in their own browser from the console:
 `portalConfig.set("@partner/reports", "pageSize", 10)`, `portalConfig.reset(...)`
 and `portalConfig.problems()`. Keep it off in production.
 
+Home sample data is a container setting too: `FRONTEND_HOME_SAMPLE_DATA=true`
+fills the parts of the signed-in Home that have no backend yet (data-check
+tasks, access requests, due dates, the systems a notice affects) with sample
+rows, and the page says so under the greeting. Use it for demos and reviews;
+keep it off in production, where people would read the samples as their own work.
+
 ## Apply a change
 
 1. Copy `portal-config.example.json` to `portal-config.json` and edit it.

@@ -12,8 +12,9 @@ config="$(jq -cn \
   --arg docking "${FRONTEND_SIDE_PANEL_DOCKING:-true}" \
   --arg extensions "${FRONTEND_DASHBOARD_EXTENSIONS:-false}" \
   --arg devtools "${FRONTEND_DEVTOOLS:-false}" \
+  --arg homesample "${FRONTEND_HOME_SAMPLE_DATA:-false}" \
   --argjson slots "$extension_slots" \
-  '{API_BASE_URL:$api,microfrontendMode:$mode,singleSpaOrchestration:($orchestration == "true"),microfrontendMountMode:$mount,sidePanelDocking:($docking != "false"),dashboardExtensions:($extensions == "true"),devtools:($devtools == "true"),extensionSlots:$slots}')"
+  '{API_BASE_URL:$api,microfrontendMode:$mode,singleSpaOrchestration:($orchestration == "true"),microfrontendMountMode:$mount,sidePanelDocking:($docking != "false"),dashboardExtensions:($extensions == "true"),devtools:($devtools == "true"),homeSampleData:($homesample == "true"),extensionSlots:$slots}')"
 
 # portal-config.json customises branding, modules and extensions (see
 # docs/portal-configuration.md). Its settings win over the FRONTEND_* variables above.

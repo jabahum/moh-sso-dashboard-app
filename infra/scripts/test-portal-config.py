@@ -141,6 +141,12 @@ class ContainerScript(unittest.TestCase):
         config, _ = self.run_script(FRONTEND_DEVTOOLS='true')
         self.assertTrue(config['devtools'])
 
+    def test_home_sample_data_stays_off_unless_set(self):
+        config, _ = self.run_script()
+        self.assertFalse(config['homeSampleData'])
+        config, _ = self.run_script(FRONTEND_HOME_SAMPLE_DATA='true')
+        self.assertTrue(config['homeSampleData'])
+
     def test_file_wins_over_environment(self):
         config, _ = self.run_script({'extensions': {'enabled': False}}, FRONTEND_DASHBOARD_EXTENSIONS='true')
         self.assertFalse(config['dashboardExtensions'])
