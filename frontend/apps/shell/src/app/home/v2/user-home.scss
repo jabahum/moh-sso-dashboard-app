@@ -23,6 +23,7 @@
   flex-direction: column;
   gap: 2.5rem;
   max-width: 76rem;
+  margin: 0 auto;
   padding: 3rem 3.5rem 4rem;
 
   @media (max-width: 42rem) {
@@ -49,6 +50,7 @@
   align-items: center;
   gap: 0.875rem;
   max-width: 76rem;
+  margin: 0 auto;
   padding: 1rem 3.5rem;
 
   p {
