@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   actionSummary,
+  areaInSentence,
   dueBadge,
   issueToAction,
   affectedSystemNames,
@@ -104,9 +105,9 @@ test("recently used keeps the newest four without duplicates and survives bad st
 });
 
 test("used label counts calendar days", () => {
-  assert.equal(usedLabel(NOW - 60_000, NOW), "Used today");
-  assert.equal(usedLabel(NOW - 86_400_000, NOW), "Used yesterday");
-  assert.equal(usedLabel(NOW - 5 * 86_400_000, NOW), "Used 5 days ago");
+  assert.equal(usedLabel(NOW - 60_000, NOW), "Opened today");
+  assert.equal(usedLabel(NOW - 86_400_000, NOW), "Opened yesterday");
+  assert.equal(usedLabel(NOW - 5 * 86_400_000, NOW), "Opened 5 days ago");
 });
 
 test("abilities read in plain words and prefer the stronger permission", () => {
@@ -187,4 +188,11 @@ test("sample data is labelled, covers the missing panels and stays in the future
     [["CLIMS"], ["Data & Statistics"]],
   );
   assert.equal(selectBannerNotice(notices, undefined, NOW)?.id, "sample-maintenance");
+});
+
+test("dashboards are named after the person's area", () => {
+  assert.equal(areaInSentence("Masaka district", "DISTRICT"), "Masaka");
+  assert.equal(areaInSentence("Uganda", "NATIONAL"), "national");
+  assert.equal(areaInSentence(undefined, undefined), undefined);
+  assert.deepEqual(plainAbilities(["metrics:read"], [], 3, "Masaka"), ["View Masaka dashboards"]);
 });

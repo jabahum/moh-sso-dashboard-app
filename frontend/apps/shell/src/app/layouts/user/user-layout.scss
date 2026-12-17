@@ -447,3 +447,14 @@
     transition: none;
   }
 }
+
+// The published header's account icon button; ConnectedUserHeader shows an
+// initials avatar (AccountAvatar) with the same name in its place.
+.user-layout
+  .moh-shell-header
+  .cds--header__global
+  > .cds--popover-container:has(
+    > .cds--tooltip-trigger__wrapper > button[aria-label^="Signed in as"]
+  ) {
+  display: none;
+}

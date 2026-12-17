@@ -15,6 +15,7 @@ import { useOpenRailApp } from "@/app/layouts/user/useOpenRailApp";
 import { useGetMyAssignedIssuesQuery } from "./home.api";
 import {
   actionSummary,
+  areaInSentence,
   greeting,
   issueToAction,
   noticeKind,
@@ -317,6 +318,8 @@ export default function UserHomePage() {
   const abilities = plainAbilities(
     user?.permissions ?? [],
     allApps.map((a) => a.name),
+    3,
+    areaInSentence(activeContext?.name, activeContext?.contextType),
   );
 
   if (!user) {
@@ -337,11 +340,6 @@ export default function UserHomePage() {
             {name ? `, ${name}` : ""}
           </h1>
           <p>{waitingForIssues ? "Checking what needs you…" : actionSummary(actions.length)}</p>
-          {sample ? (
-            <p className="user-home__sample-note">
-              Showing sample data where the portal has none yet.
-            </p>
-          ) : null}
         </header>
 
         <div className="user-home__grid">

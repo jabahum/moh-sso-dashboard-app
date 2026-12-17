@@ -174,12 +174,12 @@ for (const width of [1440, 390]) {
       /\/apps\/news$/,
     );
 
-    await expect(page.getByRole("button", { name: /CLIMS\s*Used today/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /CLIMS\s*Opened today/ })).toBeVisible();
 
     const access = page.getByRole("complementary", { name: "Your applications and access" });
     await expect(access.getByText("Masaka district")).toBeVisible();
     for (const ability of [
-      "View dashboards",
+      "View Masaka dashboards",
       "Run and review data checks",
       "Report and track issues",
       "Open CLIMS",
@@ -187,7 +187,12 @@ for (const width of [1440, 390]) {
       await expect(access.getByRole("listitem").filter({ hasText: ability })).toBeVisible();
     }
 
+    // One account button: the initials avatar, named as the old icon button was.
+    const account = page.getByRole("button", { name: "Signed in as sarah" });
+    await expect(account).toHaveCount(1);
+    await expect(account).toHaveText("SA");
     if (width === 1440) {
+      await expect(page.getByText("Context", { exact: true })).toBeVisible();
       await expect(
         page.getByRole("navigation", { name: "Applications" }).getByRole("link", { name: "Home" }),
       ).toHaveAttribute("aria-current", "page");
@@ -217,7 +222,6 @@ test("sample data fills the panels the portal has no data for yet", async ({ pag
   });
   await page.goto("/apps/home");
 
-  await expect(page.getByText("Showing sample data where the portal has none yet.")).toBeVisible();
   await expect(page.getByRole("status")).toContainText("CLIMS will be unavailable");
   await expect(page.getByText("3 things need you today.")).toBeVisible();
 
@@ -246,6 +250,5 @@ test("without the switch no sample data is shown", async ({ page }) => {
   await page.goto("/apps/home");
   await expect(page.getByText("You're all caught up", { exact: false })).toBeVisible();
   await expect(page.getByText("Flagged records in Masaka district")).toHaveCount(0);
-  await expect(page.getByText("Showing sample data", { exact: false })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Request more access" })).toHaveCount(0);
 });

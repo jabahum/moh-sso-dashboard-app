@@ -18,7 +18,12 @@ export function HealthContextSelector() {
   }
 
   return (
-    <div className="health-context-selector">
+    <div
+      className={`health-context-selector${hasMultipleContexts ? "" : " health-context-selector--single"}`}
+    >
+      <span className="health-context-selector__caption" aria-hidden="true">
+        Context
+      </span>
       <Select
         id="global-health-context"
         labelText="Health context"

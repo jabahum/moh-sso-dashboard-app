@@ -8,6 +8,7 @@ import { UserHeader, useHeaderPanel } from "@moh-sso/ui";
 import { HeaderExtensionActions } from "@/app/extensions/HeaderExtensionActions";
 import { BRAND } from "@/portal";
 
+import { AccountAvatar, initialsFor } from "./AccountAvatar";
 import { ConnectedAccountPanel } from "./ConnectedAccountPanel";
 import { ConnectedAppMenu } from "./ConnectedAppMenu";
 import { ConnectedNotificationsAction } from "./ConnectedNotificationsAction";
@@ -28,6 +29,14 @@ export function ConnectedUserHeader({
   const user = useSelector(selectUser);
   const { openPanel } = useHeaderPanel();
 
+  const openAccount = () =>
+    openPanel({
+      title: "Your account",
+      size: "md",
+      maximizable: false,
+      content: <ConnectedAccountPanel />,
+    });
+
   const handleLogout = () => {
     window.location.replace(API.auth.logout());
   };
@@ -46,19 +55,19 @@ export function ConnectedUserHeader({
           <HeaderExtensionActions />
           <HealthContextSelector />
           <ConnectedNotificationsAction />
+          <AccountAvatar
+            username={user?.username}
+            initials={initialsFor(user ?? undefined)}
+            onOpen={openAccount}
+          />
         </>
       }
       navigationExpanded={navigationExpanded}
       onToggleNavigation={onToggleNavigation}
       onGlobalAction={onGlobalAction}
-      onProfile={() =>
-        openPanel({
-          title: "Your account",
-          size: "md",
-          maximizable: false,
-          content: <ConnectedAccountPanel />,
-        })
-      }
+      // The published header's icon button is hidden (user-layout.scss); the
+      // initials avatar above opens the same panel.
+      onProfile={openAccount}
       appMenu={<ConnectedAppMenu />}
       onNavigateHome={() => navigate("/apps")}
       onLogout={handleLogout}

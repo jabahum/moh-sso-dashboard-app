@@ -138,9 +138,9 @@ export function usedLabel(at: number, now: number): string {
     return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   };
   const days = Math.round((day(now) - day(at)) / 86_400_000);
-  if (days <= 0) return "Used today";
-  if (days === 1) return "Used yesterday";
-  return `Used ${days} days ago`;
+  if (days <= 0) return "Opened today";
+  if (days === 1) return "Opened yesterday";
+  return `Opened ${days} days ago`;
 }
 
 // ------------------------------------------------------------- your access
@@ -178,11 +178,13 @@ export function plainAbilities(
   permissions: readonly string[],
   systemNames: readonly string[],
   maxSystems = 3,
+  area?: string,
 ): string[] {
   const has = new Set(permissions);
-  const abilities = ABILITIES.filter((a) => has.has(a.needs)).map((a) =>
-    a.better && has.has(a.better) ? (a.betterPlain ?? a.plain) : a.plain,
-  );
+  const abilities = ABILITIES.filter((a) => has.has(a.needs)).map((a) => {
+    const text = a.better && has.has(a.better) ? (a.betterPlain ?? a.plain) : a.plain;
+    return area && a.needs === "metrics:read" ? `View ${area} dashboards` : text;
+  });
   const shown = systemNames.slice(0, maxSystems).map((name) => `Open ${name}`);
   const rest = systemNames.length - shown.length;
   if (rest > 0) shown.push(`Open ${rest} more ${rest === 1 ? "application" : "applications"}`);
@@ -265,4 +267,16 @@ export function dueBadge(due: number, now: number): { label: string; tone: Tone 
   if (days === 0) return { label: "Due today", tone: "warning" };
   if (days === 1) return { label: "Due tomorrow", tone: "warning" };
   return { label: `Due in ${days} days`, tone: days <= 3 ? "warning" : "info" };
+}
+
+/** "Masaka" from "Masaka district", "national" for the country: how Home names an area in a sentence. */
+export function areaInSentence(
+  name: string | undefined,
+  contextType: string | undefined,
+): string | undefined {
+  if (!name) return undefined;
+  if ((contextType ?? "").toUpperCase() === "NATIONAL") return "national";
+  return (
+    name.replace(/\s+(district|region|city|municipality|sub-?county|facility)$/i, "").trim() || name
+  );
 }
