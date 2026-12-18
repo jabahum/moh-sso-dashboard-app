@@ -31,6 +31,7 @@ import {
 } from "@moh-sso/framework";
 
 import { UserAccessPanel } from "../components/access-control/UserAccessPanel";
+import { ImportUsersPanel } from "../components/import-users-panel";
 import { UserFormPanel } from "../components/create-user-panel";
 import { useEnableUserModal } from "../components/useEnableUserModal";
 import { useResetPasswordModal } from "../components/useResetPasswordModal";
@@ -209,6 +210,22 @@ export default function UsersPage() {
     <DataTableShell
       title="Users"
       description="Manage users, roles, and access to applications."
+      toolbarActions={
+        canWriteUsers ? (
+          <Button
+            kind="secondary"
+            onClick={() =>
+              openPanel({
+                title: "Import users",
+                size: "lg",
+                content: <ImportUsersPanel onClose={closePanel} />,
+              })
+            }
+          >
+            Import users
+          </Button>
+        ) : undefined
+      }
       rows={rows}
       headers={headers}
       getRowId={(row) => row.id}

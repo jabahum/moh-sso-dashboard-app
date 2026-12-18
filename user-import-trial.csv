@@ -1,0 +1,8 @@
+username,email,first_name,last_name
+trial.akello.20261218,trial.akello.20261218@example.org,Grace,Akello
+trial.mugisha.20261218,trial.mugisha.20261218@example.org,David,Mugisha
+trial.namuli.20261218,trial.namuli.20261218@example.org,Sarah,Namuli
+trial.duplicate.20261218,trial.duplicate.20261218@example.org,Peter,Okello
+trial.duplicate.20261218,trial.duplicate.20261218@example.org,Peter,Okello
+trial.invalid-email.20261218,not-an-email,Mary,Nabirye
+trial.missing-name.20261218,trial.missing-name.20261218@example.org,James,

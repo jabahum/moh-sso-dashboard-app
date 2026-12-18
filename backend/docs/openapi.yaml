@@ -7298,6 +7298,68 @@ components:
         username:
           type: string
       type: object
+    users.ImportUserRow:
+      properties:
+        email:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        message:
+          type: string
+        row:
+          format: int64
+          type: integer
+        status:
+          type: string
+        user_id:
+          type: string
+        username:
+          type: string
+      type: object
+    users.ImportUsersRequest:
+      properties:
+        csv:
+          type: string
+        email_verified:
+          nullable: true
+          type: boolean
+        enabled:
+          nullable: true
+          type: boolean
+        offset:
+          format: int64
+          type: integer
+        review_token:
+          type: string
+      type: object
+    users.ImportUsersResult:
+      properties:
+        created:
+          format: int64
+          type: integer
+        done:
+          type: boolean
+        failed:
+          format: int64
+          type: integer
+        next_offset:
+          format: int64
+          type: integer
+        ready:
+          format: int64
+          type: integer
+        review_token:
+          type: string
+        rows:
+          items:
+            $ref: '#/components/schemas/users.ImportUserRow'
+          type: array
+        skipped:
+          format: int64
+          type: integer
+      type: object
     users.UpdateUserRequest:
       properties:
         email:
@@ -26428,6 +26490,158 @@ paths:
       tags:
         - admin-users
       x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).SendUserVerificationEmail
+      x-route-permissions:
+        - users:write
+  /api/v1/admin/users/import/execute:
+    post:
+      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
+      operationId: post_api_v1_admin_users_import_execute
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/users.ImportUsersRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/users.ImportUsersResult'
+                    nullable: true
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Import Users
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).ImportUsers
+      x-route-permissions:
+        - users:write
+  /api/v1/admin/users/import/preview:
+    post:
+      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
+      operationId: post_api_v1_admin_users_import_preview
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/users.ImportUsersRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/users.ImportUsersResult'
+                    nullable: true
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Preview User Import
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).PreviewUserImport
       x-route-permissions:
         - users:write
   /api/v1/announcements/{id}/attachments/{attachmentId}/download:

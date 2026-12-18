@@ -455,3 +455,23 @@
     }
   }
 }
+
+.user-import {
+  input[type="file"] {
+    max-width: 100%;
+  }
+  &__table {
+    max-height: 28rem;
+    overflow: auto;
+    table {
+      min-width: 54rem;
+    }
+    th,
+    td {
+      vertical-align: top;
+    }
+  }
+  td {
+    overflow-wrap: anywhere;
+  }
+}

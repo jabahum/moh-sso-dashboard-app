@@ -35,3 +35,31 @@ export interface UserSession {
   /** Client UUID to client ID. */
   clients: Record<string, string>;
 }
+
+export type UserImportRequest = {
+  offset?: number;
+  csv: string;
+  enabled: boolean;
+  email_verified: boolean;
+  review_token?: string;
+};
+export type UserImportRow = {
+  row: number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  status: "ready" | "invalid" | "duplicate" | "exists" | "created" | "failed" | "not_processed";
+  message: string;
+  user_id?: string;
+};
+export type UserImportResult = {
+  done: boolean;
+  next_offset: number;
+  rows: UserImportRow[];
+  ready: number;
+  created: number;
+  skipped: number;
+  failed: number;
+  review_token?: string;
+};

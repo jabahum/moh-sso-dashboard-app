@@ -9,6 +9,7 @@ It is a standalone React microfrontend exposed as `@moh-sso/users` and mounted b
 
 - List and filter users.
 - Create and update user accounts.
+- Import standard user accounts from CSV with review, duplicate checks, per-account results, and retry recovery (`users:write`). See [bulk import](../../../docs/user-bulk-import.md).
 - Enable, disable, and reset passwords for users.
 - Manage dynamic RBAC-based user access through the user access panel.
 - Use shared table, modal, panel, and toast UI patterns.

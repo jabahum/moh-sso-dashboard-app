@@ -1,6 +1,12 @@
 import { API, baseApi } from "@moh-sso/framework";
 import type { ClientRole, UserClientRoleAssignment } from "@moh-sso/clients/types";
-import type { CreateUserPayload, User, UserSession } from "../types";
+import type {
+  CreateUserPayload,
+  User,
+  UserSession,
+  UserImportRequest,
+  UserImportResult,
+} from "../types";
 
 type ApiEnvelope<T> = {
   success: boolean;
@@ -62,6 +68,15 @@ const toUpdateUserRequest = (payload: Partial<CreateUserPayload>): UpdateUserReq
 
 export const usersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    previewUserImport: builder.mutation<UserImportResult, UserImportRequest>({
+      query: (body) => ({ url: API.admin.users.import.preview(), method: "POST", body }),
+      transformResponse: (res: ApiEnvelope<UserImportResult>) => res.data,
+    }),
+    importUsers: builder.mutation<UserImportResult, UserImportRequest>({
+      query: (body) => ({ url: API.admin.users.import.execute(), method: "POST", body }),
+      transformResponse: (res: ApiEnvelope<UserImportResult>) => res.data,
+      invalidatesTags: [{ type: "User", id: "LIST" }],
+    }),
     /* --------------------------------
      * List users
      * -------------------------------- */
@@ -278,6 +293,8 @@ export const usersApi = baseApi.injectEndpoints({
 });
 
 export const {
+  usePreviewUserImportMutation,
+  useImportUsersMutation,
   useListUsersQuery,
   useGetUserQuery,
   useCreateUserMutation,
