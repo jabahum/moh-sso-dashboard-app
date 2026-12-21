@@ -2,6 +2,7 @@ package rbac
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -477,6 +478,12 @@ func (r *testRBACRepository) ListAccessRequests(context.Context) ([]AccessReques
 }
 func (r *testRBACRepository) UpdateAccessRequestStatus(context.Context, string, string, string, string) (AccessRequest, error) {
 	return AccessRequest{}, nil
+}
+func (r *testRBACRepository) GetAccessRequest(context.Context, string) (AccessRequest, error) {
+	return AccessRequest{}, sql.ErrNoRows
+}
+func (r *testRBACRepository) ListAccessRequestsForUser(context.Context, string) ([]AccessRequest, error) {
+	return nil, nil
 }
 func (r *testRBACRepository) CreateChangeRequest(context.Context, ChangeRequestInput) (ChangeRequest, error) {
 	return ChangeRequest{}, nil

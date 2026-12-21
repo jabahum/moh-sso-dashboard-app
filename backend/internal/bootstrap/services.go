@@ -283,6 +283,7 @@ func buildServices(deps serviceDependencies) services {
 	}
 	clientService.SetSystemRegistry(rbacService)
 	rbacService.SetFrontendBaseURL(deps.Config.FrontendBaseURL)
+	rbacService.SetAccessNotifier(notificationsService)
 	healthContextService := healthcontextfeature.NewService(deps.Repositories.HealthContexts)
 	emailFeatureService.SetHealthContextService(healthContextService)
 

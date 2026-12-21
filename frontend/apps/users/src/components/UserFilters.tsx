@@ -12,6 +12,7 @@ const STATUS_OPTIONS: FilterOption[] = [
   { id: "all", label: "All statuses" },
   { id: "active", label: "Active" },
   { id: "disabled", label: "Disabled" },
+  { id: "invite-pending", label: "Invite pending" },
 ];
 
 interface UserFiltersProps {

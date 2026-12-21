@@ -94,5 +94,9 @@ func RegisterProtectedRoutes(protected *gin.RouterGroup, handler *Handler) {
 	if handler == nil {
 		return
 	}
+	// A signed-in person's own requests: filed, listed and withdrawn in their name.
 	protected.POST("/access-requests", middleware.RequirePermission(authz.PermissionPortalAccess), handler.CreateAccessRequest)
+	protected.GET("/access-requests/mine", middleware.RequirePermission(authz.PermissionPortalAccess), handler.ListMyAccessRequests)
+	protected.GET("/access-requests/options", middleware.RequirePermission(authz.PermissionPortalAccess), handler.AccessRequestOptions)
+	protected.POST("/access-requests/:id/cancel", middleware.RequirePermission(authz.PermissionPortalAccess), handler.CancelMyAccessRequest)
 }

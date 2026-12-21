@@ -1107,6 +1107,22 @@
   border-bottom: 0;
 }
 
+.rbac-request-row__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rbac-request-row__reason {
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
+.rbac-request-history__title {
+  margin-top: 1.5rem;
+}
+
 .rbac-effective-tags {
   display: flex;
   flex-wrap: wrap;

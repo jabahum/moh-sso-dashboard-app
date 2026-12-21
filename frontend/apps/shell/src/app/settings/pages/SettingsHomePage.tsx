@@ -1,6 +1,7 @@
 import { Button, Tile } from "@carbon/react";
 import {
   ArrowRight,
+  Locked,
   Notification,
   Security,
   SettingsAdjust,
@@ -34,6 +35,12 @@ const cards = [
     description: "Tune table density, accessibility, and display defaults.",
     path: "/apps/settings/preferences",
     icon: SettingsAdjust,
+  },
+  {
+    title: "Access requests",
+    description: "Ask for a role in an application and follow the decision.",
+    path: "/apps/settings/access-requests",
+    icon: Locked,
   },
 ];
 

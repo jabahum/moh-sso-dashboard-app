@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/moh-sso-dashboard/internal/keycloak"
 	"net/http"
 	"strconv"
 	"strings"
@@ -673,18 +674,59 @@ func (h *Handler) BulkRemovePermission(c *gin.Context) {
 	response.OK(c, http.StatusOK, OperationResultResponse{Removed: true})
 }
 
+// requester is the signed-in person; a request body cannot name someone else.
+func requester(c *gin.Context) AccessRequester {
+	who := AccessRequester{UserID: c.GetString("user_id")}
+	if user, ok := c.Get("user"); ok {
+		if authUser, ok := user.(*keycloak.AuthUser); ok && authUser != nil {
+			who.Username, who.Email = authUser.Username, authUser.Email
+			if who.UserID == "" {
+				who.UserID = authUser.ID
+			}
+		}
+	}
+	return who
+}
+
 func (h *Handler) CreateAccessRequest(c *gin.Context) {
 	var input AccessRequestInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		response.Fail(c, http.StatusBadRequest, "INVALID_PAYLOAD", "invalid payload")
 		return
 	}
-	request, err := h.service.CreateAccessRequest(c.Request.Context(), input)
+	request, err := h.service.RequestAccess(c.Request.Context(), requester(c), input)
 	if err != nil {
 		writeError(c, err, "CREATE_ACCESS_REQUEST_FAILED")
 		return
 	}
 	response.OK(c, http.StatusCreated, request)
+}
+
+func (h *Handler) ListMyAccessRequests(c *gin.Context) {
+	requests, err := h.service.ListMyAccessRequests(c.Request.Context(), requester(c).UserID)
+	if err != nil {
+		writeError(c, err, "LIST_ACCESS_REQUESTS_FAILED")
+		return
+	}
+	response.OK(c, http.StatusOK, requests)
+}
+
+func (h *Handler) AccessRequestOptions(c *gin.Context) {
+	options, err := h.service.AccessRequestOptions(c.Request.Context(), requester(c).UserID)
+	if err != nil {
+		writeError(c, err, "ACCESS_REQUEST_OPTIONS_FAILED")
+		return
+	}
+	response.OK(c, http.StatusOK, options)
+}
+
+func (h *Handler) CancelMyAccessRequest(c *gin.Context) {
+	request, err := h.service.CancelMyAccessRequest(c.Request.Context(), requester(c).UserID, c.Param("id"))
+	if err != nil {
+		writeError(c, err, "CANCEL_ACCESS_REQUEST_FAILED")
+		return
+	}
+	response.OK(c, http.StatusOK, request)
 }
 
 func (h *Handler) ListAccessRequests(c *gin.Context) {
@@ -699,7 +741,8 @@ func (h *Handler) ListAccessRequests(c *gin.Context) {
 func (h *Handler) DecideAccessRequest(c *gin.Context) {
 	var input AccessRequestDecisionInput
 	_ = c.ShouldBindJSON(&input)
-	request, err := h.service.DecideAccessRequest(c.Request.Context(), c.Param("id"), normalizeDecision(c.Param("decision")), input)
+	actorID, _ := uuid.Parse(c.GetString("user_id"))
+	request, err := h.service.DecideAccessRequest(c.Request.Context(), c.Param("id"), normalizeDecision(c.Param("decision")), input, actorID)
 	if err != nil {
 		writeError(c, err, "DECIDE_ACCESS_REQUEST_FAILED")
 		return
@@ -807,6 +850,10 @@ func writeError(c *gin.Context, err error, code string) {
 		response.Fail(c, http.StatusBadGateway, "KEYCLOAK_UNAVAILABLE", "Keycloak could not be reached to check or create the application's client roles; try again")
 	case errors.Is(err, ErrLifecycleConflict):
 		response.Fail(c, http.StatusConflict, "LIFECYCLE_CONFLICT", "invalid application lifecycle transition; reload the application")
+	case errors.Is(err, ErrAccessRequestDecided):
+		response.Fail(c, http.StatusConflict, "ACCESS_REQUEST_DECIDED", "this access request has already been decided; reload to see its status")
+	case errors.Is(err, ErrAccessRequestPending):
+		response.Fail(c, http.StatusConflict, "ACCESS_REQUEST_PENDING", "you already asked for this role; the request is waiting for review")
 	case errors.Is(err, ErrInvalidInput):
 		response.Fail(c, http.StatusBadRequest, "INVALID_INPUT", safeInvalidInputMessage(err))
 	case errors.Is(err, ErrPermissionMissing):

@@ -58,8 +58,11 @@ import { UserSessionsPanel } from "../components/UserSessionsPanel";
 import { UserBulkModal, type BulkOutcome, type BulkUserTask } from "../components/UserBulkModals";
 import {
   displayName,
+  enableInvites,
   nameList,
   nextSort,
+  SIGN_UP_LABELS,
+  signUpState,
   sortUsers,
   workAreaSummary,
   type UserSort,
@@ -280,6 +283,10 @@ export default function UsersPage() {
       const isEnabled = u.enabled ?? u.isActive ?? false;
       if (statusFilter === "active" && !isEnabled) return false;
       if (statusFilter === "disabled" && isEnabled) return false;
+      if (statusFilter === "invite-pending") {
+        const state = signUpState(u);
+        if (state !== "invite-pending" && state !== "invited-when-enabled") return false;
+      }
       if (neverLoggedIn && u.lastLoginAt) return false;
       if (roleFilter !== "all" && !u.realmRoles?.includes(roleFilter)) return false;
       if (
@@ -554,14 +561,24 @@ export default function UsersPage() {
                     try {
                       setBulkAction("enable");
 
-                      await Promise.all(
-                        selectedUsers.map((u) => toggleUser({ id: u.id, enabled: true }).unwrap()),
+                      const results = await Promise.all(
+                        selectedUsers.map(async (u) => ({
+                          username: u.username,
+                          ...(await toggleUser({ id: u.id, enabled: true }).unwrap()),
+                        })),
                       );
-
-                      toast.success({
-                        title: "Users enabled",
-                        subtitle: `${selectedUsers.length} user(s) enabled.`,
-                      });
+                      const { emailed, failed } = enableInvites(results);
+                      const parts = [`${selectedUsers.length} user(s) enabled.`];
+                      if (emailed.length > 0)
+                        parts.push(`Emailed a link to set a password: ${nameList(emailed)}.`);
+                      if (failed.length > 0) {
+                        parts.push(
+                          `The email to set a password could not be sent to ${nameList(failed)}; resend it with Resend invite.`,
+                        );
+                        toast.warning({ title: "Users enabled", subtitle: parts.join(" "), timeout: 0 });
+                      } else {
+                        toast.success({ title: "Users enabled", subtitle: parts.join(" ") });
+                      }
                     } catch {
                       toast.error({
                         title: "Enable failed",
@@ -767,10 +784,16 @@ export default function UsersPage() {
                                 <TableCell key={cell.id}>
                                   <div className="users-table__cell-stack">
                                     <TableStatusTag status={String(cell.value)} />
-                                    {!user.emailVerified && (
+                                    {signUpState(user) ? (
                                       <span className="users-table__secondary">
-                                        Email not verified
+                                        {SIGN_UP_LABELS[signUpState(user)!]}
                                       </span>
+                                    ) : (
+                                      !user.emailVerified && (
+                                        <span className="users-table__secondary">
+                                          Email not verified
+                                        </span>
+                                      )
                                     )}
                                   </div>
                                 </TableCell>
@@ -851,17 +874,26 @@ export default function UsersPage() {
                                         enabled: isEnabled,
                                         onConfirm: async () => {
                                           try {
-                                            await toggleUser({
+                                            const result = await toggleUser({
                                               id: user.id,
                                               enabled: !isEnabled,
                                             }).unwrap();
 
-                                            toast.success({
-                                              title: "User updated",
-                                              subtitle: `${user.username} ${
-                                                isEnabled ? "disabled" : "enabled"
-                                              }.`,
-                                            });
+                                            if (result.onboardingEmail === "failed") {
+                                              toast.warning({
+                                                title: "User updated",
+                                                subtitle: `${user.username} enabled, but the email to set a password could not be sent; resend it from their actions.`,
+                                                timeout: 0,
+                                              });
+                                            } else {
+                                              toast.success({
+                                                title: "User updated",
+                                                subtitle:
+                                                  result.onboardingEmail === "sent"
+                                                    ? `${user.username} enabled and emailed a link to set their password.`
+                                                    : `${user.username} ${isEnabled ? "disabled" : "enabled"}.`,
+                                              });
+                                            }
                                           } catch (err) {
                                             toast.error({
                                               title: "Update failed",

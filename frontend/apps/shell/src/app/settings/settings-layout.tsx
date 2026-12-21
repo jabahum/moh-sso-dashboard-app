@@ -3,6 +3,7 @@ import { Tile } from "@carbon/react";
 import {
   Application,
   Information,
+  Locked,
   Notification,
   Security,
   SettingsAdjust,
@@ -55,6 +56,13 @@ const settingsSections = [
     description: "Favorites and default landing app.",
     path: "/apps/settings/apps",
     icon: Application,
+  },
+  {
+    id: "access-requests",
+    label: "Access requests",
+    description: "Ask for a role in an application.",
+    path: "/apps/settings/access-requests",
+    icon: Locked,
   },
   {
     id: "about",

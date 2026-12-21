@@ -14,6 +14,8 @@ export interface User {
   realmRoles: string[];
   clientRoles: Record<string, string[]>;
   lastLoginAt?: string | null;
+  /** Keycloak still asks them for a password: not signed up yet, or a temporary one. */
+  requirePwdChange?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -35,8 +37,17 @@ export interface CreateUserPayload {
   sendInvite?: boolean;
 }
 
-/** What happened to the email to set a password when an account was created. */
-export type OnboardingEmailOutcome = "sent" | "failed" | "not_requested";
+/**
+ * What happened to the email to set a password when an account was created,
+ * or enabled before its owner set one. "deferred": created disabled; it is
+ * sent when the account is enabled.
+ */
+export type OnboardingEmailOutcome = "sent" | "failed" | "not_requested" | "deferred";
+
+export interface ToggleUserResult {
+  enabled: boolean;
+  onboardingEmail?: OnboardingEmailOutcome;
+}
 
 export interface CreatedUser extends User {
   onboardingEmail?: OnboardingEmailOutcome;

@@ -274,7 +274,7 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 	req.ID = userID.String()
 	actorID, _ := uuid.Parse(c.GetString("user_id"))
 
-	user, err := h.service.UpdateUser(c.Request.Context(), req, actorID)
+	user, invite, err := h.service.UpdateUserAndInvite(c.Request.Context(), req, actorID)
 	if err != nil {
 		h.audit(c, "user.update_failed", map[string]interface{}{
 			"user_id": userID.String(),
@@ -297,7 +297,9 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 
 	h.invalidateUsersCache(c.Request.Context())
 
-	response.OK(c, http.StatusOK, toUserResponse(user))
+	updated := toUserResponse(user)
+	updated.OnboardingEmail = invite
+	response.OK(c, http.StatusOK, updated)
 }
 
 /* =========================================================
@@ -745,12 +747,13 @@ func (h *Handler) SetUserEnabled(c *gin.Context) {
 
 	adminID, _ := uuid.Parse(c.GetString("user_id"))
 
-	if err := h.service.SetUserEnabled(
+	invite, err := h.service.SetUserEnabledAndInvite(
 		c.Request.Context(),
 		userID,
 		*body.Enabled,
 		adminID,
-	); err != nil {
+	)
+	if err != nil {
 
 		h.audit(c, "user.toggle_failed", map[string]interface{}{
 			"user_id": userID.String(),
@@ -773,13 +776,14 @@ func (h *Handler) SetUserEnabled(c *gin.Context) {
 	}
 
 	h.audit(c, "user.toggle_success", map[string]interface{}{
-		"user_id": userID.String(),
-		"enabled": body.Enabled,
+		"user_id":          userID.String(),
+		"enabled":          body.Enabled,
+		"onboarding_email": invite,
 	})
 
 	h.invalidateUsersCache(c.Request.Context())
 
-	c.Status(http.StatusNoContent)
+	response.OK(c, http.StatusOK, setUserEnabledResponse{Enabled: *body.Enabled, OnboardingEmail: invite})
 }
 
 /* =========================================================

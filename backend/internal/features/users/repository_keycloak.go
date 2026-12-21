@@ -145,12 +145,15 @@ func (r *userRepository) GetUserByID(id uuid.UUID) (*models.User, error) {
 		IsAdmin:       slices.Contains(kcUser.RealmRoles, "admin"),
 		Enabled:       kcUser.Enabled,
 		EmailVerified: kcUser.EmailVerified,
-		PhoneNumber:   phone,
-		JobTitle:      jobTitle,
-		Organisation:  organisation,
-		LastLoginAt:   lastLoginAt,
-		CreatedAt:     createdAt,
-		UpdatedAt:     updatedAt,
+		// Keycloak still asks for a password: they have not finished signing
+		// up, or an admin set a temporary one.
+		RequirePwdChange: slices.Contains(kcUser.RequiredActions, "UPDATE_PASSWORD"),
+		PhoneNumber:      phone,
+		JobTitle:         jobTitle,
+		Organisation:     organisation,
+		LastLoginAt:      lastLoginAt,
+		CreatedAt:        createdAt,
+		UpdatedAt:        updatedAt,
 	}, nil
 }
 
@@ -227,19 +230,20 @@ func (r *userRepository) ListUsersWithContext(ctx context.Context) ([]models.Use
 		localUser, hasLocalUser := dbMap[kcUser.ID]
 
 		user := models.User{
-			ID:            kcUser.ID,
-			Username:      kcUser.Username,
-			Email:         kcUser.Email,
-			FirstName:     kcUser.FirstName,
-			LastName:      kcUser.LastName,
-			FullName:      repositoryFullName(kcUser.FirstName, kcUser.LastName),
-			RealmRoles:    kcUser.RealmRoles,
-			ClientRoles:   kcUser.ClientRoles,
-			IsAdmin:       slices.Contains(kcUser.RealmRoles, "admin"),
-			Enabled:       kcUser.Enabled,
-			EmailVerified: kcUser.EmailVerified,
-			LastLoginAt:   kcUser.LastLoginAt,
-			CreatedAt:     keycloakCreatedAt(&kcUser),
+			ID:               kcUser.ID,
+			Username:         kcUser.Username,
+			Email:            kcUser.Email,
+			FirstName:        kcUser.FirstName,
+			LastName:         kcUser.LastName,
+			FullName:         repositoryFullName(kcUser.FirstName, kcUser.LastName),
+			RealmRoles:       kcUser.RealmRoles,
+			ClientRoles:      kcUser.ClientRoles,
+			IsAdmin:          slices.Contains(kcUser.RealmRoles, "admin"),
+			Enabled:          kcUser.Enabled,
+			EmailVerified:    kcUser.EmailVerified,
+			RequirePwdChange: slices.Contains(kcUser.RequiredActions, "UPDATE_PASSWORD"),
+			LastLoginAt:      kcUser.LastLoginAt,
+			CreatedAt:        keycloakCreatedAt(&kcUser),
 		}
 		user.PhoneNumber, user.JobTitle, user.Organisation = keycloak.ProfileFromAttributes(kcUser.Attributes)
 

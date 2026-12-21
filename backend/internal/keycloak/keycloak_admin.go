@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -226,6 +227,8 @@ type KeyAdminClient struct {
 	mu        sync.Mutex
 	Token     string
 	expiresAt time.Time
+	// InviteLinkLifespan: how long onboarding links stay valid (see WithInviteLinkLifespan).
+	InviteLinkLifespan time.Duration
 }
 
 func NewAdminClient(
@@ -1509,10 +1512,41 @@ func (c *KeyAdminClient) ResetUserPassword(
 	return c.SendUserPasswordResetEmail(ctx, userID)
 }
 
+// Lifespans of emailed action links. An invite waits for someone who may not
+// read their email for days; a password reset is answered at once.
+const (
+	DefaultInviteLinkLifespan = 72 * time.Hour
+	PasswordResetLinkLifespan = 12 * time.Hour
+)
+
+// WithInviteLinkLifespan sets how long onboarding and verification links stay
+// valid; zero or less keeps DefaultInviteLinkLifespan.
+func (c *KeyAdminClient) WithInviteLinkLifespan(lifespan time.Duration) *KeyAdminClient {
+	c.InviteLinkLifespan = lifespan
+	return c
+}
+
+func (c *KeyAdminClient) inviteLinkLifespan() time.Duration {
+	if c.InviteLinkLifespan > 0 {
+		return c.InviteLinkLifespan
+	}
+	return DefaultInviteLinkLifespan
+}
+
+// ExecuteActionsEmail emails a link for the actions, valid for 12 hours.
 func (c *KeyAdminClient) ExecuteActionsEmail(
 	ctx context.Context,
 	userID string,
 	actions []string,
+) error {
+	return c.executeActionsEmail(ctx, userID, actions, PasswordResetLinkLifespan)
+}
+
+func (c *KeyAdminClient) executeActionsEmail(
+	ctx context.Context,
+	userID string,
+	actions []string,
+	lifespan time.Duration,
 ) error {
 	userID = strings.TrimSpace(userID)
 
@@ -1525,7 +1559,7 @@ func (c *KeyAdminClient) ExecuteActionsEmail(
 	}
 
 	query := url.Values{}
-	query.Set("lifespan", "43200") // 12 hours
+	query.Set("lifespan", strconv.FormatInt(int64(lifespan/time.Second), 10))
 
 	if strings.TrimSpace(c.AppClientID) != "" {
 		query.Set("client_id", strings.TrimSpace(c.AppClientID))
@@ -1563,19 +1597,19 @@ func (c *KeyAdminClient) SendUserOnboardingEmail(
 	ctx context.Context,
 	userID string,
 ) error {
-	return c.ExecuteActionsEmail(ctx, userID, []string{
+	return c.executeActionsEmail(ctx, userID, []string{
 		"VERIFY_EMAIL",
 		"UPDATE_PASSWORD",
-	})
+	}, c.inviteLinkLifespan())
 }
 
 func (c *KeyAdminClient) SendUserVerificationEmail(
 	ctx context.Context,
 	userID string,
 ) error {
-	return c.ExecuteActionsEmail(ctx, userID, []string{
+	return c.executeActionsEmail(ctx, userID, []string{
 		"VERIFY_EMAIL",
-	})
+	}, c.inviteLinkLifespan())
 }
 
 func (c *KeyAdminClient) SendUserPasswordResetEmail(

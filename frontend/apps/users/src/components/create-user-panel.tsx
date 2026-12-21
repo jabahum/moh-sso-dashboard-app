@@ -247,18 +247,33 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
         } else {
           toast.success(
             "User created",
-            form.sendInvite
-              ? `${created.username} was emailed a link to set their password.`
-              : `${created.username} can sign in once they have a password; send it from the user's actions.`,
+            created.onboardingEmail === "deferred"
+              ? `${created.username} will be emailed a link to set their password when the account is enabled.`
+              : form.sendInvite
+                ? `${created.username} was emailed a link to set their password.`
+                : `${created.username} can sign in once they have a password; send it from the user's actions.`,
           );
         }
       } else if (initialUser?.id) {
-        await updateUser({
+        const saved = await updateUser({
           id: initialUser.id,
           data: buildPayload(),
         }).unwrap();
 
-        toast.success("User updated", `Changes to "${form.username}" were saved`);
+        if (saved.onboardingEmail === "failed") {
+          toast.warning({
+            title: "User updated",
+            subtitle: `Changes to "${form.username}" were saved, but the email to set a password could not be sent; resend it from the user's actions.`,
+            timeout: 0,
+          });
+        } else {
+          toast.success(
+            "User updated",
+            saved.onboardingEmail === "sent"
+              ? `Changes to "${form.username}" were saved, and they were emailed a link to set their password.`
+              : `Changes to "${form.username}" were saved`,
+          );
+        }
       }
 
       onSuccess?.();
