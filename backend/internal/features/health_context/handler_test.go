@@ -121,3 +121,40 @@ func TestRequireAccessibleSelectionStoresValidatedScope(t *testing.T) {
 		t.Fatalf("expected %d, got %d: %s", http.StatusNoContent, recorder.Code, recorder.Body.String())
 	}
 }
+
+func TestListAreaUsers(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	district := uuid.New()
+	repository := &fakeRepository{
+		nodes: map[uuid.UUID]Node{
+			district: {ID: district, Code: "D-MSK", Name: "Masaka", ContextType: ContextDistrict, Enabled: true},
+		},
+		withinUserIDs: []string{"user-1", "user-2"},
+	}
+	router := gin.New()
+	router.GET("/health-contexts/:contextId/users", NewHandler(NewService(repository), nil).ListAreaUsers)
+	get := func(path string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		return recorder
+	}
+
+	recorder := get("/health-contexts/" + district.String() + "/users")
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"userIds":["user-1","user-2"]`) {
+		t.Fatalf("got %d %s", recorder.Code, recorder.Body.String())
+	}
+	if repository.withinContextID != district {
+		t.Fatalf("queried %s, want %s", repository.withinContextID, district)
+	}
+
+	repository.withinUserIDs = nil
+	if body := get("/health-contexts/" + district.String() + "/users").Body.String(); !strings.Contains(body, `"userIds":[]`) {
+		t.Fatalf("no one assigned should be an empty list, got %s", body)
+	}
+	if code := get("/health-contexts/" + uuid.NewString() + "/users").Code; code != http.StatusNotFound {
+		t.Fatalf("unknown area: got %d", code)
+	}
+	if code := get("/health-contexts/not-a-uuid/users").Code; code != http.StatusBadRequest {
+		t.Fatalf("bad id: got %d", code)
+	}
+}

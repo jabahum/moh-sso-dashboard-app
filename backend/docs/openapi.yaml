@@ -2791,6 +2791,13 @@ components:
         namespace:
           type: string
       type: object
+    health_context.areaUsersResponse:
+      properties:
+        userIds:
+          items:
+            type: string
+          type: array
+      type: object
     health_context.assignmentRequest:
       properties:
         contextNodeId:
@@ -7282,9 +7289,15 @@ components:
           type: string
         full_name:
           type: string
+        job_title:
+          type: string
         last_name:
           type: string
+        organisation:
+          type: string
         password:
+          type: string
+        phone_number:
           type: string
         realm_roles:
           items:
@@ -7378,7 +7391,16 @@ components:
           type: string
         id:
           type: string
+        job_title:
+          nullable: true
+          type: string
         last_name:
+          type: string
+        organisation:
+          nullable: true
+          type: string
+        phone_number:
+          nullable: true
           type: string
         username:
           type: string
@@ -7452,6 +7474,8 @@ components:
           type: string
         emailVerified:
           type: boolean
+        firstName:
+          type: string
         fullName:
           type: string
         id:
@@ -7460,9 +7484,17 @@ components:
           type: boolean
         isAdmin:
           type: boolean
+        jobTitle:
+          type: string
         lastLoginAt:
           format: date-time
           nullable: true
+          type: string
+        lastName:
+          type: string
+        organisation:
+          type: string
+        phoneNumber:
           type: string
         realmRoles:
           items:
@@ -13260,6 +13292,93 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/health_context.(*Handler).ListDescendants
       x-route-permissions:
         - health_contexts:read
+  /api/v1/admin/health-contexts/{contextId}/users:
+    get:
+      description: 'Explicit route permission: health_contexts:read, users:read. Additional group/system access checks may apply.'
+      operationId: get_api_v1_admin_health-contexts_contextId_users
+      parameters:
+        - in: path
+          name: contextId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/health_context.areaUsersResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: List Area Users
+      tags:
+        - admin-health-context
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/health_context.(*Handler).ListAreaUsers
+      x-route-permissions:
+        - health_contexts:read
+        - users:read
   /api/v1/admin/health-contexts/drift:
     get:
       description: 'Explicit route permission: health_contexts:sync. Additional group/system access checks may apply.'

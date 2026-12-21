@@ -10,7 +10,7 @@ import {
   TableSelectAll,
   TableSelectRow,
 } from "@carbon/react";
-import { CheckmarkFilled, WarningAlt } from "@carbon/react/icons";
+import { Add, CheckmarkFilled, WarningAlt } from "@carbon/react/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import {
@@ -38,6 +38,7 @@ import { useResetPasswordModal } from "../components/useResetPasswordModal";
 import { UserFilters } from "../components/UserFilters";
 import {
   useListUsersQuery,
+  useListWorkAreaUserIdsQuery,
   useListUserImportJobsQuery,
   useResetUserPasswordMutation,
   useSendUserEmailMutation,
@@ -58,6 +59,8 @@ import { UserSessionsPanel } from "../components/UserSessionsPanel";
 const headers = [
   { key: "username", header: "User" },
   { key: "email", header: "Email" },
+  { key: "work", header: "Work" },
+  { key: "phone", header: "Phone" },
   { key: "status", header: "Status" },
   { key: "verified", header: "Verification" },
   { key: "lastLogin", header: "Last login" },
@@ -68,11 +71,25 @@ const headers = [
 /* Lower-priority columns are hidden on narrow screens so Status stays visible. */
 const RESPONSIVE_COLUMN_CLASS: Record<string, string | undefined> = {
   email: "users-table__col--hide-sm",
+  work: "users-table__col--hide-lg",
+  phone: "users-table__col--hide-lg",
   verified: "users-table__col--hide-md",
   lastLogin: "users-table__col--hide-md",
 };
 
 type BulkAction = "enable" | "disable" | null;
+
+/** "+256772123456" → "+256 772 123 456"; other numbers are shown as stored. */
+function formatPhone(phone?: string): string {
+  if (!phone) return "";
+  const ug = /^\+256(\d{3})(\d{3})(\d{3})$/.exec(phone);
+  return ug ? `+256 ${ug[1]} ${ug[2]} ${ug[3]}` : phone;
+}
+
+/** Digits a search for a phone number compares, ignoring a local leading 0. */
+function phoneDigits(value: string): string {
+  return value.replace(/\D/g, "").replace(/^0/, "");
+}
 
 export default function UsersPage() {
   const currentUser = useSelector(selectUser);
@@ -85,7 +102,7 @@ export default function UsersPage() {
   const { openEnableUserModal } = useEnableUserModal();
   const { openResetPasswordModal } = useResetPasswordModal();
   const toast = useToast();
-  const { can } = useAuthorization();
+  const { can, permissions } = useAuthorization();
   const canWriteUsers = can("users:write");
 
   const [bulkAction, setBulkAction] = useState<BulkAction>(null);
@@ -97,6 +114,11 @@ export default function UsersPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
   const [neverLoggedIn, setNeverLoggedIn] = useState(false);
+  const [organisationFilter, setOrganisationFilter] = useState("all");
+  const [areaFilter, setAreaFilter] = useState("");
+  // The permission names are not in the shared Permission type yet.
+  const granted: readonly string[] = permissions;
+  const canFilterByArea = granted.includes("health_contexts:read");
 
   /* -----------------------------
    * Pagination
@@ -133,6 +155,21 @@ export default function UsersPage() {
     if (completed) void refetch();
   }, [importJobs, refetch]);
 
+  const { data: areaUserIds, isFetching: loadingArea } = useListWorkAreaUserIdsQuery(areaFilter, {
+    skip: !areaFilter,
+  });
+  const areaUsers = useMemo(() => new Set(areaUserIds ?? []), [areaUserIds]);
+
+  /* Organisations on the listed users, spelled as first seen, A–Z. */
+  const organisations = useMemo(() => {
+    const byKey = new Map<string, string>();
+    for (const u of users) {
+      const name = u.organisation?.trim();
+      if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+    }
+    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+  }, [users]);
+
   const [toggleUser] = useToggleUserMutation();
   const [resetUserPassword] = useResetUserPasswordMutation();
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
@@ -153,7 +190,7 @@ export default function UsersPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [statusFilter, roleFilter, neverLoggedIn, search]);
+  }, [statusFilter, roleFilter, neverLoggedIn, search, organisationFilter, areaFilter]);
 
   /* -----------------------------
    * Roles
@@ -174,8 +211,13 @@ export default function UsersPage() {
     return users.filter((u) => {
       if (
         query &&
-        ![u.username, u.email, u.firstName, u.lastName].some((value) =>
+        ![u.username, u.email, u.firstName, u.lastName, u.jobTitle, u.organisation].some((value) =>
           value?.toLowerCase().includes(query),
+        ) &&
+        !(
+          u.phoneNumber &&
+          phoneDigits(query).length >= 3 &&
+          phoneDigits(u.phoneNumber).includes(phoneDigits(query))
         )
       ) {
         return false;
@@ -185,9 +227,24 @@ export default function UsersPage() {
       if (statusFilter === "disabled" && isEnabled) return false;
       if (neverLoggedIn && u.lastLoginAt) return false;
       if (roleFilter !== "all" && !u.realmRoles?.includes(roleFilter)) return false;
+      if (
+        organisationFilter !== "all" &&
+        u.organisation?.trim().toLowerCase() !== organisationFilter.toLowerCase()
+      )
+        return false;
+      if (areaFilter && !areaUsers.has(u.id)) return false;
       return true;
     });
-  }, [users, statusFilter, roleFilter, neverLoggedIn, search]);
+  }, [
+    users,
+    statusFilter,
+    roleFilter,
+    neverLoggedIn,
+    search,
+    organisationFilter,
+    areaFilter,
+    areaUsers,
+  ]);
 
   /* -----------------------------
    * Pagination
@@ -204,6 +261,8 @@ export default function UsersPage() {
     id: u.id,
     username: u.username,
     email: u.email ?? "—",
+    work: [u.jobTitle, u.organisation].filter(Boolean).join(", ") || "—",
+    phone: formatPhone(u.phoneNumber) || "—",
     status: (u.enabled ?? u.isActive) ? "Active" : "Disabled",
     verified: u.emailVerified ? "Verified" : "Not verified",
     lastLogin: u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "Not recorded",
@@ -216,33 +275,54 @@ export default function UsersPage() {
     setStatusFilter("all");
     setRoleFilter("all");
     setNeverLoggedIn(false);
+    setOrganisationFilter("all");
+    setAreaFilter("");
   };
 
   const hasActiveFilters =
-    search.trim() !== "" || statusFilter !== "all" || roleFilter !== "all" || neverLoggedIn;
+    search.trim() !== "" ||
+    statusFilter !== "all" ||
+    roleFilter !== "all" ||
+    neverLoggedIn ||
+    organisationFilter !== "all" ||
+    areaFilter !== "";
 
   if (isLoading) return <PageLoading description="Loading users…" />;
 
-  const importAction = canWriteUsers ? (
-    <Button
-      kind="secondary"
-      onClick={() =>
-        openPanel({
-          title: "Import users",
-          size: "lg",
-          content: <ImportUsersPanel onClose={closePanel} />,
-        })
-      }
-    >
-      Import users
-    </Button>
+  const userActions = canWriteUsers ? (
+    <>
+      <Button
+        kind="secondary"
+        onClick={() =>
+          openPanel({
+            title: "Import users",
+            size: "lg",
+            content: <ImportUsersPanel onClose={closePanel} />,
+          })
+        }
+      >
+        Import users
+      </Button>
+      <Button
+        renderIcon={Add}
+        onClick={() =>
+          openPanel({
+            title: "Create user",
+            size: "md",
+            content: <UserFormPanel key="create-user" mode="create" onSuccess={closePanel} />,
+          })
+        }
+      >
+        Create user
+      </Button>
+    </>
   ) : undefined;
 
   const table = (
     <DataTableShell
       title="Users"
       description="Manage users, roles, and access to applications."
-      toolbarActions={importAction}
+      toolbarActions={userActions}
       rows={rows}
       headers={headers}
       getRowId={(row) => row.id}
@@ -259,7 +339,7 @@ export default function UsersPage() {
       }
       searchValue={search}
       onSearch={setSearch}
-      searchPlaceholder="Search name, username or email"
+      searchPlaceholder="Search name, email, work or phone"
       resultsDescription={
         !isLoading && !isError
           ? hasActiveFilters
@@ -274,11 +354,19 @@ export default function UsersPage() {
           </Button>
         ) : undefined
       }
-      emptyTitle={users.length === 0 ? "No users yet" : "No matching users"}
+      emptyTitle={
+        users.length === 0
+          ? "No users yet"
+          : areaFilter && loadingArea
+            ? "Finding people in this area…"
+            : "No matching users"
+      }
       emptyDescription={
         users.length === 0
           ? "Users will appear here once they are created or synced."
-          : "No users match the current search or filters."
+          : areaFilter && loadingArea
+            ? undefined
+            : "No users match the current search or filters."
       }
       filters={
         <UserFilters
@@ -293,6 +381,12 @@ export default function UsersPage() {
           onToggleNeverLoggedIn={() => {
             setNeverLoggedIn((v) => !v);
           }}
+          organisations={organisations}
+          organisation={organisationFilter}
+          onOrganisationChange={setOrganisationFilter}
+          workArea={
+            canFilterByArea ? { contextId: areaFilter, onChange: setAreaFilter } : undefined
+          }
         />
       }
     >
@@ -427,6 +521,38 @@ export default function UsersPage() {
                                       )}
                                     </div>
                                   </div>
+                                </TableCell>
+                              );
+                            }
+
+                            if (cell.info.header === "work") {
+                              return (
+                                <TableCell key={cell.id} className={RESPONSIVE_COLUMN_CLASS.work}>
+                                  {user.jobTitle || user.organisation ? (
+                                    <div className="users-table__identity-text">
+                                      <span>{user.jobTitle || user.organisation}</span>
+                                      {user.jobTitle && user.organisation && (
+                                        <span className="users-table__secondary">
+                                          {user.organisation}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    "—"
+                                  )}
+                                </TableCell>
+                              );
+                            }
+
+                            if (cell.info.header === "phone" && user.phoneNumber) {
+                              return (
+                                <TableCell key={cell.id} className={RESPONSIVE_COLUMN_CLASS.phone}>
+                                  <a
+                                    href={`tel:${user.phoneNumber}`}
+                                    className="users-table__phone"
+                                  >
+                                    {cell.value}
+                                  </a>
                                 </TableCell>
                               );
                             }

@@ -35,6 +35,9 @@ type CreateUserRequest struct {
 	SendInvite       bool                `json:"send_invite,omitempty"`
 	RealmRoles       []string            `json:"realm_roles,omitempty"`
 	ClientRoles      map[string][]string `json:"client_roles,omitempty"`
+	PhoneNumber      string              `json:"phone_number,omitempty"`
+	JobTitle         string              `json:"job_title,omitempty"`
+	Organisation     string              `json:"organisation,omitempty"`
 }
 
 type UpdateUserRequest struct {
@@ -45,6 +48,10 @@ type UpdateUserRequest struct {
 	LastName      string `json:"last_name,omitempty"`
 	Enabled       *bool  `json:"enabled,omitempty"`
 	EmailVerified *bool  `json:"email_verified,omitempty"`
+	// Omitted keeps the current value; an empty string clears it.
+	PhoneNumber  *string `json:"phone_number,omitempty"`
+	JobTitle     *string `json:"job_title,omitempty"`
+	Organisation *string `json:"organisation,omitempty"`
 }
 
 type Service struct {
@@ -238,6 +245,12 @@ func (s *Service) CreateUser(
 		Enabled:       enabled,
 		EmailVerified: emailVerified,
 	}
+	if err := s.applyProfile(
+		profileTarget{&user.PhoneNumber, &user.JobTitle, &user.Organisation},
+		profileInput{&req.PhoneNumber, &req.JobTitle, &req.Organisation},
+	); err != nil {
+		return nil, err
+	}
 
 	kcID, err := s.repo.CreateUser(user)
 	if err != nil {
@@ -245,6 +258,7 @@ func (s *Service) CreateUser(
 	}
 
 	user.ID = kcID
+	s.syncSMSPhone(ctx, user.ID, "", user.PhoneNumber)
 
 	nt := models.UserCreated
 	s.notify(ctx, models.Notification{
@@ -327,6 +341,15 @@ func (s *Service) UpdateUser(
 		LastName:      firstNonEmpty(req.LastName, current.LastName),
 		Enabled:       enabled,
 		EmailVerified: emailVerified,
+		PhoneNumber:   current.PhoneNumber,
+		JobTitle:      current.JobTitle,
+		Organisation:  current.Organisation,
+	}
+	if err := s.applyProfile(
+		profileTarget{&updated.PhoneNumber, &updated.JobTitle, &updated.Organisation},
+		profileInput{req.PhoneNumber, req.JobTitle, req.Organisation},
+	); err != nil {
+		return nil, err
 	}
 
 	updated.FullName = fullName(updated.FirstName, updated.LastName)
@@ -334,6 +357,7 @@ func (s *Service) UpdateUser(
 	if err := s.repo.UpdateUser(updated); err != nil {
 		return nil, fmt.Errorf("update user: %w", err)
 	}
+	s.syncSMSPhone(ctx, updated.ID, current.PhoneNumber, updated.PhoneNumber)
 
 	nt := models.UserUpdated
 	s.notify(ctx, models.Notification{

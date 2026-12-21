@@ -266,3 +266,7 @@ func toDriftReportResponse(items []GroupMappingDrift) healthContextDriftReportRe
 	}
 	return response
 }
+
+type areaUsersResponse struct {
+	UserIDs []string `json:"userIds"`
+}

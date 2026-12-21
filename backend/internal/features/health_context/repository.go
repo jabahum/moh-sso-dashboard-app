@@ -27,6 +27,7 @@ type Repository interface {
 	ReplaceGroupAssignments(context.Context, uuid.UUID, string, []AssignmentInput) error
 	ListEffectiveContexts(context.Context, string) ([]EffectiveContext, error)
 	ListAudienceUserIDs(context.Context, []uuid.UUID, bool) ([]string, error)
+	ListUserIDsAssignedWithin(context.Context, uuid.UUID) ([]string, error)
 	ListGroupMappingDrift(context.Context) ([]GroupMappingDrift, error)
 	ApplyGroupContextMappings(context.Context, string, []GroupContextSyncMapping, bool) (GroupContextSyncResult, error)
 
