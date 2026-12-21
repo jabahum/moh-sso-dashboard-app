@@ -19,7 +19,10 @@ type UserResponse struct {
 	JobTitle         string              `json:"jobTitle,omitempty"`
 	Organisation     string              `json:"organisation,omitempty"`
 	LastLoginAt      *time.Time          `json:"lastLoginAt"`
-	CreatedAt        *time.Time          `json:"createdAt"`
+	// OnboardingEmail is set only when an account is created: sent, failed
+	// or not_requested.
+	OnboardingEmail string     `json:"onboardingEmail,omitempty"`
+	CreatedAt       *time.Time `json:"createdAt"`
 }
 
 type UserClientRoleAssignmentResponse struct {

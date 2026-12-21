@@ -23,21 +23,23 @@ var errSelfDisable = apierror.New(http.StatusForbidden, "SELF_DISABLE_FORBIDDEN"
 var errSelfDelete = apierror.New(http.StatusForbidden, "SELF_DELETE_FORBIDDEN", "You cannot delete your own account")
 
 type CreateUserRequest struct {
-	Username         string              `json:"username"`
-	Email            string              `json:"email"`
-	FirstName        string              `json:"first_name,omitempty"`
-	LastName         string              `json:"last_name,omitempty"`
-	FullName         string              `json:"full_name,omitempty"`
-	Enabled          *bool               `json:"enabled,omitempty"`
-	EmailVerified    *bool               `json:"email_verified,omitempty"`
-	RequirePwdChange *bool               `json:"require_pwd_change,omitempty"`
-	Password         string              `json:"password,omitempty"`
-	SendInvite       bool                `json:"send_invite,omitempty"`
-	RealmRoles       []string            `json:"realm_roles,omitempty"`
-	ClientRoles      map[string][]string `json:"client_roles,omitempty"`
-	PhoneNumber      string              `json:"phone_number,omitempty"`
-	JobTitle         string              `json:"job_title,omitempty"`
-	Organisation     string              `json:"organisation,omitempty"`
+	Username         string `json:"username"`
+	Email            string `json:"email"`
+	FirstName        string `json:"first_name,omitempty"`
+	LastName         string `json:"last_name,omitempty"`
+	FullName         string `json:"full_name,omitempty"`
+	Enabled          *bool  `json:"enabled,omitempty"`
+	EmailVerified    *bool  `json:"email_verified,omitempty"`
+	RequirePwdChange *bool  `json:"require_pwd_change,omitempty"`
+	Password         string `json:"password,omitempty"`
+	// SendInvite: nil (left out) or true emails the person a link to verify
+	// their email and set a password; false sends nothing.
+	SendInvite   *bool               `json:"send_invite,omitempty"`
+	RealmRoles   []string            `json:"realm_roles,omitempty"`
+	ClientRoles  map[string][]string `json:"client_roles,omitempty"`
+	PhoneNumber  string              `json:"phone_number,omitempty"`
+	JobTitle     string              `json:"job_title,omitempty"`
+	Organisation string              `json:"organisation,omitempty"`
 }
 
 type UpdateUserRequest struct {
@@ -193,17 +195,45 @@ func NewService(
 // USER LIFECYCLE
 // ----------------------------------------------------
 
+// Outcomes of the onboarding email for a newly created account.
+const (
+	InviteSent         = "sent"
+	InviteFailed       = "failed"
+	InviteNotRequested = "not_requested"
+)
+
+// sendNewUserInvite emails a new account its onboarding link. A failure never
+// undoes the account: it is reported so the link can be sent again.
+func (s *Service) sendNewUserInvite(ctx context.Context, userID string) string {
+	if err := s.repo.SendUserOnboardingEmail(ctx, userID); err != nil {
+		log.Printf("WARN: user %s was created but the onboarding email failed: %v", userID, err)
+		return InviteFailed
+	}
+	return InviteSent
+}
+
 func (s *Service) CreateUser(
 	ctx context.Context,
 	req CreateUserRequest,
 	adminID uuid.UUID,
 ) (*models.User, error) {
+	user, _, err := s.CreateUserAndInvite(ctx, req, adminID)
+	return user, err
+}
+
+// CreateUserAndInvite creates the account and, unless the request says not to,
+// emails the onboarding link once. It returns the email's outcome.
+func (s *Service) CreateUserAndInvite(
+	ctx context.Context,
+	req CreateUserRequest,
+	adminID uuid.UUID,
+) (*models.User, string, error) {
 	if s == nil {
-		return nil, errors.New("user service is nil")
+		return nil, "", errors.New("user service is nil")
 	}
 
 	if s.repo == nil {
-		return nil, errors.New("user repository is nil")
+		return nil, "", errors.New("user repository is nil")
 	}
 
 	req.Username = strings.TrimSpace(req.Username)
@@ -213,11 +243,11 @@ func (s *Service) CreateUser(
 	req.FullName = strings.TrimSpace(req.FullName)
 
 	if req.Username == "" {
-		return nil, errors.New("username is required")
+		return nil, "", errors.New("username is required")
 	}
 
 	if req.Email == "" {
-		return nil, errors.New("email is required")
+		return nil, "", errors.New("email is required")
 	}
 
 	enabled := true
@@ -249,16 +279,21 @@ func (s *Service) CreateUser(
 		profileTarget{&user.PhoneNumber, &user.JobTitle, &user.Organisation},
 		profileInput{&req.PhoneNumber, &req.JobTitle, &req.Organisation},
 	); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	kcID, err := s.repo.CreateUser(user)
 	if err != nil {
-		return nil, fmt.Errorf("create user: %w", err)
+		return nil, "", fmt.Errorf("create user: %w", err)
 	}
 
 	user.ID = kcID
 	s.syncSMSPhone(ctx, user.ID, "", user.PhoneNumber)
+
+	invite := InviteNotRequested
+	if req.SendInvite == nil || *req.SendInvite {
+		invite = s.sendNewUserInvite(ctx, user.ID)
+	}
 
 	nt := models.UserCreated
 	s.notify(ctx, models.Notification{
@@ -276,7 +311,7 @@ func (s *Service) CreateUser(
 			"last_name":          user.LastName,
 			"enabled":            user.Enabled,
 			"email_verified":     user.EmailVerified,
-			"send_invite":        req.SendInvite,
+			"onboarding_email":   invite,
 			"require_pwd_change": req.RequirePwdChange != nil && *req.RequirePwdChange,
 			"realm_roles":        req.RealmRoles,
 			"client_roles":       req.ClientRoles,
@@ -284,7 +319,7 @@ func (s *Service) CreateUser(
 		}),
 	})
 
-	return user, nil
+	return user, invite, nil
 }
 
 func (s *Service) UpdateUser(

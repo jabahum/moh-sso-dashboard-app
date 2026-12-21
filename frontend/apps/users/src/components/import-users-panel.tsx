@@ -234,9 +234,8 @@ function UploadUsersPanel({
           create them. You can close the panel or leave the page while it runs.
         </p>
         <p>
-          Existing accounts are skipped. New accounts receive the standard user role and an
-          onboarding email is requested through the normal creation flow. Manage additional roles
-          afterward.
+          Existing accounts are skipped. New accounts receive the standard user role, and each
+          person is emailed a link to set a password. Manage additional roles afterward.
         </p>
       </div>
       <Button

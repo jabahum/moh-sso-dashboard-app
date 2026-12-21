@@ -18,6 +18,12 @@ type profileRepository struct {
 	stored  models.User
 	created *models.User
 	updated *models.User
+	invites int
+}
+
+func (r *profileRepository) SendUserOnboardingEmail(context.Context, string) error {
+	r.invites++
+	return nil
 }
 
 func (r *profileRepository) CreateUser(user *models.User) (string, error) {

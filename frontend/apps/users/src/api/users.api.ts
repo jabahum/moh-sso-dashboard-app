@@ -1,6 +1,7 @@
 import { API, baseApi } from "@moh-sso/framework";
 import type { ClientRole, UserClientRoleAssignment } from "@moh-sso/clients/types";
 import type {
+  CreatedUser,
   CreateUserPayload,
   User,
   UserSession,
@@ -31,6 +32,7 @@ type CreateUserRequest = {
   organisation?: string;
   realm_roles?: string[];
   client_roles?: Record<string, string[]>;
+  send_invite?: boolean;
 };
 
 type UpdateUserRequest = Partial<Omit<CreateUserRequest, "username">> & {
@@ -61,6 +63,7 @@ const toCreateUserRequest = (payload: CreateUserPayload): CreateUserRequest => (
   organisation: payload.organisation,
   realm_roles: payload.realmRoles,
   client_roles: payload.clientRoles,
+  send_invite: payload.sendInvite,
 });
 
 const toUpdateUserRequest = (payload: Partial<CreateUserPayload>): UpdateUserRequest => ({
@@ -159,14 +162,17 @@ export const usersApi = baseApi.injectEndpoints({
     /* --------------------------------
      * Create user
      * -------------------------------- */
-    createUser: builder.mutation<User, CreateUserPayload>({
+    createUser: builder.mutation<CreatedUser, CreateUserPayload>({
       query: (body) => ({
         url: API.admin.users.create(),
         method: "POST",
         body: toCreateUserRequest(body),
         credentials: "include",
       }),
-      transformResponse: (res: ApiEnvelope<User>) => normalizeUser(res.data),
+      transformResponse: (res: ApiEnvelope<CreatedUser>) => ({
+        ...normalizeUser(res.data),
+        onboardingEmail: res.data.onboardingEmail,
+      }),
       invalidatesTags: [{ type: "User", id: "LIST" }],
     }),
 

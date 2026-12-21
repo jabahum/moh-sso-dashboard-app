@@ -69,7 +69,7 @@ func (h *Handler) CreateUser(c *gin.Context) {
 
 	actorID, _ := uuid.Parse(c.GetString("user_id"))
 
-	user, err := h.service.CreateUser(
+	user, invite, err := h.service.CreateUserAndInvite(
 		c.Request.Context(),
 		req,
 		actorID,
@@ -103,7 +103,9 @@ func (h *Handler) CreateUser(c *gin.Context) {
 
 	h.invalidateUsersCache(c.Request.Context())
 
-	response.OK(c, http.StatusCreated, toUserResponse(user))
+	created := toUserResponse(user)
+	created.OnboardingEmail = invite
+	response.OK(c, http.StatusCreated, created)
 }
 
 /* =========================================================
