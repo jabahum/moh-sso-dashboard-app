@@ -38,6 +38,7 @@ import { useResetPasswordModal } from "../components/useResetPasswordModal";
 import { UserFilters } from "../components/UserFilters";
 import {
   useListUsersQuery,
+  useListWorkAreaUserIdsQuery,
   useListUserImportJobsQuery,
   useResetUserPasswordMutation,
   useSendUserEmailMutation,
@@ -101,7 +102,7 @@ export default function UsersPage() {
   const { openEnableUserModal } = useEnableUserModal();
   const { openResetPasswordModal } = useResetPasswordModal();
   const toast = useToast();
-  const { can } = useAuthorization();
+  const { can, permissions } = useAuthorization();
   const canWriteUsers = can("users:write");
 
   const [bulkAction, setBulkAction] = useState<BulkAction>(null);
@@ -113,6 +114,11 @@ export default function UsersPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
   const [neverLoggedIn, setNeverLoggedIn] = useState(false);
+  const [organisationFilter, setOrganisationFilter] = useState("all");
+  const [areaFilter, setAreaFilter] = useState("");
+  // The permission names are not in the shared Permission type yet.
+  const granted: readonly string[] = permissions;
+  const canFilterByArea = granted.includes("health_contexts:read");
 
   /* -----------------------------
    * Pagination
@@ -149,6 +155,21 @@ export default function UsersPage() {
     if (completed) void refetch();
   }, [importJobs, refetch]);
 
+  const { data: areaUserIds, isFetching: loadingArea } = useListWorkAreaUserIdsQuery(areaFilter, {
+    skip: !areaFilter,
+  });
+  const areaUsers = useMemo(() => new Set(areaUserIds ?? []), [areaUserIds]);
+
+  /* Organisations on the listed users, spelled as first seen, A–Z. */
+  const organisations = useMemo(() => {
+    const byKey = new Map<string, string>();
+    for (const u of users) {
+      const name = u.organisation?.trim();
+      if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+    }
+    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+  }, [users]);
+
   const [toggleUser] = useToggleUserMutation();
   const [resetUserPassword] = useResetUserPasswordMutation();
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
@@ -169,7 +190,7 @@ export default function UsersPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [statusFilter, roleFilter, neverLoggedIn, search]);
+  }, [statusFilter, roleFilter, neverLoggedIn, search, organisationFilter, areaFilter]);
 
   /* -----------------------------
    * Roles
@@ -206,9 +227,24 @@ export default function UsersPage() {
       if (statusFilter === "disabled" && isEnabled) return false;
       if (neverLoggedIn && u.lastLoginAt) return false;
       if (roleFilter !== "all" && !u.realmRoles?.includes(roleFilter)) return false;
+      if (
+        organisationFilter !== "all" &&
+        u.organisation?.trim().toLowerCase() !== organisationFilter.toLowerCase()
+      )
+        return false;
+      if (areaFilter && !areaUsers.has(u.id)) return false;
       return true;
     });
-  }, [users, statusFilter, roleFilter, neverLoggedIn, search]);
+  }, [
+    users,
+    statusFilter,
+    roleFilter,
+    neverLoggedIn,
+    search,
+    organisationFilter,
+    areaFilter,
+    areaUsers,
+  ]);
 
   /* -----------------------------
    * Pagination
@@ -239,10 +275,17 @@ export default function UsersPage() {
     setStatusFilter("all");
     setRoleFilter("all");
     setNeverLoggedIn(false);
+    setOrganisationFilter("all");
+    setAreaFilter("");
   };
 
   const hasActiveFilters =
-    search.trim() !== "" || statusFilter !== "all" || roleFilter !== "all" || neverLoggedIn;
+    search.trim() !== "" ||
+    statusFilter !== "all" ||
+    roleFilter !== "all" ||
+    neverLoggedIn ||
+    organisationFilter !== "all" ||
+    areaFilter !== "";
 
   if (isLoading) return <PageLoading description="Loading users…" />;
 
@@ -311,11 +354,19 @@ export default function UsersPage() {
           </Button>
         ) : undefined
       }
-      emptyTitle={users.length === 0 ? "No users yet" : "No matching users"}
+      emptyTitle={
+        users.length === 0
+          ? "No users yet"
+          : areaFilter && loadingArea
+            ? "Finding people in this area…"
+            : "No matching users"
+      }
       emptyDescription={
         users.length === 0
           ? "Users will appear here once they are created or synced."
-          : "No users match the current search or filters."
+          : areaFilter && loadingArea
+            ? undefined
+            : "No users match the current search or filters."
       }
       filters={
         <UserFilters
@@ -330,6 +381,12 @@ export default function UsersPage() {
           onToggleNeverLoggedIn={() => {
             setNeverLoggedIn((v) => !v);
           }}
+          organisations={organisations}
+          organisation={organisationFilter}
+          onOrganisationChange={setOrganisationFilter}
+          workArea={
+            canFilterByArea ? { contextId: areaFilter, onChange: setAreaFilter } : undefined
+          }
         />
       }
     >

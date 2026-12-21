@@ -738,6 +738,46 @@ func (r *postgresRepository) ListEffectiveContexts(ctx context.Context, userID s
 	return result, rows.Err()
 }
 
+func (r *postgresRepository) ListUserIDsAssignedWithin(ctx context.Context, contextID uuid.UUID) ([]string, error) {
+	if r.db == nil {
+		return nil, errors.New("health context database is unavailable")
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+		WITH area AS (
+			SELECT $1::uuid AS id
+			UNION
+			SELECT c.descendant_id FROM health_context_closure c WHERE c.ancestor_id = $1
+		)
+		SELECT a.user_id
+		FROM user_health_context_assignments a
+		WHERE a.context_node_id IN (SELECT id FROM area)
+		  AND (a.valid_from IS NULL OR a.valid_from <= NOW())
+		  AND (a.valid_until IS NULL OR a.valid_until > NOW())
+		UNION
+		SELECT gm.user_id
+		FROM group_health_context_assignments a
+		JOIN ihp_rbac_groups g ON g.id = a.group_id AND g.enabled
+		JOIN ihp_rbac_group_members gm ON gm.group_id = g.id
+		WHERE a.context_node_id IN (SELECT id FROM area)
+		ORDER BY 1
+	`, contextID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var userIDs []string
+	for rows.Next() {
+		var userID string
+		if err := rows.Scan(&userID); err != nil {
+			return nil, err
+		}
+		userIDs = append(userIDs, userID)
+	}
+	return userIDs, rows.Err()
+}
+
 func (r *postgresRepository) ListAudienceUserIDs(
 	ctx context.Context,
 	contextIDs []uuid.UUID,

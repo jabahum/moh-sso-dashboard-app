@@ -326,6 +326,21 @@ func (h *Handler) SelectMyContext(c *gin.Context) {
 	response.OK(c, http.StatusOK, selectedContextResponse{ContextID: request.ContextID})
 }
 
+// ListAreaUsers lists the people whose work area is this context or one
+// within it, for filtering the Users page.
+func (h *Handler) ListAreaUsers(c *gin.Context) {
+	id, ok := parseID(c, "contextId")
+	if !ok {
+		return
+	}
+	userIDs, err := h.service.ListUsersAssignedWithin(c.Request.Context(), id)
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+	response.OK(c, http.StatusOK, areaUsersResponse{UserIDs: userIDs})
+}
+
 func (h *Handler) ListUserAssignments(c *gin.Context) {
 	items, err := h.service.ListUserAssignments(c.Request.Context(), c.Param("id"))
 	if err != nil {

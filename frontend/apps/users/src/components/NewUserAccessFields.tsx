@@ -93,21 +93,31 @@ export function ApplicationAccessFields({
 }
 
 /** Where the person works: one health context, used as their default. */
-export function WorkAreaField({
-  value,
+/** Searches enabled health contexts, bounded as the health-context admin does. */
+export function WorkAreaComboBox({
+  id,
+  titleText,
+  helperText,
+  placeholder = "Search a region, district or facility",
+  size,
+  contextId,
   onChange,
   disabled,
 }: {
-  value: WorkArea;
-  onChange: (next: WorkArea) => void;
-  disabled: boolean;
+  id: string;
+  titleText: string;
+  helperText?: string;
+  placeholder?: string;
+  size?: "sm" | "md" | "lg";
+  contextId: string;
+  onChange: (contextId: string, area: HealthContextNode | null) => void;
+  disabled?: boolean;
 }) {
   const { data: contexts = [], isLoading } = useListHealthContextsQuery();
   const [search, setSearch] = useState("");
   const term = useDeferredValue(search).trim().toLowerCase();
-  const selected = contexts.find((item) => item.id === value.contextId) ?? null;
-  // Bound the options while searching the whole registry, as the
-  // health-context admin does; keep the selection listed.
+  const selected = contexts.find((item) => item.id === contextId) ?? null;
+  // Keep the selection listed while searching.
   const items = useMemo(() => {
     const matches: HealthContextNode[] = [];
     for (const item of contexts) {
@@ -122,24 +132,50 @@ export function WorkAreaField({
   }, [contexts, selected, term]);
 
   return (
+    <ComboBox<HealthContextNode>
+      id={id}
+      titleText={titleText}
+      placeholder={isLoading ? "Loading areas…" : placeholder}
+      helperText={helperText}
+      size={size}
+      items={items}
+      selectedItem={selected}
+      itemToString={(item) => (item ? areaLabel(item) : "")}
+      shouldFilterItem={() => true}
+      onInputChange={setSearch}
+      onChange={({ selectedItem }) => onChange(selectedItem?.id ?? "", selectedItem ?? null)}
+      disabled={disabled || isLoading}
+    />
+  );
+}
+
+export function WorkAreaField({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: WorkArea;
+  onChange: (next: WorkArea) => void;
+  disabled: boolean;
+}) {
+  const [area, setArea] = useState<HealthContextNode | null>(null);
+  return (
     <Stack gap={3}>
-      <ComboBox<HealthContextNode>
+      <WorkAreaComboBox
         id="newUserWorkArea"
         titleText="Work area"
-        placeholder={isLoading ? "Loading areas…" : "Search a region, district or facility"}
         helperText="Decides which data they see. Leave empty to set it later."
-        items={items}
-        selectedItem={selected}
-        itemToString={(item) => (item ? areaLabel(item) : "")}
-        shouldFilterItem={() => true}
-        onInputChange={setSearch}
-        onChange={({ selectedItem }) => onChange({ ...value, contextId: selectedItem?.id ?? "" })}
-        disabled={disabled || isLoading}
+        contextId={value.contextId}
+        onChange={(contextId, selected) => {
+          setArea(selected);
+          onChange({ ...value, contextId });
+        }}
+        disabled={disabled}
       />
-      {selected && (
+      {value.contextId && area && (
         <Checkbox
           id="newUserWorkAreaBelow"
-          labelText={`Include the areas within ${selected.name}`}
+          labelText={`Include the areas within ${area.name}`}
           checked={value.includeBelow}
           disabled={disabled}
           onChange={(_, { checked }) => onChange({ ...value, includeBelow: checked })}

@@ -1,5 +1,6 @@
 import { Button, Checkbox, Dropdown } from "@carbon/react";
 
+import { WorkAreaComboBox } from "./NewUserAccessFields";
 import "./user-components.scss";
 
 interface FilterOption {
@@ -23,6 +24,12 @@ interface UserFiltersProps {
   onStatusChange: (v: string) => void;
   onRoleChange: (v: string) => void;
   onToggleNeverLoggedIn: () => void;
+  /** Organisations found on the listed users; the filter is hidden when there are none. */
+  organisations?: string[];
+  organisation?: string;
+  onOrganisationChange?: (v: string) => void;
+  /** Present only when the admin may read health contexts. */
+  workArea?: { contextId: string; onChange: (contextId: string) => void };
 }
 
 export function UserFilters({
@@ -35,7 +42,16 @@ export function UserFilters({
   onStatusChange,
   onRoleChange,
   onToggleNeverLoggedIn,
+  organisations = [],
+  organisation = "all",
+  onOrganisationChange,
+  workArea,
 }: UserFiltersProps) {
+  const organisationOptions: FilterOption[] = [
+    { id: "all", label: "All organisations" },
+    ...organisations.map((name) => ({ id: name, label: name })),
+  ];
+
   // Role names are identifiers and are shown as-is; only the "all" sentinel gets a label.
   const roleOptions: FilterOption[] = roles.map((role) => ({
     id: role,
@@ -73,6 +89,37 @@ export function UserFilters({
           if (selectedItem) onRoleChange(selectedItem.id);
         }}
       />
+
+      {/* Organisation */}
+      {onOrganisationChange && organisations.length > 0 && (
+        <Dropdown
+          id="user-organisation-filter"
+          label="Organisation"
+          titleText="Organisation"
+          size="md"
+          items={organisationOptions}
+          selectedItem={organisationOptions.find((option) => option.id === organisation) ?? null}
+          itemToString={(item) => item?.label ?? ""}
+          className="user-filters__field--organisation"
+          onChange={({ selectedItem }) => {
+            if (selectedItem) onOrganisationChange(selectedItem.id);
+          }}
+        />
+      )}
+
+      {/* Work area: the place and everywhere within it */}
+      {workArea && (
+        <div className="user-filters__field--area">
+          <WorkAreaComboBox
+            id="user-work-area-filter"
+            titleText="Work area"
+            placeholder="Any area"
+            size="md"
+            contextId={workArea.contextId}
+            onChange={(contextId) => workArea.onChange(contextId)}
+          />
+        </div>
+      )}
 
       {/* Never logged in */}
       <div className="user-filters__field--checkbox">

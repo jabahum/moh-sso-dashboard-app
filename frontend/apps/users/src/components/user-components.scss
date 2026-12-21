@@ -15,6 +15,14 @@
   width: 12.5rem;
 }
 
+.user-filters__field--organisation {
+  width: 12.5rem;
+}
+
+.user-filters__field--area {
+  width: 15rem;
+}
+
 .user-filters__field--checkbox {
   display: flex;
   align-items: center;
@@ -292,7 +300,9 @@
   }
 
   .user-filters__field--status,
-  .user-filters__field--role {
+  .user-filters__field--role,
+  .user-filters__field--organisation,
+  .user-filters__field--area {
     width: 100%;
   }
 

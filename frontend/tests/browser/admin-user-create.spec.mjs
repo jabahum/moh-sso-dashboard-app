@@ -348,3 +348,82 @@ test("The table shows work and phone, and search finds people by them", async ({
   await expect(main.getByRole("columnheader", { name: "Work" })).toBeHidden();
   await expect(main.getByRole("columnheader", { name: "Phone" })).toBeHidden();
 });
+
+test("Users can be filtered by organisation and by work area", async ({ page }) => {
+  const person = (n, username, organisation) => ({
+    ...admin,
+    id: `00000000-0000-0000-0000-00000000001${n}`,
+    username,
+    email: `${username}@example.invalid`,
+    isAdmin: false,
+    organisation,
+    permissions: [],
+  });
+  const nurse = person(1, "nurse.akello", "Kalungu HC III");
+  const officer = person(2, "officer.mukasa", "kalungu hc iii");
+  const analyst = person(3, "analyst.nambi", "Masaka DHO");
+  const areaLookups = [];
+  await page.route(`${API}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/ssobackend/api/v1", "");
+    const ok = (data) => route.fulfill({ json: { success: true, data } });
+    if (path === "/auth/me") return ok({ user: admin });
+    if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users") return ok([admin, nurse, officer, analyst]);
+    if (path === "/admin/health-contexts")
+      return ok([
+        { id: "ctx-uganda", code: "UG", name: "Uganda", contextType: "NATIONAL", enabled: true },
+        { id: "ctx-masaka", code: "D-MSK", name: "Masaka", contextType: "DISTRICT", enabled: true },
+      ]);
+    if (path === "/admin/health-contexts/ctx-masaka/users") {
+      areaLookups.push(path);
+      return ok({ userIds: [nurse.id, analyst.id] });
+    }
+    return ok([]);
+  });
+  await page.goto("/admin/users");
+  const main = page.locator("#main-content");
+  const shown = async (...names) => {
+    for (const user of [admin, nurse, officer, analyst]) {
+      const cell = main.getByText(user.username, { exact: true });
+      if (names.includes(user.username)) await expect(cell).toBeVisible();
+      else await expect(cell).toBeHidden();
+    }
+  };
+  await shown("users-admin", "nurse.akello", "officer.mukasa", "analyst.nambi");
+
+  // One entry per organisation, whatever its capitalisation.
+  await main.getByRole("combobox", { name: "Organisation" }).click();
+  await expect(page.getByRole("option", { name: /Kalungu HC III/i })).toHaveCount(1);
+  await page.getByRole("option", { name: "Kalungu HC III" }).click();
+  await shown("nurse.akello", "officer.mukasa");
+
+  await main.getByRole("combobox", { name: "Work area" }).fill("masaka");
+  await page.getByRole("option", { name: "Masaka (district)" }).click();
+  await shown("nurse.akello");
+  expect(areaLookups).toEqual(["/admin/health-contexts/ctx-masaka/users"]);
+
+  await main.getByRole("button", { name: "Clear filters" }).first().click();
+  await shown("users-admin", "nurse.akello", "officer.mukasa", "analyst.nambi");
+  await expect(main.getByRole("combobox", { name: "Work area" })).toHaveValue("");
+});
+
+test("The work area filter needs health-context access", async ({ page }) => {
+  const limited = {
+    ...admin,
+    permissions: admin.permissions.filter((p) => !p.startsWith("health_contexts:")),
+  };
+  await page.route(`${API}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/ssobackend/api/v1", "");
+    const ok = (data) => route.fulfill({ json: { success: true, data } });
+    if (path === "/auth/me") return ok({ user: limited });
+    if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users") return ok([limited]);
+    return ok([]);
+  });
+  await page.goto("/admin/users");
+  const main = page.locator("#main-content");
+  await expect(main.getByText(admin.username, { exact: true })).toBeVisible();
+  await expect(main.getByRole("combobox", { name: "Work area" })).toHaveCount(0);
+  // No one has an organisation yet, so there is nothing to filter by.
+  await expect(main.getByRole("combobox", { name: "Organisation" })).toHaveCount(0);
+});

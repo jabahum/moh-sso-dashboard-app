@@ -246,6 +246,27 @@ func (s *Service) ResolveAudienceUserIDs(
 	return s.repository.ListAudienceUserIDs(ctx, cleaned, includeDescendants)
 }
 
+// ListUsersAssignedWithin returns the people assigned, directly or through a
+// group, to this context or any context within it. Unlike an audience, it
+// leaves out the National baseline everyone has and assignments to the
+// areas above it, so it answers "who works here".
+func (s *Service) ListUsersAssignedWithin(ctx context.Context, contextID uuid.UUID) ([]string, error) {
+	if contextID == uuid.Nil {
+		return nil, ErrInvalidInput
+	}
+	if _, err := s.repository.GetNode(ctx, contextID); err != nil {
+		return nil, err
+	}
+	userIDs, err := s.repository.ListUserIDsAssignedWithin(ctx, contextID)
+	if err != nil {
+		return nil, err
+	}
+	if userIDs == nil {
+		userIDs = []string{}
+	}
+	return userIDs, nil
+}
+
 func (s *Service) ListAudienceUserIDs(
 	ctx context.Context,
 	contextIDs []uuid.UUID,

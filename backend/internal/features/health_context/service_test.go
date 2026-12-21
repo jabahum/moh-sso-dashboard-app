@@ -20,6 +20,8 @@ type fakeRepository struct {
 	audienceUserIDs            []string
 	audienceContextIDs         []uuid.UUID
 	audienceIncludeDescendants bool
+	withinContextID            uuid.UUID
+	withinUserIDs              []string
 }
 
 func (f *fakeRepository) ListAudienceUserIDs(
@@ -30,6 +32,11 @@ func (f *fakeRepository) ListAudienceUserIDs(
 	f.audienceContextIDs = append([]uuid.UUID(nil), contextIDs...)
 	f.audienceIncludeDescendants = includeDescendants
 	return append([]string(nil), f.audienceUserIDs...), nil
+}
+
+func (f *fakeRepository) ListUserIDsAssignedWithin(_ context.Context, contextID uuid.UUID) ([]string, error) {
+	f.withinContextID = contextID
+	return f.withinUserIDs, nil
 }
 
 func (f *fakeRepository) ListGroupMappingDrift(

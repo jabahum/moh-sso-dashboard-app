@@ -31,6 +31,7 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler) {
 		contexts.GET("/:contextId/children", middleware.RequirePermission(authz.PermissionHealthContextsRead), handler.ListNodes)
 		contexts.POST("/:contextId/children", middleware.RequirePermission(authz.PermissionHealthContextsWrite), handler.CreateChild)
 		contexts.GET("/:contextId/descendants", middleware.RequirePermission(authz.PermissionHealthContextsRead), handler.ListDescendants)
+		contexts.GET("/:contextId/users", middleware.RequirePermission(authz.PermissionHealthContextsRead), middleware.RequirePermission(authz.PermissionUsersRead), handler.ListAreaUsers)
 		contexts.GET("/:contextId/aliases", middleware.RequirePermission(authz.PermissionHealthContextsRead), handler.ListAliases)
 		contexts.PUT("/:contextId/aliases", middleware.RequirePermission(authz.PermissionHealthContextsSync), handler.UpsertAlias)
 		contexts.DELETE("/:contextId/aliases/:aliasId", middleware.RequirePermission(authz.PermissionHealthContextsSync), handler.DeleteAlias)

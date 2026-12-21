@@ -118,6 +118,17 @@ export const usersApi = baseApi.injectEndpoints({
     /* --------------------------------
      * List users
      * -------------------------------- */
+    /** Ids of the people whose work area is this health context or within it. */
+    listWorkAreaUserIds: builder.query<string[], string>({
+      query: (contextId) => ({
+        url: `${API.healthContexts.admin()}/${encodeURIComponent(contextId)}/users`,
+        credentials: "include",
+      }),
+      transformResponse: (res: ApiEnvelope<{ userIds: string[] }>) => res.data.userIds ?? [],
+      providesTags: (result = []) =>
+        result.map((userId) => ({ type: "HealthContext" as const, id: `user:${userId}` })),
+      keepUnusedDataFor: 0,
+    }),
     listUsers: builder.query<User[], void>({
       query: () => ({
         url: API.admin.users.list(),
@@ -338,6 +349,7 @@ export const {
   useLazyDownloadUserImportResultsQuery,
   useImportUsersMutation,
   useListUsersQuery,
+  useListWorkAreaUserIdsQuery,
   useGetUserQuery,
   useCreateUserMutation,
   useUpdateUserMutation,

@@ -8,6 +8,7 @@ It is a standalone React microfrontend exposed as `@moh-sso/users` and mounted b
 ## Responsibilities
 
 - List and filter users.
+- Filter the Users page by organisation, and by work area (`health_contexts:read`; uses `GET /admin/health-contexts/:contextId/users`, which also needs `users:read`).
 - Create user accounts from the Users page (`users:write`): checked username; phone number, job title and organisation (Keycloak attributes `phone_number`, `job_title`, `organisation`; the phone is copied into the person's SMS settings unless they set their own); optional work area (`health_contexts:assign`), applications and portal roles (`rbac:roles:write`, granted through the access endpoint on top of the standard role); and an optional email to set a password.
 - Update user account details; roles change in the user access panel.
 - Import standard user accounts from CSV up to 2,000 users with review, background processing, paginated progress, downloadable results, and retry recovery (`users:write`). See [bulk import](../../../docs/user-bulk-import.md).
