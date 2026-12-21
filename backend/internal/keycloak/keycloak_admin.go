@@ -741,10 +741,10 @@ func (c *KeyAdminClient) CreateUserWithContext(ctx context.Context, user *model.
 		Enabled:         enabled,
 		EmailVerified:   user.EmailVerified,
 		RequiredActions: requiredActions,
-		Attributes: map[string][]string{
+		Attributes: SetProfileAttributes(map[string][]string{
 			"created_by": {"admin"},
 			"user_type":  {"human"},
-		},
+		}, user),
 	}
 
 	defaultRole, err := c.GetRealmRoleByName(ctx, authz.RoleUser)
@@ -1412,7 +1412,8 @@ func (c *KeyAdminClient) UpdateUser(user *model.User) error {
 		"enabled":         user.Enabled,
 		"emailVerified":   user.EmailVerified,
 		"requiredActions": current.RequiredActions,
-		"attributes":      current.Attributes,
+		// The caller passes the details it wants kept: an empty one is removed.
+		"attributes": SetProfileAttributes(current.Attributes, user),
 	}
 
 	res, err := c.Put("users/"+url.PathEscape(user.ID), payload)

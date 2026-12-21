@@ -6,6 +6,8 @@ type UserResponse struct {
 	ID               string              `json:"id"`
 	Username         string              `json:"username"`
 	Email            string              `json:"email"`
+	FirstName        string              `json:"firstName,omitempty"`
+	LastName         string              `json:"lastName,omitempty"`
 	FullName         string              `json:"fullName"`
 	IsAdmin          bool                `json:"isAdmin"`
 	RealmRoles       []string            `json:"realmRoles"`
@@ -13,6 +15,9 @@ type UserResponse struct {
 	IsActive         bool                `json:"isActive"`
 	EmailVerified    bool                `json:"emailVerified"`
 	RequirePwdChange bool                `json:"requirePwdChange"`
+	PhoneNumber      string              `json:"phoneNumber,omitempty"`
+	JobTitle         string              `json:"jobTitle,omitempty"`
+	Organisation     string              `json:"organisation,omitempty"`
 	LastLoginAt      *time.Time          `json:"lastLoginAt"`
 	CreatedAt        *time.Time          `json:"createdAt"`
 }

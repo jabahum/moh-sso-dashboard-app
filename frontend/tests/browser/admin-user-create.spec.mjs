@@ -22,6 +22,8 @@ const admin = {
     "users:roles:write",
     "rbac:read",
     "rbac:roles:write",
+    "health_contexts:read",
+    "health_contexts:assign",
   ],
   systems: [],
   accessibleSystems: [],
@@ -55,9 +57,26 @@ async function usersPage(page, { me = admin, handle = () => undefined } = {}) {
     if (path === "/admin/rbac/user-access/assignable")
       return ok({
         realmRoles: [{ name: "data_officer", displayName: "Data officer" }],
-        systems: [],
+        systems: [
+          {
+            clientId: "clims",
+            displayName: "CLIMS",
+            accessRoles: ["clims_access"],
+            roles: [
+              { name: "clims_access", displayName: "CLIMS access", enabled: true, permissions: [] },
+              { name: "clims_lab", displayName: "Lab technician", enabled: true, permissions: [] },
+            ],
+          },
+        ],
         permissions: [],
       });
+    if (path === "/admin/health-contexts")
+      return ok([
+        { id: "ctx-uganda", code: "UG", name: "Uganda", contextType: "NATIONAL", enabled: true },
+        { id: "ctx-masaka", code: "D-MSK", name: "Masaka", contextType: "DISTRICT", enabled: true },
+      ]);
+    if (path === `/admin/users/${NEW_ID}/health-contexts`)
+      return route.fulfill({ status: 204, body: "" });
     if (path === `/admin/rbac/user-access/users/${NEW_ID}` && request.method() === "GET")
       return ok({
         effectiveAccess: {},
@@ -93,9 +112,21 @@ test("A user is created with a portal role added to the standard one and is emai
 
   await fillPerson(panel);
   await expect(panel.getByRole("textbox", { name: /Username/ })).toHaveValue("ada.okello");
+  await panel.getByRole("textbox", { name: "Phone number" }).fill("0772 123 456");
+  await panel.getByRole("textbox", { name: "Job title" }).fill("District Biostatistician");
+  await panel.getByRole("textbox", { name: "Organisation" }).fill("Masaka DHO");
+
+  await panel.getByRole("combobox", { name: "Work area" }).fill("masaka");
+  await page.getByRole("option", { name: "Masaka (district)" }).click();
+  await expect(panel.getByText("Include the areas within Masaka")).toBeVisible();
+
   await panel.getByRole("combobox", { name: "Portal roles" }).click();
   await page.getByRole("option", { name: "Data officer" }).click();
-  await panel.getByRole("heading").first().click();
+  await panel.getByText("Create a user account").click();
+  await panel.getByRole("combobox", { name: "Applications" }).click();
+  await page.getByRole("option", { name: "CLIMS" }).click();
+  await panel.getByText("Create a user account").click();
+  await expect(panel.getByText("CLIMS roles")).toBeVisible();
   await create.click();
 
   await expect(
@@ -112,28 +143,47 @@ test("A user is created with a portal role added to the standard one and is emai
   expect(sequence.filter((call) => !call.startsWith("GET"))).toEqual([
     "POST /admin/users",
     `PUT /admin/rbac/user-access/users/${NEW_ID}`,
+    `PUT /admin/users/${NEW_ID}/health-contexts`,
     `POST /admin/users/${NEW_ID}/onboarding-email`,
   ]);
+  expect(calls.find((call) => call.path.endsWith("/health-contexts")).body).toEqual({
+    assignments: [
+      {
+        contextNodeId: "ctx-masaka",
+        scopeMode: "NODE_AND_DESCENDANTS",
+        isDefault: true,
+        source: "PORTAL",
+      },
+    ],
+  });
   expect(calls[0].body).toMatchObject({
     username: "ada.okello",
     email: "ada@example.org",
     first_name: "Ada",
     last_name: "Okello",
     enabled: true,
+    phone_number: "0772 123 456",
+    job_title: "District Biostatistician",
+    organisation: "Masaka DHO",
   });
   expect(calls[0].body.realm_roles).toBeUndefined();
-  expect(calls.find((call) => call.method === "PUT").body).toEqual({
+  expect(
+    calls.find((call) => call.method === "PUT" && call.path.includes("/user-access/")).body,
+  ).toEqual({
     realmRoles: ["user", "data_officer"],
-    clientRoles: {},
+    clientRoles: { clims: ["clims_access"] },
   });
   expect(errors).toEqual([]);
 });
 
-test("A username Keycloak would refuse is caught before saving", async ({ page }) => {
+test("A bad username or phone number is caught before saving", async ({ page }) => {
   const { calls, panel } = await usersPage(page);
   await fillPerson(panel);
   await panel.getByRole("textbox", { name: /Username/ }).fill("ada okello");
   await expect(panel.getByText(/Start with a letter or number/)).toBeVisible();
+  await panel.getByRole("textbox", { name: /Username/ }).fill("ada.okello");
+  await panel.getByRole("textbox", { name: "Phone number" }).fill("0772");
+  await expect(panel.getByText(/Enter a full number/)).toBeVisible();
   await expect(panel.getByRole("button", { name: "Create user", exact: true })).toBeDisabled();
   expect(calls).toEqual([]);
 });
@@ -145,6 +195,9 @@ test("Without role rights there is no role picker, and the email can be left for
     me: { ...admin, permissions: ["portal:access", "users:read", "users:write"] },
   });
   await expect(panel.getByRole("combobox", { name: "Portal roles" })).toHaveCount(0);
+  await expect(panel.getByRole("combobox", { name: "Applications" })).toHaveCount(0);
+  await expect(panel.getByRole("combobox", { name: "Work area" })).toHaveCount(0);
+  await expect(panel.getByRole("textbox", { name: "Phone number" })).toBeVisible();
   await fillPerson(panel);
   await panel.getByText("Email them a link to set their password").click();
   await panel.getByRole("button", { name: "Create user", exact: true }).click();
@@ -189,4 +242,55 @@ test("An existing username is reported in the form, and a failed email after cre
   await expect(
     page.getByText(/the email to set a password was not sent \(Mail server unavailable\)/),
   ).toBeVisible();
+});
+
+test("Editing a user shows their details and can clear one", async ({ page }) => {
+  const person = {
+    ...admin,
+    id: "00000000-0000-0000-0000-000000000002",
+    username: "nurse.akello",
+    email: "akello@example.invalid",
+    isAdmin: false,
+    firstName: "Grace",
+    lastName: "Akello",
+    phoneNumber: "+256772123456",
+    jobTitle: "Nurse",
+    organisation: "Kalungu HC III",
+    permissions: [],
+  };
+  const updates = [];
+  await page.route(`${API}/**`, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/ssobackend/api/v1", "");
+    const ok = (data) => route.fulfill({ json: { success: true, data } });
+    if (path === "/auth/me") return ok({ user: admin });
+    if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users") return ok([admin, person]);
+    if (request.method() === "PUT" && path === `/admin/users/${person.id}`) {
+      updates.push(request.postDataJSON());
+      return ok({ ...person, organisation: "" });
+    }
+    return ok([]);
+  });
+  await page.goto("/admin/users");
+  const main = page.locator("#main-content");
+  await main
+    .getByRole("row")
+    .filter({ has: page.getByText(person.username, { exact: true }) })
+    .getByRole("button", { name: /options|actions/i })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit user", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Edit user", exact: true });
+  await expect(panel.getByRole("textbox", { name: /First name/ })).toHaveValue("Grace");
+  await expect(panel.getByRole("textbox", { name: "Phone number" })).toHaveValue("+256772123456");
+  await expect(panel.getByRole("textbox", { name: "Job title" })).toHaveValue("Nurse");
+  await expect(panel.getByRole("combobox", { name: "Work area" })).toHaveCount(0);
+  await panel.getByRole("textbox", { name: "Organisation" }).fill("");
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel).toBeHidden();
+  expect(updates[0]).toMatchObject({
+    phone_number: "+256772123456",
+    job_title: "Nurse",
+    organisation: "",
+  });
 });

@@ -7282,9 +7282,15 @@ components:
           type: string
         full_name:
           type: string
+        job_title:
+          type: string
         last_name:
           type: string
+        organisation:
+          type: string
         password:
+          type: string
+        phone_number:
           type: string
         realm_roles:
           items:
@@ -7378,7 +7384,16 @@ components:
           type: string
         id:
           type: string
+        job_title:
+          nullable: true
+          type: string
         last_name:
+          type: string
+        organisation:
+          nullable: true
+          type: string
+        phone_number:
+          nullable: true
           type: string
         username:
           type: string
@@ -7452,6 +7467,8 @@ components:
           type: string
         emailVerified:
           type: boolean
+        firstName:
+          type: string
         fullName:
           type: string
         id:
@@ -7460,9 +7477,17 @@ components:
           type: boolean
         isAdmin:
           type: boolean
+        jobTitle:
+          type: string
         lastLoginAt:
           format: date-time
           nullable: true
+          type: string
+        lastName:
+          type: string
+        organisation:
+          type: string
+        phoneNumber:
           type: string
         realmRoles:
           items:

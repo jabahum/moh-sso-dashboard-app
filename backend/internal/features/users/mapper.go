@@ -16,6 +16,8 @@ func toUserResponse(u *models.User) UserResponse {
 		ID:               u.ID,
 		Username:         u.Username,
 		Email:            u.Email,
+		FirstName:        u.FirstName,
+		LastName:         u.LastName,
 		FullName:         fullName,
 		IsAdmin:          u.IsAdmin,
 		RealmRoles:       u.RealmRoles,
@@ -23,6 +25,9 @@ func toUserResponse(u *models.User) UserResponse {
 		IsActive:         u.Enabled,
 		EmailVerified:    u.EmailVerified,
 		RequirePwdChange: u.RequirePwdChange,
+		PhoneNumber:      u.PhoneNumber,
+		JobTitle:         u.JobTitle,
+		Organisation:     u.Organisation,
 		LastLoginAt:      u.LastLoginAt,
 		CreatedAt:        &u.CreatedAt,
 	}

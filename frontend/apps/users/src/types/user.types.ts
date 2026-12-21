@@ -4,6 +4,9 @@ export interface User {
   email?: string;
   firstName?: string;
   lastName?: string;
+  phoneNumber?: string;
+  jobTitle?: string;
+  organisation?: string;
   enabled: boolean;
   emailVerified: boolean;
   isAdmin: boolean;
@@ -22,6 +25,10 @@ export interface CreateUserPayload {
   lastName?: string;
   enabled?: boolean;
   emailVerified?: boolean;
+  /** An empty string clears the value when updating. */
+  phoneNumber?: string;
+  jobTitle?: string;
+  organisation?: string;
   realmRoles?: string[];
   clientRoles?: Record<string, string[]>;
 }

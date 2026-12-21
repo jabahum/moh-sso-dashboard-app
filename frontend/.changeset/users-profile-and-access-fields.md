@@ -1,0 +1,5 @@
+---
+"@moh-sso/users": minor
+---
+
+The user form has contact and work details (phone number, job title, organisation) on create and edit. Creating a user can also set their work area (a health context, with or without the areas within it) and give them applications with roles, alongside portal roles; each is shown only to admins allowed to make that change. Editing now opens with the person's first and last names filled in.

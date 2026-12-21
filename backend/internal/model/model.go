@@ -75,11 +75,15 @@ type User struct {
 	Enabled          bool                `json:"enabled"`
 	EmailVerified    bool                `json:"emailVerified"`
 	RequirePwdChange bool                `json:"requirePwdChange"`
-	LastLoginAt      *time.Time          `json:"lastLoginAt"`
-	CreatedAt        time.Time           `json:"createdAt"`
-	UpdatedAt        time.Time           `json:"updatedAt"`
-	CreatedBy        string              `json:"createdBy"`
-	UpdatedBy        string              `json:"updatedBy"`
+	// Contact and work details, kept as Keycloak user attributes.
+	PhoneNumber  string     `json:"phoneNumber,omitempty"`
+	JobTitle     string     `json:"jobTitle,omitempty"`
+	Organisation string     `json:"organisation,omitempty"`
+	LastLoginAt  *time.Time `json:"lastLoginAt"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	UpdatedAt    time.Time  `json:"updatedAt"`
+	CreatedBy    string     `json:"createdBy"`
+	UpdatedBy    string     `json:"updatedBy"`
 }
 
 type ImportUserRow struct {

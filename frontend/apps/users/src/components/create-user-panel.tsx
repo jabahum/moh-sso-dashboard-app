@@ -23,9 +23,19 @@ import { useCreateUserMutation, useSendUserEmailMutation, useUpdateUserMutation 
 import {
   rbacApi,
   useGetAssignableUserAccessQuery,
+  useReplaceUserHealthContextsMutation,
   useUpdateUserAccessMutation,
 } from "@moh-sso/rbac/api";
 import type { User } from "../types";
+import { ApplicationAccessFields, WorkAreaField, type WorkArea } from "./NewUserAccessFields";
+import {
+  MAX_PROFILE_TEXT,
+  hasAccessToGive,
+  mergeAccess,
+  phoneProblem,
+  textProblem,
+  workAreaAssignment,
+} from "./new-user-details";
 
 /** Keycloak's own username rule, so a bad name is caught before saving. */
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._@-]*$/;
@@ -40,11 +50,18 @@ type UserFormState = {
   email: string;
   firstName: string;
   lastName: string;
+  phoneNumber: string;
+  jobTitle: string;
+  organisation: string;
   realmRoles: string[];
   enabled: boolean;
   emailVerified: boolean;
   /** Create only: email a link to set a password once the account exists. */
   sendInvite: boolean;
+  /** Create only: application client ID → roles to give. */
+  applicationRoles: Record<string, string[]>;
+  /** Create only: where the person works. */
+  workArea: WorkArea;
 };
 
 const createFormState = (initialUser?: User): UserFormState => ({
@@ -52,10 +69,15 @@ const createFormState = (initialUser?: User): UserFormState => ({
   email: initialUser?.email ?? "",
   firstName: initialUser?.firstName ?? "",
   lastName: initialUser?.lastName ?? "",
+  phoneNumber: initialUser?.phoneNumber ?? "",
+  jobTitle: initialUser?.jobTitle ?? "",
+  organisation: initialUser?.organisation ?? "",
   realmRoles: initialUser?.realmRoles ?? [],
   enabled: initialUser?.enabled ?? initialUser?.isActive ?? true,
   emailVerified: initialUser?.emailVerified ?? true,
   sendInvite: !initialUser,
+  applicationRoles: {},
+  workArea: { contextId: "", includeBelow: true },
 });
 
 type Props = {
@@ -68,10 +90,17 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
   const currentUser = useSelector(selectUser);
   const isCurrentUser = mode === "edit" && initialUser?.id === currentUser?.id;
   const toast = useToast();
-  const { can } = useAuthorization();
+  const { can, permissions } = useAuthorization();
   // Roles are granted through the access endpoint, which checks rbac:roles:write
   // and that each role may be assigned; editing changes them in Roles and access.
   const canGrantRoles = mode === "create" && can("rbac:roles:write") && can("rbac:read");
+  // Health-context permissions are not in the shared Permission type yet; the
+  // check is the same membership test can() makes.
+  const granted: readonly string[] = permissions;
+  const canAssignArea =
+    mode === "create" &&
+    granted.includes("health_contexts:assign") &&
+    granted.includes("health_contexts:read");
 
   const [form, setForm] = useState<UserFormState>(() => createFormState(initialUser));
 
@@ -82,11 +111,12 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
   const [sendUserEmail, { isLoading: inviting }] = useSendUserEmailMutation();
   const [loadAccess, { isFetching: loadingAccess }] = rbacApi.useLazyGetUserAccessProfileQuery();
   const [updateAccess, { isLoading: granting }] = useUpdateUserAccessMutation();
+  const [assignArea, { isLoading: assigningArea }] = useReplaceUserHealthContextsMutation();
   const { data: assignableAccess, isLoading: loadingAssignableAccess } =
     useGetAssignableUserAccessQuery(undefined, { skip: !canGrantRoles });
 
   const formId = `user-details-${initialUser?.id ?? "new"}`;
-  const submitting = creating || updating || inviting || loadingAccess || granting;
+  const submitting = creating || updating || inviting || loadingAccess || granting || assigningArea;
   const dirty = JSON.stringify(form) !== JSON.stringify(createFormState(initialUser));
 
   const realmRoleItems = useMemo(
@@ -110,19 +140,27 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
   const username = form.username.trim();
   const usernameInvalid = mode === "create" && username !== "" && !USERNAME_PATTERN.test(username);
 
+  const phoneError = phoneProblem(form.phoneNumber);
+  const jobTitleError = textProblem("Job title", form.jobTitle);
+  const organisationError = textProblem("Organisation", form.organisation);
+
   // Roles are not part of the profile save: the user endpoints ignore them.
+  // Empty details are sent as "" so that editing can clear them.
   const buildPayload = () => ({
     email: form.email.trim().toLowerCase(),
     firstName: form.firstName.trim(),
     lastName: form.lastName.trim(),
+    phoneNumber: form.phoneNumber.trim(),
+    jobTitle: form.jobTitle.trim(),
+    organisation: form.organisation.trim(),
     enabled: form.enabled,
     emailVerified: form.emailVerified,
   });
 
   /**
-   * Adds the chosen portal roles to a new account. The access endpoint replaces
-   * the whole set, so the account's current roles (such as the standard user
-   * role given on creation) are read first and kept.
+   * Adds the chosen portal and application roles to a new account. The access
+   * endpoint replaces the whole set, so the account's current roles (such as
+   * the standard user role given on creation) are read first and kept.
    */
   const grantRoles = async (userId: string) => {
     const profile = await loadAccess(userId).unwrap();
@@ -130,10 +168,7 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
     if (!current) throw new Error("The account's current access could not be read.");
     await updateAccess({
       userId,
-      data: {
-        realmRoles: [...new Set([...current.realmRoles, ...form.realmRoles])],
-        clientRoles: current.clientRoles,
-      },
+      data: mergeAccess(current, form.realmRoles, form.applicationRoles),
     }).unwrap();
   };
 
@@ -146,6 +181,9 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
     if (!form.firstName.trim()) return false;
     if (!form.lastName.trim()) return false;
     if (!isValidEmail(form.email)) return false;
+    if (phoneProblem(form.phoneNumber)) return false;
+    if (textProblem("Job title", form.jobTitle)) return false;
+    if (textProblem("Organisation", form.organisation)) return false;
     return true;
   }, [form, mode]);
 
@@ -172,12 +210,26 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
         // The account exists from here on; later steps report what is left to do
         // instead of failing the whole form.
         const unfinished: string[] = [];
-        if (canGrantRoles && form.realmRoles.length > 0) {
+        if (canGrantRoles && hasAccessToGive(form.realmRoles, form.applicationRoles)) {
           try {
             await grantRoles(created.id);
           } catch (err) {
             unfinished.push(
-              `portal roles were not given (${getApiErrorMessage(err) ?? "request failed"}); give them from Roles and access`,
+              `roles were not given (${getApiErrorMessage(err) ?? "request failed"}); give them from Roles and access`,
+            );
+          }
+        }
+        if (canAssignArea && form.workArea.contextId) {
+          try {
+            await assignArea({
+              targetId: created.id,
+              assignments: [
+                workAreaAssignment(form.workArea.contextId, form.workArea.includeBelow),
+              ],
+            }).unwrap();
+          } catch (err) {
+            unfinished.push(
+              `the work area was not set (${getApiErrorMessage(err) ?? "request failed"}); set it from Roles and access`,
             );
           }
         }
@@ -262,9 +314,11 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
                   ? "Saving changes…"
                   : granting || loadingAccess
                     ? "Giving roles…"
-                    : inviting
-                      ? "Sending email…"
-                      : "Creating user…"
+                    : assigningArea
+                      ? "Setting work area…"
+                      : inviting
+                        ? "Sending email…"
+                        : "Creating user…"
               }
             />
           ) : mode === "create" ? (
@@ -360,33 +414,98 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
           </Stack>
         </FormGroup>
 
-        {/* -----------------------------
-         * Access & Roles
-         * ----------------------------- */}
-        <FormGroup legendText={canGrantRoles ? "Access and account" : "Account settings"}>
+        <FormGroup legendText="Contact and work">
           <Stack gap={4}>
-            {canGrantRoles && (
-              <FilterableMultiSelect
-                id="realmRoles"
-                titleText="Portal roles"
-                autoAlign
-                placeholder={loadingAssignableAccess ? "Loading roles…" : "Find portal roles"}
-                items={realmRoleItems}
-                itemToString={(item) => item?.text ?? ""}
-                selectedItems={realmRoleItems.filter((r) => form.realmRoles.includes(r.id))}
-                disabled={loadingAssignableAccess || submitting}
-                onChange={({ selectedItems }) => {
-                  handleChange("realmRoles", [
-                    ...form.realmRoles.filter(
-                      (name) => !realmRoleItems.some((role) => role.id === name),
-                    ),
-                    ...(selectedItems ?? []).map((r) => r.id),
-                  ]);
+            <TextInput
+              id="phoneNumber"
+              type="tel"
+              autoComplete="off"
+              disabled={submitting}
+              labelText="Phone number"
+              helperText="Ugandan numbers can start with 0, e.g. 0772 123 456. Saved as +256…"
+              value={form.phoneNumber}
+              invalid={Boolean(phoneError)}
+              invalidText={phoneError ?? undefined}
+              onChange={(e) => {
+                handleChange("phoneNumber", e.target.value);
+              }}
+            />
+            <div className="moh-panel-field-pair">
+              <TextInput
+                id="jobTitle"
+                disabled={submitting}
+                labelText="Job title"
+                placeholder="e.g. District Biostatistician"
+                maxLength={MAX_PROFILE_TEXT}
+                value={form.jobTitle}
+                invalid={Boolean(jobTitleError)}
+                invalidText={jobTitleError ?? undefined}
+                onChange={(e) => {
+                  handleChange("jobTitle", e.target.value);
                 }}
-                helperText="Every account gets the standard user role. Application access is given afterwards from Roles and access."
               />
-            )}
+              <TextInput
+                id="organisation"
+                disabled={submitting}
+                labelText="Organisation"
+                placeholder="e.g. Masaka DHO, MoH HQ, partner"
+                maxLength={MAX_PROFILE_TEXT}
+                value={form.organisation}
+                invalid={Boolean(organisationError)}
+                invalidText={organisationError ?? undefined}
+                onChange={(e) => {
+                  handleChange("organisation", e.target.value);
+                }}
+              />
+            </div>
+          </Stack>
+        </FormGroup>
 
+        {(canGrantRoles || canAssignArea) && (
+          <FormGroup legendText="Access">
+            <Stack gap={4}>
+              {canAssignArea && (
+                <WorkAreaField
+                  value={form.workArea}
+                  disabled={submitting}
+                  onChange={(next) => handleChange("workArea", next)}
+                />
+              )}
+              {canGrantRoles && (
+                <ApplicationAccessFields
+                  systems={assignableAccess?.systems ?? []}
+                  value={form.applicationRoles}
+                  disabled={loadingAssignableAccess || submitting}
+                  onChange={(next) => handleChange("applicationRoles", next)}
+                />
+              )}
+              {canGrantRoles && (
+                <FilterableMultiSelect
+                  id="realmRoles"
+                  titleText="Portal roles"
+                  autoAlign
+                  placeholder={loadingAssignableAccess ? "Loading roles…" : "Find portal roles"}
+                  items={realmRoleItems}
+                  itemToString={(item) => item?.text ?? ""}
+                  selectedItems={realmRoleItems.filter((r) => form.realmRoles.includes(r.id))}
+                  disabled={loadingAssignableAccess || submitting}
+                  onChange={({ selectedItems }) => {
+                    handleChange("realmRoles", [
+                      ...form.realmRoles.filter(
+                        (name) => !realmRoleItems.some((role) => role.id === name),
+                      ),
+                      ...(selectedItems ?? []).map((r) => r.id),
+                    ]);
+                  }}
+                  helperText="Every account gets the standard user role; add others here."
+                />
+              )}
+            </Stack>
+          </FormGroup>
+        )}
+
+        <FormGroup legendText="Account settings">
+          <Stack gap={4}>
             <Checkbox
               id="enabled"
               labelText="User enabled"

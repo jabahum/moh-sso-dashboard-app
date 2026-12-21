@@ -26,6 +26,9 @@ type CreateUserRequest = {
   last_name?: string;
   enabled?: boolean;
   email_verified?: boolean;
+  phone_number?: string;
+  job_title?: string;
+  organisation?: string;
   realm_roles?: string[];
   client_roles?: Record<string, string[]>;
 };
@@ -53,6 +56,9 @@ const toCreateUserRequest = (payload: CreateUserPayload): CreateUserRequest => (
   last_name: payload.lastName,
   enabled: payload.enabled,
   email_verified: payload.emailVerified,
+  phone_number: payload.phoneNumber,
+  job_title: payload.jobTitle,
+  organisation: payload.organisation,
   realm_roles: payload.realmRoles,
   client_roles: payload.clientRoles,
 });
@@ -63,6 +69,9 @@ const toUpdateUserRequest = (payload: Partial<CreateUserPayload>): UpdateUserReq
   last_name: payload.lastName,
   enabled: payload.enabled,
   email_verified: payload.emailVerified,
+  phone_number: payload.phoneNumber,
+  job_title: payload.jobTitle,
+  organisation: payload.organisation,
   realm_roles: payload.realmRoles,
   client_roles: payload.clientRoles,
 });

@@ -138,6 +138,7 @@ func (r *userRepository) GetUserByID(id uuid.UUID) (*models.User, error) {
 		createdAt = keycloakCreatedAt(kcUser)
 	}
 
+	phone, jobTitle, organisation := keycloak.ProfileFromAttributes(kcUser.Attributes)
 	return &models.User{
 		ID:            kcUser.ID,
 		Username:      kcUser.Username,
@@ -150,6 +151,9 @@ func (r *userRepository) GetUserByID(id uuid.UUID) (*models.User, error) {
 		IsAdmin:       slices.Contains(kcUser.RealmRoles, "admin"),
 		Enabled:       kcUser.Enabled,
 		EmailVerified: kcUser.EmailVerified,
+		PhoneNumber:   phone,
+		JobTitle:      jobTitle,
+		Organisation:  organisation,
 		LastLoginAt:   lastLoginAt,
 		CreatedAt:     createdAt,
 		UpdatedAt:     updatedAt,
@@ -243,6 +247,7 @@ func (r *userRepository) ListUsersWithContext(ctx context.Context) ([]models.Use
 			LastLoginAt:   kcUser.LastLoginAt,
 			CreatedAt:     keycloakCreatedAt(&kcUser),
 		}
+		user.PhoneNumber, user.JobTitle, user.Organisation = keycloak.ProfileFromAttributes(kcUser.Attributes)
 
 		if hasLocalUser {
 			user.ID = localUser.ID.String()
@@ -338,6 +343,9 @@ func (r *userRepository) UpdateUser(user *models.User) error {
 		LastName:      user.LastName,
 		Enabled:       user.Enabled,
 		EmailVerified: user.EmailVerified,
+		PhoneNumber:   user.PhoneNumber,
+		JobTitle:      user.JobTitle,
+		Organisation:  user.Organisation,
 	}); err != nil {
 		return fmt.Errorf("keycloak update failed: %w", err)
 	}
