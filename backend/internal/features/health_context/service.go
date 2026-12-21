@@ -246,6 +246,12 @@ func (s *Service) ResolveAudienceUserIDs(
 	return s.repository.ListAudienceUserIDs(ctx, cleaned, includeDescendants)
 }
 
+// ListAllUserWorkAreas returns everyone's work areas, direct ones first,
+// default first, for the Users table.
+func (s *Service) ListAllUserWorkAreas(ctx context.Context) ([]UserWorkArea, error) {
+	return s.repository.ListAllUserWorkAreas(ctx)
+}
+
 // ListUsersAssignedWithin returns the people assigned, directly or through a
 // group, to this context or any context within it. Unlike an audience, it
 // leaves out the National baseline everyone has and assignments to the

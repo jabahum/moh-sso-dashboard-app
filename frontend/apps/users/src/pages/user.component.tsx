@@ -1,6 +1,7 @@
 import {
   Button,
   DataTable,
+  Link,
   Table,
   TableBody,
   TableCell,
@@ -10,7 +11,7 @@ import {
   TableSelectAll,
   TableSelectRow,
 } from "@carbon/react";
-import { Add, CheckmarkFilled, WarningAlt } from "@carbon/react/icons";
+import { Add } from "@carbon/react/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import {
@@ -39,6 +40,8 @@ import { UserFilters } from "../components/UserFilters";
 import {
   useListUsersQuery,
   useListWorkAreaUserIdsQuery,
+  useListUserApplicationsQuery,
+  useListUserWorkAreasQuery,
   useListUserImportJobsQuery,
   useResetUserPasswordMutation,
   useSendUserEmailMutation,
@@ -52,28 +55,45 @@ import { UserBulkActions } from "./user-bulk-actions.component";
 import { getApiErrorMessage } from "../components/api-error";
 import { DeleteUserModal } from "../components/DeleteUserModal";
 import { UserSessionsPanel } from "../components/UserSessionsPanel";
+import { UserBulkModal, type BulkOutcome, type BulkUserTask } from "../components/UserBulkModals";
+import {
+  displayName,
+  nameList,
+  nextSort,
+  sortUsers,
+  workAreaSummary,
+  type UserSort,
+  type UserSortKey,
+  type UserWorkArea,
+} from "../components/user-directory";
 
 /* -----------------------------
  * Table headers
  * ----------------------------- */
-const headers = [
+const ALL_HEADERS = [
   { key: "username", header: "User" },
-  { key: "email", header: "Email" },
-  { key: "work", header: "Work" },
+  { key: "organisation", header: "Organisation" },
+  { key: "applications", header: "Applications" },
+  { key: "healthContext", header: "Health context" },
   { key: "phone", header: "Phone" },
   { key: "status", header: "Status" },
-  { key: "verified", header: "Verification" },
-  { key: "lastLogin", header: "Last login" },
+  { key: "lastLogin", header: "Last sign-in" },
   { key: "actions", header: "" },
   { key: "raw", header: "" },
 ];
 
+/* Columns the table can sort by, and the order each sorts in. */
+const SORTABLE: Record<string, UserSortKey | undefined> = {
+  username: "name",
+  lastLogin: "lastLogin",
+};
+
 /* Lower-priority columns are hidden on narrow screens so Status stays visible. */
 const RESPONSIVE_COLUMN_CLASS: Record<string, string | undefined> = {
-  email: "users-table__col--hide-sm",
-  work: "users-table__col--hide-lg",
+  organisation: "users-table__col--hide-md",
+  applications: "users-table__col--hide-lg",
+  healthContext: "users-table__col--hide-md",
   phone: "users-table__col--hide-lg",
-  verified: "users-table__col--hide-md",
   lastLogin: "users-table__col--hide-md",
 };
 
@@ -119,6 +139,13 @@ export default function UsersPage() {
   // The permission names are not in the shared Permission type yet.
   const granted: readonly string[] = permissions;
   const canFilterByArea = granted.includes("health_contexts:read");
+  const canSeeApplications = granted.includes("rbac:read");
+  const canGrantApplications = canSeeApplications && granted.includes("rbac:roles:write");
+  const canSetWorkArea = canFilterByArea && granted.includes("health_contexts:assign");
+  const [applicationFilter, setApplicationFilter] = useState("all");
+  const [sort, setSort] = useState<UserSort | null>(null);
+  const [bulkTask, setBulkTask] = useState<BulkUserTask | null>(null);
+  const [bulkUsers, setBulkUsers] = useState<User[]>([]);
 
   /* -----------------------------
    * Pagination
@@ -160,6 +187,26 @@ export default function UsersPage() {
   });
   const areaUsers = useMemo(() => new Set(areaUserIds ?? []), [areaUserIds]);
 
+  const { data: userApplications, isError: applicationsFailed } = useListUserApplicationsQuery(
+    undefined,
+    { skip: !canSeeApplications },
+  );
+  const applicationNames = useMemo(
+    () =>
+      new Map((userApplications?.applications ?? []).map((app) => [app.clientId, app.displayName])),
+    [userApplications],
+  );
+  const { data: workAreaList, isError: workAreasFailed } = useListUserWorkAreasQuery(undefined, {
+    skip: !canFilterByArea,
+  });
+  const workAreas = useMemo(() => {
+    const byUser = new Map<string, UserWorkArea[]>();
+    for (const area of workAreaList ?? []) {
+      byUser.set(area.userId, [...(byUser.get(area.userId) ?? []), area]);
+    }
+    return byUser;
+  }, [workAreaList]);
+
   /* Organisations on the listed users, spelled as first seen, A–Z. */
   const organisations = useMemo(() => {
     const byKey = new Map<string, string>();
@@ -190,7 +237,15 @@ export default function UsersPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [statusFilter, roleFilter, neverLoggedIn, search, organisationFilter, areaFilter]);
+  }, [
+    statusFilter,
+    roleFilter,
+    neverLoggedIn,
+    search,
+    organisationFilter,
+    areaFilter,
+    applicationFilter,
+  ]);
 
   /* -----------------------------
    * Roles
@@ -233,6 +288,11 @@ export default function UsersPage() {
       )
         return false;
       if (areaFilter && !areaUsers.has(u.id)) return false;
+      if (
+        applicationFilter !== "all" &&
+        !userApplications?.users[u.id]?.includes(applicationFilter)
+      )
+        return false;
       return true;
     });
   }, [
@@ -244,31 +304,97 @@ export default function UsersPage() {
     organisationFilter,
     areaFilter,
     areaUsers,
+    applicationFilter,
+    userApplications,
   ]);
+  const sortedUsers = useMemo(() => sortUsers(filteredUsers, sort), [filteredUsers, sort]);
 
   /* -----------------------------
    * Pagination
    * ----------------------------- */
   const paginatedUsers = useMemo(() => {
     const start = (page - 1) * pageSize;
-    return filteredUsers.slice(start, start + pageSize);
-  }, [filteredUsers, page, pageSize]);
+    return sortedUsers.slice(start, start + pageSize);
+  }, [sortedUsers, page, pageSize]);
 
   /* -----------------------------
    * Rows
    * ----------------------------- */
+  const headers = ALL_HEADERS.filter(
+    (h) =>
+      (h.key !== "applications" || canSeeApplications) &&
+      (h.key !== "healthContext" || canFilterByArea),
+  );
   const rows = paginatedUsers.map((u) => ({
     id: u.id,
-    username: u.username,
-    email: u.email ?? "—",
-    work: [u.jobTitle, u.organisation].filter(Boolean).join(", ") || "—",
+    username: displayName(u),
+    organisation: u.organisation || "—",
+    applications: applicationsFailed
+      ? "Unavailable"
+      : (userApplications?.users[u.id] ?? [])
+          .map((clientId) => applicationNames.get(clientId) ?? clientId)
+          .join(", ") || "—",
+    healthContext: workAreasFailed ? "Unavailable" : workAreaSummary(workAreas.get(u.id)).label,
     phone: formatPhone(u.phoneNumber) || "—",
     status: (u.enabled ?? u.isActive) ? "Active" : "Disabled",
-    verified: u.emailVerified ? "Verified" : "Not verified",
     lastLogin: u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "Not recorded",
     actions: "",
     raw: u,
   }));
+
+  const openUser = (user: User) => {
+    if (canWriteUsers) {
+      openPanel({
+        title: "Edit user",
+        content: (
+          <UserFormPanel
+            key={`edit-user-${user.id}`}
+            mode="edit"
+            initialUser={user}
+            onSuccess={closePanel}
+          />
+        ),
+        size: "md",
+      });
+    } else {
+      openPanel({
+        title: "Roles and access",
+        size: "lg",
+        content: (
+          <UserAccessPanel
+            key={`user-access-${user.id}`}
+            userId={user.id}
+            userLabel={user.username}
+          />
+        ),
+      });
+    }
+  };
+
+  const reportBulk = (outcome: BulkOutcome) => {
+    setBulkTask(null);
+    const people = (list: User[]) => list.map((user) => displayName(user));
+    const count = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+    const done = outcome.done.length ? `${outcome.summary} ${nameList(people(outcome.done))}.` : "";
+    const skipped = outcome.skipped.length
+      ? ` Skipped ${nameList(people(outcome.skipped))}: no email address.`
+      : "";
+    if (outcome.failed.length === 0) {
+      toast.success({
+        title: `Done for ${count(outcome.done.length)}`,
+        subtitle: `${done}${skipped}`.trim(),
+      });
+      return;
+    }
+    const [first] = outcome.failed;
+    toast.warning({
+      title: `${count(outcome.failed.length)} not changed`,
+      subtitle: `${done} Not done for ${nameList(people(outcome.failed.map((f) => f.user)))}${
+        outcome.failed.length === 1 ? `: ${first.reason}` : ` (first reason: ${first.reason})`
+      }.${skipped}`.trim(),
+      timeout: 0,
+    });
+  };
 
   const clearFilters = () => {
     setSearch("");
@@ -277,6 +403,7 @@ export default function UsersPage() {
     setNeverLoggedIn(false);
     setOrganisationFilter("all");
     setAreaFilter("");
+    setApplicationFilter("all");
   };
 
   const hasActiveFilters =
@@ -285,7 +412,8 @@ export default function UsersPage() {
     roleFilter !== "all" ||
     neverLoggedIn ||
     organisationFilter !== "all" ||
-    areaFilter !== "";
+    areaFilter !== "" ||
+    applicationFilter !== "all";
 
   if (isLoading) return <PageLoading description="Loading users…" />;
 
@@ -387,6 +515,15 @@ export default function UsersPage() {
           workArea={
             canFilterByArea ? { contextId: areaFilter, onChange: setAreaFilter } : undefined
           }
+          application={
+            canSeeApplications && userApplications
+              ? {
+                  options: userApplications.applications,
+                  value: applicationFilter,
+                  onChange: setApplicationFilter,
+                }
+              : undefined
+          }
         />
       }
     >
@@ -434,6 +571,30 @@ export default function UsersPage() {
                       setBulkAction(null);
                     }
                   }}
+                  onGrantApplication={
+                    canGrantApplications
+                      ? () => {
+                          setBulkUsers(selectedUsers);
+                          setBulkTask("application");
+                        }
+                      : undefined
+                  }
+                  onSetWorkArea={
+                    canSetWorkArea
+                      ? () => {
+                          setBulkUsers(selectedUsers);
+                          setBulkTask("workArea");
+                        }
+                      : undefined
+                  }
+                  onResendInvite={
+                    canWriteUsers
+                      ? () => {
+                          setBulkUsers(selectedUsers);
+                          setBulkTask("invite");
+                        }
+                      : undefined
+                  }
                   onDisable={async () => {
                     if (selectedUsers.some((user) => user.id === currentUser?.id)) {
                       toast.error({
@@ -475,6 +636,18 @@ export default function UsersPage() {
                           <TableHeader
                             {...getHeaderProps({ header: h })}
                             className={RESPONSIVE_COLUMN_CLASS[h.key]}
+                            {...(SORTABLE[h.key]
+                              ? {
+                                  isSortable: true,
+                                  isSortHeader: sort?.key === SORTABLE[h.key],
+                                  sortDirection:
+                                    sort && sort.key === SORTABLE[h.key] ? sort.direction : "NONE",
+                                  onClick: () =>
+                                    setSort((current) =>
+                                      nextSort(current, SORTABLE[h.key] as UserSortKey),
+                                    ),
+                                }
+                              : {})}
                           >
                             {h.key === "actions" ? (
                               <span className="cds--visually-hidden">Actions</span>
@@ -511,13 +684,23 @@ export default function UsersPage() {
                                       {initials.toUpperCase()}
                                     </span>
                                     <div className="users-table__identity-text">
-                                      <span className="users-table__name">
+                                      <Link
+                                        href="#"
+                                        className="users-table__name users-table__name-link"
+                                        onClick={(event) => {
+                                          event.preventDefault();
+                                          openUser(user);
+                                        }}
+                                      >
                                         {name || user.username}
-                                      </span>
+                                      </Link>
                                       {name && name !== user.username && (
                                         <span className="users-table__secondary">
                                           {user.username}
                                         </span>
+                                      )}
+                                      {user.email && (
+                                        <span className="users-table__secondary">{user.email}</span>
                                       )}
                                     </div>
                                   </div>
@@ -525,21 +708,43 @@ export default function UsersPage() {
                               );
                             }
 
-                            if (cell.info.header === "work") {
+                            if (cell.info.header === "organisation") {
                               return (
-                                <TableCell key={cell.id} className={RESPONSIVE_COLUMN_CLASS.work}>
-                                  {user.jobTitle || user.organisation ? (
-                                    <div className="users-table__identity-text">
-                                      <span>{user.jobTitle || user.organisation}</span>
-                                      {user.jobTitle && user.organisation && (
+                                <TableCell
+                                  key={cell.id}
+                                  className={RESPONSIVE_COLUMN_CLASS.organisation}
+                                >
+                                  {user.organisation || user.jobTitle ? (
+                                    <div className="users-table__cell-stack">
+                                      <span>{user.organisation || "—"}</span>
+                                      {user.jobTitle && (
                                         <span className="users-table__secondary">
-                                          {user.organisation}
+                                          {user.jobTitle}
                                         </span>
                                       )}
                                     </div>
                                   ) : (
                                     "—"
                                   )}
+                                </TableCell>
+                              );
+                            }
+
+                            if (cell.info.header === "healthContext") {
+                              const area = workAreasFailed
+                                ? { label: "Unavailable", note: undefined }
+                                : workAreaSummary(workAreas.get(user.id));
+                              return (
+                                <TableCell
+                                  key={cell.id}
+                                  className={RESPONSIVE_COLUMN_CLASS.healthContext}
+                                >
+                                  <div className="users-table__cell-stack">
+                                    <span>{area.label}</span>
+                                    {area.note && (
+                                      <span className="users-table__secondary">{area.note}</span>
+                                    )}
+                                  </div>
                                 </TableCell>
                               );
                             }
@@ -557,27 +762,17 @@ export default function UsersPage() {
                               );
                             }
 
-                            if (cell.info.header === "verified") {
-                              const Icon = user.emailVerified ? CheckmarkFilled : WarningAlt;
-                              return (
-                                <TableCell
-                                  key={cell.id}
-                                  className={RESPONSIVE_COLUMN_CLASS.verified}
-                                >
-                                  <span
-                                    className={`users-table__verification${user.emailVerified ? " users-table__verification--verified" : ""}`}
-                                  >
-                                    <Icon size={16} aria-hidden="true" />
-                                    {cell.value}
-                                  </span>
-                                </TableCell>
-                              );
-                            }
-
                             if (cell.info.header === "status") {
                               return (
                                 <TableCell key={cell.id}>
-                                  <TableStatusTag status={String(cell.value)} />
+                                  <div className="users-table__cell-stack">
+                                    <TableStatusTag status={String(cell.value)} />
+                                    {!user.emailVerified && (
+                                      <span className="users-table__secondary">
+                                        Email not verified
+                                      </span>
+                                    )}
+                                  </div>
                                 </TableCell>
                               );
                             }
@@ -753,6 +948,13 @@ export default function UsersPage() {
   return (
     <div className="users-page">
       {table}
+      <UserBulkModal
+        key={bulkTask ? `${bulkTask}:${bulkUsers.map((user) => user.id).join(",")}` : "closed"}
+        task={bulkTask}
+        users={bulkUsers}
+        onClose={() => setBulkTask(null)}
+        onFinished={reportBulk}
+      />
       <DeleteUserModal
         user={userToDelete}
         onClose={() => setUserToDelete(null)}

@@ -22,6 +22,7 @@ type fakeRepository struct {
 	audienceIncludeDescendants bool
 	withinContextID            uuid.UUID
 	withinUserIDs              []string
+	workAreas                  []UserWorkArea
 }
 
 func (f *fakeRepository) ListAudienceUserIDs(
@@ -37,6 +38,10 @@ func (f *fakeRepository) ListAudienceUserIDs(
 func (f *fakeRepository) ListUserIDsAssignedWithin(_ context.Context, contextID uuid.UUID) ([]string, error) {
 	f.withinContextID = contextID
 	return f.withinUserIDs, nil
+}
+
+func (f *fakeRepository) ListAllUserWorkAreas(context.Context) ([]UserWorkArea, error) {
+	return f.workAreas, nil
 }
 
 func (f *fakeRepository) ListGroupMappingDrift(

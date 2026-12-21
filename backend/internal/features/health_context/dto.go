@@ -270,3 +270,13 @@ func toDriftReportResponse(items []GroupMappingDrift) healthContextDriftReportRe
 type areaUsersResponse struct {
 	UserIDs []string `json:"userIds"`
 }
+
+type userWorkAreaResponse struct {
+	UserID      string `json:"userId"`
+	ContextID   string `json:"contextId"`
+	Name        string `json:"name"`
+	ContextType string `json:"contextType"`
+	ScopeMode   string `json:"scopeMode"`
+	IsDefault   bool   `json:"isDefault"`
+	ViaGroup    bool   `json:"viaGroup"`
+}

@@ -3092,6 +3092,23 @@ components:
         - namespace
         - externalId
       type: object
+    health_context.userWorkAreaResponse:
+      properties:
+        contextId:
+          type: string
+        contextType:
+          type: string
+        isDefault:
+          type: boolean
+        name:
+          type: string
+        scopeMode:
+          type: string
+        userId:
+          type: string
+        viaGroup:
+          type: boolean
+      type: object
     identityreconcile.BatchRow:
       properties:
         accountId:
@@ -5978,6 +5995,26 @@ components:
           items:
             $ref: '#/components/schemas/accesswarnings.Warning'
           type: array
+      type: object
+    rbac.UserApplication:
+      properties:
+        clientId:
+          type: string
+        displayName:
+          type: string
+      type: object
+    rbac.UserApplicationsResponse:
+      properties:
+        applications:
+          items:
+            $ref: '#/components/schemas/rbac.UserApplication'
+          type: array
+        users:
+          additionalProperties:
+            items:
+              type: string
+            type: array
+          type: object
       type: object
     report_scheduler.Artifact:
       properties:
@@ -13631,6 +13668,89 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/health_context.(*Handler).PreviewSync
       x-route-permissions:
         - health_contexts:sync
+  /api/v1/admin/health-contexts/user-work-areas:
+    get:
+      description: 'Explicit route permission: health_contexts:read, users:read. Additional group/system access checks may apply.'
+      operationId: get_api_v1_admin_health-contexts_user-work-areas
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    items:
+                      $ref: '#/components/schemas/health_context.userWorkAreaResponse'
+                    type: array
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: List User Work Areas
+      tags:
+        - admin-health-context
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/health_context.(*Handler).ListUserWorkAreas
+      x-route-permissions:
+        - health_contexts:read
+        - users:read
   /api/v1/admin/metrics/clients/active-today:
     get:
       operationId: metrics__clients_active-today
@@ -24909,6 +25029,99 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/rbac.(*Handler).CreateRoleFromTemplate
       x-route-permissions:
         - rbac:roles:write
+  /api/v1/admin/rbac/user-access/applications:
+    get:
+      description: 'Explicit route permission: rbac:read, users:read. Additional group/system access checks may apply.'
+      operationId: get_api_v1_admin_rbac_user-access_applications
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/rbac.UserApplicationsResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Gateway
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: List User Applications
+      tags:
+        - admin-rbac
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/rbac.(*Handler).ListUserApplications
+      x-route-permissions:
+        - rbac:read
+        - users:read
   /api/v1/admin/rbac/user-access/assignable:
     get:
       description: 'Explicit route permission: rbac:read. Additional group/system access checks may apply.'

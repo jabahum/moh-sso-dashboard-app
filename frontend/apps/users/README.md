@@ -8,6 +8,8 @@ It is a standalone React microfrontend exposed as `@moh-sso/users` and mounted b
 ## Responsibilities
 
 - List and filter users.
+- The Users table lists each person's applications (`rbac:read`; `GET /admin/rbac/user-access/applications`, people holding an application's access role directly or through an enabled portal group) and health contexts (`health_contexts:read`; `GET /admin/health-contexts/user-work-areas`), sorts by name and last sign-in, and filters by application.
+- Bulk actions on selected people: Grant application (`rbac:roles:write`, added on top of their access), Set health context (`health_contexts:assign`, made their default, others kept) and Resend invite (`users:write`). They run four at a time from the browser and report who was not changed.
 - Filter the Users page by organisation, and by work area (`health_contexts:read`; uses `GET /admin/health-contexts/:contextId/users`, which also needs `users:read`).
 - Create user accounts from the Users page (`users:write`): checked username; phone number, job title and organisation (Keycloak attributes `phone_number`, `job_title`, `organisation`; the phone is copied into the person's SMS settings unless they set their own); optional work area (`health_contexts:assign`), applications and portal roles (`rbac:roles:write`, granted through the access endpoint on top of the standard role); and an optional email to set a password.
 - Update user account details; roles change in the user access panel.

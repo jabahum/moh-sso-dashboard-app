@@ -326,6 +326,28 @@ func (h *Handler) SelectMyContext(c *gin.Context) {
 	response.OK(c, http.StatusOK, selectedContextResponse{ContextID: request.ContextID})
 }
 
+// ListUserWorkAreas lists everyone's work areas for the Users table.
+func (h *Handler) ListUserWorkAreas(c *gin.Context) {
+	areas, err := h.service.ListAllUserWorkAreas(c.Request.Context())
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+	items := make([]userWorkAreaResponse, 0, len(areas))
+	for _, area := range areas {
+		items = append(items, userWorkAreaResponse{
+			UserID:      area.UserID,
+			ContextID:   area.ContextID.String(),
+			Name:        area.Name,
+			ContextType: string(area.ContextType),
+			ScopeMode:   string(area.ScopeMode),
+			IsDefault:   area.IsDefault,
+			ViaGroup:    area.ViaGroup,
+		})
+	}
+	response.OK(c, http.StatusOK, items)
+}
+
 // ListAreaUsers lists the people whose work area is this context or one
 // within it, for filtering the Users page.
 func (h *Handler) ListAreaUsers(c *gin.Context) {
