@@ -1,5 +1,5 @@
 import { TableBatchAction } from "@carbon/react";
-import { CheckmarkOutline, Misuse } from "@carbon/react/icons";
+import { Application, CheckmarkOutline, Email, Location, Misuse } from "@carbon/react/icons";
 
 import { TableBulkActions } from "@moh-sso/framework";
 
@@ -14,6 +14,10 @@ type Props = {
   onCancel: () => void;
   onEnable: () => Promise<void>;
   onDisable: () => Promise<void>;
+  /* Each is shown only when given, i.e. when the admin may do it. */
+  onGrantApplication?: () => void;
+  onSetWorkArea?: () => void;
+  onResendInvite?: () => void;
 };
 
 export function UserBulkActions({
@@ -23,6 +27,9 @@ export function UserBulkActions({
   onCancel,
   onEnable,
   onDisable,
+  onGrantApplication,
+  onSetWorkArea,
+  onResendInvite,
 }: Props) {
   const allEnabled = users.every((u) => u.isActive);
   const allDisabled = users.every((u) => !u.isActive);
@@ -42,6 +49,36 @@ export function UserBulkActions({
           : undefined
       }
     >
+      {onGrantApplication && (
+        <TableBatchAction
+          renderIcon={Application}
+          iconDescription="Grant application"
+          disabled={busy}
+          onClick={onGrantApplication}
+        >
+          Grant application
+        </TableBatchAction>
+      )}
+      {onSetWorkArea && (
+        <TableBatchAction
+          renderIcon={Location}
+          iconDescription="Set health context"
+          disabled={busy}
+          onClick={onSetWorkArea}
+        >
+          Set health context
+        </TableBatchAction>
+      )}
+      {onResendInvite && (
+        <TableBatchAction
+          renderIcon={Email}
+          iconDescription="Resend invite"
+          disabled={busy}
+          onClick={onResendInvite}
+        >
+          Resend invite
+        </TableBatchAction>
+      )}
       <TableBatchAction
         renderIcon={CheckmarkOutline}
         iconDescription="Enable"

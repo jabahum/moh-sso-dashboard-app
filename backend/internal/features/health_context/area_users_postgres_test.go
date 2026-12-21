@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -85,6 +86,32 @@ func TestListUsersAssignedWithinPostgres(t *testing.T) {
 		// The National baseline is not a work area.
 		national: {"at-district", "at-facility", "at-other", "at-region", "in-group"},
 	}
+	areas, err := service.ListAllUserWorkAreas(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := map[string][]string{}
+	for _, area := range areas {
+		label := area.Name
+		if area.ViaGroup {
+			label += " (group)"
+		}
+		if area.IsDefault {
+			label += " (default)"
+		}
+		summary[area.UserID] = append(summary[area.UserID], label)
+	}
+	wantAreas := map[string][]string{
+		"at-region":   {"T-REGION (default)"},
+		"at-district": {"T-DISTRICT (default)"},
+		"at-facility": {"T-FACILITY (default)"},
+		"at-other":    {"T-OTHER (default)"},
+		"in-group":    {"T-FACILITY (group)"},
+	}
+	if !reflect.DeepEqual(summary, wantAreas) {
+		t.Errorf("work areas: got %v, want %v", summary, wantAreas)
+	}
+
 	for context, expected := range want {
 		got, err := service.ListUsersAssignedWithin(ctx, context)
 		if err != nil {

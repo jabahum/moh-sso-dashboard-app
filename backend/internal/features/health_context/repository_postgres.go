@@ -738,6 +738,41 @@ func (r *postgresRepository) ListEffectiveContexts(ctx context.Context, userID s
 	return result, rows.Err()
 }
 
+func (r *postgresRepository) ListAllUserWorkAreas(ctx context.Context) ([]UserWorkArea, error) {
+	if r.db == nil {
+		return nil, errors.New("health context database is unavailable")
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT a.user_id, n.id, n.name, n.context_type, a.scope_mode, a.is_default, FALSE
+		FROM user_health_context_assignments a
+		JOIN health_context_nodes n ON n.id = a.context_node_id AND n.enabled
+		WHERE (a.valid_from IS NULL OR a.valid_from <= NOW())
+		  AND (a.valid_until IS NULL OR a.valid_until > NOW())
+		UNION ALL
+		SELECT gm.user_id, n.id, n.name, n.context_type, a.scope_mode, FALSE, TRUE
+		FROM group_health_context_assignments a
+		JOIN ihp_rbac_groups g ON g.id = a.group_id AND g.enabled
+		JOIN ihp_rbac_group_members gm ON gm.group_id = g.id
+		JOIN health_context_nodes n ON n.id = a.context_node_id AND n.enabled
+		ORDER BY 1, 6 DESC, 7, 3
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	areas := make([]UserWorkArea, 0)
+	for rows.Next() {
+		var area UserWorkArea
+		if err := rows.Scan(&area.UserID, &area.ContextID, &area.Name, &area.ContextType, &area.ScopeMode, &area.IsDefault, &area.ViaGroup); err != nil {
+			return nil, err
+		}
+		areas = append(areas, area)
+	}
+	return areas, rows.Err()
+}
+
 func (r *postgresRepository) ListUserIDsAssignedWithin(ctx context.Context, contextID uuid.UUID) ([]string, error) {
 	if r.db == nil {
 		return nil, errors.New("health context database is unavailable")

@@ -21,6 +21,7 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler) {
 	contexts := admin.Group("/health-contexts")
 	{
 		contexts.GET("", middleware.RequirePermission(authz.PermissionHealthContextsRead), handler.ListNodes)
+		contexts.GET("/user-work-areas", middleware.RequirePermission(authz.PermissionHealthContextsRead), middleware.RequirePermission(authz.PermissionUsersRead), handler.ListUserWorkAreas)
 		contexts.GET("/drift", middleware.RequirePermission(authz.PermissionHealthContextsSync), handler.GetDrift)
 		contexts.POST("/sync/preview", middleware.RequirePermission(authz.PermissionHealthContextsSync), handler.PreviewSync)
 		contexts.POST("/sync/apply", middleware.RequirePermission(authz.PermissionHealthContextsSync), handler.ApplySync)

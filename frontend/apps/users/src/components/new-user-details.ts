@@ -69,3 +69,36 @@ export function workAreaAssignment(contextNodeId: string, includeBelow: boolean)
     source: "PORTAL",
   };
 }
+
+type ExistingAssignment = {
+  contextNodeId: string;
+  scopeMode: "NODE_ONLY" | "NODE_AND_DESCENDANTS";
+  isDefault: boolean;
+  validFrom?: string;
+  validUntil?: string;
+  source: string;
+  sourceReference?: string;
+};
+
+/**
+ * A person's work areas with this one set as their default: the others
+ * they have stay, no longer the default, so nothing is taken away.
+ */
+export function withDefaultWorkArea(
+  existing: ExistingAssignment[],
+  contextNodeId: string,
+  includeBelow: boolean,
+) {
+  const others = existing
+    .filter((assignment) => assignment.contextNodeId !== contextNodeId)
+    .map((assignment) => ({
+      contextNodeId: assignment.contextNodeId,
+      scopeMode: assignment.scopeMode,
+      isDefault: false,
+      source: assignment.source,
+      ...(assignment.validFrom ? { validFrom: assignment.validFrom } : {}),
+      ...(assignment.validUntil ? { validUntil: assignment.validUntil } : {}),
+      ...(assignment.sourceReference ? { sourceReference: assignment.sourceReference } : {}),
+    }));
+  return [workAreaAssignment(contextNodeId, includeBelow), ...others];
+}

@@ -34,6 +34,7 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 		rbac.POST("/sync/apply", middleware.RequirePermission(authz.PermissionRBACWrite), sensitiveWriteLimit, handler.ApplySync)
 		rbac.GET("/effective-access/users/:userId", middleware.RequirePermission(authz.PermissionRBACRead), handler.GetEffectiveAccess)
 		rbac.GET("/user-access/assignable", middleware.RequirePermission(authz.PermissionRBACRead), handler.ListAssignableUserAccess)
+		rbac.GET("/user-access/applications", middleware.RequirePermission(authz.PermissionRBACRead), middleware.RequirePermission(authz.PermissionUsersRead), handler.ListUserApplications)
 		rbac.GET("/user-access/users/:userId", middleware.RequirePermission(authz.PermissionRBACRead), handler.GetUserAccessProfile)
 		rbac.PUT("/user-access/users/:userId", middleware.RequirePermission(authz.PermissionRBACRolesWrite), sensitiveWriteLimit, handler.UpdateUserAccess)
 		rbac.POST("/changes/preview", middleware.RequirePermission(authz.PermissionRBACRead), handler.PreviewChange)

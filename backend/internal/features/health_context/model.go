@@ -158,3 +158,15 @@ type GroupContextSyncResult struct {
 	AppliedMappings int
 	AffectedGroups  int
 }
+
+// UserWorkArea is one place a person works, for the Users table: assigned
+// to them directly, or through a portal group (ViaGroup).
+type UserWorkArea struct {
+	UserID      string
+	ContextID   uuid.UUID
+	Name        string
+	ContextType ContextType
+	ScopeMode   ScopeMode
+	IsDefault   bool
+	ViaGroup    bool
+}

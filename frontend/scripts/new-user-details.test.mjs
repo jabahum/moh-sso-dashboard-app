@@ -5,6 +5,7 @@ import {
   mergeAccess,
   phoneProblem,
   textProblem,
+  withDefaultWorkArea,
   workAreaAssignment,
 } from "../apps/users/src/components/new-user-details.ts";
 
@@ -44,4 +45,40 @@ test("the work area becomes the default assignment, with or without the areas be
     source: "PORTAL",
   });
   assert.equal(workAreaAssignment("ctx-1", false).scopeMode, "NODE_ONLY");
+});
+
+test("setting a default work area keeps the others, no longer default", () => {
+  const next = withDefaultWorkArea(
+    [
+      { contextNodeId: "old", scopeMode: "NODE_ONLY", isDefault: true, source: "PORTAL" },
+      {
+        contextNodeId: "sync",
+        scopeMode: "NODE_AND_DESCENDANTS",
+        isDefault: false,
+        source: "IDENTITY_SYNC",
+        sourceReference: "clims",
+        validUntil: "2027-01-01T00:00:00Z",
+      },
+      { contextNodeId: "masaka", scopeMode: "NODE_ONLY", isDefault: false, source: "PORTAL" },
+    ],
+    "masaka",
+    true,
+  );
+  assert.deepEqual(next, [
+    {
+      contextNodeId: "masaka",
+      scopeMode: "NODE_AND_DESCENDANTS",
+      isDefault: true,
+      source: "PORTAL",
+    },
+    { contextNodeId: "old", scopeMode: "NODE_ONLY", isDefault: false, source: "PORTAL" },
+    {
+      contextNodeId: "sync",
+      scopeMode: "NODE_AND_DESCENDANTS",
+      isDefault: false,
+      source: "IDENTITY_SYNC",
+      validUntil: "2027-01-01T00:00:00Z",
+      sourceReference: "clims",
+    },
+  ]);
 });

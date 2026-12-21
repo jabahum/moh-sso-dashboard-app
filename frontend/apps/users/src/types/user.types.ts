@@ -97,3 +97,11 @@ export type UserImportJob = {
   updated_at: string;
   rows: UserImportRow[];
 };
+
+/** Applications given to people: which exist, and each person's client IDs. */
+export interface UserApplications {
+  applications: { clientId: string; displayName: string }[];
+  users: Record<string, string[]>;
+}
+
+export type { UserWorkArea } from "../components/user-directory";
