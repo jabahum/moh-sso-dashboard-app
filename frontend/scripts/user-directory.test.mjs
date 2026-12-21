@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   areaName,
+  enableInvites,
   forEachLimited,
   nameList,
   nextSort,
+  signUpState,
   sortUsers,
   workAreaSummary,
 } from "../apps/users/src/components/user-directory.ts";
@@ -99,4 +101,27 @@ test("name lists stay short", () => {
   assert.equal(nameList(["ada", "bob"]), "ada and bob");
   assert.equal(nameList(["ada", "bob", "cy"]), "ada, bob and cy");
   assert.equal(nameList(["a", "b", "c", "d", "e"]), "a, b, c and 2 others");
+});
+
+test("sign-up state comes from Keycloak still asking for a password", () => {
+  assert.equal(signUpState({ enabled: true, requirePwdChange: false }), null);
+  assert.equal(signUpState({ enabled: true, requirePwdChange: true }), "invite-pending");
+  assert.equal(signUpState({ enabled: false, requirePwdChange: true }), "invited-when-enabled");
+  assert.equal(signUpState({ isActive: true, requirePwdChange: true, lastLoginAt: null }), "invite-pending");
+  // Someone who signed in before was given a temporary password.
+  assert.equal(
+    signUpState({ enabled: true, requirePwdChange: true, lastLoginAt: "2026-12-01T08:00:00Z" }),
+    "must-set-password",
+  );
+});
+
+test("enabling reports who was emailed and whose email failed", () => {
+  assert.deepEqual(
+    enableInvites([
+      { username: "ada", onboardingEmail: "sent" },
+      { username: "ben" },
+      { username: "cy", onboardingEmail: "failed" },
+    ]),
+    { emailed: ["ada"], failed: ["cy"] },
+  );
 });

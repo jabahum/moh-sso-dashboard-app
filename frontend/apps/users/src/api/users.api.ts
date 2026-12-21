@@ -3,6 +3,7 @@ import type { ClientRole, UserClientRoleAssignment } from "@moh-sso/clients/type
 import type {
   CreatedUser,
   CreateUserPayload,
+  ToggleUserResult,
   User,
   UserSession,
   UserImportRequest,
@@ -209,14 +210,18 @@ export const usersApi = baseApi.injectEndpoints({
     /* --------------------------------
      * Update user
      * -------------------------------- */
-    updateUser: builder.mutation<User, UpdateUserPayload>({
+    updateUser: builder.mutation<CreatedUser, UpdateUserPayload>({
       query: ({ id, data }) => ({
         url: API.admin.users.update(id),
         method: "PUT",
         body: toUpdateUserRequest(data),
         credentials: "include",
       }),
-      transformResponse: (res: ApiEnvelope<User>) => normalizeUser(res.data),
+      // Enabling someone who never set a password emails them the link.
+      transformResponse: (res: ApiEnvelope<CreatedUser>) => ({
+        ...normalizeUser(res.data),
+        onboardingEmail: res.data.onboardingEmail,
+      }),
       invalidatesTags: (_r, _e, { id }) => [
         { type: "User", id },
         { type: "User", id: "LIST" },
@@ -294,14 +299,22 @@ export const usersApi = baseApi.injectEndpoints({
     /* --------------------------------
      * Enable / Disable user
      * -------------------------------- */
-    toggleUser: builder.mutation<void, { id: string; enabled: boolean }>({
+    toggleUser: builder.mutation<ToggleUserResult, { id: string; enabled: boolean }>({
       query: ({ id, enabled }) => ({
         url: API.admin.users.toggle(id),
         method: "PATCH",
         body: { enabled },
         credentials: "include",
       }),
-      transformResponse: () => undefined,
+      // Enabling someone who never set a password emails them the link.
+      transformResponse: (
+        res: ApiEnvelope<ToggleUserResult> | null | undefined,
+        _meta,
+        { enabled },
+      ): ToggleUserResult => ({
+        enabled: res?.data?.enabled ?? enabled,
+        onboardingEmail: res?.data?.onboardingEmail,
+      }),
       invalidatesTags: (_r, _e, { id }) => [
         { type: "User", id },
         { type: "User", id: "LIST" },

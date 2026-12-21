@@ -19,8 +19,9 @@ type UserResponse struct {
 	JobTitle         string              `json:"jobTitle,omitempty"`
 	Organisation     string              `json:"organisation,omitempty"`
 	LastLoginAt      *time.Time          `json:"lastLoginAt"`
-	// OnboardingEmail is set only when an account is created: sent, failed
-	// or not_requested.
+	// OnboardingEmail reports the email to set a password, when one was due:
+	// on creation (sent, failed, not_requested, or deferred until the account
+	// is enabled) and on enabling an account that never set one (sent, failed).
 	OnboardingEmail string     `json:"onboardingEmail,omitempty"`
 	CreatedAt       *time.Time `json:"createdAt"`
 }
@@ -51,4 +52,11 @@ type userClientRolesRequest struct {
 
 type setUserEnabledRequest struct {
 	Enabled *bool `json:"enabled" binding:"required"`
+}
+
+type setUserEnabledResponse struct {
+	Enabled bool `json:"enabled"`
+	// OnboardingEmail is set when enabling emailed (sent) or tried to email
+	// (failed) the link to set a password to someone who never set one.
+	OnboardingEmail string `json:"onboardingEmail,omitempty"`
 }

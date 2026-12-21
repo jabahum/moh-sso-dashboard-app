@@ -52,7 +52,9 @@ async function usersPage(page, { me = admin, handle = () => undefined } = {}) {
     if (path === "/admin/users" && request.method() === "GET") return ok([admin]);
     if (path === "/admin/users" && request.method() === "POST") {
       const body = request.postDataJSON();
-      const onboardingEmail = body.send_invite === false ? "not_requested" : "sent";
+      // A disabled account cannot be emailed yet: the server sends it on enabling.
+      const onboardingEmail =
+        body.send_invite === false ? "not_requested" : body.enabled === false ? "deferred" : "sent";
       return ok({ ...body, id: NEW_ID, enabled: true, onboardingEmail }, 201);
     }
     if (path === "/admin/rbac/user-access/assignable")
@@ -431,4 +433,22 @@ test("The work area filter needs health-context access", async ({ page }) => {
   await expect(main.getByRole("combobox", { name: "Health context" })).toHaveCount(0);
   // No one has an organisation yet, so there is nothing to filter by.
   await expect(main.getByRole("combobox", { name: "Organisation" })).toHaveCount(0);
+});
+
+test("A user created disabled is told the email waits until the account is enabled", async ({
+  page,
+}) => {
+  const { errors, calls, panel } = await usersPage(page, {
+    me: { ...admin, permissions: ["portal:access", "users:read", "users:write"] },
+  });
+  await fillPerson(panel);
+  await panel.getByText("User enabled").click();
+  await panel.getByRole("button", { name: "Create user", exact: true }).click();
+  await expect(
+    page.getByText(
+      "ada.okello will be emailed a link to set their password when the account is enabled.",
+    ),
+  ).toBeVisible();
+  expect(calls[0].body).toMatchObject({ enabled: false, send_invite: true });
+  expect(errors).toEqual([]);
 });

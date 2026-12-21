@@ -200,7 +200,20 @@ const (
 	InviteSent         = "sent"
 	InviteFailed       = "failed"
 	InviteNotRequested = "not_requested"
+	// InviteDeferred: the account was created disabled. Keycloak refuses to
+	// email a disabled account, so the link is sent when it is enabled.
+	InviteDeferred = "deferred"
 )
+
+// inviteOnEnable emails the onboarding link to an account that has just been
+// enabled and has not set a password yet: one created disabled, whose invite
+// was deferred. It returns "" when no email was due.
+func (s *Service) inviteOnEnable(ctx context.Context, before *models.User) string {
+	if before == nil || before.Enabled || !before.RequirePwdChange || strings.TrimSpace(before.Email) == "" {
+		return ""
+	}
+	return s.sendNewUserInvite(ctx, before.ID)
+}
 
 // sendNewUserInvite emails a new account its onboarding link. A failure never
 // undoes the account: it is reported so the link can be sent again.
@@ -292,7 +305,10 @@ func (s *Service) CreateUserAndInvite(
 
 	invite := InviteNotRequested
 	if req.SendInvite == nil || *req.SendInvite {
-		invite = s.sendNewUserInvite(ctx, user.ID)
+		invite = InviteDeferred
+		if user.Enabled {
+			invite = s.sendNewUserInvite(ctx, user.ID)
+		}
 	}
 
 	nt := models.UserCreated
@@ -327,12 +343,24 @@ func (s *Service) UpdateUser(
 	req UpdateUserRequest,
 	adminID uuid.UUID,
 ) (*models.User, error) {
+	user, _, err := s.UpdateUserAndInvite(ctx, req, adminID)
+	return user, err
+}
+
+// UpdateUserAndInvite updates the account and, when it enables an account
+// that never set a password, emails the onboarding link. It returns that
+// email's outcome, or "" when none was due.
+func (s *Service) UpdateUserAndInvite(
+	ctx context.Context,
+	req UpdateUserRequest,
+	adminID uuid.UUID,
+) (*models.User, string, error) {
 	if s == nil {
-		return nil, errors.New("user service is nil")
+		return nil, "", errors.New("user service is nil")
 	}
 
 	if s.repo == nil {
-		return nil, errors.New("user repository is nil")
+		return nil, "", errors.New("user repository is nil")
 	}
 
 	req.ID = strings.TrimSpace(req.ID)
@@ -342,21 +370,22 @@ func (s *Service) UpdateUser(
 	req.LastName = strings.TrimSpace(req.LastName)
 
 	if req.ID == "" {
-		return nil, errors.New("user id is required")
+		return nil, "", errors.New("user id is required")
 	}
 
 	userID, err := uuid.Parse(req.ID)
 	if err != nil {
-		return nil, fmt.Errorf("invalid user id: %w", err)
+		return nil, "", fmt.Errorf("invalid user id: %w", err)
 	}
 	if req.Enabled != nil && !*req.Enabled && userID == adminID {
-		return nil, errSelfDisable
+		return nil, "", errSelfDisable
 	}
 
 	current, err := s.repo.GetUserByID(userID)
 	if err != nil {
-		return nil, fmt.Errorf("get user before update: %w", err)
+		return nil, "", fmt.Errorf("get user before update: %w", err)
 	}
+	before := *current
 
 	enabled := current.Enabled
 	if req.Enabled != nil {
@@ -384,13 +413,17 @@ func (s *Service) UpdateUser(
 		profileTarget{&updated.PhoneNumber, &updated.JobTitle, &updated.Organisation},
 		profileInput{req.PhoneNumber, req.JobTitle, req.Organisation},
 	); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	updated.FullName = fullName(updated.FirstName, updated.LastName)
 
 	if err := s.repo.UpdateUser(updated); err != nil {
-		return nil, fmt.Errorf("update user: %w", err)
+		return nil, "", fmt.Errorf("update user: %w", err)
+	}
+	invite := ""
+	if updated.Enabled {
+		invite = s.inviteOnEnable(ctx, &before)
 	}
 	s.syncSMSPhone(ctx, updated.ID, current.PhoneNumber, updated.PhoneNumber)
 
@@ -413,7 +446,7 @@ func (s *Service) UpdateUser(
 		}),
 	})
 
-	return updated, nil
+	return updated, invite, nil
 }
 
 func (s *Service) SetUserEnabled(
@@ -422,32 +455,50 @@ func (s *Service) SetUserEnabled(
 	enabled bool,
 	adminID uuid.UUID,
 ) error {
+	_, err := s.SetUserEnabledAndInvite(ctx, userID, enabled, adminID)
+	return err
+}
+
+// SetUserEnabledAndInvite enables or disables the account. Enabling an account
+// that never set a password emails it the onboarding link; the email's outcome
+// is returned, or "" when none was due.
+func (s *Service) SetUserEnabledAndInvite(
+	ctx context.Context,
+	userID uuid.UUID,
+	enabled bool,
+	adminID uuid.UUID,
+) (string, error) {
 	if s == nil {
-		return errors.New("user service is nil")
+		return "", errors.New("user service is nil")
 	}
 
 	if s.repo == nil {
-		return errors.New("user repository is nil")
+		return "", errors.New("user repository is nil")
 	}
 
 	if userID == uuid.Nil {
-		return errors.New("user id is required")
+		return "", errors.New("user id is required")
 	}
 	if !enabled && userID == adminID {
-		return errSelfDisable
+		return "", errSelfDisable
 	}
 
 	user, err := s.repo.GetUserByID(userID)
 	if err != nil {
-		return fmt.Errorf("get user before toggle enabled: %w", err)
+		return "", fmt.Errorf("get user before toggle enabled: %w", err)
 	}
+	before := *user
 
 	if user.Enabled == enabled {
-		return nil
+		return "", nil
 	}
 
 	if err := s.repo.ToggleUserEnabled(ctx, userID.String(), enabled); err != nil {
-		return fmt.Errorf("toggle user enabled: %w", err)
+		return "", fmt.Errorf("toggle user enabled: %w", err)
+	}
+	invite := ""
+	if enabled {
+		invite = s.inviteOnEnable(ctx, &before)
 	}
 
 	var nt models.NotificationType
@@ -505,7 +556,7 @@ func (s *Service) SetUserEnabled(
 
 	s.notify(ctx, notification)
 
-	return nil
+	return invite, nil
 }
 
 func (s *Service) ResetUserPassword(

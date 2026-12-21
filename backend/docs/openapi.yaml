@@ -7552,6 +7552,13 @@ components:
       required:
         - enabled
       type: object
+    users.setUserEnabledResponse:
+      properties:
+        enabled:
+          type: boolean
+        onboardingEmail:
+          type: string
+      type: object
     users.userClientRolesRequest:
       properties:
         clientId:
@@ -26182,8 +26189,27 @@ paths:
               $ref: '#/components/schemas/users.setUserEnabledRequest'
         required: true
       responses:
-        "204":
-          description: No Content
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/users.setUserEnabledResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
         "400":
           content:
             application/json:
@@ -26778,8 +26804,27 @@ paths:
               $ref: '#/components/schemas/users.setUserEnabledRequest'
         required: true
       responses:
-        "204":
-          description: No Content
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/users.setUserEnabledResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
         "400":
           content:
             application/json:

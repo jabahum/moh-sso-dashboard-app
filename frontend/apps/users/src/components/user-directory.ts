@@ -113,3 +113,35 @@ export function nameList(names: string[], max = 3): string {
   const rest = names.length - max;
   return `${names.slice(0, max).join(", ")} and ${rest} other${rest === 1 ? "" : "s"}`;
 }
+
+/** Where someone is in signing up, from Keycloak still asking them for a password. */
+export type SignUpState = "invite-pending" | "invited-when-enabled" | "must-set-password";
+
+export const SIGN_UP_LABELS: Record<SignUpState, string> = {
+  "invite-pending": "Invite pending",
+  "invited-when-enabled": "Invited when enabled",
+  "must-set-password": "Must set a new password",
+};
+
+export function signUpState(user: {
+  enabled?: boolean;
+  isActive?: boolean;
+  requirePwdChange?: boolean;
+  lastLoginAt?: string | null;
+}): SignUpState | null {
+  if (!user.requirePwdChange) return null;
+  // Someone who has signed in before was given a temporary password.
+  if (user.lastLoginAt) return "must-set-password";
+  return (user.enabled ?? user.isActive ?? false) ? "invite-pending" : "invited-when-enabled";
+}
+
+/** Who enabling emailed a link to set a password, and whose email failed. */
+export function enableInvites(results: { username: string; onboardingEmail?: string }[]): {
+  emailed: string[];
+  failed: string[];
+} {
+  return {
+    emailed: results.filter((r) => r.onboardingEmail === "sent").map((r) => r.username),
+    failed: results.filter((r) => r.onboardingEmail === "failed").map((r) => r.username),
+  };
+}

@@ -68,8 +68,8 @@ func TestStatusHandlerRequiresExplicitBooleanAndBlocksSelf(t *testing.T) {
 		{"null", `{"enabled":null}`, other, 400, 0},
 		{"wrong type", `{"enabled":"false"}`, other, 400, 0},
 		{"self disable", `{"enabled":false}`, actor, 403, 0},
-		{"self enable", `{"enabled":true}`, actor, 204, 0},
-		{"other disable", `{"enabled":false}`, other, 204, 1},
+		{"self enable", `{"enabled":true}`, actor, 200, 0},
+		{"other disable", `{"enabled":false}`, other, 200, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &statusRepository{user: models.User{ID: tc.target.String(), Enabled: true}}

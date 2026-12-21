@@ -183,8 +183,11 @@ func (s *Service) PreviewUserImport(ctx context.Context, req ImportUsersRequest)
 
 // createdImportMessage tells the admin whether a created account was emailed.
 func createdImportMessage(invite string) string {
-	if invite == InviteSent {
+	switch invite {
+	case InviteSent:
 		return "Account created; emailed a link to set a password"
+	case InviteDeferred:
+		return "Account created disabled; they will be emailed a link to set a password when it is enabled"
 	}
 	return "Account created, but the email to set a password could not be sent; resend it from the Users page"
 }

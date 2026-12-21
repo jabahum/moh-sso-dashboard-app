@@ -3,6 +3,7 @@ package users
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -100,6 +101,72 @@ func TestImportsEmailEachNewAccountOnce(t *testing.T) {
 		}
 		if len(repo.writes) != 2 || len(repo.invites) != 2 {
 			t.Fatalf("created %d, emailed %d", len(repo.writes), len(repo.invites))
+		}
+	})
+}
+
+// enableRepository is an account that can be enabled and emailed.
+type enableRepository struct {
+	statusRepository
+	invites   []string
+	inviteErr error
+}
+
+func (r *enableRepository) SendUserOnboardingEmail(_ context.Context, userID string) error {
+	r.invites = append(r.invites, userID)
+	return r.inviteErr
+}
+
+func TestADisabledNewAccountIsInvitedWhenEnabled(t *testing.T) {
+	repo := &importRepository{}
+	no := false
+	_, invite, err := NewService(repo, nil).CreateUserAndInvite(context.Background(), CreateUserRequest{
+		Username: "jane", Email: "jane@example.org", Enabled: &no,
+	}, uuid.New())
+	if err != nil || invite != InviteDeferred || len(repo.invites) != 0 {
+		t.Fatalf("Keycloak refuses to email a disabled account, so the invite waits: %q %d %v", invite, len(repo.invites), err)
+	}
+
+	waiting := func() models.User {
+		return models.User{ID: uuid.NewString(), Email: "jane@example.org", Enabled: false, RequirePwdChange: true}
+	}
+	for _, tc := range []struct {
+		name      string
+		user      models.User
+		enable    bool
+		inviteErr error
+		want      string
+		emails    int
+	}{
+		{"never set a password", waiting(), true, nil, InviteSent, 1},
+		{"email fails", waiting(), true, errors.New("SMTP down"), InviteFailed, 1},
+		{"already set a password", models.User{ID: uuid.NewString(), Email: "a@example.org", RequirePwdChange: false}, true, nil, "", 0},
+		{"no email address", models.User{ID: uuid.NewString(), RequirePwdChange: true}, true, nil, "", 0},
+		{"disabling", models.User{ID: uuid.NewString(), Email: "a@example.org", Enabled: true, RequirePwdChange: true}, false, nil, "", 0},
+	} {
+		for _, path := range []string{"enable switch", "edit form"} {
+			t.Run(tc.name+" via "+path, func(t *testing.T) {
+				repo := &enableRepository{statusRepository: statusRepository{user: tc.user}, inviteErr: tc.inviteErr}
+				service := NewService(repo, nil)
+				id := uuid.MustParse(tc.user.ID)
+				var invite string
+				var err error
+				if path == "enable switch" {
+					invite, err = service.SetUserEnabledAndInvite(context.Background(), id, tc.enable, uuid.New())
+				} else {
+					enable := tc.enable
+					_, invite, err = service.UpdateUserAndInvite(context.Background(), UpdateUserRequest{ID: tc.user.ID, Enabled: &enable}, uuid.New())
+				}
+				if err != nil || invite != tc.want || len(repo.invites) != tc.emails {
+					t.Fatalf("invite=%q emails=%d err=%v, want %q and %d", invite, len(repo.invites), err, tc.want, tc.emails)
+				}
+			})
+		}
+	}
+
+	t.Run("import rows say the email waits", func(t *testing.T) {
+		if got := createdImportMessage(InviteDeferred); !strings.Contains(got, "when it is enabled") {
+			t.Fatal(got)
 		}
 	})
 }
