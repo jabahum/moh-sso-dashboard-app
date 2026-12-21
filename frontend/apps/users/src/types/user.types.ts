@@ -125,3 +125,50 @@ export interface UserApplications {
 }
 
 export type { UserWorkArea } from "../components/user-directory";
+
+/* Account requests from the public request form. */
+export type AccountRequestStatus = "pending" | "approved" | "rejected";
+
+export interface AccountRequest {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber: string;
+  jobTitle: string;
+  district: string;
+  organisationCategory: string;
+  organisation: string;
+  /** Client IDs of the applications asked for. */
+  applications: string[];
+  status: AccountRequestStatus;
+  decisionNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  userId?: string;
+  createdAt: string;
+  suggestedUsername?: string;
+  suggestedWorkArea?: { contextId: string; name: string };
+}
+
+export interface AccountRequestFormChoices {
+  districts: string[];
+  organisationCategories: string[];
+  partners: string[];
+  applications: { clientId: string; displayName: string }[];
+}
+
+export interface ApproveAccountRequestPayload {
+  username: string;
+  applications: Record<string, string[]>;
+  workArea?: { contextId: string; includeBelow: boolean };
+  note: string;
+}
+
+export interface ApproveAccountRequestResult {
+  request: AccountRequest;
+  userId: string;
+  username: string;
+  onboardingEmail: OnboardingEmailOutcome;
+  unfinished?: string[];
+}

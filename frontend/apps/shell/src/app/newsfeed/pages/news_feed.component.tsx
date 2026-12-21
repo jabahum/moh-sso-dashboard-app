@@ -461,6 +461,7 @@ function EmptyFeed() {
 
 function SignInIntro() {
   const loginStartedRef = useRef(false);
+  const navigate = useNavigate();
 
   const handleLogin = () => {
     if (loginStartedRef.current) {
@@ -481,9 +482,14 @@ function SignInIntro() {
         </p>
       </div>
 
-      <Button kind="primary" size="md" renderIcon={Login} onClick={handleLogin}>
-        Sign in
-      </Button>
+      <div className="news-intro__actions">
+        <Button kind="primary" size="md" renderIcon={Login} onClick={handleLogin}>
+          Sign in
+        </Button>
+        <Button kind="ghost" size="md" onClick={() => navigate("/request-account")}>
+          Request an account
+        </Button>
+      </div>
     </Tile>
   );
 }

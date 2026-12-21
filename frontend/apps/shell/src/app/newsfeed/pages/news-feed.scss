@@ -743,3 +743,10 @@
     align-items: flex-start;
   }
 }
+
+.news-intro__actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
