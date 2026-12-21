@@ -1,13 +1,38 @@
 # User onboarding
 
-A person joins the portal in three steps. An administrator creates their account, the person sets their own password from one emailed link, and they ask for more roles from Settings. This page covers each step, what the Users list shows along the way, and what to do when a step fails. It is for portal administrators; health workers follow the User SOP.
+A person joins the portal in three steps. An administrator creates their account, either directly or by approving the person's request from the portal's request form. The person then sets their own password from one emailed link, and asks for more roles from Settings. This page covers each step, what the Users list shows along the way, and what to do when a step fails. It is for portal administrators; health workers follow the User SOP.
 
 | Step | Who | Where | Result |
 | --- | --- | --- | --- |
+| 0. Ask for an account (optional) | Anyone, signed out | **Request an account** on the portal home page (`/request-account`) | A request waiting in **Admin → Users → Account requests** |
 | 1. Create the account | Administrator (`users:write`) | **Admin → Users → Create user**, or [Import users](user-bulk-import.md) | Keycloak account with the standard `user` role ([defaults](standard-user-defaults.md)) |
 | 2. Set a password | The person | The emailed link | Account ready to sign in |
 | 3. Ask for more access | The person (`portal:access`) | **Settings → Access requests** | A request waiting for review |
 | 4. Decide | Administrator (`rbac:roles:write`) | **RBAC → Portal-wide → Governance → Access requests** | Role given in Keycloak |
+
+## 0. Account requests
+
+The request form replaces the Ministry's Google access form and asks the same questions:
+- first and last name, email, phone number, job title;
+- district (the 146 districts and cities);
+- organisation category: MoH, Implementing Partner, Government (Other) or Funding Partner;
+- organisation (partners pick from the list or type one that is not listed);
+- the applications they need.
+
+Applications every account already gets (reports, documents, the issue tracker) are not offered.
+
+Nothing is created when someone sends the form. Administrators are notified, and the request waits under **Admin → Users → Account requests** for anyone with `users:write`; the button shows how many are waiting. **Review** shows the answers and prefills:
+- the **username**, from the part of the email before the @;
+- the **work area**, when the district matches a district or city in health contexts;
+- each application asked for, with the role that opens it.
+
+Change any of them, then:
+- **Approve and create account** (also needs `users:roles:write`) creates the enabled account with the person's details, gives the application roles and work area, and sends the one email to set a password, as in step 1. If the account cannot be created (for example the username or email is taken), the request stays waiting and says why. If a later step fails (a role, the work area or the email), the account still exists, the request is approved, and the message lists what to finish by hand.
+- **Reject** keeps the note with the decision and creates nothing.
+
+The form answers the same way whether or not an email address already has a request waiting, so it cannot be used to find out who has asked. Each email address can have one waiting request. The form accepts 5 sends a minute from one IP address.
+
+The partner list holds the partners on the original form; add more in `backend/internal/features/users/account_request_choices.go`.
 
 ## 1. Create the account
 
@@ -58,6 +83,8 @@ The person sees the new application after their next sign-in, because roles trav
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
+| Approving a request says the username or email is taken | An account already exists | Change the username, or reject the request and resend that account's invite |
+| No work area is prefilled on a request | The district does not match a health context by name | Choose the area, or leave it to set later |
 | The link says it expired | More than `KEYCLOAK_INVITE_LINK_HOURS` passed | **Resend invite** |
 | The email never arrived | Spam folder, a wrong address, or the account is disabled | Check the address on the user, enable the account if it shows **Invited when enabled**, then **Resend invite** |
 | Enabling says the email could not be sent | Realm SMTP failed | Check the realm's email settings, then **Resend invite** |
