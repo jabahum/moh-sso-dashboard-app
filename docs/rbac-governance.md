@@ -140,7 +140,7 @@ Admins with `rbac:roles:write` review requests in **RBAC → Portal-wide → Gov
 - A request that has already been decided cannot be decided again (409 `ACCESS_REQUEST_DECIDED`).
 - Decisions are audited.
 
-The person sees new access after their next sign-in.
+The person sees new access after their next sign-in. The whole flow, from account creation to approval, is in [User onboarding](user-onboarding.md).
 
 RBAC change requests let admins stage sensitive changes for review. High-risk examples include:
 - deleting a role

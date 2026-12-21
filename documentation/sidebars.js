@@ -66,6 +66,8 @@ export default {
           id: 'docs/platform-identity',
           label: 'Identity and authorization contract',
         },
+        'docs/user-onboarding',
+        'docs/user-bulk-import',
         {
           type: 'category',
           label: 'Roles and permissions (RBAC)',

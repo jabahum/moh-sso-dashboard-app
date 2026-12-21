@@ -1,5 +1,7 @@
 # User bulk import
 
+For the whole onboarding flow (invites, sign-up status, access requests), see [User onboarding](user-onboarding.md).
+
 On **Admin → Users**, choose **Import users** (requires `users:write`). Download the template and upload a UTF-8 CSV of at most **2 MiB and 2,000 users**. Required columns are `username,email,first_name,last_name`; column order can vary. Commas and newlines in fields must follow CSV quoting rules. Unknown, repeated, or missing columns are rejected, including password and role columns.
 
 Preview checks the full file without changing accounts. Invalid rows and duplicate usernames/email addresses are skipped. Comparisons ignore case; all valid rows sharing a username or email within the file are skipped. Existing accounts are never changed. Review the rows and account options, then start the background import. Changing the file or options clears review. Preview and progress tables show 50 rows per page to keep large imports responsive.
