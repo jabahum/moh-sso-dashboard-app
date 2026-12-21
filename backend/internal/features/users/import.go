@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/moh-sso-dashboard/internal/http/apierror"
 	"github.com/moh-sso-dashboard/internal/http/response"
+	"github.com/moh-sso-dashboard/internal/keycloak"
 )
 
 const maxImportBytes = 2 * 1024 * 1024
@@ -230,6 +231,12 @@ func (s *Service) ImportUsers(ctx context.Context, req ImportUsersRequest, actor
 			continue
 		}
 		user, createErr := s.CreateUser(ctx, CreateUserRequest{Username: row.Username, Email: row.Email, FirstName: row.FirstName, LastName: row.LastName, Enabled: &enabled, EmailVerified: &verified}, actor)
+		if errors.Is(createErr, keycloak.ErrUserConflict) {
+			// Created elsewhere since the preview: the identity service refused a duplicate.
+			row.Status, row.Message = "exists", "An account with this username or email already exists; it will not be changed"
+			result.Skipped++
+			continue
+		}
 		if createErr != nil {
 			row.Status, row.Message = "failed", "Creation could not be confirmed. Preview again before retrying; the account may already exist"
 			result.Failed++

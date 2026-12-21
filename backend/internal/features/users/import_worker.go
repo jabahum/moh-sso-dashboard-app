@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/moh-sso-dashboard/internal/keycloak"
 	models "github.com/moh-sso-dashboard/internal/model"
 	"github.com/mohuganda/moh-sso-dashboard/backend/core"
 )
@@ -162,7 +163,12 @@ func (w *ImportWorker) process(ctx context.Context, job *UserImportJob, owner st
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if err != nil {
+		if errors.Is(err, keycloak.ErrUserConflict) {
+			// Created elsewhere since the preview: the identity service refused a duplicate.
+			row.Status, row.Message = "exists", "Account already exists; no changes or additional onboarding emails were requested"
+			usernames[strings.ToLower(row.Username)], emails[strings.ToLower(row.Email)] = true, true
+			failures = 0
+		} else if err != nil {
 			row.Status, row.Message = "failed", "Creation could not be confirmed. Retry failed rows to check whether the account already exists."
 			failures++
 		} else {

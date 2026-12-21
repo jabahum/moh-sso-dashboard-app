@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,17 +14,21 @@ import (
 	"github.com/google/uuid"
 	"github.com/moh-sso-dashboard/internal/authz"
 	"github.com/moh-sso-dashboard/internal/http/apierror"
+	"github.com/moh-sso-dashboard/internal/keycloak"
 	models "github.com/moh-sso-dashboard/internal/model"
 )
 
 type importRepository struct {
 	listCalls int
 	Repository
-	users   []models.User
-	writes  []models.User
-	fail    string
-	listErr error
-	cancel  context.CancelFunc
+	users  []models.User
+	writes []models.User
+	fail   string
+	// conflict is a username the identity service rejects as already taken
+	// although the portal's user list does not show it yet.
+	conflict string
+	listErr  error
+	cancel   context.CancelFunc
 }
 
 func (r *importRepository) ListUsers() ([]models.User, error) {
@@ -34,6 +39,9 @@ func (r *importRepository) CreateUser(user *models.User) (string, error) {
 	r.writes = append(r.writes, *user)
 	if user.Username == r.fail {
 		return "", errors.New("Keycloak unavailable")
+	}
+	if user.Username == r.conflict {
+		return "", fmt.Errorf("keycloak user creation failed: %w", keycloak.ErrUserConflict)
 	}
 	id := uuid.NewString()
 	saved := *user

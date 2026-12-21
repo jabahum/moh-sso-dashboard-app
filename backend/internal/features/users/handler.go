@@ -14,6 +14,7 @@ import (
 	"github.com/moh-sso-dashboard/internal/cache"
 	"github.com/moh-sso-dashboard/internal/http/apierror"
 	"github.com/moh-sso-dashboard/internal/http/response"
+	"github.com/moh-sso-dashboard/internal/keycloak"
 	models "github.com/moh-sso-dashboard/internal/model"
 	sharedservice "github.com/moh-sso-dashboard/internal/service"
 	"github.com/moh-sso-dashboard/internal/utils"
@@ -83,6 +84,10 @@ func (h *Handler) CreateUser(c *gin.Context) {
 		var apiErr *apierror.APIError
 		if errors.As(err, &apiErr) {
 			response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
+			return
+		}
+		if errors.Is(err, keycloak.ErrUserConflict) {
+			response.Fail(c, http.StatusConflict, "USER_EXISTS", "An account with this username or email already exists")
 			return
 		}
 
