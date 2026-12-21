@@ -58,6 +58,8 @@ import { UserSessionsPanel } from "../components/UserSessionsPanel";
 const headers = [
   { key: "username", header: "User" },
   { key: "email", header: "Email" },
+  { key: "work", header: "Work" },
+  { key: "phone", header: "Phone" },
   { key: "status", header: "Status" },
   { key: "verified", header: "Verification" },
   { key: "lastLogin", header: "Last login" },
@@ -68,11 +70,25 @@ const headers = [
 /* Lower-priority columns are hidden on narrow screens so Status stays visible. */
 const RESPONSIVE_COLUMN_CLASS: Record<string, string | undefined> = {
   email: "users-table__col--hide-sm",
+  work: "users-table__col--hide-lg",
+  phone: "users-table__col--hide-lg",
   verified: "users-table__col--hide-md",
   lastLogin: "users-table__col--hide-md",
 };
 
 type BulkAction = "enable" | "disable" | null;
+
+/** "+256772123456" → "+256 772 123 456"; other numbers are shown as stored. */
+function formatPhone(phone?: string): string {
+  if (!phone) return "";
+  const ug = /^\+256(\d{3})(\d{3})(\d{3})$/.exec(phone);
+  return ug ? `+256 ${ug[1]} ${ug[2]} ${ug[3]}` : phone;
+}
+
+/** Digits a search for a phone number compares, ignoring a local leading 0. */
+function phoneDigits(value: string): string {
+  return value.replace(/\D/g, "").replace(/^0/, "");
+}
 
 export default function UsersPage() {
   const currentUser = useSelector(selectUser);
@@ -174,8 +190,13 @@ export default function UsersPage() {
     return users.filter((u) => {
       if (
         query &&
-        ![u.username, u.email, u.firstName, u.lastName].some((value) =>
+        ![u.username, u.email, u.firstName, u.lastName, u.jobTitle, u.organisation].some((value) =>
           value?.toLowerCase().includes(query),
+        ) &&
+        !(
+          u.phoneNumber &&
+          phoneDigits(query).length >= 3 &&
+          phoneDigits(u.phoneNumber).includes(phoneDigits(query))
         )
       ) {
         return false;
@@ -204,6 +225,8 @@ export default function UsersPage() {
     id: u.id,
     username: u.username,
     email: u.email ?? "—",
+    work: [u.jobTitle, u.organisation].filter(Boolean).join(", ") || "—",
+    phone: formatPhone(u.phoneNumber) || "—",
     status: (u.enabled ?? u.isActive) ? "Active" : "Disabled",
     verified: u.emailVerified ? "Verified" : "Not verified",
     lastLogin: u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "Not recorded",
@@ -273,7 +296,7 @@ export default function UsersPage() {
       }
       searchValue={search}
       onSearch={setSearch}
-      searchPlaceholder="Search name, username or email"
+      searchPlaceholder="Search name, email, work or phone"
       resultsDescription={
         !isLoading && !isError
           ? hasActiveFilters
@@ -441,6 +464,38 @@ export default function UsersPage() {
                                       )}
                                     </div>
                                   </div>
+                                </TableCell>
+                              );
+                            }
+
+                            if (cell.info.header === "work") {
+                              return (
+                                <TableCell key={cell.id} className={RESPONSIVE_COLUMN_CLASS.work}>
+                                  {user.jobTitle || user.organisation ? (
+                                    <div className="users-table__identity-text">
+                                      <span>{user.jobTitle || user.organisation}</span>
+                                      {user.jobTitle && user.organisation && (
+                                        <span className="users-table__secondary">
+                                          {user.organisation}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    "—"
+                                  )}
+                                </TableCell>
+                              );
+                            }
+
+                            if (cell.info.header === "phone" && user.phoneNumber) {
+                              return (
+                                <TableCell key={cell.id} className={RESPONSIVE_COLUMN_CLASS.phone}>
+                                  <a
+                                    href={`tel:${user.phoneNumber}`}
+                                    className="users-table__phone"
+                                  >
+                                    {cell.value}
+                                  </a>
                                 </TableCell>
                               );
                             }

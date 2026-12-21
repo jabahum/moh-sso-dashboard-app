@@ -294,3 +294,57 @@ test("Editing a user shows their details and can clear one", async ({ page }) =>
     organisation: "",
   });
 });
+
+test("The table shows work and phone, and search finds people by them", async ({ page }) => {
+  const nurse = {
+    ...admin,
+    id: "00000000-0000-0000-0000-000000000003",
+    username: "nurse.akello",
+    email: "akello@example.invalid",
+    isAdmin: false,
+    firstName: "Grace",
+    lastName: "Akello",
+    phoneNumber: "+256772123456",
+    jobTitle: "Nurse",
+    organisation: "Kalungu HC III",
+    permissions: [],
+  };
+  await page.route(`${API}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/ssobackend/api/v1", "");
+    const ok = (data) => route.fulfill({ json: { success: true, data } });
+    if (path === "/auth/me") return ok({ user: admin });
+    if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users") return ok([admin, nurse]);
+    return ok([]);
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/admin/users");
+  const main = page.locator("#main-content");
+  await expect(main.getByRole("columnheader", { name: "Work" })).toBeVisible();
+  await expect(main.getByRole("columnheader", { name: "Phone" })).toBeVisible();
+  const row = main
+    .getByRole("row")
+    .filter({ has: page.getByText("nurse.akello", { exact: true }) });
+  await expect(row).toContainText("Nurse");
+  await expect(row).toContainText("Kalungu HC III");
+  await expect(row.getByRole("link", { name: "+256 772 123 456" })).toHaveAttribute(
+    "href",
+    "tel:+256772123456",
+  );
+  const adminRow = main
+    .getByRole("row")
+    .filter({ has: page.getByText(admin.username, { exact: true }) });
+  await expect(adminRow.getByRole("link")).toHaveCount(0);
+
+  const search = main.getByRole("searchbox");
+  for (const term of ["0772 123", "kalungu", "nurse"]) {
+    await search.fill(term);
+    await expect(main.getByText("nurse.akello", { exact: true })).toBeVisible();
+    await expect(main.getByText(admin.username, { exact: true })).toBeHidden();
+  }
+  await search.fill("");
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(main.getByRole("columnheader", { name: "Work" })).toBeHidden();
+  await expect(main.getByRole("columnheader", { name: "Phone" })).toBeHidden();
+});
