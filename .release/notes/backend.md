@@ -1,19 +1,22 @@
-# Backend 1.27.7
+# Backend 1.28.0
 
 <!-- scoped-source-changes -->
 ### Source changes
 
-Changes since `backend/v1.27.6`.
+Changes since `backend/v1.27.7`.
 
-- Release backend/core v0.2.0 (`c362ee0b`)
-- Docs: every flow core implements for connected applications (`f575d20c`)
-- Docs: one start-here guide for building a connected application (`bec89dd3`)
-- Core: sign-in gate and back-channel logout for connected applications (`4e3b3c5c`)
-- Create missing Keycloak access roles on manifest import (`e1a6cd37`)
-- Check access roles in Keycloak before validating an application (`c8a4ac66`)
-- Log why client onboarding failed (`5ff6389a`)
-- Verify onboarded clients' redirect URIs regardless of order (`b147ee51`)
-- Give the development bypass user a UUID id (`38179463`)
-- Serve document templates by id (`236054db`)
-- Upload to plain-HTTP S3 endpoints with non-seekable bodies (`690eae67`)
-- Read imported documents from their own storage location (`d6c2996b`)
+- List the remaining implementing partners on the account request form (`b74f373d`)
+- Take account requests from a public form and create the account on approval (`5bb8528f`)
+- Approving an access request gives the role, and people can ask from Settings (`f3d03fe8`)
+- Show who has not finished signing up, and invite disabled accounts when enabled (`8ac00c66`)
+- Make invite links last 3 days by default, and configurable (`d20fedf0`)
+- Merge pull request #576 from jabahum/fix/create-user-single-invite (`60177699`)
+- Send one onboarding email when creating a user, and honour the form's choice (`40ebad49`)
+- Turn the Users table into a directory with bulk access changes (`60427804`)
+- Merge pull request #574 from jabahum/feat/users-create-form (`8f0ace3c`)
+- Filter users by organisation and work area (`294f806b`)
+- Copy a user's phone number into their SMS settings (`c0317d23`)
+- Add contact, work area and application fields to the user form (`21a69d51`)
+- Report accounts Keycloak already has as existing, not failed (`e83a3b49`)
+- Process bulk user imports with a durable background worker (`b3636d72`)
+- Add reviewed CSV bulk import for standard user accounts (`a3f49f2c`)
