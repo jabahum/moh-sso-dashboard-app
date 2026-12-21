@@ -1,5 +1,25 @@
 # @moh-sso/clients
 
+## 1.28.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies [f3d03fe]
+- Updated dependencies
+  - @moh-sso/rbac@1.28.0
+  - @moh-sso/framework@1.29.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.27.5`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
 ## 1.27.5
 
 ### Patch Changes
@@ -10,6 +30,7 @@
   - @moh-sso/framework@1.28.5
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.27.4`.

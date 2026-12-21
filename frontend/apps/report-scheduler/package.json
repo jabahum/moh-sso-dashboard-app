@@ -29,7 +29,7 @@
       "import": "./dist/extensions.js"
     }
   },
-  "version": "0.28.5",
+  "version": "0.29.0",
   "license": "UNLICENSED",
   "module": "./dist/index.js",
   "files": [
@@ -46,7 +46,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@moh-sso/framework": "^1.28.5"
+    "@moh-sso/framework": "^1.29.0"
   },
   "private": false,
   "peerDependencies": {
