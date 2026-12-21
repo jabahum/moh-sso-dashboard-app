@@ -28,6 +28,7 @@ type Repository interface {
 	ListEffectiveContexts(context.Context, string) ([]EffectiveContext, error)
 	ListAudienceUserIDs(context.Context, []uuid.UUID, bool) ([]string, error)
 	ListUserIDsAssignedWithin(context.Context, uuid.UUID) ([]string, error)
+	ListAllUserWorkAreas(context.Context) ([]UserWorkArea, error)
 	ListGroupMappingDrift(context.Context) ([]GroupMappingDrift, error)
 	ApplyGroupContextMappings(context.Context, string, []GroupContextSyncMapping, bool) (GroupContextSyncResult, error)
 

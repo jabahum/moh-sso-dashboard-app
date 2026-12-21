@@ -7,6 +7,8 @@ import type {
   UserImportRequest,
   UserImportResult,
   UserImportJob,
+  UserApplications,
+  UserWorkArea,
 } from "../types";
 
 type ApiEnvelope<T> = {
@@ -118,6 +120,34 @@ export const usersApi = baseApi.injectEndpoints({
     /* --------------------------------
      * List users
      * -------------------------------- */
+    /** Applications given to each person, directly or through a portal group. */
+    listUserApplications: builder.query<UserApplications, void>({
+      query: () => ({
+        url: `${API.base}/admin/rbac/user-access/applications`,
+        credentials: "include",
+      }),
+      transformResponse: (res: ApiEnvelope<UserApplications>) => ({
+        applications: res.data.applications ?? [],
+        users: res.data.users ?? {},
+      }),
+      // Access changes invalidate the user list; refresh with it.
+      providesTags: [{ type: "User", id: "LIST" }],
+    }),
+    /** Everyone's work areas, default first, for the Users table. */
+    listUserWorkAreas: builder.query<UserWorkArea[], void>({
+      query: () => ({
+        url: `${API.healthContexts.admin()}/user-work-areas`,
+        credentials: "include",
+      }),
+      transformResponse: (res: ApiEnvelope<UserWorkArea[]>) => res.data ?? [],
+      providesTags: (result = []) => [
+        { type: "User" as const, id: "LIST" },
+        ...[...new Set(result.map((area) => area.userId))].map((userId) => ({
+          type: "HealthContext" as const,
+          id: `user:${userId}`,
+        })),
+      ],
+    }),
     /** Ids of the people whose work area is this health context or within it. */
     listWorkAreaUserIds: builder.query<string[], string>({
       query: (contextId) => ({
@@ -350,6 +380,8 @@ export const {
   useImportUsersMutation,
   useListUsersQuery,
   useListWorkAreaUserIdsQuery,
+  useListUserApplicationsQuery,
+  useListUserWorkAreasQuery,
   useGetUserQuery,
   useCreateUserMutation,
   useUpdateUserMutation,

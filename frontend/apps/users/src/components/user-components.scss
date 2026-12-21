@@ -15,7 +15,8 @@
   width: 12.5rem;
 }
 
-.user-filters__field--organisation {
+.user-filters__field--organisation,
+.user-filters__field--application {
   width: 12.5rem;
 }
 
@@ -302,6 +303,7 @@
   .user-filters__field--status,
   .user-filters__field--role,
   .user-filters__field--organisation,
+  .user-filters__field--application,
   .user-filters__field--area {
     width: 100%;
   }
@@ -505,4 +507,23 @@
   list-style: none;
   padding: 0;
   margin: 1rem 0;
+}
+
+.user-bulk-modal p {
+  max-width: 40rem;
+}
+
+.users-table__name-link {
+  font-weight: 600;
+  text-align: left;
+}
+
+.users-table__cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.user-bulk-modal__count {
+  color: var(--cds-text-secondary);
 }

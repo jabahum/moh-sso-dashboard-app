@@ -320,7 +320,7 @@ test("The table shows work and phone, and search finds people by them", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/admin/users");
   const main = page.locator("#main-content");
-  await expect(main.getByRole("columnheader", { name: "Work" })).toBeVisible();
+  await expect(main.getByRole("columnheader", { name: "Organisation" })).toBeVisible();
   await expect(main.getByRole("columnheader", { name: "Phone" })).toBeVisible();
   const row = main
     .getByRole("row")
@@ -334,7 +334,7 @@ test("The table shows work and phone, and search finds people by them", async ({
   const adminRow = main
     .getByRole("row")
     .filter({ has: page.getByText(admin.username, { exact: true }) });
-  await expect(adminRow.getByRole("link")).toHaveCount(0);
+  await expect(adminRow.locator('a[href^="tel:"]')).toHaveCount(0);
 
   const search = main.getByRole("searchbox");
   for (const term of ["0772 123", "kalungu", "nurse"]) {
@@ -345,7 +345,7 @@ test("The table shows work and phone, and search finds people by them", async ({
   await search.fill("");
 
   await page.setViewportSize({ width: 900, height: 900 });
-  await expect(main.getByRole("columnheader", { name: "Work" })).toBeHidden();
+  await expect(main.getByRole("columnheader", { name: "Applications" })).toBeHidden();
   await expect(main.getByRole("columnheader", { name: "Phone" })).toBeHidden();
 });
 
@@ -397,14 +397,14 @@ test("Users can be filtered by organisation and by work area", async ({ page }) 
   await page.getByRole("option", { name: "Kalungu HC III" }).click();
   await shown("nurse.akello", "officer.mukasa");
 
-  await main.getByRole("combobox", { name: "Work area" }).fill("masaka");
+  await main.getByRole("combobox", { name: "Health context" }).fill("masaka");
   await page.getByRole("option", { name: "Masaka (district)" }).click();
   await shown("nurse.akello");
   expect(areaLookups).toEqual(["/admin/health-contexts/ctx-masaka/users"]);
 
   await main.getByRole("button", { name: "Clear filters" }).first().click();
   await shown("users-admin", "nurse.akello", "officer.mukasa", "analyst.nambi");
-  await expect(main.getByRole("combobox", { name: "Work area" })).toHaveValue("");
+  await expect(main.getByRole("combobox", { name: "Health context" })).toHaveValue("");
 });
 
 test("The work area filter needs health-context access", async ({ page }) => {
@@ -423,7 +423,7 @@ test("The work area filter needs health-context access", async ({ page }) => {
   await page.goto("/admin/users");
   const main = page.locator("#main-content");
   await expect(main.getByText(admin.username, { exact: true })).toBeVisible();
-  await expect(main.getByRole("combobox", { name: "Work area" })).toHaveCount(0);
+  await expect(main.getByRole("combobox", { name: "Health context" })).toHaveCount(0);
   // No one has an organisation yet, so there is nothing to filter by.
   await expect(main.getByRole("combobox", { name: "Organisation" })).toHaveCount(0);
 });

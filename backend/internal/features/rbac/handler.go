@@ -475,6 +475,19 @@ func (h *Handler) ListAssignableUserAccess(c *gin.Context) {
 	response.OK(c, http.StatusOK, result)
 }
 
+func (h *Handler) ListUserApplications(c *gin.Context) {
+	result, err := h.service.ListUserApplications(c.Request.Context())
+	if errors.Is(err, ErrApplicationsUnavailable) {
+		response.Fail(c, http.StatusServiceUnavailable, "APPLICATIONS_UNAVAILABLE", err.Error())
+		return
+	}
+	if err != nil {
+		writeError(c, err, "USER_APPLICATIONS_FAILED")
+		return
+	}
+	response.OK(c, http.StatusOK, result)
+}
+
 func (h *Handler) GetUserAccessProfile(c *gin.Context) {
 	result, err := h.service.GetUserAccessProfile(c.Request.Context(), c.Param("userId"))
 	if err != nil {
