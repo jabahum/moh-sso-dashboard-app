@@ -3,6 +3,7 @@ import { Navigate, Route, useLocation } from "react-router-dom";
 import PublicLayout from "../layouts/public/public-layout.component";
 import { ForbiddenPage } from "./ForbiddenPage";
 import { PortalLandingRoute } from "./PortalLandingRoute";
+import RequestAccountPage from "../request-account/RequestAccountPage";
 
 function IssueRedirect() {
   const location = useLocation();
@@ -14,6 +15,7 @@ export const publicRoutes = (
     <Route index element={<PortalLandingRoute />} />
     <Route path="/" element={<PortalLandingRoute />} />
     <Route path="/forbidden" element={<ForbiddenPage />} />
+    <Route path="/request-account" element={<RequestAccountPage />} />
     <Route path="/issue/*" element={<IssueRedirect />} />
     <Route path="/issues/*" element={<IssueRedirect />} />
   </Route>

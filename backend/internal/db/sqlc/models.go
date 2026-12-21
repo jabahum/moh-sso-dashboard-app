@@ -908,6 +908,26 @@ type IhpAccessRequestEvent struct {
 	CreatedAt   time.Time      `json:"created_at"`
 }
 
+type IhpAccountRequest struct {
+	ID                   uuid.UUID    `json:"id"`
+	FirstName            string       `json:"first_name"`
+	LastName             string       `json:"last_name"`
+	Email                string       `json:"email"`
+	PhoneNumber          string       `json:"phone_number"`
+	JobTitle             string       `json:"job_title"`
+	District             string       `json:"district"`
+	OrganisationCategory string       `json:"organisation_category"`
+	Organisation         string       `json:"organisation"`
+	Applications         []string     `json:"applications"`
+	Status               string       `json:"status"`
+	DecisionNote         string       `json:"decision_note"`
+	ReviewedBy           string       `json:"reviewed_by"`
+	ReviewedAt           sql.NullTime `json:"reviewed_at"`
+	UserID               string       `json:"user_id"`
+	CreatedAt            time.Time    `json:"created_at"`
+	UpdatedAt            time.Time    `json:"updated_at"`
+}
+
 type IhpApplicationIdentity struct {
 	OauthClientID       string    `json:"oauth_client_id"`
 	ApplicationClientID string    `json:"application_client_id"`

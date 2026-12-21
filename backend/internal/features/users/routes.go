@@ -16,7 +16,22 @@ func RegisterProtectedRoutes(protected *gin.RouterGroup, handler *Handler) {
 	}
 }
 
+// RegisterPublicRoutes: the account request form, for people who have no
+// account yet. Requests are limited per address.
+func RegisterPublicRoutes(api *gin.RouterGroup, handler *Handler, limiter *ratelimit.Limiter) {
+	requests := api.Group("/account-requests")
+	requests.GET("/form", ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerIPPolicy("account-request-form", 60)), handler.GetAccountRequestForm)
+	requests.POST("", ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerIPPolicy("account-request-submit", 5)), handler.SubmitAccountRequest)
+}
+
 func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *ratelimit.Limiter) {
+	accountRequests := admin.Group("/account-requests")
+	{
+		accountRequests.GET("", middleware.RequirePermission(authz.PermissionUsersWrite), handler.ListAccountRequests)
+		accountRequests.POST("/:id/approve", middleware.RequireAllPermissions(authz.PermissionUsersWrite, authz.PermissionUsersRolesWrite), handler.ApproveAccountRequest)
+		accountRequests.POST("/:id/reject", middleware.RequirePermission(authz.PermissionUsersWrite), handler.RejectAccountRequest)
+	}
+
 	users := admin.Group("/users")
 	emailActionLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.UsersEmailActionPolicy())
 	passwordActionLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.UsersPasswordActionPolicy())

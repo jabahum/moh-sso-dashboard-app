@@ -1,0 +1,82 @@
+.request-account {
+  display: flex;
+  justify-content: center;
+  padding: 2rem 1rem 3rem;
+}
+
+.request-account__card {
+  width: 100%;
+  max-width: 44rem;
+  padding: 2rem;
+  border-top: 0.5rem solid var(--cds-interactive);
+}
+
+.request-account__card h1 {
+  margin-bottom: 0.5rem;
+  font-size: 1.75rem;
+}
+
+.request-account__lead {
+  margin-bottom: 1.5rem;
+  color: var(--cds-text-secondary);
+}
+
+.request-account__steps {
+  margin: 1.5rem 0 2rem;
+}
+
+.request-account__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.request-account__apps {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.request-account__hint {
+  margin-bottom: 0.5rem;
+  color: var(--cds-text-secondary);
+  font-size: 0.875rem;
+}
+
+.request-account__error {
+  color: var(--cds-text-error);
+  font-size: 0.75rem;
+}
+
+.request-account__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Off-screen field that only bots fill in. */
+.request-account__trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.request-account__footer {
+  margin-top: 2rem;
+  color: var(--cds-text-secondary);
+  font-size: 0.875rem;
+}
+
+.request-account__done {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.request-account__done-icon {
+  fill: var(--cds-support-success);
+}

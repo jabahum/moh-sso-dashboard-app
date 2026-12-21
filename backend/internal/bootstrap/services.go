@@ -285,6 +285,11 @@ func buildServices(deps serviceDependencies) services {
 	rbacService.SetFrontendBaseURL(deps.Config.FrontendBaseURL)
 	rbacService.SetAccessNotifier(notificationsService)
 	healthContextService := healthcontextfeature.NewService(deps.Repositories.HealthContexts)
+	userService.SetAccountRequests(
+		&userfeature.PostgresAccountRequestStore{DB: deps.Databases.Primary},
+		accountApplications{rbac: rbacService},
+		accountWorkAreas{contexts: healthContextService},
+	)
 	emailFeatureService.SetHealthContextService(healthContextService)
 
 	return services{

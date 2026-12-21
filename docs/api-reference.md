@@ -307,6 +307,21 @@ Protected user routes:
 | `GET` | `/api/v1/users` | `users:read` | List users. |
 | `GET` | `/api/v1/users/:id` | `users:read` | Get user. |
 
+Public account request routes (no sign-in, limited per IP):
+
+| Method | Path | Permission | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/account-requests/form` | none | Choices for the request form: districts, organisation categories, partners, and the applications that can be asked for (IDs and names only). 60 a minute. |
+| `POST` | `/api/v1/account-requests` | none | Ask for an account: `{firstName, lastName, email, phoneNumber, jobTitle, district, organisationCategory, organisation, applications}`. 202 whether or not the address already has a request waiting; 400 `VALIDATION_FAILED` with the reason. 5 a minute. |
+
+Account request review:
+
+| Method | Path | Permission | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/admin/account-requests?status=pending` | `users:write` | List requests (`pending`, `approved`, `rejected`, or all), with a suggested username and work area. |
+| `POST` | `/api/v1/admin/account-requests/:id/approve` | `users:write`, `users:roles:write` | `{username, applications: {clientId: [roles]}, workArea?: {contextId, includeBelow}, note}`. Creates the account, gives the roles and work area, emails the set-password link. Returns `onboardingEmail` and `unfinished` (steps that failed after the account was created). 409 `USER_EXISTS` or `ACCOUNT_REQUEST_DECIDED`; on any error before the account exists the request stays waiting. |
+| `POST` | `/api/v1/admin/account-requests/:id/reject` | `users:write` | `{note}`. Creates nothing. |
+
 Admin user routes:
 
 | Method | Path | Permission | Purpose |
@@ -344,13 +359,15 @@ Add or remove client roles (`POST`/`DELETE /api/v1/admin/users/:id/clients/:clie
 }
 ```
 
-Set enabled state (`PATCH /api/v1/admin/users/:id/enabled`). `enabled` is required.
+Set enabled state (`PATCH /api/v1/admin/users/:id/enabled`; `/toggle` takes the same body). `enabled` is required.
 
 ```json
 {
   "enabled": true
 }
 ```
+
+Both return 200 with `{"enabled": true, "onboardingEmail": "sent"}`. Enabling an account that has not set a password yet sends its invite then (`sent` or `failed`), because Keycloak does not email disabled users. `onboardingEmail` is left out when no invite was due. Creating a user disabled returns `onboardingEmail: "deferred"`.
 
 ## Clients and systems
 
@@ -478,11 +495,16 @@ Sensitive and bulk writes are rate limited.
 
 Group health context assignments are listed under [Health contexts](#health-contexts).
 
-Authenticated users can create access requests:
+Approving grants the requested client role before the request is marked approved; a failed grant leaves it `pending`. A request already decided returns 409 `ACCESS_REQUEST_DECIDED`.
+
+Signed-in people manage their own access requests. The requester is always the signed-in person; any user fields in the body are ignored:
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/api/v1/access-requests` | `portal:access` | Request access to a system or role. |
+| `POST` | `/api/v1/access-requests` | `portal:access` | Ask for a role: `{systemClientId, requestedRole, reason}` (reason up to 500 characters). 409 `ACCESS_REQUEST_PENDING` if the same role is already waiting. |
+| `GET` | `/api/v1/access-requests/mine` | `portal:access` | The person's own requests, newest first (up to 200). |
+| `GET` | `/api/v1/access-requests/options` | `portal:access` | Applications and roles the person can ask for, each role marked `held`. |
+| `POST` | `/api/v1/access-requests/:id/cancel` | `portal:access` | Withdraw one of the person's own waiting requests. |
 
 ### RBAC payloads
 

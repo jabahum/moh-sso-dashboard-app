@@ -33,11 +33,13 @@ import {
 
 import { UserAccessPanel } from "../components/access-control/UserAccessPanel";
 import { ImportUsersPanel } from "../components/import-users-panel";
+import { AccountRequestsPanel } from "../components/account-requests-panel";
 import { UserFormPanel } from "../components/create-user-panel";
 import { useEnableUserModal } from "../components/useEnableUserModal";
 import { useResetPasswordModal } from "../components/useResetPasswordModal";
 import { UserFilters } from "../components/UserFilters";
 import {
+  useListAccountRequestsQuery,
   useListUsersQuery,
   useListWorkAreaUserIdsQuery,
   useListUserApplicationsQuery,
@@ -127,6 +129,11 @@ export default function UsersPage() {
   const toast = useToast();
   const { can, permissions } = useAuthorization();
   const canWriteUsers = can("users:write");
+  // Requests from the public account request form, waiting for review.
+  const { data: waitingRequests = [] } = useListAccountRequestsQuery("pending", {
+    skip: !canWriteUsers,
+    pollingInterval: 120_000,
+  });
 
   const [bulkAction, setBulkAction] = useState<BulkAction>(null);
 
@@ -426,6 +433,20 @@ export default function UsersPage() {
 
   const userActions = canWriteUsers ? (
     <>
+      <Button
+        kind="ghost"
+        onClick={() =>
+          openPanel({
+            title: "Account requests",
+            size: "lg",
+            content: <AccountRequestsPanel />,
+          })
+        }
+      >
+        {waitingRequests.length > 0
+          ? `Account requests (${waitingRequests.length})`
+          : "Account requests"}
+      </Button>
       <Button
         kind="secondary"
         onClick={() =>

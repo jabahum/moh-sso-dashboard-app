@@ -1,0 +1,543 @@
+package users
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/mail"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	models "github.com/moh-sso-dashboard/internal/model"
+	"github.com/moh-sso-dashboard/internal/utils"
+)
+
+// Someone without an account asks for one on the public request form. Nothing
+// is created in Keycloak until an administrator approves the request; approval
+// creates the account, gives the applications and work area, and emails the
+// link to set a password.
+
+const (
+	AccountRequestPending  = "pending"
+	AccountRequestApproved = "approved"
+	AccountRequestRejected = "rejected"
+
+	maxAccountRequestApplications = 20
+	maxAccountRequestNote         = 500
+)
+
+var (
+	ErrAccountRequestNotFound = errors.New("account request not found")
+	// ErrAccountRequestDecided: the request was already approved or rejected.
+	ErrAccountRequestDecided = errors.New("this request has already been decided")
+	// ErrAccountRequestPending: a request for this email is already waiting.
+	ErrAccountRequestPending = errors.New("a request for this email is already waiting for review")
+	// ErrAccountRequestInvalid wraps a message the requester or reviewer can act on.
+	ErrAccountRequestInvalid = errors.New("invalid account request")
+)
+
+type AccountRequest struct {
+	ID                   string     `json:"id"`
+	FirstName            string     `json:"firstName"`
+	LastName             string     `json:"lastName"`
+	Email                string     `json:"email"`
+	PhoneNumber          string     `json:"phoneNumber"`
+	JobTitle             string     `json:"jobTitle"`
+	District             string     `json:"district"`
+	OrganisationCategory string     `json:"organisationCategory"`
+	Organisation         string     `json:"organisation"`
+	Applications         []string   `json:"applications"`
+	Status               string     `json:"status"`
+	DecisionNote         string     `json:"decisionNote,omitempty"`
+	ReviewedBy           string     `json:"reviewedBy,omitempty"`
+	ReviewedAt           *time.Time `json:"reviewedAt,omitempty"`
+	UserID               string     `json:"userId,omitempty"`
+	CreatedAt            time.Time  `json:"createdAt"`
+	UpdatedAt            time.Time  `json:"updatedAt"`
+}
+
+// AccountRequestInput: the public form's answers.
+type AccountRequestInput struct {
+	FirstName            string   `json:"firstName"`
+	LastName             string   `json:"lastName"`
+	Email                string   `json:"email"`
+	PhoneNumber          string   `json:"phoneNumber"`
+	JobTitle             string   `json:"jobTitle"`
+	District             string   `json:"district"`
+	OrganisationCategory string   `json:"organisationCategory"`
+	Organisation         string   `json:"organisation"`
+	Applications         []string `json:"applications"`
+	// Website is never shown to people; a value means a bot filled the form.
+	Website string `json:"website,omitempty"`
+}
+
+// AccountApplication: an application a new account can be given, with the
+// roles an administrator may grant in it. AccessRoles open the application.
+type AccountApplication struct {
+	ClientID    string                   `json:"clientId"`
+	DisplayName string                   `json:"displayName"`
+	AccessRoles []string                 `json:"accessRoles"`
+	Roles       []AccountApplicationRole `json:"roles"`
+}
+
+type AccountApplicationRole struct {
+	Name        string `json:"name"`
+	DisplayName string `json:"displayName,omitempty"`
+}
+
+// PublicApplication: what the public form shows about an application.
+type PublicApplication struct {
+	ClientID    string `json:"clientId"`
+	DisplayName string `json:"displayName"`
+}
+
+type AccountRequestForm struct {
+	Districts              []string            `json:"districts"`
+	OrganisationCategories []string            `json:"organisationCategories"`
+	Partners               []string            `json:"partners"`
+	Applications           []PublicApplication `json:"applications"`
+}
+
+// WorkAreaNode: a district or city in the health-context hierarchy.
+type WorkAreaNode struct {
+	ID   string `json:"contextId"`
+	Name string `json:"name"`
+}
+
+// AccountRequestReview: a request with what the reviewer needs to approve it.
+type AccountRequestReview struct {
+	AccountRequest
+	SuggestedUsername string        `json:"suggestedUsername,omitempty"`
+	SuggestedWorkArea *WorkAreaNode `json:"suggestedWorkArea,omitempty"`
+}
+
+type ApproveAccountRequestInput struct {
+	Username string `json:"username"`
+	// Applications: client ID to the roles to give in it.
+	Applications map[string][]string `json:"applications"`
+	WorkArea     *struct {
+		ContextID    string `json:"contextId"`
+		IncludeBelow bool   `json:"includeBelow"`
+	} `json:"workArea,omitempty"`
+	Note string `json:"note"`
+}
+
+type ApproveAccountRequestResult struct {
+	Request         AccountRequest `json:"request"`
+	UserID          string         `json:"userId"`
+	Username        string         `json:"username"`
+	OnboardingEmail string         `json:"onboardingEmail"`
+	// Unfinished lists what could not be done after the account was created.
+	Unfinished []string `json:"unfinished,omitempty"`
+}
+
+type AccountRequestStore interface {
+	// Create returns ErrAccountRequestPending when one for the email is waiting.
+	Create(ctx context.Context, request *AccountRequest) error
+	Get(ctx context.Context, id string) (*AccountRequest, error)
+	List(ctx context.Context, status string, limit int) ([]AccountRequest, error)
+	// Decide returns ErrAccountRequestDecided unless the request is pending.
+	Decide(ctx context.Context, id, status, note, reviewer, userID string) (*AccountRequest, error)
+}
+
+type AccountApplicationCatalog interface {
+	AccountApplications(ctx context.Context) ([]AccountApplication, error)
+}
+
+type AccountWorkAreas interface {
+	// Districts: district and city nodes a request's district can match.
+	Districts(ctx context.Context) ([]WorkAreaNode, error)
+	Assign(ctx context.Context, userID, actorID, contextID string, includeBelow bool) error
+}
+
+// SetAccountRequests turns on the account request form and its review.
+func (s *Service) SetAccountRequests(store AccountRequestStore, catalog AccountApplicationCatalog, areas AccountWorkAreas) {
+	s.accountRequests = store
+	s.accountApplications = catalog
+	s.accountWorkAreas = areas
+}
+
+func (s *Service) accountRequestsReady() error {
+	if s == nil || s.accountRequests == nil || s.accountApplications == nil {
+		return errors.New("account requests are not configured")
+	}
+	return nil
+}
+
+func invalidAccountRequest(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrAccountRequestInvalid, fmt.Sprintf(format, args...))
+}
+
+// AccountRequestForm: the choices the public form offers.
+func (s *Service) AccountRequestForm(ctx context.Context) (AccountRequestForm, error) {
+	if err := s.accountRequestsReady(); err != nil {
+		return AccountRequestForm{}, err
+	}
+	apps, err := s.accountApplications.AccountApplications(ctx)
+	if err != nil {
+		return AccountRequestForm{}, err
+	}
+	public := make([]PublicApplication, 0, len(apps))
+	for _, app := range apps {
+		public = append(public, PublicApplication{ClientID: app.ClientID, DisplayName: app.DisplayName})
+	}
+	return AccountRequestForm{
+		Districts:              AccountRequestDistricts,
+		OrganisationCategories: AccountRequestOrganisationCategories,
+		Partners:               AccountRequestPartners,
+		Applications:           public,
+	}, nil
+}
+
+// SubmitAccountRequest files a request from the public form. A second request
+// for an email already waiting, and a form filled by a bot, are accepted
+// without being stored, so the form never says whether someone already asked.
+func (s *Service) SubmitAccountRequest(ctx context.Context, input AccountRequestInput) error {
+	if err := s.accountRequestsReady(); err != nil {
+		return err
+	}
+	if strings.TrimSpace(input.Website) != "" {
+		return nil
+	}
+	request, err := s.validateAccountRequest(ctx, input)
+	if err != nil {
+		return err
+	}
+	if err := s.accountRequests.Create(ctx, request); err != nil {
+		if errors.Is(err, ErrAccountRequestPending) {
+			return nil
+		}
+		return err
+	}
+	nt := models.AccountRequested
+	s.notify(ctx, models.Notification{
+		Type:       string(nt),
+		Title:      nt.Title(),
+		Severity:   nt.Severity(),
+		Message:    fmt.Sprintf("%s %s (%s) asked for a portal account", request.FirstName, request.LastName, request.Organisation),
+		TargetRole: "admin",
+		Metadata: utils.MustJSON(map[string]any{
+			"account_request_id": request.ID,
+			"organisation":       request.Organisation,
+			"district":           request.District,
+			"applications":       request.Applications,
+		}),
+	})
+	return nil
+}
+
+func (s *Service) validateAccountRequest(ctx context.Context, input AccountRequestInput) (*AccountRequest, error) {
+	clean := func(value string) string { return strings.Join(strings.Fields(value), " ") }
+	request := &AccountRequest{
+		FirstName:            clean(input.FirstName),
+		LastName:             clean(input.LastName),
+		Email:                strings.ToLower(strings.TrimSpace(input.Email)),
+		PhoneNumber:          clean(input.PhoneNumber),
+		JobTitle:             clean(input.JobTitle),
+		District:             clean(input.District),
+		OrganisationCategory: clean(input.OrganisationCategory),
+		Organisation:         clean(input.Organisation),
+		Status:               AccountRequestPending,
+	}
+	for _, field := range []struct {
+		label, value string
+		max          int
+	}{
+		{"first name", request.FirstName, 100},
+		{"last name", request.LastName, 100},
+		{"email", request.Email, 254},
+		{"phone number", request.PhoneNumber, 30},
+		{"job title", request.JobTitle, 120},
+		{"district", request.District, 100},
+		{"organisation category", request.OrganisationCategory, 100},
+		{"organisation", request.Organisation, 200},
+	} {
+		if field.value == "" {
+			return nil, invalidAccountRequest("%s is required", field.label)
+		}
+		if utf8.RuneCountInString(field.value) > field.max {
+			return nil, invalidAccountRequest("%s is too long (at most %d characters)", field.label, field.max)
+		}
+	}
+	if address, err := mail.ParseAddress(request.Email); err != nil || address.Address != request.Email || !strings.Contains(request.Email[strings.LastIndex(request.Email, "@"):], ".") {
+		return nil, invalidAccountRequest("enter a valid email address")
+	}
+	if !validPhone(request.PhoneNumber) {
+		return nil, invalidAccountRequest("enter a phone number of 9 to 15 digits")
+	}
+	if !slices.Contains(AccountRequestDistricts, request.District) {
+		return nil, invalidAccountRequest("choose a district from the list")
+	}
+	if !slices.Contains(AccountRequestOrganisationCategories, request.OrganisationCategory) {
+		return nil, invalidAccountRequest("choose an organisation category from the list")
+	}
+
+	apps, err := s.accountApplications.AccountApplications(ctx)
+	if err != nil {
+		return nil, err
+	}
+	offered := map[string]bool{}
+	for _, app := range apps {
+		offered[app.ClientID] = true
+	}
+	seen := map[string]bool{}
+	for _, clientID := range input.Applications {
+		clientID = strings.TrimSpace(clientID)
+		if clientID == "" || seen[clientID] {
+			continue
+		}
+		if !offered[clientID] {
+			return nil, invalidAccountRequest("choose applications from the list")
+		}
+		seen[clientID] = true
+		request.Applications = append(request.Applications, clientID)
+	}
+	if len(request.Applications) == 0 {
+		return nil, invalidAccountRequest("choose at least one application")
+	}
+	if len(request.Applications) > maxAccountRequestApplications {
+		return nil, invalidAccountRequest("choose at most %d applications", maxAccountRequestApplications)
+	}
+	return request, nil
+}
+
+// validPhone: 9 to 15 digits, with an optional leading + and spaces or dashes.
+func validPhone(value string) bool {
+	digits := 0
+	for i, r := range value {
+		switch {
+		case unicode.IsDigit(r):
+			digits++
+		case r == '+' && i == 0, r == ' ', r == '-':
+		default:
+			return false
+		}
+	}
+	return digits >= 9 && digits <= 15
+}
+
+// ListAccountRequests: requests with the given status (all when empty), newest
+// first, each with a suggested username and work area for the reviewer.
+func (s *Service) ListAccountRequests(ctx context.Context, status string) ([]AccountRequestReview, error) {
+	if err := s.accountRequestsReady(); err != nil {
+		return nil, err
+	}
+	status = strings.TrimSpace(status)
+	if status != "" && status != AccountRequestPending && status != AccountRequestApproved && status != AccountRequestRejected {
+		return nil, invalidAccountRequest("unknown status %q", status)
+	}
+	requests, err := s.accountRequests.List(ctx, status, 200)
+	if err != nil {
+		return nil, err
+	}
+	var districts []WorkAreaNode
+	if s.accountWorkAreas != nil {
+		// Without the hierarchy the reviewer picks the work area by hand.
+		districts, _ = s.accountWorkAreas.Districts(ctx)
+	}
+	reviews := make([]AccountRequestReview, 0, len(requests))
+	for _, request := range requests {
+		review := AccountRequestReview{AccountRequest: request}
+		if request.Status == AccountRequestPending {
+			review.SuggestedUsername = suggestUsername(request)
+			review.SuggestedWorkArea = matchDistrict(districts, request.District)
+		}
+		reviews = append(reviews, review)
+	}
+	return reviews, nil
+}
+
+// suggestUsername: the email address's name part, in the portal's username form.
+func suggestUsername(request AccountRequest) string {
+	local, _, _ := strings.Cut(request.Email, "@")
+	var b strings.Builder
+	for _, r := range strings.ToLower(local) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// matchDistrict finds the form's district among the hierarchy's districts and
+// cities: the same name first, then the name without "District" or "City".
+func matchDistrict(nodes []WorkAreaNode, district string) *WorkAreaNode {
+	want := strings.ToLower(strings.TrimSpace(district))
+	if want == "" {
+		return nil
+	}
+	for i := range nodes {
+		if strings.ToLower(strings.TrimSpace(nodes[i].Name)) == want {
+			return &nodes[i]
+		}
+	}
+	bare := func(name string) string {
+		name = strings.ToLower(strings.TrimSpace(name))
+		name = strings.TrimSuffix(name, " district")
+		return strings.TrimSpace(name)
+	}
+	if strings.HasSuffix(want, " city") {
+		return nil
+	}
+	var found *WorkAreaNode
+	for i := range nodes {
+		if bare(nodes[i].Name) == bare(want) {
+			if found != nil {
+				return nil
+			}
+			found = &nodes[i]
+		}
+	}
+	return found
+}
+
+// ApproveAccountRequest creates the account, gives the chosen applications and
+// work area, and emails the link to set a password. The request stays pending
+// when the account cannot be created; once it exists, the request is approved
+// and anything left undone is reported.
+func (s *Service) ApproveAccountRequest(ctx context.Context, id string, input ApproveAccountRequestInput, actorID uuid.UUID) (*ApproveAccountRequestResult, error) {
+	if err := s.accountRequestsReady(); err != nil {
+		return nil, err
+	}
+	request, err := s.accountRequests.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if request.Status != AccountRequestPending {
+		return nil, ErrAccountRequestDecided
+	}
+	input.Note = strings.TrimSpace(input.Note)
+	if utf8.RuneCountInString(input.Note) > maxAccountRequestNote {
+		return nil, invalidAccountRequest("keep the note to %d characters", maxAccountRequestNote)
+	}
+	username := strings.ToLower(strings.TrimSpace(input.Username))
+	if username == "" {
+		username = suggestUsername(*request)
+	}
+	if username == "" {
+		return nil, invalidAccountRequest("username is required")
+	}
+	grants, err := s.accountGrants(ctx, input.Applications)
+	if err != nil {
+		return nil, err
+	}
+	var workArea string
+	var includeBelow bool
+	if input.WorkArea != nil && strings.TrimSpace(input.WorkArea.ContextID) != "" {
+		if s.accountWorkAreas == nil {
+			return nil, invalidAccountRequest("work areas are not available")
+		}
+		workArea, includeBelow = strings.TrimSpace(input.WorkArea.ContextID), input.WorkArea.IncludeBelow
+	}
+
+	enabled := true
+	user, invite, err := s.CreateUserAndInvite(ctx, CreateUserRequest{
+		Username:     username,
+		Email:        request.Email,
+		FirstName:    request.FirstName,
+		LastName:     request.LastName,
+		Enabled:      &enabled,
+		PhoneNumber:  request.PhoneNumber,
+		JobTitle:     request.JobTitle,
+		Organisation: request.Organisation,
+	}, actorID)
+	if err != nil {
+		return nil, err
+	}
+
+	var unfinished []string
+	for _, grant := range grants {
+		if err := s.repo.AddUserClientRoles(ctx, user.ID, grant.clientID, "", grant.roles); err != nil {
+			unfinished = append(unfinished, fmt.Sprintf("%s was not given (%v); give it from Roles and access", grant.displayName, err))
+		}
+	}
+	if workArea != "" {
+		if err := s.accountWorkAreas.Assign(ctx, user.ID, actorID.String(), workArea, includeBelow); err != nil {
+			unfinished = append(unfinished, fmt.Sprintf("the work area was not set (%v); set it from Roles and access", err))
+		}
+	}
+	if invite == InviteFailed {
+		unfinished = append(unfinished, "the email to set a password was not sent; resend it from the user's actions")
+	}
+
+	decided, err := s.accountRequests.Decide(ctx, request.ID, AccountRequestApproved, input.Note, actorID.String(), user.ID)
+	if err != nil {
+		// The account exists; say so rather than leave the reviewer guessing.
+		return nil, fmt.Errorf("account %s was created, but the request could not be marked approved: %w", user.Username, err)
+	}
+	return &ApproveAccountRequestResult{
+		Request:         *decided,
+		UserID:          user.ID,
+		Username:        user.Username,
+		OnboardingEmail: invite,
+		Unfinished:      unfinished,
+	}, nil
+}
+
+type accountGrant struct {
+	clientID, displayName string
+	roles                 []string
+}
+
+// accountGrants checks the chosen roles against the applications on offer.
+func (s *Service) accountGrants(ctx context.Context, chosen map[string][]string) ([]accountGrant, error) {
+	if len(chosen) == 0 {
+		return nil, nil
+	}
+	apps, err := s.accountApplications.AccountApplications(ctx)
+	if err != nil {
+		return nil, err
+	}
+	grants := make([]accountGrant, 0, len(chosen))
+	for _, app := range apps {
+		roles, ok := chosen[app.ClientID]
+		if !ok {
+			continue
+		}
+		allowed := map[string]bool{}
+		for _, role := range app.AccessRoles {
+			allowed[role] = true
+		}
+		for _, role := range app.Roles {
+			allowed[role.Name] = true
+		}
+		var picked []string
+		for _, role := range roles {
+			role = strings.TrimSpace(role)
+			if role == "" || slices.Contains(picked, role) {
+				continue
+			}
+			if !allowed[role] {
+				return nil, invalidAccountRequest("%s cannot be given in %s", role, app.DisplayName)
+			}
+			picked = append(picked, role)
+		}
+		if len(picked) > 0 {
+			grants = append(grants, accountGrant{clientID: app.ClientID, displayName: app.DisplayName, roles: picked})
+		}
+	}
+	for clientID := range chosen {
+		if !slices.ContainsFunc(apps, func(app AccountApplication) bool { return app.ClientID == clientID }) {
+			return nil, invalidAccountRequest("%s cannot be given to a new account", clientID)
+		}
+	}
+	slices.SortFunc(grants, func(a, b accountGrant) int { return strings.Compare(a.clientID, b.clientID) })
+	return grants, nil
+}
+
+// RejectAccountRequest records the decision; no account is created.
+func (s *Service) RejectAccountRequest(ctx context.Context, id, note string, actorID uuid.UUID) (*AccountRequest, error) {
+	if err := s.accountRequestsReady(); err != nil {
+		return nil, err
+	}
+	note = strings.TrimSpace(note)
+	if utf8.RuneCountInString(note) > maxAccountRequestNote {
+		return nil, invalidAccountRequest("keep the note to %d characters", maxAccountRequestNote)
+	}
+	return s.accountRequests.Decide(ctx, id, AccountRequestRejected, note, actorID.String(), "")
+}

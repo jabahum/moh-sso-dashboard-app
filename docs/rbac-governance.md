@@ -131,7 +131,16 @@ Use these counts before renaming, disabling, or removing a permission. A permiss
 
 ## Approvals and requests
 
-Access requests let users request system roles (`POST /api/v1/access-requests`, which requires `portal:access`). Admins with `rbac:roles:write` can approve, reject, or cancel requests in the RBAC console.
+Access requests let people ask for a system role themselves, from **Settings → Access requests** in the portal (`portal:access`). A request is always filed in the signed-in person's name. The server refuses roles that cannot be requested, roles the person already holds (directly or through a group) and a second waiting request for the same role. Administrators get an "Access requested" notification. People follow the decision on the same page and can withdraw a request while it waits.
+
+Admins with `rbac:roles:write` review requests in **RBAC → Portal-wide → Governance → Access requests**, where they see the reason and can add a note for the requester:
+
+- **Approve** gives the role first: it is added to the person's direct client roles in Keycloak. Only then is the request marked approved, with the reviewer recorded. If the grant fails, the request stays waiting and the error is shown.
+- **Reject** records the decision and the note.
+- A request that has already been decided cannot be decided again (409 `ACCESS_REQUEST_DECIDED`).
+- Decisions are audited.
+
+The person sees new access after their next sign-in. The whole flow, from account creation to approval, is in [User onboarding](user-onboarding.md).
 
 RBAC change requests let admins stage sensitive changes for review. High-risk examples include:
 - deleting a role

@@ -1,6 +1,11 @@
 import { API, baseApi } from "@moh-sso/framework";
 import type { ClientRole, UserClientRoleAssignment } from "@moh-sso/clients/types";
 import type {
+  AccountRequest,
+  AccountRequestFormChoices,
+  AccountRequestStatus,
+  ApproveAccountRequestPayload,
+  ApproveAccountRequestResult,
   CreatedUser,
   CreateUserPayload,
   ToggleUserResult,
@@ -84,6 +89,45 @@ const toUpdateUserRequest = (payload: Partial<CreateUserPayload>): UpdateUserReq
 
 export const usersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    /* Account requests from the public request form. */
+    listAccountRequests: builder.query<AccountRequest[], AccountRequestStatus | "">({
+      query: (status) => ({
+        url: `${API.admin.base}/account-requests`,
+        params: status ? { status } : undefined,
+      }),
+      transformResponse: (res: ApiEnvelope<AccountRequest[]>) => res.data ?? [],
+      providesTags: [{ type: "User", id: "ACCOUNT-REQUESTS" }],
+    }),
+    // The public form's choices: which applications a new account can be given.
+    getAccountRequestChoices: builder.query<AccountRequestFormChoices, void>({
+      query: () => `${API.base}/account-requests/form`,
+      transformResponse: (res: ApiEnvelope<AccountRequestFormChoices>) => res.data,
+    }),
+    approveAccountRequest: builder.mutation<
+      ApproveAccountRequestResult,
+      { id: string; data: ApproveAccountRequestPayload }
+    >({
+      query: ({ id, data }) => ({
+        url: `${API.admin.base}/account-requests/${encodeURIComponent(id)}/approve`,
+        method: "POST",
+        body: data,
+      }),
+      transformResponse: (res: ApiEnvelope<ApproveAccountRequestResult>) => res.data,
+      invalidatesTags: [
+        { type: "User", id: "ACCOUNT-REQUESTS" },
+        { type: "User", id: "LIST" },
+      ],
+    }),
+    rejectAccountRequest: builder.mutation<AccountRequest, { id: string; note: string }>({
+      query: ({ id, note }) => ({
+        url: `${API.admin.base}/account-requests/${encodeURIComponent(id)}/reject`,
+        method: "POST",
+        body: { note },
+      }),
+      transformResponse: (res: ApiEnvelope<AccountRequest>) => res.data,
+      invalidatesTags: [{ type: "User", id: "ACCOUNT-REQUESTS" }],
+    }),
+
     previewUserImport: builder.mutation<UserImportResult, UserImportRequest>({
       query: (body) => ({ url: API.admin.users.import.preview(), method: "POST", body }),
       transformResponse: (res: ApiEnvelope<UserImportResult>) => res.data,
@@ -391,6 +435,10 @@ export const usersApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useListAccountRequestsQuery,
+  useGetAccountRequestChoicesQuery,
+  useApproveAccountRequestMutation,
+  useRejectAccountRequestMutation,
   usePreviewUserImportMutation,
   useListUserImportJobsQuery,
   useGetUserImportJobQuery,

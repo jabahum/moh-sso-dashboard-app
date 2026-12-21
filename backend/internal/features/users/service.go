@@ -64,6 +64,10 @@ type Service struct {
 	cfg              *config.Config
 	serviceOnlyRoles ServiceOnlyRoleChecker
 	accessRemoval    AccessRoleRemovalHook
+
+	accountRequests     AccountRequestStore
+	accountApplications AccountApplicationCatalog
+	accountWorkAreas    AccountWorkAreas
 }
 
 // AccessRoleRemovalHook is told, after the fact, that client roles were removed
