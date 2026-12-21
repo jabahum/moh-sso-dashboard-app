@@ -192,4 +192,9 @@ var AccountRequestPartners = []string{
 	"Medic (formerly Medic Mobile)",
 	"Medical Teams International (MTI)",
 	"MJAP (Makerere Joint AIDS Program)",
+	"Nama Health Impact",
+	"Pathfinder International",
+	"PICOT (Partners in Community Transformation)",
+	"RICE West Nile",
+	"TASO (The AIDS Support Organisation)",
 }
