@@ -10,7 +10,7 @@ import {
   TableSelectAll,
   TableSelectRow,
 } from "@carbon/react";
-import { CheckmarkFilled, WarningAlt } from "@carbon/react/icons";
+import { Add, CheckmarkFilled, WarningAlt } from "@carbon/react/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import {
@@ -223,26 +223,40 @@ export default function UsersPage() {
 
   if (isLoading) return <PageLoading description="Loading users…" />;
 
-  const importAction = canWriteUsers ? (
-    <Button
-      kind="secondary"
-      onClick={() =>
-        openPanel({
-          title: "Import users",
-          size: "lg",
-          content: <ImportUsersPanel onClose={closePanel} />,
-        })
-      }
-    >
-      Import users
-    </Button>
+  const userActions = canWriteUsers ? (
+    <>
+      <Button
+        kind="secondary"
+        onClick={() =>
+          openPanel({
+            title: "Import users",
+            size: "lg",
+            content: <ImportUsersPanel onClose={closePanel} />,
+          })
+        }
+      >
+        Import users
+      </Button>
+      <Button
+        renderIcon={Add}
+        onClick={() =>
+          openPanel({
+            title: "Create user",
+            size: "md",
+            content: <UserFormPanel key="create-user" mode="create" onSuccess={closePanel} />,
+          })
+        }
+      >
+        Create user
+      </Button>
+    </>
   ) : undefined;
 
   const table = (
     <DataTableShell
       title="Users"
       description="Manage users, roles, and access to applications."
-      toolbarActions={importAction}
+      toolbarActions={userActions}
       rows={rows}
       headers={headers}
       getRowId={(row) => row.id}

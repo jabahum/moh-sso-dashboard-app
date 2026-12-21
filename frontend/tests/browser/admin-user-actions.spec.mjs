@@ -292,7 +292,8 @@ test("Edit user keeps actions visible on mobile and preserves a failed submissio
     "Updated",
   );
   await expect(save).toBeEnabled();
-  expect(payloads[0].realm_roles).toEqual(["default-roles-moh"]);
+  // Roles change in Roles and access; the profile save never sends them.
+  expect(payloads[0].realm_roles).toBeUndefined();
   await panel.getByRole("button", { name: "Reset changes" }).click();
   await expect(panel.getByRole("textbox", { name: "First name", exact: false })).toHaveValue(
     "Nurse",

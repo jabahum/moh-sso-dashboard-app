@@ -1,0 +1,192 @@
+// Creating a user from the Users page: the account is created, chosen portal
+// roles are added to the ones it already has, and the person is emailed a link
+// to set a password. A step that fails after creation is reported, not hidden.
+import { test, expect } from "@playwright/test";
+import { URL } from "node:url";
+
+const admin = {
+  id: "00000000-0000-0000-0000-000000000001",
+  username: "users-admin",
+  email: "admin@example.invalid",
+  isAdmin: true,
+  isUser: true,
+  enabled: true,
+  isActive: true,
+  emailVerified: true,
+  realmRoles: ["admin"],
+  clientRoles: {},
+  permissions: [
+    "portal:access",
+    "users:read",
+    "users:write",
+    "users:roles:write",
+    "rbac:read",
+    "rbac:roles:write",
+  ],
+  systems: [],
+  accessibleSystems: [],
+};
+const NEW_ID = "00000000-0000-0000-0000-0000000000aa";
+const API = "http://127.0.0.1:5417/ssobackend/api/v1";
+
+async function usersPage(page, { me = admin, handle = () => undefined } = {}) {
+  const errors = [];
+  const calls = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route(`${API}/**`, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/ssobackend/api/v1", "");
+    const ok = (data, status = 200) => route.fulfill({ status, json: { success: true, data } });
+    if (request.method() !== "GET" || path.startsWith("/admin/rbac/user-access/users/")) {
+      calls.push({ method: request.method(), path, body: request.postDataJSON() });
+    }
+    const reply = handle({ request, path });
+    if (reply) {
+      if (reply.json) return route.fulfill({ status: reply.status ?? 200, json: reply.json });
+      return route.fulfill({ status: reply.status ?? 204, body: "" });
+    }
+    if (path === "/auth/me") return ok({ user: me });
+    if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users" && request.method() === "GET") return ok([admin]);
+    if (path === "/admin/users" && request.method() === "POST") {
+      const body = request.postDataJSON();
+      return ok({ ...body, id: NEW_ID, enabled: true }, 201);
+    }
+    if (path === "/admin/rbac/user-access/assignable")
+      return ok({
+        realmRoles: [{ name: "data_officer", displayName: "Data officer" }],
+        systems: [],
+        permissions: [],
+      });
+    if (path === `/admin/rbac/user-access/users/${NEW_ID}` && request.method() === "GET")
+      return ok({
+        effectiveAccess: {},
+        directAccess: { realmRoles: ["user"], clientRoles: {}, permissions: [] },
+        assignable: { realmRoles: [], systems: [], permissions: [] },
+      });
+    if (path === `/admin/rbac/user-access/users/${NEW_ID}`) return ok({ effectiveAccess: {} });
+    if (path.endsWith("/onboarding-email")) return route.fulfill({ status: 204, body: "" });
+    return ok([]);
+  });
+  await page.goto("/admin/users");
+  const main = page.locator("#main-content");
+  await expect(main.getByText(admin.username, { exact: true })).toBeVisible();
+  await main.getByRole("button", { name: "Create user" }).click();
+  const panel = page.getByRole("dialog", { name: "Create user", exact: true });
+  await expect(panel).toBeVisible();
+  return { errors, calls, main, panel };
+}
+
+async function fillPerson(panel) {
+  await panel.getByRole("textbox", { name: /Username/ }).fill("Ada.Okello");
+  await panel.getByRole("textbox", { name: /Email/ }).fill("ada@example.org");
+  await panel.getByRole("textbox", { name: /First name/ }).fill("Ada");
+  await panel.getByRole("textbox", { name: /Last name/ }).fill("Okello");
+}
+
+test("A user is created with a portal role added to the standard one and is emailed", async ({
+  page,
+}) => {
+  const { errors, calls, panel } = await usersPage(page);
+  const create = panel.getByRole("button", { name: "Create user", exact: true });
+  await expect(create).toBeDisabled();
+
+  await fillPerson(panel);
+  await expect(panel.getByRole("textbox", { name: /Username/ })).toHaveValue("ada.okello");
+  await panel.getByRole("combobox", { name: "Portal roles" }).click();
+  await page.getByRole("option", { name: "Data officer" }).click();
+  await panel.getByRole("heading").first().click();
+  await create.click();
+
+  await expect(
+    page.getByText("ada.okello was emailed a link to set their password."),
+  ).toBeVisible();
+  await expect(panel).toBeHidden();
+  // The access is read before it is replaced (a refetch after the change may follow).
+  const sequence = calls.map((call) => `${call.method} ${call.path}`);
+  expect(sequence.slice(0, 3)).toEqual([
+    "POST /admin/users",
+    `GET /admin/rbac/user-access/users/${NEW_ID}`,
+    `PUT /admin/rbac/user-access/users/${NEW_ID}`,
+  ]);
+  expect(sequence.filter((call) => !call.startsWith("GET"))).toEqual([
+    "POST /admin/users",
+    `PUT /admin/rbac/user-access/users/${NEW_ID}`,
+    `POST /admin/users/${NEW_ID}/onboarding-email`,
+  ]);
+  expect(calls[0].body).toMatchObject({
+    username: "ada.okello",
+    email: "ada@example.org",
+    first_name: "Ada",
+    last_name: "Okello",
+    enabled: true,
+  });
+  expect(calls[0].body.realm_roles).toBeUndefined();
+  expect(calls.find((call) => call.method === "PUT").body).toEqual({
+    realmRoles: ["user", "data_officer"],
+    clientRoles: {},
+  });
+  expect(errors).toEqual([]);
+});
+
+test("A username Keycloak would refuse is caught before saving", async ({ page }) => {
+  const { calls, panel } = await usersPage(page);
+  await fillPerson(panel);
+  await panel.getByRole("textbox", { name: /Username/ }).fill("ada okello");
+  await expect(panel.getByText(/Start with a letter or number/)).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Create user", exact: true })).toBeDisabled();
+  expect(calls).toEqual([]);
+});
+
+test("Without role rights there is no role picker, and the email can be left for later", async ({
+  page,
+}) => {
+  const { calls, panel } = await usersPage(page, {
+    me: { ...admin, permissions: ["portal:access", "users:read", "users:write"] },
+  });
+  await expect(panel.getByRole("combobox", { name: "Portal roles" })).toHaveCount(0);
+  await fillPerson(panel);
+  await panel.getByText("Email them a link to set their password").click();
+  await panel.getByRole("button", { name: "Create user", exact: true }).click();
+  await expect(page.getByText(/can sign in once they have a password/)).toBeVisible();
+  expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(["POST /admin/users"]);
+});
+
+test("An existing username is reported in the form, and a failed email after creation is reported", async ({
+  page,
+}) => {
+  let creates = 0;
+  const { panel } = await usersPage(page, {
+    handle: ({ request, path }) => {
+      if (path === "/admin/users" && request.method() === "POST" && ++creates === 1)
+        return {
+          status: 409,
+          json: {
+            success: false,
+            error: {
+              code: "USER_EXISTS",
+              message: "An account with this username or email already exists",
+            },
+          },
+        };
+      if (path.endsWith("/onboarding-email"))
+        return {
+          status: 502,
+          json: { success: false, error: { message: "Mail server unavailable" } },
+        };
+    },
+  });
+  await fillPerson(panel);
+  const create = panel.getByRole("button", { name: "Create user", exact: true });
+  await create.click();
+  await expect(
+    panel.getByText("An account with this username or email already exists"),
+  ).toBeVisible();
+  await expect(panel.getByRole("textbox", { name: /First name/ })).toHaveValue("Ada");
+
+  await create.click();
+  await expect(page.getByText('User "ada.okello" created')).toBeVisible();
+  await expect(
+    page.getByText(/the email to set a password was not sent \(Mail server unavailable\)/),
+  ).toBeVisible();
+});
