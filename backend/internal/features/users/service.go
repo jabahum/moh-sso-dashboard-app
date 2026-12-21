@@ -258,6 +258,7 @@ func (s *Service) CreateUser(
 	}
 
 	user.ID = kcID
+	s.syncSMSPhone(ctx, user.ID, "", user.PhoneNumber)
 
 	nt := models.UserCreated
 	s.notify(ctx, models.Notification{
@@ -356,6 +357,7 @@ func (s *Service) UpdateUser(
 	if err := s.repo.UpdateUser(updated); err != nil {
 		return nil, fmt.Errorf("update user: %w", err)
 	}
+	s.syncSMSPhone(ctx, updated.ID, current.PhoneNumber, updated.PhoneNumber)
 
 	nt := models.UserUpdated
 	s.notify(ctx, models.Notification{

@@ -422,7 +422,7 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
               autoComplete="off"
               disabled={submitting}
               labelText="Phone number"
-              helperText="Ugandan numbers can start with 0, e.g. 0772 123 456. Saved as +256…"
+              helperText="e.g. 0772 123 456. Also their number for SMS notifications, unless they set their own."
               value={form.phoneNumber}
               invalid={Boolean(phoneError)}
               invalidText={phoneError ?? undefined}
