@@ -43,7 +43,9 @@ func NewUserRepository(
 // ----------------------------------------------------
 
 func (r *userRepository) CreateUser(user *models.User) (string, error) {
-	ctx := context.Background()
+	return r.CreateUserWithContext(context.Background(), user)
+}
+func (r *userRepository) CreateUserWithContext(ctx context.Context, user *models.User) (string, error) {
 
 	if user == nil {
 		return "", fmt.Errorf("user is required")
@@ -61,7 +63,7 @@ func (r *userRepository) CreateUser(user *models.User) (string, error) {
 		return "", fmt.Errorf("user repository is not configured")
 	}
 
-	kcID, err := r.keycloakClient.CreateUser(user)
+	kcID, err := r.keycloakClient.CreateUserWithContext(ctx, user)
 	if err != nil {
 		r.logger.Error("failed creating user in keycloak", "error", err)
 		return "", fmt.Errorf("keycloak user creation failed: %w", err)
@@ -198,13 +200,15 @@ func (r *userRepository) GetUserByUsername(
 }
 
 func (r *userRepository) ListUsers() ([]models.User, error) {
-	ctx := context.Background()
+	return r.ListUsersWithContext(context.Background())
+}
+func (r *userRepository) ListUsersWithContext(ctx context.Context) ([]models.User, error) {
 
 	if r == nil || r.keycloakClient == nil {
 		return nil, fmt.Errorf("user repository is not configured")
 	}
 
-	kcUsers, err := r.keycloakClient.ListUsers()
+	kcUsers, err := r.keycloakClient.ListUsersWithContext(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch keycloak users: %w", err)
 	}
@@ -264,7 +268,7 @@ func (r *userRepository) SyncUsersFromKeycloak(ctx context.Context) (int, error)
 		return 0, fmt.Errorf("user repository is not configured")
 	}
 
-	kcUsers, err := r.keycloakClient.ListUsers()
+	kcUsers, err := r.keycloakClient.ListUsersWithContext(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("failed to fetch keycloak users: %w", err)
 	}

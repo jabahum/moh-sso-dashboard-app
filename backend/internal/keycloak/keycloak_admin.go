@@ -708,6 +708,9 @@ func (c *KeyAdminClient) UpdateClientPortalAttributes(
 // ----------------------------------------------------
 
 func (c *KeyAdminClient) CreateUser(user *model.User) (string, error) {
+	return c.CreateUserWithContext(context.Background(), user)
+}
+func (c *KeyAdminClient) CreateUserWithContext(ctx context.Context, user *model.User) (string, error) {
 	if user == nil {
 		return "", fmt.Errorf("user is required")
 	}
@@ -724,9 +727,6 @@ func (c *KeyAdminClient) CreateUser(user *model.User) (string, error) {
 	}
 
 	enabled := user.Enabled
-	if !enabled {
-		enabled = true
-	}
 
 	requiredActions := []string{"UPDATE_PASSWORD"}
 	if !user.EmailVerified {
@@ -747,12 +747,12 @@ func (c *KeyAdminClient) CreateUser(user *model.User) (string, error) {
 		},
 	}
 
-	defaultRole, err := c.GetRealmRoleByName(context.Background(), authz.RoleUser)
+	defaultRole, err := c.GetRealmRoleByName(ctx, authz.RoleUser)
 	if err != nil {
 		return "", fmt.Errorf("resolve standard user role: %w", err)
 	}
 
-	res, err := c.Post("users", payload)
+	res, err := c.PostWithContext(ctx, "users", payload)
 	if err != nil {
 		return "", err
 	}
@@ -771,7 +771,7 @@ func (c *KeyAdminClient) CreateUser(user *model.User) (string, error) {
 	// Human accounts created through the portal inherit the standard baseline.
 	// Do not attach it to the realm's default role: service accounts also inherit
 	// that role. Explicit role assignments remain additive.
-	if err := c.AddRealmRoleToUser(context.Background(), kcID, *defaultRole); err != nil {
+	if err := c.AddRealmRoleToUser(ctx, kcID, *defaultRole); err != nil {
 		return kcID, fmt.Errorf("user created but standard role assignment failed: %w", err)
 	}
 
@@ -828,6 +828,9 @@ func (c *KeyAdminClient) FindUsers(
 // It stops at an empty page, or when a page adds no new users (a server that
 // ignores "first").
 func (c *KeyAdminClient) ListUsers() ([]UserInfo, error) {
+	return c.ListUsersWithContext(context.Background())
+}
+func (c *KeyAdminClient) ListUsersWithContext(ctx context.Context) ([]UserInfo, error) {
 	const (
 		pageSize = 100
 		maxPages = 10000 // safety stop against a server that ignores "first"
@@ -837,7 +840,7 @@ func (c *KeyAdminClient) ListUsers() ([]UserInfo, error) {
 	seen := make(map[string]struct{})
 	first := 0
 	for pageNum := 0; pageNum < maxPages; pageNum++ {
-		page, err := c.listUsersPage(first, pageSize)
+		page, err := c.listUsersPage(ctx, first, pageSize)
 		if err != nil {
 			return nil, err
 		}
@@ -863,8 +866,8 @@ func (c *KeyAdminClient) ListUsers() ([]UserInfo, error) {
 	return users, nil
 }
 
-func (c *KeyAdminClient) listUsersPage(first, max int) ([]UserInfo, error) {
-	res, err := c.Get(fmt.Sprintf("users?first=%d&max=%d", first, max))
+func (c *KeyAdminClient) listUsersPage(ctx context.Context, first, max int) ([]UserInfo, error) {
+	res, err := c.GetWithContext(ctx, fmt.Sprintf("users?first=%d&max=%d", first, max))
 	if err != nil {
 		return nil, err
 	}

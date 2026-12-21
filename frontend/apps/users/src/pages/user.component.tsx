@@ -11,7 +11,7 @@ import {
   TableSelectRow,
 } from "@carbon/react";
 import { CheckmarkFilled, WarningAlt } from "@carbon/react/icons";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import {
   API,
@@ -38,6 +38,7 @@ import { useResetPasswordModal } from "../components/useResetPasswordModal";
 import { UserFilters } from "../components/UserFilters";
 import {
   useListUsersQuery,
+  useListUserImportJobsQuery,
   useResetUserPasswordMutation,
   useSendUserEmailMutation,
   useToggleUserMutation,
@@ -115,6 +116,22 @@ export default function UsersPage() {
   } = useListUsersQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
+
+  const { data: importJobs = [] } = useListUserImportJobsQuery(undefined, {
+    skip: !canWriteUsers,
+    pollingInterval: 5000,
+    skipPollingIfUnfocused: true,
+  });
+  const previousImports = useRef(new Map<string, string>());
+  useEffect(() => {
+    const completed = importJobs.some(
+      (job) =>
+        ["queued", "running"].includes(previousImports.current.get(job.id) ?? "") &&
+        ["completed", "failed"].includes(job.status),
+    );
+    previousImports.current = new Map(importJobs.map((job) => [job.id, job.status]));
+    if (completed) void refetch();
+  }, [importJobs, refetch]);
 
   const [toggleUser] = useToggleUserMutation();
   const [resetUserPassword] = useResetUserPasswordMutation();
@@ -206,26 +223,26 @@ export default function UsersPage() {
 
   if (isLoading) return <PageLoading description="Loading users…" />;
 
+  const importAction = canWriteUsers ? (
+    <Button
+      kind="secondary"
+      onClick={() =>
+        openPanel({
+          title: "Import users",
+          size: "lg",
+          content: <ImportUsersPanel onClose={closePanel} />,
+        })
+      }
+    >
+      Import users
+    </Button>
+  ) : undefined;
+
   const table = (
     <DataTableShell
       title="Users"
       description="Manage users, roles, and access to applications."
-      toolbarActions={
-        canWriteUsers ? (
-          <Button
-            kind="secondary"
-            onClick={() =>
-              openPanel({
-                title: "Import users",
-                size: "lg",
-                content: <ImportUsersPanel onClose={closePanel} />,
-              })
-            }
-          >
-            Import users
-          </Button>
-        ) : undefined
-      }
+      toolbarActions={importAction}
       rows={rows}
       headers={headers}
       getRowId={(row) => row.id}

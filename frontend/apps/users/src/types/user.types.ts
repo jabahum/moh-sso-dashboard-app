@@ -38,6 +38,8 @@ export interface UserSession {
 
 export type UserImportRequest = {
   offset?: number;
+  request_id?: string;
+  filename?: string;
   csv: string;
   enabled: boolean;
   email_verified: boolean;
@@ -49,7 +51,15 @@ export type UserImportRow = {
   email: string;
   first_name: string;
   last_name: string;
-  status: "ready" | "invalid" | "duplicate" | "exists" | "created" | "failed" | "not_processed";
+  status:
+    | "ready"
+    | "invalid"
+    | "duplicate"
+    | "exists"
+    | "created"
+    | "failed"
+    | "not_processed"
+    | "processing";
   message: string;
   user_id?: string;
 };
@@ -62,4 +72,21 @@ export type UserImportResult = {
   skipped: number;
   failed: number;
   review_token?: string;
+};
+
+export type UserImportJob = {
+  id: string;
+  filename: string;
+  status: "queued" | "running" | "completed" | "failed";
+  total: number;
+  processed: number;
+  created: number;
+  skipped: number;
+  failed: number;
+  enabled: boolean;
+  email_verified: boolean;
+  error?: string;
+  created_at: string;
+  updated_at: string;
+  rows: UserImportRow[];
 };

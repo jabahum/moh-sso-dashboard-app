@@ -20,10 +20,12 @@ import (
 	"github.com/moh-sso-dashboard/internal/http/response"
 )
 
-const maxImportBytes = 512 * 1024
-const maxImportRows = 100
+const maxImportBytes = 2 * 1024 * 1024
+const maxImportRows = 2000
 
 type ImportUsersRequest struct {
+	RequestID     string `json:"request_id,omitempty"`
+	Filename      string `json:"filename,omitempty"`
 	Offset        int    `json:"offset,omitempty"`
 	CSV           string `json:"csv"`
 	Enabled       *bool  `json:"enabled,omitempty"`
@@ -59,7 +61,7 @@ func importValidation(message string) error {
 
 func parseImportCSV(document string) ([]ImportUserRow, error) {
 	if len(document) > maxImportBytes {
-		return nil, importValidation("CSV must be at most 512 KiB")
+		return nil, importValidation("CSV must be at most 2 MiB")
 	}
 	if !utf8.ValidString(document) {
 		return nil, importValidation("CSV must use UTF-8 encoding")
@@ -96,7 +98,7 @@ func parseImportCSV(document string) ([]ImportUserRow, error) {
 			return nil, importValidation("CSV could not be parsed. Check quoting and delimiters")
 		}
 		if len(rows) >= maxImportRows {
-			return nil, importValidation("Import at most 100 users at a time")
+			return nil, importValidation("Import at most 2,000 users at a time")
 		}
 		line, _ := reader.FieldPos(0)
 		row := ImportUserRow{Row: line, Status: "ready", Message: "Ready to create"}
@@ -240,40 +242,56 @@ func (s *Service) ImportUsers(ctx context.Context, req ImportUsersRequest, actor
 }
 
 func (h *Handler) PreviewUserImport(c *gin.Context) { h.handleUserImport(c, true) }
-func (h *Handler) ImportUsers(c *gin.Context)       { h.handleUserImport(c, false) }
+func (h *Handler) QueueUserImport(c *gin.Context)   { h.handleUserImport(c, false) }
 
-func (h *Handler) handleUserImport(c *gin.Context, preview bool) {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1024*1024)
+// ImportUsers preserves the synchronous batch API for older portal clients.
+func (h *Handler) ImportUsers(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, int64(maxImportBytes*6+1024))
 	var req ImportUsersRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Fail(c, 400, "VALIDATION_FAILED", "Invalid import request; send a CSV of at most 512 KiB")
+		response.Fail(c, 400, "VALIDATION_FAILED", "Invalid import request")
 		return
 	}
-	var result *ImportUsersResult
-	var err error
-	if preview {
-		result, err = h.service.PreviewUserImport(c.Request.Context(), req)
-	} else {
-		actor, _ := uuid.Parse(c.GetString("user_id"))
-		result, err = h.service.ImportUsers(c.Request.Context(), req, actor)
-	}
+	actor, _ := uuid.Parse(c.GetString("user_id"))
+	result, err := h.service.ImportUsers(c.Request.Context(), req, actor)
 	if err != nil {
-		var apiErr *apierror.APIError
-		if errors.As(err, &apiErr) {
-			response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
-		} else {
-			response.Fail(c, 500, "INTERNAL_ERROR", "Unable to process user import")
-		}
+		h.importError(c, err)
 		return
 	}
-	if !preview {
-		h.invalidateUsersCache(c.Request.Context())
-		h.audit(c, "user.import_batch_completed", map[string]interface{}{"created": result.Created, "skipped": result.Skipped, "failed": result.Failed, "next_offset": result.NextOffset, "done": result.Done})
-		for _, row := range result.Rows {
-			if row.Status == "created" {
-				h.audit(c, "user.create_success", map[string]interface{}{"user_id": row.UserID, "source": "csv_import"})
-			}
+	h.invalidateUsersCache(c.Request.Context())
+	h.audit(c, "user.import_batch_completed", map[string]interface{}{"created": result.Created, "skipped": result.Skipped, "failed": result.Failed, "next_offset": result.NextOffset, "done": result.Done})
+	for _, row := range result.Rows {
+		if row.Status == "created" {
+			h.audit(c, "user.create_success", map[string]interface{}{"user_id": row.UserID, "source": "csv_import"})
 		}
 	}
 	response.OK(c, http.StatusOK, result)
+}
+
+func (h *Handler) handleUserImport(c *gin.Context, preview bool) {
+	c.Header("Cache-Control", "no-store")
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, int64(maxImportBytes*6+1024))
+	var req ImportUsersRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, 400, "VALIDATION_FAILED", "Invalid import request; upload a CSV of at most 2 MiB")
+		return
+	}
+	if preview {
+		result, err := h.service.PreviewUserImport(c.Request.Context(), req)
+		if err != nil {
+			h.importError(c, err)
+			return
+		}
+		response.OK(c, http.StatusOK, result)
+		return
+	}
+	actor, _ := uuid.Parse(c.GetString("user_id"))
+	job, err := h.service.QueueUserImport(c.Request.Context(), req, actor)
+	if err != nil {
+		h.importError(c, err)
+		return
+	}
+	h.audit(c, "user.import_queued", map[string]interface{}{"job_id": job.ID, "total": job.Total})
+	response.OK(c, http.StatusAccepted, job)
 }

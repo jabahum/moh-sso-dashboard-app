@@ -475,3 +475,13 @@
     overflow-wrap: anywhere;
   }
 }
+
+.user-import__progress {
+  width: 100%;
+  height: 1rem;
+}
+.user-import__recent {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+}

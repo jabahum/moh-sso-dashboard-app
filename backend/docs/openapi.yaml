@@ -7328,9 +7328,13 @@ components:
         enabled:
           nullable: true
           type: boolean
+        filename:
+          type: string
         offset:
           format: int64
           type: integer
+        request_id:
+          type: string
         review_token:
           type: string
       type: object
@@ -7391,6 +7395,46 @@ components:
           items:
             type: string
           type: array
+      type: object
+    users.UserImportJob:
+      properties:
+        created:
+          format: int64
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        email_verified:
+          type: boolean
+        enabled:
+          type: boolean
+        error:
+          type: string
+        failed:
+          format: int64
+          type: integer
+        filename:
+          type: string
+        id:
+          type: string
+        processed:
+          format: int64
+          type: integer
+        rows:
+          items:
+            $ref: '#/components/schemas/users.ImportUserRow'
+          type: array
+        skipped:
+          format: int64
+          type: integer
+        status:
+          type: string
+        total:
+          format: int64
+          type: integer
+        updated_at:
+          format: date-time
+          type: string
       type: object
     users.UserResponse:
       properties:
@@ -26492,6 +26536,287 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).SendUserVerificationEmail
       x-route-permissions:
         - users:write
+  /api/v1/admin/users/import/{jobId}:
+    get:
+      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
+      operationId: get_api_v1_admin_users_import_jobId
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          schema:
+            default: "50"
+            type: string
+        - in: query
+          name: offset
+          required: false
+          schema:
+            default: "0"
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/users.UserImportJob'
+                    nullable: true
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Get User Import Job
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).GetUserImportJob
+      x-route-permissions:
+        - users:write
+  /api/v1/admin/users/import/{jobId}/results.csv:
+    get:
+      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
+      operationId: get_api_v1_admin_users_import_jobId_results.csv
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          schema:
+            default: "50"
+            type: string
+        - in: query
+          name: offset
+          required: false
+          schema:
+            default: "0"
+            type: string
+      responses:
+        "200":
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                format: binary
+                type: string
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Download User Import Results
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).DownloadUserImportResults
+      x-route-permissions:
+        - users:write
+  /api/v1/admin/users/import/{jobId}/retry:
+    post:
+      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
+      operationId: post_api_v1_admin_users_import_jobId_retry
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          schema:
+            default: "50"
+            type: string
+        - in: query
+          name: offset
+          required: false
+          schema:
+            default: "0"
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              properties:
+                request_id:
+                  type: string
+              type: object
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/users.UserImportJob'
+                    nullable: true
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Retry User Import Job
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).RetryUserImportJob
+      x-route-permissions:
+        - users:write
   /api/v1/admin/users/import/execute:
     post:
       description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
@@ -26544,18 +26869,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
         "429":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Too Many Requests
-        "500":
+        "503":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
+          description: Service Unavailable
         default:
           content:
             application/json:
@@ -26566,6 +26897,180 @@ paths:
       tags:
         - admin-users
       x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).ImportUsers
+      x-route-permissions:
+        - users:write
+  /api/v1/admin/users/import/jobs:
+    get:
+      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
+      operationId: get_api_v1_admin_users_import_jobs
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    items:
+                      $ref: '#/components/schemas/users.UserImportJob'
+                    type: array
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: List User Import Jobs
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).ListUserImportJobs
+      x-route-permissions:
+        - users:write
+    post:
+      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
+      operationId: post_api_v1_admin_users_import_jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/users.ImportUsersRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/users.ImportUsersResult'
+                    nullable: true
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/users.UserImportJob'
+                    nullable: true
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Queue User Import
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).QueueUserImport
       x-route-permissions:
         - users:write
   /api/v1/admin/users/import/preview:
@@ -26602,6 +27107,29 @@ paths:
                   - data
                 type: object
           description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/users.UserImportJob'
+                    nullable: true
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Accepted
         "400":
           content:
             application/json:
@@ -26620,18 +27148,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
         "429":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Too Many Requests
-        "500":
+        "503":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
+          description: Service Unavailable
         default:
           content:
             application/json:

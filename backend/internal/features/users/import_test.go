@@ -17,6 +17,7 @@ import (
 )
 
 type importRepository struct {
+	listCalls int
 	Repository
 	users   []models.User
 	writes  []models.User
@@ -25,7 +26,10 @@ type importRepository struct {
 	cancel  context.CancelFunc
 }
 
-func (r *importRepository) ListUsers() ([]models.User, error) { return r.users, r.listErr }
+func (r *importRepository) ListUsers() ([]models.User, error) {
+	r.listCalls++
+	return r.users, r.listErr
+}
 func (r *importRepository) CreateUser(user *models.User) (string, error) {
 	r.writes = append(r.writes, *user)
 	if user.Username == r.fail {
@@ -168,10 +172,13 @@ func TestImportStopsNewWritesWhenRequestIsCancelled(t *testing.T) {
 func TestImportHTTPReviewContract(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	repo := &importRepository{}
-	handler := NewHandler(NewService(repo, nil), nil, nil)
+	service := NewService(repo, nil)
+	service.SetImportJobStore(newMemoryImportJobs())
+	handler := NewHandler(service, nil, nil)
 	router := gin.New()
+	router.Use(func(c *gin.Context) { c.Set("user_id", "00000000-0000-0000-0000-000000000001"); c.Next() })
 	router.POST("/preview", handler.PreviewUserImport)
-	router.POST("/execute", handler.ImportUsers)
+	router.POST("/execute", handler.QueueUserImport)
 	request := func(path string, req ImportUsersRequest) *httptest.ResponseRecorder {
 		raw, _ := json.Marshal(req)
 		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(string(raw)))
@@ -180,7 +187,7 @@ func TestImportHTTPReviewContract(t *testing.T) {
 		router.ServeHTTP(w, r)
 		return w
 	}
-	req := ImportUsersRequest{CSV: validImport}
+	req := ImportUsersRequest{CSV: validImport, RequestID: uuid.NewString()}
 	w := request("/preview", req)
 	if w.Code != 200 || len(repo.writes) != 0 {
 		t.Fatalf("preview: %d %s", w.Code, w.Body.String())
@@ -196,22 +203,23 @@ func TestImportHTTPReviewContract(t *testing.T) {
 	}
 	req.ReviewToken = envelope.Data.ReviewToken
 	w = request("/execute", req)
-	if w.Code != 200 || len(repo.writes) != 1 {
-		t.Fatalf("first batch: %d %s", w.Code, w.Body.String())
+	if w.Code != http.StatusAccepted || len(repo.writes) != 0 {
+		t.Fatalf("queue: %d %s", w.Code, w.Body.String())
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil {
+	var queued struct {
+		Data UserImportJob `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &queued); err != nil {
 		t.Fatal(err)
 	}
-	req.Offset = envelope.Data.NextOffset
-	w = request("/execute", req)
-	if w.Code != 200 || len(repo.writes) != 2 {
-		t.Fatalf("last batch: %d %s", w.Code, w.Body.String())
+	if queued.Data.ID == "" || queued.Data.Status != "queued" {
+		t.Fatalf("invalid queue response: %s", w.Body.String())
 	}
 }
 
 func TestImportRoutesRequireWritePermission(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	for _, path := range []string{"/admin/users/import/preview", "/admin/users/import/execute"} {
+	for _, path := range []string{"/admin/users/import/jobs", "/admin/users/import/preview", "/admin/users/import/execute", "/admin/users/import/" + uuid.NewString() + "/retry"} {
 		repo := &importRepository{}
 		router := gin.New()
 		router.Use(func(c *gin.Context) {

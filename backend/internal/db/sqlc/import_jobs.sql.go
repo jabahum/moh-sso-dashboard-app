@@ -51,7 +51,7 @@ func (q *Queries) CreateImportJob(ctx context.Context, arg CreateImportJobParams
 }
 
 const getImportJob = `-- name: GetImportJob :one
-SELECT id, filename, status, total_rows, valid_rows, success_count, failure_count, created_by, created_at, updated_at
+SELECT id, filename, status, total_rows, valid_rows, success_count, failure_count, created_by, created_at, updated_at, job_kind, request_id, review_token, enabled, email_verified, skipped_count, lease_owner, lease_until, error_message
 FROM import_jobs
 WHERE id = $1
 `
@@ -70,6 +70,15 @@ func (q *Queries) GetImportJob(ctx context.Context, id uuid.UUID) (ImportJob, er
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.JobKind,
+		&i.RequestID,
+		&i.ReviewToken,
+		&i.Enabled,
+		&i.EmailVerified,
+		&i.SkippedCount,
+		&i.LeaseOwner,
+		&i.LeaseUntil,
+		&i.ErrorMessage,
 	)
 	return i, err
 }
@@ -116,7 +125,7 @@ func (q *Queries) InsertImportJobItem(ctx context.Context, arg InsertImportJobIt
 }
 
 const listImportJobFailedItems = `-- name: ListImportJobFailedItems :many
-SELECT id, job_id, row_number, username, email, first_name, last_name, roles, enabled, email_sent, email_sent_at, client_ids, status, error_msg, created_at
+SELECT id, job_id, row_number, username, email, first_name, last_name, roles, enabled, email_sent, email_sent_at, client_ids, status, error_msg, created_at, user_id
 FROM import_job_items
 WHERE job_id = $1 AND status IN ('failed')
 ORDER BY row_number ASC
@@ -147,6 +156,7 @@ func (q *Queries) ListImportJobFailedItems(ctx context.Context, jobID uuid.UUID)
 			&i.Status,
 			&i.ErrorMsg,
 			&i.CreatedAt,
+			&i.UserID,
 		); err != nil {
 			return nil, err
 		}
@@ -162,7 +172,7 @@ func (q *Queries) ListImportJobFailedItems(ctx context.Context, jobID uuid.UUID)
 }
 
 const listImportJobItems = `-- name: ListImportJobItems :many
-SELECT id, job_id, row_number, username, email, first_name, last_name, roles, enabled, email_sent, email_sent_at, client_ids, status, error_msg, created_at
+SELECT id, job_id, row_number, username, email, first_name, last_name, roles, enabled, email_sent, email_sent_at, client_ids, status, error_msg, created_at, user_id
 FROM import_job_items
 WHERE job_id = $1
 ORDER BY row_number ASC
@@ -193,6 +203,7 @@ func (q *Queries) ListImportJobItems(ctx context.Context, jobID uuid.UUID) ([]Im
 			&i.Status,
 			&i.ErrorMsg,
 			&i.CreatedAt,
+			&i.UserID,
 		); err != nil {
 			return nil, err
 		}

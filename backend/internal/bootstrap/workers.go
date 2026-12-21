@@ -10,6 +10,7 @@ import (
 	dataqualityfeature "github.com/moh-sso-dashboard/internal/features/data_quality"
 	platformfeature "github.com/moh-sso-dashboard/internal/features/platform"
 	surveillancefeature "github.com/moh-sso-dashboard/internal/features/surveillance"
+	userfeature "github.com/moh-sso-dashboard/internal/features/users"
 	logger "github.com/moh-sso-dashboard/internal/log"
 	emailRepo "github.com/moh-sso-dashboard/internal/repository/email"
 	notificationDeliveryRepo "github.com/moh-sso-dashboard/internal/repository/notification_delivery"
@@ -24,6 +25,7 @@ import (
 )
 
 type workerDependencies struct {
+	UserImports                    *userfeature.Service
 	Statuses                       map[string]*core.WorkerStatus
 	PrimaryDB                      *sql.DB
 	Config                         *config.Config
@@ -54,7 +56,7 @@ func enabledDeliveryWorkers(cfg *config.Config) []string {
 	if cfg.CoreOnly() {
 		return []string{}
 	}
-	names := []string{"email-outbox"}
+	names := []string{"email-outbox", "user-import"}
 	if cfg == nil || cfg.NotificationDelivery.WorkerEnabled {
 		names = append(names, "notification-email")
 	}
@@ -86,6 +88,10 @@ func startBackgroundWorkers(ctx context.Context, deps workerDependencies) (core.
 	// Prepare every worker before launching any goroutine so constructor failures
 	// cannot leave partially started workers accessing released resources.
 	tasks := []core.WorkerTask{}
+	if deps.UserImports != nil {
+		imports := &userfeature.ImportWorker{Service: deps.UserImports, Status: deps.Statuses["user-import"], Heartbeat: heartbeat("user-import"), LogError: deps.Logger.Error}
+		tasks = append(tasks, core.WorkerTask{Name: "user-import", Run: imports.Start})
+	}
 	if deps.DQADB != nil && deps.DWHDB != nil {
 		dqa := dataqualityfeature.NewScheduleWorker(dataqualityfeature.NewDQAStore(deps.DQADB), deps.DWHDB, time.Minute, deps.Logger.Error)
 		tasks = append(tasks, core.WorkerTask{Name: "DQA scheduled run", Run: dqa.Start})

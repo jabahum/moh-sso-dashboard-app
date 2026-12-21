@@ -1160,16 +1160,25 @@ type IhpSystemRolePermission struct {
 }
 
 type ImportJob struct {
-	ID           uuid.UUID       `json:"id"`
-	Filename     string          `json:"filename"`
-	Status       ImportJobStatus `json:"status"`
-	TotalRows    int32           `json:"total_rows"`
-	ValidRows    int32           `json:"valid_rows"`
-	SuccessCount int32           `json:"success_count"`
-	FailureCount int32           `json:"failure_count"`
-	CreatedBy    string          `json:"created_by"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
+	ID            uuid.UUID       `json:"id"`
+	Filename      string          `json:"filename"`
+	Status        ImportJobStatus `json:"status"`
+	TotalRows     int32           `json:"total_rows"`
+	ValidRows     int32           `json:"valid_rows"`
+	SuccessCount  int32           `json:"success_count"`
+	FailureCount  int32           `json:"failure_count"`
+	CreatedBy     string          `json:"created_by"`
+	CreatedAt     time.Time       `json:"created_at"`
+	UpdatedAt     time.Time       `json:"updated_at"`
+	JobKind       string          `json:"job_kind"`
+	RequestID     uuid.NullUUID   `json:"request_id"`
+	ReviewToken   string          `json:"review_token"`
+	Enabled       bool            `json:"enabled"`
+	EmailVerified bool            `json:"email_verified"`
+	SkippedCount  int32           `json:"skipped_count"`
+	LeaseOwner    uuid.NullUUID   `json:"lease_owner"`
+	LeaseUntil    sql.NullTime    `json:"lease_until"`
+	ErrorMessage  string          `json:"error_message"`
 }
 
 type ImportJobItem struct {
@@ -1188,6 +1197,7 @@ type ImportJobItem struct {
 	Status      string         `json:"status"`
 	ErrorMsg    sql.NullString `json:"error_msg"`
 	CreatedAt   time.Time      `json:"created_at"`
+	UserID      string         `json:"user_id"`
 }
 
 type Indicator struct {

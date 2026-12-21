@@ -12,9 +12,23 @@ import {
   TableCell,
 } from "@carbon/react";
 import { useEffect, useRef, useState } from "react";
-import { FormInlineAlert, usePanelActions } from "@moh-sso/framework";
-import { useImportUsersMutation, usePreviewUserImportMutation } from "../api";
-import type { UserImportResult } from "../types";
+import { useSelector } from "react-redux";
+import {
+  DataTablePagination,
+  FormInlineAlert,
+  formatDateTime,
+  selectUser,
+  usePanelActions,
+} from "@moh-sso/framework";
+import {
+  useGetUserImportJobQuery,
+  useImportUsersMutation,
+  useLazyDownloadUserImportResultsQuery,
+  useListUserImportJobsQuery,
+  usePreviewUserImportMutation,
+  useRetryUserImportJobMutation,
+} from "../api";
+import type { UserImportResult, UserImportRow } from "../types";
 import { getApiErrorMessage } from "./api-error";
 import "./user-components.scss";
 
@@ -31,142 +45,154 @@ function csvCell(value: string | number) {
   const safe = /^[=+@\t\r-]/.test(text) ? "'" + text : text;
   return '"' + safe.replaceAll('"', '""') + '"';
 }
+function exportPreview(report: UserImportResult) {
+  downloadCSV(
+    "user-import-preview.csv",
+    [
+      "row,username,email,first_name,last_name,status,message",
+      ...report.rows.map((row) =>
+        [row.row, row.username, row.email, row.first_name, row.last_name, row.status, row.message]
+          .map(csvCell)
+          .join(","),
+      ),
+    ].join("\r\n"),
+  );
+}
+function ImportRows({ rows }: { rows: UserImportRow[] }) {
+  return (
+    <div className="moh-panel-table user-import__table">
+      <Table size="sm" aria-label="User import rows">
+        <TableHead>
+          <TableRow>
+            {["CSV line", "Username", "Email", "Name", "Status", "Details"].map((label) => (
+              <TableHeader key={label}>{label}</TableHeader>
+            ))}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.row}>
+              <TableCell>{row.row}</TableCell>
+              <TableCell>{row.username || "—"}</TableCell>
+              <TableCell>{row.email || "—"}</TableCell>
+              <TableCell>
+                {row.first_name} {row.last_name}
+              </TableCell>
+              <TableCell>
+                <Tag
+                  type={
+                    row.status === "created" || row.status === "ready"
+                      ? "green"
+                      : row.status === "processing"
+                        ? "blue"
+                        : row.status === "exists"
+                          ? "gray"
+                          : "red"
+                  }
+                >
+                  {row.status.replaceAll("_", " ")}
+                </Tag>
+              </TableCell>
+              <TableCell>{row.message}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
 
-export function ImportUsersPanel({ onClose }: { onClose: () => void }) {
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
+type Props = { onClose: () => void };
+export function ImportUsersPanel({ onClose }: Props) {
+  const user = useSelector(selectUser);
+  const storageKey = `user-import-job:${user?.id ?? ""}`;
+  const [jobID, setJobID] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  });
+  const selectJob = (id: string | null) => {
+    setJobID(id);
+    try {
+      if (id) localStorage.setItem(storageKey, id);
+      else localStorage.removeItem(storageKey);
+    } catch {
+      /* storage may be unavailable */
+    }
+  };
+  return jobID ? (
+    <UserImportJobPanel key={jobID} id={jobID} onSelect={selectJob} onClose={onClose} />
+  ) : (
+    <UploadUsersPanel onSelect={selectJob} onClose={onClose} />
+  );
+}
+function UploadUsersPanel({
+  onClose,
+  onSelect,
+}: Props & { onSelect: (id: string | null) => void }) {
   const [csv, setCSV] = useState("");
   const [filename, setFilename] = useState("");
   const [enabled, setEnabled] = useState(true);
-  const [emailVerified, setEmailVerified] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const [reviewed, setReviewed] = useState(false);
   const [report, setReport] = useState<UserImportResult | null>(null);
-  const [completed, setCompleted] = useState(false);
+  const [requestID, setRequestID] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [previewImport, { isLoading: previewing }] = usePreviewUserImportMutation();
-  const [importUsers, { isLoading: importing }] = useImportUsersMutation();
-  const [running, setRunning] = useState(false);
-  const busy = reading || previewing || importing || running;
+  const [queueImport, { isLoading: queueing }] = useImportUsersMutation();
+  const {
+    data: recent = [],
+    isError: jobsError,
+    refetch: refreshJobs,
+  } = useListUserImportJobsQuery();
+  const busy = reading || previewing || queueing;
   const clearReview = () => {
     setReport(null);
     setReviewed(false);
-    setCompleted(false);
+    setRequestID("");
+    setPage(1);
     setError("");
   };
   const preview = async () => {
     setError("");
     setReviewed(false);
-    setReport(null);
-    setCompleted(false);
+    setPage(1);
     try {
-      setReport(await previewImport({ csv, enabled, email_verified: emailVerified }).unwrap());
+      setReport(await previewImport({ csv, enabled, email_verified: verified }).unwrap());
+      setRequestID(crypto.randomUUID());
     } catch (failure) {
+      setReport(null);
       setError(
-        getApiErrorMessage(failure, "Unable to preview this file. Check the CSV and retry."),
+        getApiErrorMessage(failure, "Unable to preview this CSV. Check the file and retry."),
       );
     }
   };
-  const execute = async () => {
-    if (!reviewed || !report?.review_token || busy) return;
+  const queue = async () => {
+    if (!reviewed || !report?.review_token || !requestID || busy) return;
     setError("");
-    setRunning(true);
-    const token = report.review_token;
-    let offset = 0;
-    let progress: UserImportResult = {
-      ...report,
-      created: 0,
-      failed: 0,
-      skipped: 0,
-      ready: report.ready,
-    };
     try {
-      while (active.current && offset < report.rows.length) {
-        const batch = await importUsers({
-          csv,
-          enabled,
-          email_verified: emailVerified,
-          review_token: token,
-          offset,
-        }).unwrap();
-        if (!active.current) return;
-        const updates = new Map(batch.rows.map((row) => [row.row, row]));
-        progress = {
-          ...progress,
-          rows: progress.rows.map((row) => updates.get(row.row) ?? row),
-          created: progress.created + batch.created,
-          failed: progress.failed + batch.failed,
-          skipped: progress.skipped + batch.skipped,
-          next_offset: batch.next_offset,
-          done: batch.done,
-        };
-        setReport(progress);
-        if (batch.done) break;
-        if (batch.next_offset <= offset)
-          throw new Error("Import made no progress. Preview again before retrying.");
-        offset = batch.next_offset;
-      }
-      setReport({ ...progress, ready: 0 });
-      setCompleted(true);
-      setReviewed(false);
+      const job = await queueImport({
+        csv,
+        enabled,
+        email_verified: verified,
+        review_token: report.review_token,
+        request_id: requestID,
+        filename,
+      }).unwrap();
+      onSelect(job.id);
     } catch (failure) {
-      if (!active.current) return;
-      const rows = progress.rows.map((row) =>
-        row.status === "ready"
-          ? {
-              ...row,
-              status: "not_processed" as const,
-              message:
-                "Creation not confirmed. Preview again to check whether this account exists.",
-            }
-          : row,
-      );
-      setReport({
-        ...progress,
-        rows,
-        ready: 0,
-        failed: rows.filter((row) => row.status === "failed" || row.status === "not_processed")
-          .length,
-        skipped: rows.filter((row) => ["invalid", "duplicate", "exists"].includes(row.status))
-          .length,
-      });
-      setCompleted(true);
-      setReviewed(false);
       setError(
         getApiErrorMessage(
           failure,
-          "The import could not be confirmed. Preview again to check which accounts exist before retrying.",
+          "Unable to confirm submission. Check recent imports or retry; the same request ID prevents duplicate jobs.",
         ),
       );
-    } finally {
-      setRunning(false);
     }
-  };
-  const exportResults = () => {
-    if (!report) return;
-    const rows = report.rows.map((row) =>
-      [
-        row.row,
-        row.username,
-        row.email,
-        row.first_name,
-        row.last_name,
-        row.status,
-        row.message,
-        row.user_id ?? "",
-      ]
-        .map(csvCell)
-        .join(","),
-    );
-    downloadCSV(
-      "user-import-results.csv",
-      ["row,username,email,first_name,last_name,status,message,user_id", ...rows].join("\r\n"),
-    );
   };
   usePanelActions(
     <>
@@ -174,43 +200,43 @@ export function ImportUsersPanel({ onClose }: { onClose: () => void }) {
       {busy && (
         <InlineLoading
           description={
-            reading ? "Reading CSV…" : previewing ? "Checking users…" : "Creating accounts…"
+            reading ? "Reading CSV…" : previewing ? "Checking accounts…" : "Queuing import…"
           }
         />
       )}
       <div className="moh-panel-actions__buttons">
         <Button kind="secondary" disabled={busy} onClick={onClose}>
-          {completed ? "Done" : "Cancel"}
+          Cancel
         </Button>
         {report && (
-          <Button kind="secondary" disabled={busy} onClick={exportResults}>
-            Download results
+          <Button kind="secondary" disabled={busy} onClick={() => exportPreview(report)}>
+            Download preview
           </Button>
         )}
-        {!report || completed ? (
-          <Button disabled={busy || !csv} onClick={() => void preview()}>
-            {completed ? "Preview file again" : "Validate and preview"}
+        {report ? (
+          <Button disabled={busy || !reviewed || report.ready === 0} onClick={() => void queue()}>
+            Start background import
           </Button>
         ) : (
-          <Button disabled={busy || !reviewed || report.ready === 0} onClick={() => void execute()}>
-            Import {report.ready} {report.ready === 1 ? "user" : "users"}
+          <Button disabled={busy || !csv} onClick={() => void preview()}>
+            Validate and preview
           </Button>
         )}
       </div>
     </>,
   );
-
   return (
     <Stack gap={5} className="moh-panel-content user-import">
       <div className="moh-panel-intro">
-        <strong>Upload, review, and create accounts</strong>
+        <strong>Import up to 2,000 users</strong>
         <p>
-          Import up to 100 users from a UTF-8 CSV, at most 512 KiB. Existing accounts will be
-          skipped. New accounts receive the standard user role; manage additional roles afterward.
+          Upload a UTF-8 CSV of at most 2 MiB. Review new accounts, then let the background worker
+          create them. You can close the panel or leave the page while it runs.
         </p>
         <p>
-          Account creation requests an onboarding email through the existing delivery flow. Delivery
-          failures can be retried from the user’s row menu.
+          Existing accounts are skipped. New accounts receive the standard user role and an
+          onboarding email is requested through the normal creation flow. Manage additional roles
+          afterward.
         </p>
       </div>
       <Button
@@ -238,16 +264,17 @@ export function ImportUsersPanel({ onClose }: { onClose: () => void }) {
           setFilename("");
           const file = event.target.files?.[0];
           if (!file) return;
-          if (!file.name.toLowerCase().endsWith(".csv") || file.size > 512 * 1024) {
-            setError("Choose a .csv file of at most 512 KiB.");
+          if (!file.name.toLowerCase().endsWith(".csv") || file.size > 2 * 1024 * 1024) {
+            setError("Choose a .csv file of at most 2 MiB.");
             return;
           }
           setReading(true);
           try {
-            setCSV(await file.text());
+            const data = await file.arrayBuffer();
+            setCSV(new TextDecoder("utf-8", { fatal: true }).decode(data));
             setFilename(file.name);
           } catch {
-            setError("Unable to read this file. Select it again.");
+            setError("Unable to read this file. Save it as UTF-8 CSV and select it again.");
           } finally {
             setReading(false);
           }
@@ -255,81 +282,46 @@ export function ImportUsersPanel({ onClose }: { onClose: () => void }) {
       />
       {filename && <p>Selected: {filename}</p>}
       <p>
-        Closing this panel stops subsequent batches. An account already being created may still
-        finish; preview the file again before retrying.
-      </p>
-      <p>
-        Required columns: <code>username,email,first_name,last_name</code>. Extra columns, including
-        passwords and roles, are rejected.
+        Required columns: <code>username,email,first_name,last_name</code>. Password and role
+        columns are rejected.
       </p>
       <Checkbox
         id="import-users-enabled"
         labelText="Enable new accounts"
-        disabled={busy || completed}
         checked={enabled}
+        disabled={busy}
         onChange={(_, { checked }) => {
           clearReview();
           setEnabled(checked);
         }}
       />
       <Checkbox
-        id="import-users-email-verified"
+        id="import-users-verified"
         labelText="Mark email addresses as already verified"
-        disabled={busy || completed}
-        checked={emailVerified}
+        checked={verified}
+        disabled={busy}
         onChange={(_, { checked }) => {
           clearReview();
-          setEmailVerified(checked);
+          setVerified(checked);
         }}
       />
       {report && (
         <>
-          <h3>{completed ? "Import results" : running ? "Import progress" : "Review import"}</h3>
+          <h3>Review import</h3>
           <p role="status">
-            {completed
-              ? `${report.created} created · ${report.skipped} skipped · ${report.failed} failed or interrupted`
-              : running
-                ? `${report.created} created so far · ${report.failed} failed`
-                : `${report.ready} ready to create · ${report.skipped} skipped`}
+            {report.ready} ready to create · {report.skipped} skipped
           </p>
-          <div className="moh-panel-table user-import__table">
-            <Table size="sm" aria-label="User import rows">
-              <TableHead>
-                <TableRow>
-                  {["CSV line", "Username", "Email", "Name", "Status", "Details"].map((label) => (
-                    <TableHeader key={label}>{label}</TableHeader>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {report.rows.map((row) => (
-                  <TableRow key={row.row}>
-                    <TableCell>{row.row}</TableCell>
-                    <TableCell>{row.username || "—"}</TableCell>
-                    <TableCell>{row.email || "—"}</TableCell>
-                    <TableCell>
-                      {row.first_name} {row.last_name}
-                    </TableCell>
-                    <TableCell>
-                      <Tag
-                        type={
-                          row.status === "created" || row.status === "ready"
-                            ? "green"
-                            : row.status === "exists"
-                              ? "gray"
-                              : "red"
-                        }
-                      >
-                        {row.status.replaceAll("_", " ")}
-                      </Tag>
-                    </TableCell>
-                    <TableCell>{row.message}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          {!completed && !running && report.ready > 0 && (
+          <ImportRows rows={report.rows.slice((page - 1) * pageSize, page * pageSize)} />
+          <DataTablePagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={report.rows.length}
+            onChange={({ page, pageSize }) => {
+              setPage(page);
+              setPageSize(pageSize);
+            }}
+          />
+          {report.ready > 0 && (
             <Checkbox
               id="import-users-reviewed"
               disabled={busy}
@@ -338,14 +330,157 @@ export function ImportUsersPanel({ onClose }: { onClose: () => void }) {
               onChange={(_, { checked }) => setReviewed(checked)}
             />
           )}
-          {completed && report.failed > 0 && (
-            <p>
-              Preview the file again before retrying. Accounts created during this attempt will be
-              skipped.
-            </p>
-          )}
         </>
       )}
+      <details>
+        <summary>Recent imports ({recent.length})</summary>
+        {jobsError ? (
+          <>
+            <p>Recent imports could not be loaded.</p>
+            <Button kind="tertiary" onClick={() => void refreshJobs()}>
+              Refresh imports
+            </Button>
+          </>
+        ) : recent.length === 0 ? (
+          <p>No imports yet.</p>
+        ) : (
+          <ul className="user-import__recent">
+            {recent.map((job) => (
+              <li key={job.id}>
+                <Button kind="tertiary" onClick={() => onSelect(job.id)}>
+                  {job.filename} · {job.status} · {formatDateTime(job.created_at)}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+    </Stack>
+  );
+}
+function UserImportJobPanel({
+  id,
+  onClose,
+  onSelect,
+}: Props & { id: string; onSelect: (id: string | null) => void }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [poll, setPoll] = useState(true);
+  const [error, setError] = useState("");
+  const retryID = useRef(crypto.randomUUID());
+  const {
+    data: job,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useGetUserImportJobQuery(
+    { id, offset: (page - 1) * pageSize, limit: pageSize },
+    {
+      pollingInterval: poll ? 2000 : 0,
+      skipPollingIfUnfocused: true,
+      refetchOnMountOrArgChange: true,
+    },
+  );
+  const [download, { isFetching: exporting }] = useLazyDownloadUserImportResultsQuery();
+  const [retry, { isLoading: retrying }] = useRetryUserImportJobMutation();
+  const active = job?.status === "queued" || job?.status === "running";
+  useEffect(() => {
+    if (job) setPoll(job.status === "queued" || job.status === "running");
+  }, [job]);
+  const exportResults = async () => {
+    setError("");
+    try {
+      downloadCSV("user-import-results.csv", await download(id).unwrap());
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, "Unable to download results. Retry the download."));
+    }
+  };
+  const retryFailed = async () => {
+    setError("");
+    try {
+      const next = await retry({ id, request_id: retryID.current }).unwrap();
+      onSelect(next.id);
+    } catch (failure) {
+      setError(
+        getApiErrorMessage(
+          failure,
+          "Unable to confirm retry. Check recent imports or retry this request.",
+        ),
+      );
+    }
+  };
+  usePanelActions(
+    <>
+      {error && <FormInlineAlert title="Import action failed" subtitle={error} />}
+      <div className="moh-panel-actions__buttons">
+        <Button kind="secondary" onClick={onClose}>
+          {active ? "Continue in background" : "Done"}
+        </Button>
+        {job && (
+          <Button kind="secondary" disabled={exporting} onClick={() => void exportResults()}>
+            {exporting ? "Downloading…" : "Download results"}
+          </Button>
+        )}
+        {job && !active && job.failed > 0 && (
+          <Button disabled={retrying} onClick={() => void retryFailed()}>
+            {retrying ? "Queuing retry…" : "Retry failed rows"}
+          </Button>
+        )}
+        <Button kind="ghost" disabled={retrying} onClick={() => onSelect(null)}>
+          Start another import
+        </Button>
+      </div>
+    </>,
+  );
+  if (isLoading) return <InlineLoading description="Loading import progress…" />;
+  if (!job || isError)
+    return (
+      <Stack gap={4}>
+        <FormInlineAlert
+          title="Import progress unavailable"
+          subtitle="The worker continues independently. Retry loading progress, or find the job in recent imports."
+        />
+        <Button kind="tertiary" disabled={isFetching} onClick={() => void refetch()}>
+          Retry progress
+        </Button>
+      </Stack>
+    );
+  return (
+    <Stack gap={5} className="moh-panel-content user-import">
+      <div className="moh-panel-intro">
+        <strong>{job.filename}</strong>
+        <Tag type={active ? "blue" : job.status === "failed" ? "red" : "green"}>
+          {job.status === "completed" && job.failed > 0 ? "Completed with errors" : job.status}
+        </Tag>
+        <p>
+          {active
+            ? "The backend worker is processing this import. You can close the panel and return to check progress."
+            : "Results are saved. Download them or retry failed rows; existing accounts are checked again before retrying."}
+        </p>
+      </div>
+      <progress
+        className="user-import__progress"
+        aria-label="User import progress"
+        max={job.total || 1}
+        value={job.processed}
+      />
+      <p role="status">
+        {job.processed} of {job.total} processed · {job.created} created · {job.skipped} skipped ·{" "}
+        {job.failed} failed
+      </p>
+      {job.error && <FormInlineAlert title="Import stopped" subtitle={job.error} />}
+      {isFetching && <small>Refreshing progress…</small>}
+      <ImportRows rows={job.rows} />
+      <DataTablePagination
+        page={page}
+        pageSize={pageSize}
+        totalItems={job.total}
+        onChange={({ page, pageSize }) => {
+          setPage(page);
+          setPageSize(pageSize);
+        }}
+      />
     </Stack>
   );
 }

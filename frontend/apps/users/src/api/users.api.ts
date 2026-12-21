@@ -6,6 +6,7 @@ import type {
   UserSession,
   UserImportRequest,
   UserImportResult,
+  UserImportJob,
 } from "../types";
 
 type ApiEnvelope<T> = {
@@ -72,10 +73,38 @@ export const usersApi = baseApi.injectEndpoints({
       query: (body) => ({ url: API.admin.users.import.preview(), method: "POST", body }),
       transformResponse: (res: ApiEnvelope<UserImportResult>) => res.data,
     }),
-    importUsers: builder.mutation<UserImportResult, UserImportRequest>({
-      query: (body) => ({ url: API.admin.users.import.execute(), method: "POST", body }),
-      transformResponse: (res: ApiEnvelope<UserImportResult>) => res.data,
-      invalidatesTags: [{ type: "User", id: "LIST" }],
+    importUsers: builder.mutation<UserImportJob, UserImportRequest>({
+      query: (body) => ({ url: API.admin.users.create() + "/import/jobs", method: "POST", body }),
+      transformResponse: (res: ApiEnvelope<UserImportJob>) => res.data,
+      invalidatesTags: [{ type: "User", id: "IMPORT-JOBS" }],
+    }),
+    listUserImportJobs: builder.query<UserImportJob[], void>({
+      query: () => API.admin.users.create() + "/import/jobs",
+      transformResponse: (res: ApiEnvelope<UserImportJob[]>) => res.data,
+      providesTags: [{ type: "User", id: "IMPORT-JOBS" }],
+    }),
+    getUserImportJob: builder.query<UserImportJob, { id: string; offset: number; limit: number }>({
+      query: ({ id, offset, limit }) => ({
+        url: API.admin.users.import.job(id),
+        params: { offset, limit },
+      }),
+      transformResponse: (res: ApiEnvelope<UserImportJob>) => res.data,
+    }),
+    retryUserImportJob: builder.mutation<UserImportJob, { id: string; request_id: string }>({
+      query: ({ id, request_id }) => ({
+        url: API.admin.users.import.job(id) + "/retry",
+        method: "POST",
+        body: { request_id },
+      }),
+      transformResponse: (res: ApiEnvelope<UserImportJob>) => res.data,
+      invalidatesTags: [{ type: "User", id: "IMPORT-JOBS" }],
+    }),
+    downloadUserImportResults: builder.query<string, string>({
+      query: (id) => ({
+        url: API.admin.users.import.job(id) + "/results.csv",
+        responseHandler: (response) => response.text(),
+      }),
+      keepUnusedDataFor: 0,
     }),
     /* --------------------------------
      * List users
@@ -294,6 +323,10 @@ export const usersApi = baseApi.injectEndpoints({
 
 export const {
   usePreviewUserImportMutation,
+  useListUserImportJobsQuery,
+  useGetUserImportJobQuery,
+  useRetryUserImportJobMutation,
+  useLazyDownloadUserImportResultsQuery,
   useImportUsersMutation,
   useListUsersQuery,
   useGetUserQuery,
