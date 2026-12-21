@@ -30,6 +30,7 @@ import { SettingsLayout } from "@/app/settings/settings-layout";
 import MyProfilePage from "@/app/settings/pages/Profile/profile.component";
 import SecurityPage from "@/app/settings/pages/security/security.component";
 import ActiveSessionsPage from "@/app/settings/pages/sessions/active-sesssions.component";
+import AccessRequestsPage from "@/app/settings/pages/access-requests/AccessRequestsPage";
 import SettingsHomePage from "@/app/settings/pages/SettingsHomePage";
 import NotificationSettingsPage from "@/app/settings/pages/NotificationSettingsPage";
 import PreferenceSettingsPage from "@/app/settings/pages/PreferenceSettingsPage";
@@ -443,6 +444,7 @@ export const userRoutes = (
       <Route path="notifications" element={<NotificationSettingsPage />} />
       <Route path="preferences" element={<PreferenceSettingsPage />} />
       <Route path="apps" element={<AppSettingsPage />} />
+      <Route path="access-requests" element={<AccessRequestsPage />} />
       <Route path="about" element={<AboutSettingsPage />} />
     </Route>
 

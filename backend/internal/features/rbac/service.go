@@ -37,6 +37,7 @@ type Service struct {
 	keycloakClients     KeycloakClientRemover
 	keycloakRoles       KeycloakClientRoles
 	frontendBaseURL     string
+	accessNotifier      AccessNotifier
 }
 
 type UserLookup interface {
@@ -1517,39 +1518,8 @@ func auditFilterTime(name, value string) (string, error) {
 	return "", fmt.Errorf("%w: %s must be a date (2026-06-01) or a date and time (2026-06-01T00:00:00Z)", ErrInvalidInput, name)
 }
 
-func (s *Service) CreateAccessRequest(ctx context.Context, input AccessRequestInput) (AccessRequest, error) {
-	input.SystemClientID = strings.TrimSpace(input.SystemClientID)
-	input.RequestedRole = normalize(input.RequestedRole)
-	if input.SystemClientID == "" || input.RequestedRole == "" {
-		return AccessRequest{}, fmt.Errorf("%w: systemClientId and requestedRole are required", ErrInvalidInput)
-	}
-	request, err := s.repository.CreateAccessRequest(ctx, input)
-	if err != nil {
-		return AccessRequest{}, err
-	}
-	if err := s.recordAudit(ctx, "access_request.created", "access-request", request.ID, request.SystemClientID, request.RequestedRole, "", map[string]any{"username": input.Username, "email": input.Email}); err != nil {
-		return AccessRequest{}, err
-	}
-	return request, nil
-}
-
 func (s *Service) ListAccessRequests(ctx context.Context) ([]AccessRequest, error) {
 	return s.repository.ListAccessRequests(ctx)
-}
-
-func (s *Service) DecideAccessRequest(ctx context.Context, id string, status string, input AccessRequestDecisionInput) (AccessRequest, error) {
-	status = normalize(status)
-	if status != "approved" && status != "rejected" && status != "cancelled" {
-		return AccessRequest{}, fmt.Errorf("%w: invalid access request status", ErrInvalidInput)
-	}
-	request, err := s.repository.UpdateAccessRequestStatus(ctx, id, status, input.Note, "")
-	if err != nil {
-		return AccessRequest{}, err
-	}
-	if err := s.recordAudit(ctx, "access_request."+status, "access-request", request.ID, request.SystemClientID, request.RequestedRole, "", map[string]any{"note": input.Note}); err != nil {
-		return AccessRequest{}, err
-	}
-	return request, nil
 }
 
 func (s *Service) CreateChangeRequest(ctx context.Context, input ChangeRequestInput) (ChangeRequest, error) {

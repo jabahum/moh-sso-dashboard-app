@@ -47,7 +47,11 @@ type Repository interface {
 	RecordAuditEvent(ctx context.Context, event AuditEvent) error
 	CreateAccessRequest(ctx context.Context, input AccessRequestInput) (AccessRequest, error)
 	ListAccessRequests(ctx context.Context) ([]AccessRequest, error)
+	// UpdateAccessRequestStatus decides a pending request; sql.ErrNoRows when
+	// it does not exist or was already decided.
 	UpdateAccessRequestStatus(ctx context.Context, id string, status string, note string, reviewer string) (AccessRequest, error)
+	GetAccessRequest(ctx context.Context, id string) (AccessRequest, error)
+	ListAccessRequestsForUser(ctx context.Context, userID string) ([]AccessRequest, error)
 	CreateChangeRequest(ctx context.Context, input ChangeRequestInput) (ChangeRequest, error)
 	ListChangeRequests(ctx context.Context) ([]ChangeRequest, error)
 	UpdateChangeRequestStatus(ctx context.Context, id string, status string, note string, reviewer string) (ChangeRequest, error)

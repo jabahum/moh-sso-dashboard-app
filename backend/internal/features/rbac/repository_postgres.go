@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/google/uuid"
 	systemrbac "github.com/moh-sso-dashboard/internal/features/system_rbac"
 	"strings"
 )
@@ -893,6 +894,35 @@ func (r *postgresRepository) CreateAccessRequest(ctx context.Context, input Acce
 	return request, err
 }
 
+const accessRequestColumns = `id::text, COALESCE(user_id, ''), COALESCE(username, ''), COALESCE(email, ''), system_client_id,
+		       requested_role, COALESCE(reason, ''), status, COALESCE(requested_by, ''), COALESCE(reviewed_by, ''),
+		       COALESCE(reviewed_at::text, ''), COALESCE(decision_note, ''), created_at::text, updated_at::text`
+
+func (r *postgresRepository) GetAccessRequest(ctx context.Context, id string) (AccessRequest, error) {
+	if _, err := uuid.Parse(strings.TrimSpace(id)); err != nil {
+		return AccessRequest{}, sql.ErrNoRows
+	}
+	return scanAccessRequest(r.db.QueryRowContext(ctx, `SELECT `+accessRequestColumns+` FROM ihp_access_requests WHERE id = $1::uuid`, id))
+}
+
+func (r *postgresRepository) ListAccessRequestsForUser(ctx context.Context, userID string) ([]AccessRequest, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+accessRequestColumns+`
+		FROM ihp_access_requests WHERE user_id = $1 ORDER BY created_at DESC LIMIT 200`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	requests := make([]AccessRequest, 0)
+	for rows.Next() {
+		request, err := scanAccessRequest(rows)
+		if err != nil {
+			return nil, err
+		}
+		requests = append(requests, request)
+	}
+	return requests, rows.Err()
+}
+
 func (r *postgresRepository) ListAccessRequests(ctx context.Context) ([]AccessRequest, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id::text, COALESCE(user_id, ''), COALESCE(username, ''), COALESCE(email, ''), system_client_id,
@@ -925,7 +955,7 @@ func (r *postgresRepository) UpdateAccessRequestStatus(ctx context.Context, id s
 		    reviewed_by = NULLIF($4, ''),
 		    reviewed_at = now(),
 		    updated_at = now()
-		WHERE id = $1::uuid
+		WHERE id = $1::uuid AND status = 'pending'
 		RETURNING id::text, COALESCE(user_id, ''), COALESCE(username, ''), COALESCE(email, ''), system_client_id,
 		          requested_role, COALESCE(reason, ''), status, COALESCE(requested_by, ''), COALESCE(reviewed_by, ''),
 		          COALESCE(reviewed_at::text, ''), COALESCE(decision_note, ''), created_at::text, updated_at::text

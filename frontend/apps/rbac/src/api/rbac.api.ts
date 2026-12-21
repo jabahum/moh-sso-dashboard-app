@@ -645,9 +645,12 @@ export const rbacApi = baseApi.injectEndpoints({
         body: data ?? {},
       }),
       transformResponse: (res: ApiEnvelope<RbacAccessRequest>) => res.data,
-      invalidatesTags: [
+      // Approving gives the person a role: their access and the Users list change.
+      invalidatesTags: (result) => [
         { type: "RbacAccessRequest", id: "LIST" },
         { type: "RbacAudit", id: "LIST" },
+        { type: "User", id: "LIST" },
+        ...(result?.userId ? [{ type: "User" as const, id: result.userId }] : []),
       ],
     }),
     listChangeRequests: builder.query<RbacChangeRequest[], void>({

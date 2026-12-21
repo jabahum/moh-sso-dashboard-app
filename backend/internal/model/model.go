@@ -181,6 +181,8 @@ const (
 	UserRoleChanged           NotificationType = "USER_ROLE_CHANGED"
 	UserInvitationSent        NotificationType = "USER_INVITATION_SENT"
 	UserVerificationEmailSent NotificationType = "USER_VERIFICATION_EMAIL_SENT"
+	// AccessRequested: someone asked for an application role.
+	AccessRequested NotificationType = "ACCESS_REQUESTED"
 )
 const (
 	ClientCreated       NotificationType = "CLIENT_CREATED"
@@ -494,6 +496,8 @@ func (t NotificationType) Severity() string {
 
 func (t NotificationType) Title() string {
 	switch t {
+	case AccessRequested:
+		return "Access requested"
 	case IdentitySyncRevocationIncomplete:
 		return "Application access removal incomplete"
 	case SystemStartup:

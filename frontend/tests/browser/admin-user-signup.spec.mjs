@@ -75,9 +75,7 @@ async function usersPage(page, handle = () => undefined) {
   return { errors, calls, main, rowOf };
 }
 
-test("Status says who has not finished signing up, and the filter finds them", async ({
-  page,
-}) => {
+test("Status says who has not finished signing up, and the filter finds them", async ({ page }) => {
   const { errors, main, rowOf } = await usersPage(page);
   await expect(rowOf(pending.username)).toContainText("Invite pending");
   await expect(rowOf(waiting.username)).toContainText("Invited when enabled");
@@ -104,12 +102,11 @@ test("Enabling an account that never set a password says it was emailed the link
     if (request.method() === "PATCH" && path === `/admin/users/${waiting.id}/toggle`)
       return { enabled: true, onboardingEmail: "sent" };
   });
-  await rowOf(waiting.username).getByRole("button", { name: /options|actions/i }).click();
-  await page.getByRole("menuitem", { name: "Enable user" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Enable user", exact: true })
+  await rowOf(waiting.username)
+    .getByRole("button", { name: /options|actions/i })
     .click();
+  await page.getByRole("menuitem", { name: "Enable user" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Enable user", exact: true }).click();
   await expect(
     page.getByText(`${waiting.username} enabled and emailed a link to set their password.`),
   ).toBeVisible();
@@ -124,7 +121,8 @@ test("Enabling several people names whom the email reached and whom it did not",
 }) => {
   const { errors, main, rowOf } = await usersPage(page, ({ request, path }) => {
     if (request.method() !== "PATCH") return undefined;
-    if (path === `/admin/users/${waiting.id}/toggle`) return { enabled: true, onboardingEmail: "sent" };
+    if (path === `/admin/users/${waiting.id}/toggle`)
+      return { enabled: true, onboardingEmail: "sent" };
     if (path === `/admin/users/${waiting2.id}/toggle`)
       return { enabled: true, onboardingEmail: "failed" };
     if (path === `/admin/users/${done.id}/toggle`) return { enabled: true };
