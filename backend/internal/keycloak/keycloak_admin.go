@@ -758,6 +758,12 @@ func (c *KeyAdminClient) CreateUserWithContext(ctx context.Context, user *model.
 	}
 	defer res.Body.Close()
 
+	// The username or email is taken. Callers report this as "already exists"
+	// (409 for a single create, a skipped row in an import), not as a failure.
+	if res.StatusCode == http.StatusConflict {
+		return "", ErrUserConflict
+	}
+
 	if res.StatusCode != http.StatusCreated && res.StatusCode != http.StatusNoContent {
 		body, _ := io.ReadAll(res.Body)
 		return "", fmt.Errorf("failed to create user: %s", string(body))
