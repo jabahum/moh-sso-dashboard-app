@@ -82,14 +82,8 @@ func (r *userRepository) CreateUserWithContext(ctx context.Context, user *models
 		)
 	}
 
-	if err := r.keycloakClient.SendUserOnboardingEmail(ctx, kcID); err != nil {
-		r.logger.Warn(
-			"user created in keycloak but onboarding email failed",
-			"userId", kcID,
-			"error", err,
-		)
-	}
-
+	// The onboarding email is the service's decision (see sendNewUserInvite):
+	// the person creating the account may ask for none.
 	return kcID, nil
 }
 

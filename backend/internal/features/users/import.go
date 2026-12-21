@@ -181,6 +181,14 @@ func (s *Service) PreviewUserImport(ctx context.Context, req ImportUsersRequest)
 	return result, nil
 }
 
+// createdImportMessage tells the admin whether a created account was emailed.
+func createdImportMessage(invite string) string {
+	if invite == InviteSent {
+		return "Account created; emailed a link to set a password"
+	}
+	return "Account created, but the email to set a password could not be sent; resend it from the Users page"
+}
+
 func importOptions(req ImportUsersRequest) (bool, bool) {
 	enabled, verified := true, false
 	if req.Enabled != nil {
@@ -230,7 +238,7 @@ func (s *Service) ImportUsers(ctx context.Context, req ImportUsersRequest, actor
 			result.Failed++
 			continue
 		}
-		user, createErr := s.CreateUser(ctx, CreateUserRequest{Username: row.Username, Email: row.Email, FirstName: row.FirstName, LastName: row.LastName, Enabled: &enabled, EmailVerified: &verified}, actor)
+		user, invite, createErr := s.CreateUserAndInvite(ctx, CreateUserRequest{Username: row.Username, Email: row.Email, FirstName: row.FirstName, LastName: row.LastName, Enabled: &enabled, EmailVerified: &verified}, actor)
 		if errors.Is(createErr, keycloak.ErrUserConflict) {
 			// Created elsewhere since the preview: the identity service refused a duplicate.
 			row.Status, row.Message = "exists", "An account with this username or email already exists; it will not be changed"
@@ -242,7 +250,7 @@ func (s *Service) ImportUsers(ctx context.Context, req ImportUsersRequest, actor
 			result.Failed++
 			continue
 		}
-		row.Status, row.Message, row.UserID = "created", "Account created; onboarding email requested through the normal user creation flow", user.ID
+		row.Status, row.Message, row.UserID = "created", createdImportMessage(invite), user.ID
 		result.Created++
 	}
 	return result, nil

@@ -52,7 +52,8 @@ async function usersPage(page, { me = admin, handle = () => undefined } = {}) {
     if (path === "/admin/users" && request.method() === "GET") return ok([admin]);
     if (path === "/admin/users" && request.method() === "POST") {
       const body = request.postDataJSON();
-      return ok({ ...body, id: NEW_ID, enabled: true }, 201);
+      const onboardingEmail = body.send_invite === false ? "not_requested" : "sent";
+      return ok({ ...body, id: NEW_ID, enabled: true, onboardingEmail }, 201);
     }
     if (path === "/admin/rbac/user-access/assignable")
       return ok({
@@ -84,7 +85,6 @@ async function usersPage(page, { me = admin, handle = () => undefined } = {}) {
         assignable: { realmRoles: [], systems: [], permissions: [] },
       });
     if (path === `/admin/rbac/user-access/users/${NEW_ID}`) return ok({ effectiveAccess: {} });
-    if (path.endsWith("/onboarding-email")) return route.fulfill({ status: 204, body: "" });
     return ok([]);
   });
   await page.goto("/admin/users");
@@ -144,7 +144,6 @@ test("A user is created with a portal role added to the standard one and is emai
     "POST /admin/users",
     `PUT /admin/rbac/user-access/users/${NEW_ID}`,
     `PUT /admin/users/${NEW_ID}/health-contexts`,
-    `POST /admin/users/${NEW_ID}/onboarding-email`,
   ]);
   expect(calls.find((call) => call.path.endsWith("/health-contexts")).body).toEqual({
     assignments: [
@@ -165,6 +164,8 @@ test("A user is created with a portal role added to the standard one and is emai
     phone_number: "0772 123 456",
     job_title: "District Biostatistician",
     organisation: "Masaka DHO",
+    // The server sends the one email as it creates the account.
+    send_invite: true,
   });
   expect(calls[0].body.realm_roles).toBeUndefined();
   expect(
@@ -203,6 +204,7 @@ test("Without role rights there is no role picker, and the email can be left for
   await panel.getByRole("button", { name: "Create user", exact: true }).click();
   await expect(page.getByText(/can sign in once they have a password/)).toBeVisible();
   expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual(["POST /admin/users"]);
+  expect(calls[0].body.send_invite).toBe(false);
 });
 
 test("An existing username is reported in the form, and a failed email after creation is reported", async ({
@@ -222,10 +224,13 @@ test("An existing username is reported in the form, and a failed email after cre
             },
           },
         };
-      if (path.endsWith("/onboarding-email"))
+      if (path === "/admin/users" && request.method() === "POST")
         return {
-          status: 502,
-          json: { success: false, error: { message: "Mail server unavailable" } },
+          status: 201,
+          json: {
+            success: true,
+            data: { ...request.postDataJSON(), id: NEW_ID, onboardingEmail: "failed" },
+          },
         };
     },
   });
@@ -240,7 +245,7 @@ test("An existing username is reported in the form, and a failed email after cre
   await create.click();
   await expect(page.getByText('User "ada.okello" created')).toBeVisible();
   await expect(
-    page.getByText(/the email to set a password was not sent \(Mail server unavailable\)/),
+    page.getByText(/the email to set a password was not sent; send it from the user's actions/),
   ).toBeVisible();
 });
 

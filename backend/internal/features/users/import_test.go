@@ -29,6 +29,14 @@ type importRepository struct {
 	conflict string
 	listErr  error
 	cancel   context.CancelFunc
+	// invites lists the accounts emailed an onboarding link; inviteErr fails them.
+	invites   []string
+	inviteErr error
+}
+
+func (r *importRepository) SendUserOnboardingEmail(_ context.Context, userID string) error {
+	r.invites = append(r.invites, userID)
+	return r.inviteErr
 }
 
 func (r *importRepository) ListUsers() ([]models.User, error) {

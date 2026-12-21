@@ -7344,6 +7344,7 @@ components:
           nullable: true
           type: boolean
         send_invite:
+          nullable: true
           type: boolean
         username:
           type: string
@@ -7528,6 +7529,8 @@ components:
           nullable: true
           type: string
         lastName:
+          type: string
+        onboardingEmail:
           type: string
         organisation:
           type: string

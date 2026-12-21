@@ -31,6 +31,15 @@ export interface CreateUserPayload {
   organisation?: string;
   realmRoles?: string[];
   clientRoles?: Record<string, string[]>;
+  /** Creating only: false skips the email to set a password; left out sends it. */
+  sendInvite?: boolean;
+}
+
+/** What happened to the email to set a password when an account was created. */
+export type OnboardingEmailOutcome = "sent" | "failed" | "not_requested";
+
+export interface CreatedUser extends User {
+  onboardingEmail?: OnboardingEmailOutcome;
 }
 
 /** A Keycloak sign-in session: one browser, across the applications it opened. */

@@ -19,7 +19,7 @@ import {
   useToast,
 } from "@moh-sso/framework";
 
-import { useCreateUserMutation, useSendUserEmailMutation, useUpdateUserMutation } from "../api";
+import { useCreateUserMutation, useUpdateUserMutation } from "../api";
 import {
   rbacApi,
   useGetAssignableUserAccessQuery,
@@ -108,7 +108,6 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
 
   const [createUser, { isLoading: creating }] = useCreateUserMutation();
   const [updateUser, { isLoading: updating }] = useUpdateUserMutation();
-  const [sendUserEmail, { isLoading: inviting }] = useSendUserEmailMutation();
   const [loadAccess, { isFetching: loadingAccess }] = rbacApi.useLazyGetUserAccessProfileQuery();
   const [updateAccess, { isLoading: granting }] = useUpdateUserAccessMutation();
   const [assignArea, { isLoading: assigningArea }] = useReplaceUserHealthContextsMutation();
@@ -116,7 +115,7 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
     useGetAssignableUserAccessQuery(undefined, { skip: !canGrantRoles });
 
   const formId = `user-details-${initialUser?.id ?? "new"}`;
-  const submitting = creating || updating || inviting || loadingAccess || granting || assigningArea;
+  const submitting = creating || updating || loadingAccess || granting || assigningArea;
   const dirty = JSON.stringify(form) !== JSON.stringify(createFormState(initialUser));
 
   const realmRoleItems = useMemo(
@@ -205,6 +204,8 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
         const created = await createUser({
           username: form.username.trim().toLowerCase(),
           ...buildPayload(),
+          // The server sends the email once, as it creates the account.
+          sendInvite: form.sendInvite,
         }).unwrap();
 
         // The account exists from here on; later steps report what is left to do
@@ -233,14 +234,8 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
             );
           }
         }
-        if (form.sendInvite) {
-          try {
-            await sendUserEmail({ id: created.id, kind: "onboarding" }).unwrap();
-          } catch (err) {
-            unfinished.push(
-              `the email to set a password was not sent (${getApiErrorMessage(err) ?? "request failed"}); send it from the user's actions`,
-            );
-          }
+        if (form.sendInvite && created.onboardingEmail === "failed") {
+          unfinished.push("the email to set a password was not sent; send it from the user's actions");
         }
 
         if (unfinished.length > 0) {
@@ -316,9 +311,7 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
                     ? "Giving roles…"
                     : assigningArea
                       ? "Setting work area…"
-                      : inviting
-                        ? "Sending email…"
-                        : "Creating user…"
+                      : "Creating user…"
               }
             />
           ) : mode === "create" ? (

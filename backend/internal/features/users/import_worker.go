@@ -172,7 +172,10 @@ func (w *ImportWorker) process(ctx context.Context, job *UserImportJob, owner st
 			row.Status, row.Message = "failed", "Creation could not be confirmed. Retry failed rows to check whether the account already exists."
 			failures++
 		} else {
-			row.Status, row.Message, row.UserID = "created", "Account created; onboarding email requested through the normal creation flow", id
+			inviteCtx, stopInvite := context.WithTimeout(ctx, time.Minute)
+			invite := w.Service.sendNewUserInvite(inviteCtx, id)
+			stopInvite()
+			row.Status, row.Message, row.UserID = "created", createdImportMessage(invite), id
 			usernames[strings.ToLower(row.Username)], emails[strings.ToLower(row.Email)] = true, true
 			failures = 0
 		}
