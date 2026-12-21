@@ -202,7 +202,7 @@ func initKeycloak(cfg *config.Config, cacheAdapter *cache.RedisCache) (keycloakC
 		cfg.KeycloakRealm,
 		cfg.KeycloakAdminClientID,
 		cfg.KeycloakAdminClientSecret,
-	)
+	).WithInviteLinkLifespan(time.Duration(cfg.KeycloakInviteLinkHours) * time.Hour)
 
 	if err := adminKC.Authenticate(); err != nil {
 		return keycloakClients{}, err

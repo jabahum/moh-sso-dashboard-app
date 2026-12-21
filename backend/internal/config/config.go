@@ -69,6 +69,9 @@ type Config struct {
 	KeycloakWebClientID     string `mapstructure:"KEYCLOAK_WEB_CLIENT_ID"`
 	KeycloakWebClientSecret string `mapstructure:"KEYCLOAK_WEB_CLIENT_SECRET"`
 	KeycloakRedirectURI     string `mapstructure:"KEYCLOAK_REDIRECT_URI"`
+	// KeycloakInviteLinkHours: how long the emailed link to set a password
+	// stays valid, in hours (1 to 720; default 72).
+	KeycloakInviteLinkHours int `mapstructure:"KEYCLOAK_INVITE_LINK_HOURS"`
 
 	// ==================================================
 	// Backend
@@ -351,6 +354,7 @@ func setDefaults() {
 	viper.SetDefault("KEYCLOAK_INTERNAL_URL", "")
 	viper.SetDefault("KEYCLOAK_REALM", "moh-realm")
 	viper.SetDefault("KEYCLOAK_REDIRECT_URI", "http://localhost:9000/api/v1/auth/callback")
+	viper.SetDefault("KEYCLOAK_INVITE_LINK_HOURS", 72)
 
 	// ==================================================
 	// Backend defaults
@@ -467,6 +471,7 @@ func envBindings() map[string]string {
 		"KEYCLOAK_WEB_CLIENT_ID":                "KEYCLOAK_WEB_CLIENT_ID",
 		"KEYCLOAK_WEB_CLIENT_SECRET":            "KEYCLOAK_WEB_CLIENT_SECRET",
 		"KEYCLOAK_REDIRECT_URI":                 "KEYCLOAK_REDIRECT_URI",
+		"KEYCLOAK_INVITE_LINK_HOURS":            "KEYCLOAK_INVITE_LINK_HOURS",
 		"SERVER_PORT":                           "SERVER_PORT",
 		"APP_BASE_URL":                          "APP_BASE_URL",
 		"RBAC_STARTUP_SYNC_ENABLED":             "RBAC_STARTUP_SYNC_ENABLED",
@@ -620,6 +625,9 @@ func normalizeConfig(c *Config) {
 	c.KeycloakWebClientID = strings.TrimSpace(c.KeycloakWebClientID)
 	c.KeycloakWebClientSecret = strings.TrimSpace(c.KeycloakWebClientSecret)
 	c.KeycloakRedirectURI = strings.TrimSpace(c.KeycloakRedirectURI)
+	if c.KeycloakInviteLinkHours == 0 {
+		c.KeycloakInviteLinkHours = 72
+	}
 
 	// ==================================================
 	// Backend
@@ -1135,6 +1143,11 @@ func validateKeycloakConfig(c *Config) error {
 
 	if strings.TrimSpace(c.KeycloakRedirectURI) == "" {
 		return errors.New("KEYCLOAK_REDIRECT_URI is required")
+	}
+
+	// Zero means unset: normalizeConfig gives it the 72-hour default.
+	if c.KeycloakInviteLinkHours < 0 || c.KeycloakInviteLinkHours > 720 {
+		return errors.New("KEYCLOAK_INVITE_LINK_HOURS must be between 1 and 720 (30 days)")
 	}
 
 	if err := validateHTTPURL("KEYCLOAK_REDIRECT_URI", c.KeycloakRedirectURI); err != nil {
