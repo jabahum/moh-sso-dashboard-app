@@ -48,6 +48,8 @@ type UpdateUserRequest struct {
 }
 
 type Service struct {
+	importJobs       ImportJobStore
+	importObserver   func(context.Context, *UserImportJob, *ImportUserRow)
 	repo             Repository
 	notifications    sharedservice.NotificationsService
 	cfg              *config.Config

@@ -30,11 +30,24 @@ func NewHandler(
 	audit *sharedservice.AuditService,
 	cache *cache.RedisCache,
 ) *Handler {
-	return &Handler{
-		service:      s,
-		auditService: audit,
-		cache:        cache,
+	h := &Handler{service: s, auditService: audit, cache: cache}
+	if s != nil {
+		s.importObserver = func(ctx context.Context, job *UserImportJob, row *ImportUserRow) {
+			h.invalidateUsersCache(ctx)
+			if audit == nil {
+				return
+			}
+			metadata := map[string]interface{}{"job_id": job.ID, "created": job.Created, "skipped": job.Skipped, "failed": job.Failed}
+			action := "user.import_" + job.Status
+			if row != nil {
+				action = "user.import_row_" + row.Status
+				metadata["csv_line"] = row.Row
+				metadata["user_id"] = row.UserID
+			}
+			_ = audit.Log(ctx, utils.ToNullUUID(job.ActorID), action, metadata)
+		}
 	}
+	return h
 }
 
 /* =========================================================

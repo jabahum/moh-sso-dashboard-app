@@ -11,7 +11,7 @@ import (
 )
 
 func TestCreateHumanUserAssignsBaselineWithoutChangingRealmDefaults(t *testing.T) {
-	for _, failure := range []string{"", "missing-role", "grant-denied"} {
+	for _, failure := range []string{"", "disabled", "missing-role", "grant-denied"} {
 		t.Run(failure, func(t *testing.T) {
 			created, assigned := false, false
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +37,9 @@ func TestCreateHumanUserAssignsBaselineWithoutChangingRealmDefaults(t *testing.T
 					if values := payload.Attributes["user_type"]; len(values) != 1 || values[0] != "human" {
 						t.Error("missing human account marker")
 					}
+					if payload.Enabled != (failure != "disabled") {
+						t.Errorf("enabled=%t for %s", payload.Enabled, failure)
+					}
 					created = true
 					w.Header().Set("Location", "/admin/realms/test/users/new-human")
 					w.WriteHeader(http.StatusCreated)
@@ -61,8 +64,8 @@ func TestCreateHumanUserAssignsBaselineWithoutChangingRealmDefaults(t *testing.T
 			}))
 			defer server.Close()
 			client := NewAdminClient(server.URL, "test", "fixture-admin", "fixture-secret")
-			id, err := client.CreateUser(&model.User{Username: "new-human", Email: "fixture@example.invalid"})
-			if failure == "" {
+			id, err := client.CreateUser(&model.User{Username: "new-human", Email: "fixture@example.invalid", Enabled: failure != "disabled"})
+			if failure == "" || failure == "disabled" {
 				if err != nil || id != "new-human" || !created || !assigned {
 					t.Fatalf("baseline not assigned: id=%q created=%t assigned=%t err=%v", id, created, assigned, err)
 				}

@@ -23,6 +23,13 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 	{
 		users.GET("", middleware.RequirePermission(authz.PermissionUsersRead), handler.ListUsers)
 		users.GET("/:id", middleware.RequirePermission(authz.PermissionUsersRead), handler.GetUser)
+		users.GET("/import/jobs", middleware.RequirePermission(authz.PermissionUsersWrite), handler.ListUserImportJobs)
+		users.GET("/import/:jobId", middleware.RequirePermission(authz.PermissionUsersWrite), handler.GetUserImportJob)
+		users.GET("/import/:jobId/results.csv", middleware.RequirePermission(authz.PermissionUsersWrite), handler.DownloadUserImportResults)
+		users.POST("/import/:jobId/retry", middleware.RequirePermission(authz.PermissionUsersWrite), ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerUserPolicy("users-import-queue", 10)), handler.RetryUserImportJob)
+		users.POST("/import/preview", middleware.RequirePermission(authz.PermissionUsersWrite), handler.PreviewUserImport)
+		users.POST("/import/jobs", middleware.RequirePermission(authz.PermissionUsersWrite), ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerUserPolicy("users-import-queue", 10)), handler.QueueUserImport)
+		users.POST("/import/execute", middleware.RequirePermission(authz.PermissionUsersWrite), ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerUserPolicy("users-import", 120)), handler.ImportUsers)
 		users.POST("", middleware.RequirePermission(authz.PermissionUsersWrite), handler.CreateUser)
 		users.PUT("/:id", middleware.RequirePermission(authz.PermissionUsersWrite), handler.UpdateUser)
 		users.DELETE("/:id", middleware.RequirePermission(authz.PermissionUsersWrite), handler.DeleteUser)

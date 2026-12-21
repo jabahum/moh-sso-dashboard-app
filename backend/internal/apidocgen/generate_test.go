@@ -131,3 +131,25 @@ func TestOpenAPIPath(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestUserImportContractIncludesReviewAndBatching(t *testing.T) {
+	generated, err := Generate(backendRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec object
+	if err := yaml.Unmarshal(generated, &spec); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/v1/admin/users/import/preview", "/api/v1/admin/users/import/execute"} {
+		op := operation(t, spec, path, "post")
+		body := op["requestBody"].(object)["content"].(object)["application/json"].(object)["schema"].(object)
+		if body["$ref"] != "#/components/schemas/users.ImportUsersRequest" {
+			t.Fatalf("%s missing import request schema: %+v", path, body)
+		}
+		permissions := op["x-route-permissions"].([]any)
+		if len(permissions) != 1 || permissions[0] != "users:write" {
+			t.Fatalf("%s import permissions: %v", path, permissions)
+		}
+	}
+}

@@ -221,6 +221,7 @@ func Run() {
 	}()
 
 	stopWorkers, err := startBackgroundWorkers(ctx, workerDependencies{
+		UserImports:                    services.Users,
 		Statuses:                       workerStatuses,
 		PrimaryDB:                      dbs.Primary,
 		Config:                         cfg,

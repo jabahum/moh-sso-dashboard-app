@@ -186,6 +186,8 @@ func buildServices(deps serviceDependencies) services {
 		deps.Config,
 	)
 
+	userService.SetImportJobStore(&userfeature.PostgresImportJobStore{DB: deps.Databases.Primary})
+
 	diseaseService := surveillancefeature.NewDiseaseService(
 		deps.Logger,
 		deps.Repositories.Surveillance.Diseases,
