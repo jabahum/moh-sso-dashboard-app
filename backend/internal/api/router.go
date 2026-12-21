@@ -165,6 +165,9 @@ func SetupRouter(deps RouterDependencies) *gin.Engine {
 		healthcontextfeature.RegisterProtectedRoutes(protected, deps.Handlers.HealthContexts)
 		healthcontextfeature.RegisterAdminRoutes(protected.Group("/admin"), deps.Handlers.HealthContexts)
 	} else {
+		if deps.Handlers.Users != nil {
+			userfeature.RegisterPublicRoutes(api, deps.Handlers.Users, deps.Limiter)
+		}
 		routes.RegisterProtectedRoutes(protected, routeDeps)
 		if deps.Modules == nil {
 			RegisterReportScheduler(api, protected, deps.Handlers.ReportScheduler, routeDeps.Limiter)

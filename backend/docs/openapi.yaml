@@ -7319,6 +7319,178 @@ components:
             $ref: '#/components/schemas/accesswarnings.Warning'
           type: array
       type: object
+    users.AccountRequest:
+      properties:
+        applications:
+          items:
+            type: string
+          type: array
+        createdAt:
+          format: date-time
+          type: string
+        decisionNote:
+          type: string
+        district:
+          type: string
+        email:
+          type: string
+        firstName:
+          type: string
+        id:
+          type: string
+        jobTitle:
+          type: string
+        lastName:
+          type: string
+        organisation:
+          type: string
+        organisationCategory:
+          type: string
+        phoneNumber:
+          type: string
+        reviewedAt:
+          format: date-time
+          nullable: true
+          type: string
+        reviewedBy:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+        userId:
+          type: string
+      type: object
+    users.AccountRequestForm:
+      properties:
+        applications:
+          items:
+            $ref: '#/components/schemas/users.PublicApplication'
+          type: array
+        districts:
+          items:
+            type: string
+          type: array
+        organisationCategories:
+          items:
+            type: string
+          type: array
+        partners:
+          items:
+            type: string
+          type: array
+      type: object
+    users.AccountRequestInput:
+      properties:
+        applications:
+          items:
+            type: string
+          type: array
+        district:
+          type: string
+        email:
+          type: string
+        firstName:
+          type: string
+        jobTitle:
+          type: string
+        lastName:
+          type: string
+        organisation:
+          type: string
+        organisationCategory:
+          type: string
+        phoneNumber:
+          type: string
+        website:
+          type: string
+      type: object
+    users.AccountRequestReview:
+      properties:
+        applications:
+          items:
+            type: string
+          type: array
+        createdAt:
+          format: date-time
+          type: string
+        decisionNote:
+          type: string
+        district:
+          type: string
+        email:
+          type: string
+        firstName:
+          type: string
+        id:
+          type: string
+        jobTitle:
+          type: string
+        lastName:
+          type: string
+        organisation:
+          type: string
+        organisationCategory:
+          type: string
+        phoneNumber:
+          type: string
+        reviewedAt:
+          format: date-time
+          nullable: true
+          type: string
+        reviewedBy:
+          type: string
+        status:
+          type: string
+        suggestedUsername:
+          type: string
+        suggestedWorkArea:
+          allOf:
+            - $ref: '#/components/schemas/users.WorkAreaNode'
+          nullable: true
+        updatedAt:
+          format: date-time
+          type: string
+        userId:
+          type: string
+      type: object
+    users.ApproveAccountRequestInput:
+      properties:
+        applications:
+          additionalProperties:
+            items:
+              type: string
+            type: array
+          type: object
+        note:
+          type: string
+        username:
+          type: string
+        workArea:
+          nullable: true
+          properties:
+            contextId:
+              type: string
+            includeBelow:
+              type: boolean
+          type: object
+      type: object
+    users.ApproveAccountRequestResult:
+      properties:
+        onboardingEmail:
+          type: string
+        request:
+          $ref: '#/components/schemas/users.AccountRequest'
+        unfinished:
+          items:
+            type: string
+          type: array
+        userId:
+          type: string
+        username:
+          type: string
+      type: object
     users.ClientRoleResponse:
       properties:
         description:
@@ -7436,6 +7608,13 @@ components:
         skipped:
           format: int64
           type: integer
+      type: object
+    users.PublicApplication:
+      properties:
+        clientId:
+          type: string
+        displayName:
+          type: string
       type: object
     users.UpdateUserRequest:
       properties:
@@ -7565,6 +7744,18 @@ components:
         requirePwdChange:
           type: boolean
         username:
+          type: string
+      type: object
+    users.WorkAreaNode:
+      properties:
+        contextId:
+          type: string
+        name:
+          type: string
+      type: object
+    users.rejectAccountRequestInput:
+      properties:
+        note:
           type: string
       type: object
     users.setUserEnabledRequest:
@@ -8087,6 +8278,442 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/rbac.(*Handler).AccessRequestOptions
       x-route-permissions:
         - portal:access
+  /api/v1/account-requests:
+    post:
+      operationId: post_api_v1_account-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/users.AccountRequestInput'
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    properties:
+                      received:
+                        type: boolean
+                    type: object
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Submit Account Request
+      tags:
+        - users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).SubmitAccountRequest
+  /api/v1/account-requests/form:
+    get:
+      operationId: get_api_v1_account-requests_form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/users.AccountRequestForm'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Get Account Request Form
+      tags:
+        - users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).GetAccountRequestForm
+  /api/v1/admin/account-requests:
+    get:
+      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
+      operationId: get_api_v1_admin_account-requests
+      parameters:
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    items:
+                      $ref: '#/components/schemas/users.AccountRequestReview'
+                    type: array
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: List Account Requests
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).ListAccountRequests
+      x-route-permissions:
+        - users:write
+  /api/v1/admin/account-requests/{id}/approve:
+    post:
+      operationId: post_api_v1_admin_account-requests_id_approve
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/users.ApproveAccountRequestInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/users.ApproveAccountRequestResult'
+                    nullable: true
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Approve Account Request
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).ApproveAccountRequest
+  /api/v1/admin/account-requests/{id}/reject:
+    post:
+      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
+      operationId: post_api_v1_admin_account-requests_id_reject
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/users.rejectAccountRequestInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/users.AccountRequest'
+                    nullable: true
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Reject Account Request
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).RejectAccountRequest
+      x-route-permissions:
+        - users:write
   /api/v1/admin/announcements:
     get:
       operationId: announcements_get_admin_announcements
