@@ -6,6 +6,34 @@ The portal notification system stores a notification record and one or more deli
 The notification record is the user-facing message; delivery records track channel-specific work
 such as in-app display, email, SMS, or future webhook delivery.
 
+## Who sees a notification
+
+Each notification has an `audience`:
+
+- `user:<id>`: one person, by Keycloak user ID.
+- `role:<role>`: everyone holding that realm role. `role:admin` is everyone the portal treats as an
+  admin, and `role:user` is everyone else.
+- `permission:<permission>`: everyone holding that permission, for example
+  `permission:documents:write`.
+
+A sender sets `Audience` on `model.Notification`; without one, `UserID` sends to that person and
+anything else goes to `role:<TargetRole>`, which is `role:admin` when no role is set. Use the
+helpers `model.UserAudience`, `model.RoleAudience` and `model.PermissionAudience`.
+
+The bell lists the signed-in person's notifications from `/api/v1/me/notifications`. A notification
+is in their feed when its audience is their user ID, one of their realm roles or one of their
+permissions. The audience is matched when the feed is read, not when the notification is sent, so
+someone given a role later also sees that role's earlier notifications.
+
+Read and dismissed state is per person, in `notification_user_states`. Marking a notification
+read, marking all read, or removing one from the bell changes only the caller's state. The old
+shared `notifications.read` column is no longer written; a notification it already marked read
+stays read for everyone. Notifications from connected applications (`application:<id>`) have no
+audience yet and are sent by email only.
+
+Everyone signed in has a bell. Delivery history and technical details in the bell are shown only
+to people with `notifications:read`.
+
 ## Delivery channels
 
 - `in_app`: stored for the portal notification center (no worker processes these records).

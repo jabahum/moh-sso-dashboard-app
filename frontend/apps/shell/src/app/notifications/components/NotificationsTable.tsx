@@ -23,6 +23,7 @@ import {
   useGetNotificationsQuery,
   useGetUnreadNotificationsCountQuery,
   useMarkNotificationAsReadMutation,
+  useMarkAllNotificationsAsReadMutation,
 } from "../../api";
 import { useOpenNotifications } from "../../ui-containers/ConnectedNotificationsPanel";
 import "./notifications-table.scss";
@@ -77,6 +78,7 @@ export function NotificationsTable() {
   } = useGetNotificationsQuery({ limit: LIMIT, offset: 0 }, { refetchOnMountOrArgChange: true });
   const { data: unreadCount } = useGetUnreadNotificationsCountQuery();
   const [markRead] = useMarkNotificationAsReadMutation();
+  const [markAllRead, markingAll] = useMarkAllNotificationsAsReadMutation();
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return items.filter((item) => {
@@ -118,11 +120,23 @@ export function NotificationsTable() {
               : "Search recent alerts and updates, or open a notification for full details."}
           </p>
         </div>
-        {unreadCount !== undefined && (
-          <Tag size="sm" type={unreadCount > 0 ? "blue" : "gray"}>
-            {unreadCount} unread in total
-          </Tag>
-        )}
+        <div className="notifications-table__summary">
+          {unreadCount !== undefined && (
+            <Tag size="sm" type={unreadCount > 0 ? "blue" : "gray"}>
+              {unreadCount} unread in total
+            </Tag>
+          )}
+          {(unreadCount ?? 0) > 0 && (
+            <Button
+              kind="ghost"
+              size="sm"
+              disabled={markingAll.isLoading}
+              onClick={() => void markAllRead()}
+            >
+              {markingAll.isLoading ? "Marking all read…" : "Mark all as read"}
+            </Button>
+          )}
+        </div>
       </div>
       <div className="notifications-table__filters">
         <Search

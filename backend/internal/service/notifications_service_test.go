@@ -92,6 +92,12 @@ func (f *fakeNotificationDeliveryRepo) ListMetrics(context.Context) ([]db.ListNo
 
 type fakeNotificationsRepo struct {
 	saved []model.Notification
+
+	visible    map[uuid.UUID]bool
+	lastViewer model.NotificationViewer
+	lastLimit  int32
+	lastOffset int32
+	lastUnread bool
 }
 
 func (f *fakeNotificationsRepo) Notify(_ context.Context, notification model.Notification) (*model.Notification, error) {
@@ -102,20 +108,37 @@ func (f *fakeNotificationsRepo) Notify(_ context.Context, notification model.Not
 	f.saved = append(f.saved, notification)
 	return &notification, nil
 }
-func (f *fakeNotificationsRepo) ListNotifications(context.Context, string, *bool, int32, int32) ([]model.Notification, error) {
-	return nil, nil
-}
 func (f *fakeNotificationsRepo) GetNotificationByID(context.Context, uuid.UUID) (*model.Notification, error) {
 	return nil, nil
 }
-func (f *fakeNotificationsRepo) MarkNotificationAsRead(context.Context, uuid.UUID) error { return nil }
-func (f *fakeNotificationsRepo) DeleteNotification(context.Context, uuid.UUID) error     { return nil }
-func (f *fakeNotificationsRepo) DeleteOldNotifications(context.Context) error            { return nil }
-func (f *fakeNotificationsRepo) CountNotifications(context.Context, string) (int64, error) {
+func (f *fakeNotificationsRepo) DeleteNotification(context.Context, uuid.UUID) error { return nil }
+func (f *fakeNotificationsRepo) DeleteOldNotifications(context.Context) error        { return nil }
+func (f *fakeNotificationsRepo) ListInbox(_ context.Context, viewer model.NotificationViewer, unreadOnly bool, limit, offset int32) ([]model.Notification, error) {
+	f.lastViewer, f.lastLimit, f.lastOffset, f.lastUnread = viewer, limit, offset, unreadOnly
+	return nil, nil
+}
+func (f *fakeNotificationsRepo) CountInbox(_ context.Context, viewer model.NotificationViewer, unreadOnly bool) (int64, error) {
+	f.lastViewer, f.lastUnread = viewer, unreadOnly
 	return 0, nil
 }
-func (f *fakeNotificationsRepo) CountUnreadNotifications(context.Context, string) (int64, error) {
+func (f *fakeNotificationsRepo) GetInboxNotification(_ context.Context, viewer model.NotificationViewer, id uuid.UUID) (*model.Notification, error) {
+	f.lastViewer = viewer
+	if f.visible[id] {
+		return &model.Notification{ID: id}, nil
+	}
+	return nil, nil
+}
+func (f *fakeNotificationsRepo) MarkInboxRead(_ context.Context, viewer model.NotificationViewer, id uuid.UUID) (bool, error) {
+	f.lastViewer = viewer
+	return f.visible[id], nil
+}
+func (f *fakeNotificationsRepo) MarkAllInboxRead(_ context.Context, viewer model.NotificationViewer) (int64, error) {
+	f.lastViewer = viewer
 	return 0, nil
+}
+func (f *fakeNotificationsRepo) DismissInbox(_ context.Context, viewer model.NotificationViewer, id uuid.UUID) (bool, error) {
+	f.lastViewer = viewer
+	return f.visible[id], nil
 }
 
 var _ notificationDeliveryRepository.NotificationDeliveryRepository = (*fakeNotificationDeliveryRepo)(nil)

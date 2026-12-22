@@ -13,9 +13,9 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 	writeLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.NotificationsWritePolicy())
 	{
 		notifications.POST("", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.Notify)
-		notifications.GET("", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListNotifications)
-		notifications.GET("/count", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.CountNotifications)
-		notifications.GET("/count/unread", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.CountUnreadNotificationsCount)
+		notifications.GET("", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListMyNotifications)
+		notifications.GET("/count", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.CountMyNotifications)
+		notifications.GET("/count/unread", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.CountMyUnreadNotifications)
 		notifications.DELETE("/cleanup", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.DeleteOldNotifications)
 		notifications.GET("/deliveries", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListAllNotificationDeliveries)
 		notifications.GET("/deliveries/metrics", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListNotificationDeliveryMetrics)
@@ -30,8 +30,8 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 		notifications.POST("/rules/reset", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.ResetNotificationRules)
 		notifications.PUT("/rules/:type", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.UpdateNotificationRule)
 		notifications.GET("/:id/deliveries", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListNotificationDeliveries)
-		notifications.GET("/:id", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.GetNotificationByID)
-		notifications.PATCH("/:id/read", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.MarkNotificationAsRead)
+		notifications.GET("/:id", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.GetMyNotification)
+		notifications.PATCH("/:id/read", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.MarkMyNotificationRead)
 		notifications.DELETE("/:id", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.DeleteNotification)
 	}
 }
@@ -41,5 +41,18 @@ func RegisterProtectedRoutes(protected *gin.RouterGroup, handler *Handler) {
 	{
 		notifications.GET("/preferences", handler.GetNotificationPreferences)
 		notifications.PUT("/preferences", handler.UpdateNotificationPreferences)
+	}
+
+	// The signed-in person's own notifications. Anyone signed in can read
+	// their feed; read and dismissed state is theirs alone.
+	mine := protected.Group("/me/notifications")
+	{
+		mine.GET("", handler.ListMyNotifications)
+		mine.GET("/count", handler.CountMyNotifications)
+		mine.GET("/count/unread", handler.CountMyUnreadNotifications)
+		mine.POST("/read-all", handler.MarkAllMyNotificationsRead)
+		mine.GET("/:id", handler.GetMyNotification)
+		mine.PATCH("/:id/read", handler.MarkMyNotificationRead)
+		mine.DELETE("/:id", handler.DismissMyNotification)
 	}
 }

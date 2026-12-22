@@ -1241,6 +1241,7 @@ type Notification struct {
 	Metadata   pqtype.NullRawMessage `json:"metadata"`
 	Read       sql.NullBool          `json:"read"`
 	CreatedAt  sql.NullTime          `json:"created_at"`
+	Audience   string                `json:"audience"`
 }
 
 type NotificationDelivery struct {
@@ -1287,6 +1288,14 @@ type NotificationRule struct {
 	RepeatWindowMinutes int32          `json:"repeat_window_minutes"`
 	UpdatedBy           sql.NullString `json:"updated_by"`
 	UpdatedAt           time.Time      `json:"updated_at"`
+}
+
+type NotificationUserState struct {
+	NotificationID uuid.UUID    `json:"notification_id"`
+	UserID         string       `json:"user_id"`
+	ReadAt         sql.NullTime `json:"read_at"`
+	DismissedAt    sql.NullTime `json:"dismissed_at"`
+	UpdatedAt      time.Time    `json:"updated_at"`
 }
 
 type Process struct {

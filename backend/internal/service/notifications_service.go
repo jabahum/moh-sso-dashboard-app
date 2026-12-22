@@ -44,19 +44,17 @@ type NotificationsService interface {
 	NotifyConfigChanged(ctx context.Context, changedBy string, keys []string)
 	NotifyBackupCompleted(ctx context.Context, backupID string, durationSeconds int)
 	NotifyBackupFailed(ctx context.Context, backupID string, err error)
-	ListNotifications(
-		ctx context.Context,
-		role string,
-		unread *bool,
-		limit int32,
-		offset int32,
-	) ([]model.Notification, error)
-	GetNotificationByID(ctx context.Context, notificationID string) (*model.Notification, error)
-	MarkNotificationAsRead(ctx context.Context, notificationID string) error
 	DeleteNotification(ctx context.Context, notificationID string) error
 	DeleteOldNotifications(ctx context.Context) error
-	CountNotifications(ctx context.Context, targetRole string) (int64, error)
-	CountUnreadNotificationsCount(ctx context.Context, targetRole string) (int64, error)
+	// The signed-in person's feed. Each person has their own read and
+	// dismissed state, and sees only notifications addressed to them, a
+	// realm role they hold, or a permission they hold.
+	ListInbox(ctx context.Context, viewer model.NotificationViewer, unreadOnly bool, limit, offset int32) ([]model.Notification, error)
+	CountInbox(ctx context.Context, viewer model.NotificationViewer, unreadOnly bool) (int64, error)
+	GetInboxNotification(ctx context.Context, viewer model.NotificationViewer, notificationID string) (*model.Notification, error)
+	MarkInboxRead(ctx context.Context, viewer model.NotificationViewer, notificationID string) error
+	MarkAllInboxRead(ctx context.Context, viewer model.NotificationViewer) (int64, error)
+	DismissInboxNotification(ctx context.Context, viewer model.NotificationViewer, notificationID string) error
 	ListNotificationDeliveries(ctx context.Context, notificationID uuid.UUID) ([]db.NotificationDelivery, error)
 	ListAllNotificationDeliveries(ctx context.Context, filter NotificationDeliveryListFilter) ([]db.NotificationDelivery, int64, error)
 	ListNotificationDeliveryMetrics(ctx context.Context) ([]db.ListNotificationDeliveryMetricsRow, error)
@@ -150,6 +148,11 @@ func (s *notificationsService) Notify(
 
 	notification.CreatedAt = time.Now()
 	notification.Read = false
+	audience, err := notificationAudience(notification)
+	if err != nil {
+		return nil, err
+	}
+	notification.Audience = audience
 
 	n, err := s.notificationsRepo.Notify(ctx, notification)
 	if err != nil {
@@ -804,60 +807,6 @@ func (s *notificationsService) NotifyBackupFailed(
 	})
 }
 
-func (s *notificationsService) ListNotifications(
-	ctx context.Context,
-	role string,
-	unread *bool,
-	limit int32,
-	offset int32,
-) ([]model.Notification, error) {
-	if s == nil || s.notificationsRepo == nil {
-		return nil, errors.New("notifications service or repository is nil")
-	}
-
-	if limit <= 0 {
-		limit = 20
-	}
-
-	if offset < 0 {
-		offset = 0
-	}
-
-	return s.notificationsRepo.ListNotifications(ctx, role, unread, offset, limit)
-}
-
-func (s *notificationsService) GetNotificationByID(
-	ctx context.Context,
-	notificationID string,
-) (*model.Notification, error) {
-	if s == nil || s.notificationsRepo == nil {
-		return nil, errors.New("notifications service or repository is nil")
-	}
-
-	id, err := uuid.Parse(notificationID)
-	if err != nil {
-		return nil, fmt.Errorf("invalid notification id: %w", err)
-	}
-
-	return s.notificationsRepo.GetNotificationByID(ctx, id)
-}
-
-func (s *notificationsService) MarkNotificationAsRead(
-	ctx context.Context,
-	notificationID string,
-) error {
-	if s == nil || s.notificationsRepo == nil {
-		return errors.New("notifications service or repository is nil")
-	}
-
-	id, err := uuid.Parse(notificationID)
-	if err != nil {
-		return err
-	}
-
-	return s.notificationsRepo.MarkNotificationAsRead(ctx, id)
-}
-
 func (s *notificationsService) DeleteNotification(
 	ctx context.Context,
 	notificationID string,
@@ -880,28 +829,6 @@ func (s *notificationsService) DeleteOldNotifications(ctx context.Context) error
 	}
 
 	return s.notificationsRepo.DeleteOldNotifications(ctx)
-}
-
-func (s *notificationsService) CountUnreadNotificationsCount(
-	ctx context.Context,
-	targetRole string,
-) (int64, error) {
-	if s == nil || s.notificationsRepo == nil {
-		return 0, errors.New("notifications service or repository is nil")
-	}
-
-	return s.notificationsRepo.CountUnreadNotifications(ctx, targetRole)
-}
-
-func (s *notificationsService) CountNotifications(
-	ctx context.Context,
-	targetRole string,
-) (int64, error) {
-	if s == nil || s.notificationsRepo == nil {
-		return 0, errors.New("notifications service or repository is nil")
-	}
-
-	return s.notificationsRepo.CountNotifications(ctx, targetRole)
 }
 
 func normalizeNotificationDeliveries(

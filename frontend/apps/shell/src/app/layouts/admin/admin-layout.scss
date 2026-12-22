@@ -644,3 +644,17 @@ body {
     transition: none;
   }
 }
+
+.notification-center__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.notification-center__error {
+  color: var(--cds-text-error, #da1e28);
+  font-size: 0.875rem;
+}

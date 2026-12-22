@@ -140,3 +140,8 @@ type TestEmailResponse struct {
 	NotificationID string `json:"notification_id"`
 	Status         string `json:"status"`
 }
+
+// MarkAllReadResponse says how many notifications were marked read.
+type MarkAllReadResponse struct {
+	Marked int64 `json:"marked"`
+}
