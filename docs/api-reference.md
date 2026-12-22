@@ -689,10 +689,10 @@ Admin routes, mounted under `/api/v1/admin/notifications`:
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/` | `notifications:write` | Create notification. |
-| `GET` | `/` | `notifications:read` | List notifications. Supports `unread`, `limit`, and `offset`. |
-| `GET` | `/count` | `notifications:read` | Count notifications. |
-| `GET` | `/count/unread` | `notifications:read` | Count unread notifications. |
+| `POST` | `/` | `notifications:write` | Create notification. Optional `audience` (`user:<id>`, `role:<role>` or `permission:<permission>`); without it, `user_id` sends to one person, otherwise `target_role` (default `admin`). An unknown audience is a 400. |
+| `GET` | `/` | `notifications:read` | The caller's own notifications, as `/api/v1/me/notifications`. |
+| `GET` | `/count` | `notifications:read` | Count the caller's notifications. |
+| `GET` | `/count/unread` | `notifications:read` | Count the caller's unread notifications. |
 | `DELETE` | `/cleanup` | `notifications:write` | Delete old notifications. |
 | `POST` | `/test-sms` | `notifications:write` | Send a test SMS. |
 | `POST` | `/test-email` | `notifications:write` | Send a test email. Body `{"to"}`; defaults to the admin address. |
@@ -707,11 +707,25 @@ Admin routes, mounted under `/api/v1/admin/notifications`:
 | `POST` | `/deliveries/:deliveryID/retry` | `notifications:write` | Requeue a failed/retry/cancelled delivery. |
 | `POST` | `/deliveries/:deliveryID/cancel` | `notifications:write` | Cancel a delivery. |
 | `GET` | `/:id/deliveries` | `notifications:read` | List delivery status/history for one notification. |
-| `GET` | `/:id` | `notifications:read` | Get notification. |
-| `PATCH` | `/:id/read` | `notifications:read` | Mark read. |
-| `DELETE` | `/:id` | `notifications:write` | Delete notification. |
+| `GET` | `/:id` | `notifications:read` | Get one of the caller's notifications; 404 if it is not theirs. |
+| `PATCH` | `/:id/read` | `notifications:read` | Mark read for the caller only; 404 if it is not theirs. |
+| `DELETE` | `/:id` | `notifications:write` | Delete a notification for everyone. |
 
 Delivery statuses include `PENDING`, `PROCESSING`, `SENT`, `FAILED`, `RETRY`, and `CANCELLED`.
+
+Current-user notifications, for anyone signed in. Each person sees the notifications addressed to
+them, to a realm role they hold, or to a permission they hold, with their own read and dismissed
+state:
+
+| Method | Path | Permission | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/me/notifications` | — | List, newest first. Supports `unread=true`, `limit` (max 100) and `offset`. |
+| `GET` | `/api/v1/me/notifications/count` | — | Count. |
+| `GET` | `/api/v1/me/notifications/count/unread` | — | Count unread. |
+| `POST` | `/api/v1/me/notifications/read-all` | — | Mark all read. Returns `{"marked"}`. |
+| `GET` | `/api/v1/me/notifications/:id` | — | Get one; 404 if it is not the caller's. |
+| `PATCH` | `/api/v1/me/notifications/:id/read` | — | Mark read for the caller. |
+| `DELETE` | `/api/v1/me/notifications/:id` | — | Hide it from the caller's feed. Others still see it. |
 
 Current-user preferences:
 

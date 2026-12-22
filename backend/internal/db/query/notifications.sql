@@ -9,10 +9,11 @@ INSERT INTO notifications (
   message,
   severity,
   target_role,
-  metadata
+  metadata,
+  audience
 )
 VALUES (
-  $1, $2, $3, $4, $5, $6
+  $1, $2, $3, $4, $5, $6, $7
 )
 RETURNING *;
 
@@ -23,44 +24,10 @@ FROM notifications
 WHERE id = $1;
 
 
--- name: ListNotifications :many
-SELECT *
-FROM notifications
-WHERE
-  target_role = $1
-  AND (
-    sqlc.narg(unread)::boolean IS NULL
-    OR read = NOT sqlc.narg(unread)::boolean
-  )
-ORDER BY created_at DESC
-LIMIT $2 OFFSET $3;
 
 
 
 
--- name: CountUnreadNotifications :one
-SELECT COUNT(*)::bigint
-FROM notifications
-WHERE
-  target_role = $1
-  AND read = FALSE;
-
-
--- name: MarkNotificationRead :exec
-UPDATE notifications
-SET
-  read = TRUE
-WHERE
-  id = $1;
-
-
--- name: MarkAllNotificationsRead :exec
-UPDATE notifications
-SET
-  read = TRUE
-WHERE
-  target_role = $1
-  AND read = FALSE;
 
 
 -- name: DeleteOldNotifications :exec
@@ -68,25 +35,83 @@ DELETE FROM notifications
 WHERE created_at < NOW() - INTERVAL '90 days';
 
 
--- name: ListNotificationsByCursor :many
-SELECT *
-FROM notifications
-WHERE
-  target_role = $1
-  AND (
-    sqlc.narg('cursor')::timestamptz IS NULL
-    OR created_at < sqlc.narg('cursor')
-  )
-ORDER BY created_at DESC
-LIMIT $2;
-
 
 -- name: DeleteNotificationByID :exec
 DELETE FROM notifications
 WHERE id = $1;
 
+-- =====================================================
+-- A person's feed: notifications whose audience matches them, with their
+-- own read and dismissed state.
+-- =====================================================
 
--- name: CountNotifications :one
+-- name: ListInboxNotifications :many
+SELECT
+  n.id, n.type, n.title, n.message, n.severity, n.target_role, n.metadata,
+  n.audience, n.created_at,
+  (n.read OR s.read_at IS NOT NULL)::boolean AS is_read
+FROM notifications n
+LEFT JOIN notification_user_states s
+  ON s.notification_id = n.id AND s.user_id = sqlc.arg(user_id)::text
+WHERE n.audience = ANY(sqlc.arg(audiences)::text[])
+  AND s.dismissed_at IS NULL
+  AND (NOT sqlc.arg(unread_only)::boolean OR (NOT n.read AND s.read_at IS NULL))
+ORDER BY n.created_at DESC, n.id DESC
+LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
+
+-- name: CountInboxNotifications :one
 SELECT COUNT(*)::bigint
-FROM notifications
-WHERE target_role = $1;
+FROM notifications n
+LEFT JOIN notification_user_states s
+  ON s.notification_id = n.id AND s.user_id = sqlc.arg(user_id)::text
+WHERE n.audience = ANY(sqlc.arg(audiences)::text[])
+  AND s.dismissed_at IS NULL
+  AND (NOT sqlc.arg(unread_only)::boolean OR (NOT n.read AND s.read_at IS NULL));
+
+-- name: GetInboxNotification :one
+SELECT
+  n.id, n.type, n.title, n.message, n.severity, n.target_role, n.metadata,
+  n.audience, n.created_at,
+  (n.read OR s.read_at IS NOT NULL)::boolean AS is_read
+FROM notifications n
+LEFT JOIN notification_user_states s
+  ON s.notification_id = n.id AND s.user_id = sqlc.arg(user_id)::text
+WHERE n.id = sqlc.arg(id)
+  AND n.audience = ANY(sqlc.arg(audiences)::text[])
+  AND s.dismissed_at IS NULL;
+
+-- name: MarkInboxNotificationRead :execrows
+INSERT INTO notification_user_states (notification_id, user_id, read_at)
+SELECT n.id, sqlc.arg(user_id)::text, now()
+FROM notifications n
+WHERE n.id = sqlc.arg(id)
+  AND n.audience = ANY(sqlc.arg(audiences)::text[])
+ON CONFLICT (notification_id, user_id) DO UPDATE
+SET read_at = COALESCE(notification_user_states.read_at, EXCLUDED.read_at),
+    updated_at = now();
+
+-- name: MarkAllInboxNotificationsRead :execrows
+INSERT INTO notification_user_states (notification_id, user_id, read_at)
+SELECT n.id, sqlc.arg(user_id)::text, now()
+FROM notifications n
+LEFT JOIN notification_user_states s
+  ON s.notification_id = n.id AND s.user_id = sqlc.arg(user_id)::text
+WHERE n.audience = ANY(sqlc.arg(audiences)::text[])
+  AND NOT n.read
+  AND s.read_at IS NULL
+  AND s.dismissed_at IS NULL
+ON CONFLICT (notification_id, user_id) DO UPDATE
+SET read_at = COALESCE(notification_user_states.read_at, EXCLUDED.read_at),
+    updated_at = now();
+
+-- name: DismissInboxNotification :execrows
+INSERT INTO notification_user_states (notification_id, user_id, read_at, dismissed_at)
+SELECT n.id, sqlc.arg(user_id)::text, now(), now()
+FROM notifications n
+WHERE n.id = sqlc.arg(id)
+  AND n.audience = ANY(sqlc.arg(audiences)::text[])
+ON CONFLICT (notification_id, user_id) DO UPDATE
+SET read_at = COALESCE(notification_user_states.read_at, EXCLUDED.read_at),
+    dismissed_at = COALESCE(notification_user_states.dismissed_at, EXCLUDED.dismissed_at),
+    updated_at = now();
+

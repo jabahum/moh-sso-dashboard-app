@@ -28,12 +28,11 @@ type Querier interface {
 	CompleteSurveillanceImportBatch(ctx context.Context, arg CompleteSurveillanceImportBatchParams) error
 	CountDisabledClients(ctx context.Context) (int64, error)
 	CountEmailOutboxByStatus(ctx context.Context, status string) (int64, error)
+	CountInboxNotifications(ctx context.Context, arg CountInboxNotificationsParams) (int64, error)
 	CountNewClientsThisWeek(ctx context.Context) (int64, error)
 	CountNewClientsToday(ctx context.Context) (int64, error)
 	CountNotificationDeliveries(ctx context.Context, arg CountNotificationDeliveriesParams) (int64, error)
-	CountNotifications(ctx context.Context, targetRole string) (int64, error)
 	CountPendingNotificationDeliveriesByChannel(ctx context.Context, channel string) (int64, error)
-	CountUnreadNotifications(ctx context.Context, targetRole string) (int64, error)
 	CreateAlert(ctx context.Context, arg CreateAlertParams) (Alert, error)
 	// =====================================================
 	CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) error
@@ -96,6 +95,7 @@ type Querier interface {
 	DeleteSubCounty(ctx context.Context, id uuid.UUID) error
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	DeleteWeeklyStatus(ctx context.Context, id uuid.UUID) error
+	DismissInboxNotification(ctx context.Context, arg DismissInboxNotificationParams) (int64, error)
 	ExistsDiseaseIndicator(ctx context.Context, arg ExistsDiseaseIndicatorParams) (bool, error)
 	ExistsDocumentTemplateCode(ctx context.Context, code string) (bool, error)
 	ExistsDocumentTemplateColumnKey(ctx context.Context, arg ExistsDocumentTemplateColumnKeyParams) (bool, error)
@@ -135,6 +135,7 @@ type Querier interface {
 	GetIHPSystemByClientID(ctx context.Context, clientID string) (IhpSystem, error)
 	GetImportBatchByID(ctx context.Context, id uuid.UUID) (SurveillanceImportBatch, error)
 	GetImportJob(ctx context.Context, id uuid.UUID) (ImportJob, error)
+	GetInboxNotification(ctx context.Context, arg GetInboxNotificationParams) (GetInboxNotificationRow, error)
 	GetIndicatorByID(ctx context.Context, id uuid.UUID) (Indicator, error)
 	GetIndicatorByName(ctx context.Context, lower string) (Indicator, error)
 	GetIndicatorDashboardSummaryByWeek(ctx context.Context, arg GetIndicatorDashboardSummaryByWeekParams) (GetIndicatorDashboardSummaryByWeekRow, error)
@@ -217,6 +218,11 @@ type Querier interface {
 	ListImportJobFailedItems(ctx context.Context, jobID uuid.UUID) ([]ImportJobItem, error)
 	ListImportJobItems(ctx context.Context, jobID uuid.UUID) ([]ImportJobItem, error)
 	ListImportRawRowsByBatch(ctx context.Context, batchID uuid.UUID) ([]SurveillanceImportRawRow, error)
+	// =====================================================
+	// A person's feed: notifications whose audience matches them, with their
+	// own read and dismissed state.
+	// =====================================================
+	ListInboxNotifications(ctx context.Context, arg ListInboxNotificationsParams) ([]ListInboxNotificationsRow, error)
 	ListIndicators(ctx context.Context) ([]Indicator, error)
 	ListNationalWeeklyStatusesByWeek(ctx context.Context, epiWeekID uuid.UUID) ([]WeeklyStatus, error)
 	ListNationalWeeklySubjectsByWeek(ctx context.Context, epiWeekID uuid.UUID) ([]ListNationalWeeklySubjectsByWeekRow, error)
@@ -224,8 +230,6 @@ type Querier interface {
 	ListNotificationDeliveriesByNotificationID(ctx context.Context, notificationID uuid.UUID) ([]NotificationDelivery, error)
 	ListNotificationDeliveryMetrics(ctx context.Context) ([]ListNotificationDeliveryMetricsRow, error)
 	ListNotificationPreferencesForSMS(ctx context.Context, arg ListNotificationPreferencesForSMSParams) ([]NotificationPreference, error)
-	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]Notification, error)
-	ListNotificationsByCursor(ctx context.Context, arg ListNotificationsByCursorParams) ([]Notification, error)
 	ListProcesses(ctx context.Context, arg ListProcessesParams) ([]Process, error)
 	// -- name: InsertProcessEvent :one
 	// INSERT INTO process_events (
@@ -269,7 +273,7 @@ type Querier interface {
 	ListWeeklyStatusesDetailed(ctx context.Context, arg ListWeeklyStatusesDetailedParams) ([]ListWeeklyStatusesDetailedRow, error)
 	ListWeeklyStatusesDetailedInHealthContext(ctx context.Context, arg ListWeeklyStatusesDetailedInHealthContextParams) ([]ListWeeklyStatusesDetailedInHealthContextRow, error)
 	ListWeeklyStatusesInHealthContext(ctx context.Context, arg ListWeeklyStatusesInHealthContextParams) ([]WeeklyStatus, error)
-	MarkAllNotificationsRead(ctx context.Context, targetRole string) error
+	MarkAllInboxNotificationsRead(ctx context.Context, arg MarkAllInboxNotificationsReadParams) (int64, error)
 	MarkDocumentCompleted(ctx context.Context, id uuid.UUID) (Document, error)
 	MarkDocumentFailed(ctx context.Context, id uuid.UUID) (Document, error)
 	MarkDocumentPending(ctx context.Context, id uuid.UUID) (Document, error)
@@ -280,10 +284,10 @@ type Querier interface {
 	// outage does not use up every attempt within a few polls.
 	MarkEmailOutboxRetry(ctx context.Context, arg MarkEmailOutboxRetryParams) error
 	MarkEmailOutboxSent(ctx context.Context, id uuid.UUID) error
+	MarkInboxNotificationRead(ctx context.Context, arg MarkInboxNotificationReadParams) (int64, error)
 	MarkNotificationDeliveryFailed(ctx context.Context, arg MarkNotificationDeliveryFailedParams) error
 	MarkNotificationDeliveryRetry(ctx context.Context, arg MarkNotificationDeliveryRetryParams) error
 	MarkNotificationDeliverySent(ctx context.Context, id uuid.UUID) error
-	MarkNotificationRead(ctx context.Context, id uuid.UUID) error
 	MarkSurveillanceImportRawRowFailed(ctx context.Context, arg MarkSurveillanceImportRawRowFailedParams) error
 	MarkSurveillanceImportRawRowProcessed(ctx context.Context, id uuid.UUID) error
 	NotificationEmailDisabledFor(ctx context.Context, email string) (bool, error)

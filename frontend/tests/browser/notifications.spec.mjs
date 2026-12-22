@@ -51,6 +51,7 @@ async function fixture(page, options = {}) {
     failList: false,
     retries: 0,
     deleted: 0,
+    writes: [],
     ...options,
   };
   const errors = [];
@@ -64,11 +65,20 @@ async function fixture(page, options = {}) {
       return fulfill({
         user: {
           ...account,
-          permissions: account.permissions.filter((permission) =>
-            options.readOnly ? permission !== "notifications:write" : true,
-          ),
+          ...(options.plainUser ? { isAdmin: false, realmRoles: ["user"] } : {}),
+          permissions: options.plainUser
+            ? ["portal:access"]
+            : account.permissions.filter((permission) =>
+                options.readOnly ? permission !== "notifications:write" : true,
+              ),
         },
       });
+    if (method !== "GET") state.writes.push(`${method} ${path.replace(/^.*\/api\/v1/, "")}`);
+    if (path.endsWith("/notifications/read-all")) {
+      const marked = state.items.filter((item) => !item.read).length;
+      state.items.forEach((item) => (item.read = true));
+      return fulfill({ marked });
+    }
     if (path.endsWith("/notifications/count/unread"))
       return fulfill({ count: state.items.filter((item) => !item.read).length });
     if (path.endsWith("/notifications/deliveries/mail/retry")) {
@@ -125,8 +135,8 @@ async function fixture(page, options = {}) {
   return { state, errors };
 }
 
-async function openFeed(page) {
-  await page.goto("/admin/home");
+async function openFeed(page, start = "/admin/home") {
+  await page.goto(start);
   await page.getByRole("button", { name: /^Notifications(,|$)/ }).click();
   return page.getByRole("dialog", { name: "Notifications", exact: true });
 }
@@ -370,8 +380,12 @@ for (const width of [390, 1536]) {
     await expect(panel.getByText("25 unread", { exact: true })).toBeVisible();
     const list = panel.getByRole("list", { name: "Recent notifications", exact: true });
     const bodyBox = await panel.locator(".app-side-panel__body").boundingBox();
-    const feedBox = await panel.locator(".notifications-panel").boundingBox();
+    // The feed, with the "Mark all as read" bar above it, fills the drawer.
+    const feedBox = await panel.locator(".notification-center").boundingBox();
     expect(feedBox.height).toBeGreaterThan(bodyBox.height - 50);
+    await expect(
+      panel.getByRole("button", { name: "Mark all as read", exact: true }),
+    ).toBeVisible();
     expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
       true,
     );
@@ -390,6 +404,40 @@ test("recent feed still shows read notifications when none are unread", async ({
   await fixture(page, { items: [globalThis.structuredClone(alerts[2])] });
   const panel = await openFeed(page);
   await expect(panel.getByRole("article")).toHaveCount(1);
-  await expect(panel.getByRole("button", { name: "View Earlier update", exact: true })).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "View Earlier update", exact: true }),
+  ).toBeVisible();
   await expect(panel.getByText("No unread notifications", { exact: true })).toHaveCount(0);
+});
+
+test("the bell reads and changes only the signed-in person's own notifications", async ({
+  page,
+}) => {
+  const { state } = await fixture(page);
+  const panel = await openFeed(page);
+  await expect(panel.getByText("2 unread", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Mark all as read", exact: true }).click();
+  await expect.poll(() => state.writes).toContain("POST /me/notifications/read-all");
+  await expect(panel.getByRole("button", { name: "Mark all as read", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Notifications", exact: true }),
+  ).toBeVisible();
+  expect(state.writes.every((write) => write.startsWith("POST /me/notifications"))).toBe(true);
+});
+
+test("people without notifications:read get their bell but no delivery history", async ({
+  page,
+}) => {
+  const { state, errors } = await fixture(page, { plainUser: true });
+  const panel = await openFeed(page, "/");
+  await expect(panel.getByRole("article")).toHaveCount(3);
+  await panel.getByRole("button", { name: "View Token refresh failed", exact: true }).click();
+  await expect(
+    panel.getByRole("heading", { name: "Token refresh failed", exact: true }),
+  ).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Delivery history" })).toHaveCount(0);
+  await expect(panel.getByText("Technical details")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Mark as read", exact: true }).click();
+  await expect.poll(() => state.writes).toEqual(["PATCH /me/notifications/notice-1/read"]);
+  expect(errors).toEqual([]);
 });

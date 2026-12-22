@@ -141,17 +141,21 @@ type CreateClientRoleRequest struct {
 }
 
 type Notification struct {
-	ID         uuid.UUID       `json:"id"`
-	Type       string          `json:"type"`
-	Title      string          `json:"title"`
-	Message    string          `json:"message"`
-	Severity   string          `json:"severity"`    // info | warning | critical
-	TargetRole string          `json:"target_role"` // admin | super_admin | etc
-	ClientID   string          `json:"client_id,omitempty"`
-	UserID     string          `json:"user_id,omitempty"`
-	Metadata   json.RawMessage `json:"metadata,omitempty"` // JSONB from Postgres
-	Read       bool            `json:"read"`
-	CreatedAt  time.Time       `json:"created_at"`
+	ID         uuid.UUID `json:"id"`
+	Type       string    `json:"type"`
+	Title      string    `json:"title"`
+	Message    string    `json:"message"`
+	Severity   string    `json:"severity"`    // info | warning | critical
+	TargetRole string    `json:"target_role"` // admin | super_admin | etc
+	// Audience says who the notification is for: user:<id>, role:<role> or
+	// permission:<permission>. When empty it is user:<UserID> if UserID is
+	// set, otherwise role:<TargetRole>.
+	Audience  string          `json:"audience,omitempty"`
+	ClientID  string          `json:"client_id,omitempty"`
+	UserID    string          `json:"user_id,omitempty"`
+	Metadata  json.RawMessage `json:"metadata,omitempty"` // JSONB from Postgres
+	Read      bool            `json:"read"`
+	CreatedAt time.Time       `json:"created_at"`
 
 	// Optional delivery channels for this notification.
 	// If empty, the service will create a default in-app delivery.

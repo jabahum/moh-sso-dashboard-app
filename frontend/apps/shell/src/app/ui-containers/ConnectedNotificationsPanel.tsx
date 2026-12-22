@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "@carbon/react";
 import { useAuthorization, PERMISSIONS } from "@moh-sso/auth";
 import type { Notification } from "@moh-sso/types";
 import { NotificationsPanel, useHeaderPanel } from "@moh-sso/ui";
@@ -6,6 +7,7 @@ import {
   useGetNotificationsQuery,
   useGetUnreadNotificationsCountQuery,
   useMarkNotificationAsReadMutation,
+  useMarkAllNotificationsAsReadMutation,
   useDeleteNotificationMutation,
 } from "../api";
 import { NotificationDetailPanel } from "../layouts/admin/NotificationDetailPanel";
@@ -29,6 +31,7 @@ export function ConnectedNotificationsPanel({
   });
   const [markRead] = useMarkNotificationAsReadMutation();
   const [remove] = useDeleteNotificationMutation();
+  const [markAllRead, markingAll] = useMarkAllNotificationsAsReadMutation();
 
   useEffect(() => {
     const scroller = root.current?.querySelector(".notifications-panel__list");
@@ -59,6 +62,23 @@ export function ConnectedNotificationsPanel({
       className={`notification-center ${selected === null ? "notification-center--feed" : ""}`}
     >
       <div hidden={selected !== null}>
+        {(count ?? 0) > 0 && (
+          <div className="notification-center__toolbar">
+            <Button
+              kind="ghost"
+              size="sm"
+              disabled={markingAll.isLoading}
+              onClick={() => void markAllRead()}
+            >
+              {markingAll.isLoading ? "Marking all read…" : "Mark all as read"}
+            </Button>
+            {markingAll.isError && (
+              <span role="alert" className="notification-center__error">
+                Could not mark them read. Try again.
+              </span>
+            )}
+          </div>
+        )}
         <NotificationsPanel
           notifications={recent.data ?? []}
           unreadCount={count}
@@ -80,6 +100,7 @@ export function ConnectedNotificationsPanel({
           notification={selected}
           onBack={back}
           canRetryDelivery={can(PERMISSIONS.notificationsWrite)}
+          showDeliveries={can(PERMISSIONS.notificationsRead)}
         />
       )}
     </div>

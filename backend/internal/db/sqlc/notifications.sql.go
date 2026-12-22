@@ -10,32 +10,28 @@ import (
 	"database/sql"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/sqlc-dev/pqtype"
 )
 
-const countNotifications = `-- name: CountNotifications :one
+const countInboxNotifications = `-- name: CountInboxNotifications :one
 SELECT COUNT(*)::bigint
-FROM notifications
-WHERE target_role = $1
+FROM notifications n
+LEFT JOIN notification_user_states s
+  ON s.notification_id = n.id AND s.user_id = $1::text
+WHERE n.audience = ANY($2::text[])
+  AND s.dismissed_at IS NULL
+  AND (NOT $3::boolean OR (NOT n.read AND s.read_at IS NULL))
 `
 
-func (q *Queries) CountNotifications(ctx context.Context, targetRole string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countNotifications, targetRole)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
+type CountInboxNotificationsParams struct {
+	UserID     string   `json:"user_id"`
+	Audiences  []string `json:"audiences"`
+	UnreadOnly bool     `json:"unread_only"`
 }
 
-const countUnreadNotifications = `-- name: CountUnreadNotifications :one
-SELECT COUNT(*)::bigint
-FROM notifications
-WHERE
-  target_role = $1
-  AND read = FALSE
-`
-
-func (q *Queries) CountUnreadNotifications(ctx context.Context, targetRole string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUnreadNotifications, targetRole)
+func (q *Queries) CountInboxNotifications(ctx context.Context, arg CountInboxNotificationsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countInboxNotifications, arg.UserID, pq.Array(arg.Audiences), arg.UnreadOnly)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -49,12 +45,13 @@ INSERT INTO notifications (
   message,
   severity,
   target_role,
-  metadata
+  metadata,
+  audience
 )
 VALUES (
-  $1, $2, $3, $4, $5, $6
+  $1, $2, $3, $4, $5, $6, $7
 )
-RETURNING id, type, title, message, severity, target_role, metadata, read, created_at
+RETURNING id, type, title, message, severity, target_role, metadata, read, created_at, audience
 `
 
 type CreateNotificationParams struct {
@@ -64,6 +61,7 @@ type CreateNotificationParams struct {
 	Severity   sql.NullString        `json:"severity"`
 	TargetRole string                `json:"target_role"`
 	Metadata   pqtype.NullRawMessage `json:"metadata"`
+	Audience   string                `json:"audience"`
 }
 
 // =====================================================
@@ -77,6 +75,7 @@ func (q *Queries) CreateNotification(ctx context.Context, arg CreateNotification
 		arg.Severity,
 		arg.TargetRole,
 		arg.Metadata,
+		arg.Audience,
 	)
 	var i Notification
 	err := row.Scan(
@@ -89,6 +88,7 @@ func (q *Queries) CreateNotification(ctx context.Context, arg CreateNotification
 		&i.Metadata,
 		&i.Read,
 		&i.CreatedAt,
+		&i.Audience,
 	)
 	return i, err
 }
@@ -113,8 +113,84 @@ func (q *Queries) DeleteOldNotifications(ctx context.Context) error {
 	return err
 }
 
+const dismissInboxNotification = `-- name: DismissInboxNotification :execrows
+INSERT INTO notification_user_states (notification_id, user_id, read_at, dismissed_at)
+SELECT n.id, $1::text, now(), now()
+FROM notifications n
+WHERE n.id = $2
+  AND n.audience = ANY($3::text[])
+ON CONFLICT (notification_id, user_id) DO UPDATE
+SET read_at = COALESCE(notification_user_states.read_at, EXCLUDED.read_at),
+    dismissed_at = COALESCE(notification_user_states.dismissed_at, EXCLUDED.dismissed_at),
+    updated_at = now()
+`
+
+type DismissInboxNotificationParams struct {
+	UserID    string    `json:"user_id"`
+	ID        uuid.UUID `json:"id"`
+	Audiences []string  `json:"audiences"`
+}
+
+func (q *Queries) DismissInboxNotification(ctx context.Context, arg DismissInboxNotificationParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, dismissInboxNotification, arg.UserID, arg.ID, pq.Array(arg.Audiences))
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const getInboxNotification = `-- name: GetInboxNotification :one
+SELECT
+  n.id, n.type, n.title, n.message, n.severity, n.target_role, n.metadata,
+  n.audience, n.created_at,
+  (n.read OR s.read_at IS NOT NULL)::boolean AS is_read
+FROM notifications n
+LEFT JOIN notification_user_states s
+  ON s.notification_id = n.id AND s.user_id = $1::text
+WHERE n.id = $2
+  AND n.audience = ANY($3::text[])
+  AND s.dismissed_at IS NULL
+`
+
+type GetInboxNotificationParams struct {
+	UserID    string    `json:"user_id"`
+	ID        uuid.UUID `json:"id"`
+	Audiences []string  `json:"audiences"`
+}
+
+type GetInboxNotificationRow struct {
+	ID         uuid.UUID             `json:"id"`
+	Type       string                `json:"type"`
+	Title      string                `json:"title"`
+	Message    string                `json:"message"`
+	Severity   sql.NullString        `json:"severity"`
+	TargetRole string                `json:"target_role"`
+	Metadata   pqtype.NullRawMessage `json:"metadata"`
+	Audience   string                `json:"audience"`
+	CreatedAt  sql.NullTime          `json:"created_at"`
+	IsRead     bool                  `json:"is_read"`
+}
+
+func (q *Queries) GetInboxNotification(ctx context.Context, arg GetInboxNotificationParams) (GetInboxNotificationRow, error) {
+	row := q.db.QueryRowContext(ctx, getInboxNotification, arg.UserID, arg.ID, pq.Array(arg.Audiences))
+	var i GetInboxNotificationRow
+	err := row.Scan(
+		&i.ID,
+		&i.Type,
+		&i.Title,
+		&i.Message,
+		&i.Severity,
+		&i.TargetRole,
+		&i.Metadata,
+		&i.Audience,
+		&i.CreatedAt,
+		&i.IsRead,
+	)
+	return i, err
+}
+
 const getNotificationByID = `-- name: GetNotificationByID :one
-SELECT id, type, title, message, severity, target_role, metadata, read, created_at
+SELECT id, type, title, message, severity, target_role, metadata, read, created_at, audience
 FROM notifications
 WHERE id = $1
 `
@@ -132,44 +208,67 @@ func (q *Queries) GetNotificationByID(ctx context.Context, id uuid.UUID) (Notifi
 		&i.Metadata,
 		&i.Read,
 		&i.CreatedAt,
+		&i.Audience,
 	)
 	return i, err
 }
 
-const listNotifications = `-- name: ListNotifications :many
-SELECT id, type, title, message, severity, target_role, metadata, read, created_at
-FROM notifications
-WHERE
-  target_role = $1
-  AND (
-    $4::boolean IS NULL
-    OR read = NOT $4::boolean
-  )
-ORDER BY created_at DESC
-LIMIT $2 OFFSET $3
+const listInboxNotifications = `-- name: ListInboxNotifications :many
+
+SELECT
+  n.id, n.type, n.title, n.message, n.severity, n.target_role, n.metadata,
+  n.audience, n.created_at,
+  (n.read OR s.read_at IS NOT NULL)::boolean AS is_read
+FROM notifications n
+LEFT JOIN notification_user_states s
+  ON s.notification_id = n.id AND s.user_id = $1::text
+WHERE n.audience = ANY($2::text[])
+  AND s.dismissed_at IS NULL
+  AND (NOT $3::boolean OR (NOT n.read AND s.read_at IS NULL))
+ORDER BY n.created_at DESC, n.id DESC
+LIMIT $5::int OFFSET $4::int
 `
 
-type ListNotificationsParams struct {
-	TargetRole string       `json:"target_role"`
-	Limit      int32        `json:"limit"`
-	Offset     int32        `json:"offset"`
-	Unread     sql.NullBool `json:"unread"`
+type ListInboxNotificationsParams struct {
+	UserID     string   `json:"user_id"`
+	Audiences  []string `json:"audiences"`
+	UnreadOnly bool     `json:"unread_only"`
+	RowOffset  int32    `json:"row_offset"`
+	RowLimit   int32    `json:"row_limit"`
 }
 
-func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]Notification, error) {
-	rows, err := q.db.QueryContext(ctx, listNotifications,
-		arg.TargetRole,
-		arg.Limit,
-		arg.Offset,
-		arg.Unread,
+type ListInboxNotificationsRow struct {
+	ID         uuid.UUID             `json:"id"`
+	Type       string                `json:"type"`
+	Title      string                `json:"title"`
+	Message    string                `json:"message"`
+	Severity   sql.NullString        `json:"severity"`
+	TargetRole string                `json:"target_role"`
+	Metadata   pqtype.NullRawMessage `json:"metadata"`
+	Audience   string                `json:"audience"`
+	CreatedAt  sql.NullTime          `json:"created_at"`
+	IsRead     bool                  `json:"is_read"`
+}
+
+// =====================================================
+// A person's feed: notifications whose audience matches them, with their
+// own read and dismissed state.
+// =====================================================
+func (q *Queries) ListInboxNotifications(ctx context.Context, arg ListInboxNotificationsParams) ([]ListInboxNotificationsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listInboxNotifications,
+		arg.UserID,
+		pq.Array(arg.Audiences),
+		arg.UnreadOnly,
+		arg.RowOffset,
+		arg.RowLimit,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Notification{}
+	items := []ListInboxNotificationsRow{}
 	for rows.Next() {
-		var i Notification
+		var i ListInboxNotificationsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Type,
@@ -178,8 +277,9 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 			&i.Severity,
 			&i.TargetRole,
 			&i.Metadata,
-			&i.Read,
+			&i.Audience,
 			&i.CreatedAt,
+			&i.IsRead,
 		); err != nil {
 			return nil, err
 		}
@@ -194,81 +294,55 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 	return items, nil
 }
 
-const listNotificationsByCursor = `-- name: ListNotificationsByCursor :many
-SELECT id, type, title, message, severity, target_role, metadata, read, created_at
-FROM notifications
-WHERE
-  target_role = $1
-  AND (
-    $3::timestamptz IS NULL
-    OR created_at < $3
-  )
-ORDER BY created_at DESC
-LIMIT $2
+const markAllInboxNotificationsRead = `-- name: MarkAllInboxNotificationsRead :execrows
+INSERT INTO notification_user_states (notification_id, user_id, read_at)
+SELECT n.id, $1::text, now()
+FROM notifications n
+LEFT JOIN notification_user_states s
+  ON s.notification_id = n.id AND s.user_id = $1::text
+WHERE n.audience = ANY($2::text[])
+  AND NOT n.read
+  AND s.read_at IS NULL
+  AND s.dismissed_at IS NULL
+ON CONFLICT (notification_id, user_id) DO UPDATE
+SET read_at = COALESCE(notification_user_states.read_at, EXCLUDED.read_at),
+    updated_at = now()
 `
 
-type ListNotificationsByCursorParams struct {
-	TargetRole string       `json:"target_role"`
-	Limit      int32        `json:"limit"`
-	Cursor     sql.NullTime `json:"cursor"`
+type MarkAllInboxNotificationsReadParams struct {
+	UserID    string   `json:"user_id"`
+	Audiences []string `json:"audiences"`
 }
 
-func (q *Queries) ListNotificationsByCursor(ctx context.Context, arg ListNotificationsByCursorParams) ([]Notification, error) {
-	rows, err := q.db.QueryContext(ctx, listNotificationsByCursor, arg.TargetRole, arg.Limit, arg.Cursor)
+func (q *Queries) MarkAllInboxNotificationsRead(ctx context.Context, arg MarkAllInboxNotificationsReadParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markAllInboxNotificationsRead, arg.UserID, pq.Array(arg.Audiences))
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	defer rows.Close()
-	items := []Notification{}
-	for rows.Next() {
-		var i Notification
-		if err := rows.Scan(
-			&i.ID,
-			&i.Type,
-			&i.Title,
-			&i.Message,
-			&i.Severity,
-			&i.TargetRole,
-			&i.Metadata,
-			&i.Read,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return result.RowsAffected()
 }
 
-const markAllNotificationsRead = `-- name: MarkAllNotificationsRead :exec
-UPDATE notifications
-SET
-  read = TRUE
-WHERE
-  target_role = $1
-  AND read = FALSE
+const markInboxNotificationRead = `-- name: MarkInboxNotificationRead :execrows
+INSERT INTO notification_user_states (notification_id, user_id, read_at)
+SELECT n.id, $1::text, now()
+FROM notifications n
+WHERE n.id = $2
+  AND n.audience = ANY($3::text[])
+ON CONFLICT (notification_id, user_id) DO UPDATE
+SET read_at = COALESCE(notification_user_states.read_at, EXCLUDED.read_at),
+    updated_at = now()
 `
 
-func (q *Queries) MarkAllNotificationsRead(ctx context.Context, targetRole string) error {
-	_, err := q.db.ExecContext(ctx, markAllNotificationsRead, targetRole)
-	return err
+type MarkInboxNotificationReadParams struct {
+	UserID    string    `json:"user_id"`
+	ID        uuid.UUID `json:"id"`
+	Audiences []string  `json:"audiences"`
 }
 
-const markNotificationRead = `-- name: MarkNotificationRead :exec
-UPDATE notifications
-SET
-  read = TRUE
-WHERE
-  id = $1
-`
-
-func (q *Queries) MarkNotificationRead(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, markNotificationRead, id)
-	return err
+func (q *Queries) MarkInboxNotificationRead(ctx context.Context, arg MarkInboxNotificationReadParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markInboxNotificationRead, arg.UserID, arg.ID, pq.Array(arg.Audiences))
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

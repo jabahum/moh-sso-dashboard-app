@@ -19,6 +19,20 @@ type ApiEnvelope<T> = {
   data: T;
 };
 
+// The signed-in person's own notifications. The pinned @moh-sso/config does not
+// list these yet, so the URLs are built from the preferences URL beside them.
+const myNotificationsBase = API.notifications
+  .preferences()
+  .replace(/\/notifications\/preferences$/, "/me/notifications");
+const MY_NOTIFICATIONS = {
+  list: () => myNotificationsBase,
+  byId: (id: string) => `${myNotificationsBase}/${encodeURIComponent(id)}`,
+  markAsRead: (id: string) => `${myNotificationsBase}/${encodeURIComponent(id)}/read`,
+  markAllRead: () => `${myNotificationsBase}/read-all`,
+  count: () => `${myNotificationsBase}/count`,
+  countUnread: () => `${myNotificationsBase}/count/unread`,
+};
+
 export const notificationsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     /* --------------------------------
@@ -36,7 +50,7 @@ export const notificationsApi = baseApi.injectEndpoints({
         params.set("offset", String(offset));
 
         return {
-          url: `${API.admin.notifications.list()}?${params.toString()}`,
+          url: `${MY_NOTIFICATIONS.list()}?${params.toString()}`,
           credentials: "include",
         };
       },
@@ -56,11 +70,26 @@ export const notificationsApi = baseApi.injectEndpoints({
     }),
 
     /* --------------------------------
+     * Mark all of mine as read
+     * -------------------------------- */
+    markAllNotificationsAsRead: builder.mutation<number, void>({
+      query: () => ({
+        url: MY_NOTIFICATIONS.markAllRead(),
+        method: "POST",
+        credentials: "include",
+      }),
+
+      transformResponse: (res: ApiEnvelope<{ marked: number }>) => res.data.marked,
+
+      invalidatesTags: ["Notification"],
+    }),
+
+    /* --------------------------------
      * Mark as read
      * -------------------------------- */
     markNotificationAsRead: builder.mutation<void, string>({
       query: (id) => ({
-        url: API.admin.notifications.markAsRead(id),
+        url: MY_NOTIFICATIONS.markAsRead(id),
         method: "PATCH",
         credentials: "include",
       }),
@@ -75,11 +104,11 @@ export const notificationsApi = baseApi.injectEndpoints({
     }),
 
     /* --------------------------------
-     * Delete notification
+     * Remove from my notifications (others still see it)
      * -------------------------------- */
     deleteNotification: builder.mutation<void, string>({
       query: (id) => ({
-        url: API.admin.notifications.delete(id),
+        url: MY_NOTIFICATIONS.byId(id),
         credentials: "include",
         method: "DELETE",
       }),
@@ -109,7 +138,7 @@ export const notificationsApi = baseApi.injectEndpoints({
      * -------------------------------- */
     countNotifications: builder.query<number, void>({
       query: () => ({
-        url: API.admin.notifications.count(),
+        url: MY_NOTIFICATIONS.count(),
         credentials: "include",
       }),
 
@@ -138,7 +167,7 @@ export const notificationsApi = baseApi.injectEndpoints({
      * -------------------------------- */
     getNotification: builder.query<Notification, string>({
       query: (id) => ({
-        url: API.admin.notifications.byId(id),
+        url: MY_NOTIFICATIONS.byId(id),
         credentials: "include",
       }),
 
@@ -152,7 +181,7 @@ export const notificationsApi = baseApi.injectEndpoints({
      * -------------------------------- */
     getUnreadNotificationsCount: builder.query<number, void>({
       query: () => ({
-        url: API.admin.notifications.countUnread(),
+        url: MY_NOTIFICATIONS.countUnread(),
         credentials: "include",
       }),
 
@@ -227,7 +256,10 @@ export const notificationsApi = baseApi.injectEndpoints({
       ],
     }),
 
-    retryNotificationDelivery: builder.mutation<void, { deliveryId: string; notificationId: string }>({
+    retryNotificationDelivery: builder.mutation<
+      void,
+      { deliveryId: string; notificationId: string }
+    >({
       query: ({ deliveryId }) => ({
         url: API.admin.notifications.retryDelivery(deliveryId),
         method: "POST",
@@ -315,6 +347,7 @@ export const notificationsApi = baseApi.injectEndpoints({
 export const {
   useGetNotificationsQuery,
   useMarkNotificationAsReadMutation,
+  useMarkAllNotificationsAsReadMutation,
   useDeleteNotificationMutation,
   useDeleteOldNotificationsMutation,
   useCountNotificationsQuery,

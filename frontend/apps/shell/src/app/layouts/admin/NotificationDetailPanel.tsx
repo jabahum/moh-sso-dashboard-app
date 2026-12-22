@@ -45,10 +45,13 @@ export function NotificationDetailPanel({
   notification: initial,
   onBack,
   canRetryDelivery = false,
+  showDeliveries = true,
 }: {
   notification: Notification;
   onBack: () => void;
   canRetryDelivery?: boolean;
+  /** Delivery history and technical details are for people who manage notifications. */
+  showDeliveries?: boolean;
 }) {
   const { data: notification = initial, isError: detailError } = useGetNotificationQuery(
     initial.id,
@@ -58,7 +61,7 @@ export function NotificationDetailPanel({
     isLoading,
     isError,
     refetch,
-  } = useGetNotificationDeliveriesQuery(initial.id);
+  } = useGetNotificationDeliveriesQuery(initial.id, { skip: !showDeliveries });
   const [retryDelivery] = useRetryNotificationDeliveryMutation();
   const [markRead, { isLoading: marking }] = useMarkNotificationAsReadMutation();
   const [retrying, setRetrying] = useState<string | null>(null);
@@ -130,119 +133,122 @@ export function NotificationDetailPanel({
           </Button>
         )}
       </section>
-      <section aria-labelledby="notification-delivery-heading">
-        <div className="notification-detail-panel__section-header">
-          <h4 id="notification-delivery-heading">Delivery history</h4>
-          <p>Status and attempts for each delivery channel.</p>
-        </div>
-        {isLoading && <InlineLoading description="Loading delivery history…" />}
-        {isError ? (
-          <div role="alert" className="notification-detail-panel__empty">
-            <p>Unable to load delivery history.</p>
-            <Button kind="tertiary" size="sm" onClick={() => void refetch()}>
-              Try again
-            </Button>
+      {showDeliveries && (
+        <section aria-labelledby="notification-delivery-heading">
+          <div className="notification-detail-panel__section-header">
+            <h4 id="notification-delivery-heading">Delivery history</h4>
+            <p>Status and attempts for each delivery channel.</p>
           </div>
-        ) : !isLoading && deliveries.length === 0 ? (
-          <p className="notification-detail-panel__empty">No delivery records yet.</p>
-        ) : (
-          <div className="notification-detail-panel__deliveries">
-            {deliveries.map((delivery) => (
-              <article
-                key={delivery.id}
-                className="notification-detail-panel__delivery"
-                aria-label={`${label(delivery.channel)} delivery`}
-              >
-                <div className="notification-detail-panel__delivery-top">
-                  <div className="notification-detail-panel__channel">
-                    <strong>{label(delivery.channel)}</strong>
-                    <span>
-                      {delivery.attempts} of {delivery.max_attempts} attempts
-                    </span>
+          {isLoading && <InlineLoading description="Loading delivery history…" />}
+          {isError ? (
+            <div role="alert" className="notification-detail-panel__empty">
+              <p>Unable to load delivery history.</p>
+              <Button kind="tertiary" size="sm" onClick={() => void refetch()}>
+                Try again
+              </Button>
+            </div>
+          ) : !isLoading && deliveries.length === 0 ? (
+            <p className="notification-detail-panel__empty">No delivery records yet.</p>
+          ) : (
+            <div className="notification-detail-panel__deliveries">
+              {deliveries.map((delivery) => (
+                <article
+                  key={delivery.id}
+                  className="notification-detail-panel__delivery"
+                  aria-label={`${label(delivery.channel)} delivery`}
+                >
+                  <div className="notification-detail-panel__delivery-top">
+                    <div className="notification-detail-panel__channel">
+                      <strong>{label(delivery.channel)}</strong>
+                      <span>
+                        {delivery.attempts} of {delivery.max_attempts} attempts
+                      </span>
+                    </div>
+                    <Tag size="sm" type={statusTag(delivery.status)}>
+                      {label(delivery.status)}
+                    </Tag>
                   </div>
-                  <Tag size="sm" type={statusTag(delivery.status)}>
-                    {label(delivery.status)}
-                  </Tag>
-                </div>
-                <dl className="notification-detail-panel__meta">
-                  <div>
-                    <dt>Scheduled</dt>
-                    <dd>{formatDate(delivery.scheduled_at)}</dd>
-                  </div>
-                  <div>
-                    <dt>Sent</dt>
-                    <dd>{formatDate(delivery.sent_at)}</dd>
-                  </div>
-                  <div>
-                    <dt>Updated</dt>
-                    <dd>{formatDate(delivery.updated_at)}</dd>
-                  </div>
-                </dl>
-                {delivery.last_error && (
-                  <p className="notification-detail-panel__error">{delivery.last_error}</p>
-                )}
-                {canRetryDelivery &&
-                  ["FAILED", "RETRY", "CANCELLED"].includes(delivery.status.toUpperCase()) && (
-                    <Button
-                      kind="tertiary"
-                      size="sm"
-                      renderIcon={Renew}
-                      disabled={retrying !== null}
-                      aria-label={`Retry ${label(delivery.channel)} delivery`}
-                      onClick={async () => {
-                        setRetrying(delivery.id);
-                        setRetryError(null);
-                        try {
-                          await retryDelivery({
-                            deliveryId: delivery.id,
-                            notificationId: notification.id,
-                          }).unwrap();
-                        } catch {
-                          setRetryError(delivery.id);
-                        } finally {
-                          setRetrying(null);
-                        }
-                      }}
-                    >
-                      {retrying === delivery.id ? "Retrying…" : "Retry delivery"}
-                    </Button>
+                  <dl className="notification-detail-panel__meta">
+                    <div>
+                      <dt>Scheduled</dt>
+                      <dd>{formatDate(delivery.scheduled_at)}</dd>
+                    </div>
+                    <div>
+                      <dt>Sent</dt>
+                      <dd>{formatDate(delivery.sent_at)}</dd>
+                    </div>
+                    <div>
+                      <dt>Updated</dt>
+                      <dd>{formatDate(delivery.updated_at)}</dd>
+                    </div>
+                  </dl>
+                  {delivery.last_error && (
+                    <p className="notification-detail-panel__error">{delivery.last_error}</p>
                   )}
-                {retryError === delivery.id && (
-                  <p role="alert" className="notification-detail-panel__error">
-                    Could not retry the delivery. Please try again.
-                  </p>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-      {(notification.type ||
-        notification.target_role ||
-        Object.keys(notification.metadata ?? {}).length > 0) && (
-        <details className="notification-detail-panel__technical">
-          <summary>Technical details</summary>
-          <dl className="notification-detail-panel__meta">
-            {notification.type && (
-              <div>
-                <dt>Event type</dt>
-                <dd>{notification.type}</dd>
-              </div>
-            )}
-            {notification.target_role && (
-              <div>
-                <dt>Target role</dt>
-                <dd>{notification.target_role}</dd>
-              </div>
-            )}
-          </dl>
-          {Object.keys(notification.metadata ?? {}).length > 0 && (
-            <pre className="notification-detail-panel__json">
-              {JSON.stringify(notification.metadata, null, 2)}
-            </pre>
+                  {canRetryDelivery &&
+                    ["FAILED", "RETRY", "CANCELLED"].includes(delivery.status.toUpperCase()) && (
+                      <Button
+                        kind="tertiary"
+                        size="sm"
+                        renderIcon={Renew}
+                        disabled={retrying !== null}
+                        aria-label={`Retry ${label(delivery.channel)} delivery`}
+                        onClick={async () => {
+                          setRetrying(delivery.id);
+                          setRetryError(null);
+                          try {
+                            await retryDelivery({
+                              deliveryId: delivery.id,
+                              notificationId: notification.id,
+                            }).unwrap();
+                          } catch {
+                            setRetryError(delivery.id);
+                          } finally {
+                            setRetrying(null);
+                          }
+                        }}
+                      >
+                        {retrying === delivery.id ? "Retrying…" : "Retry delivery"}
+                      </Button>
+                    )}
+                  {retryError === delivery.id && (
+                    <p role="alert" className="notification-detail-panel__error">
+                      Could not retry the delivery. Please try again.
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
           )}
-        </details>
+        </section>
       )}
+      {showDeliveries &&
+        (notification.type ||
+          notification.target_role ||
+          Object.keys(notification.metadata ?? {}).length > 0) && (
+          <details className="notification-detail-panel__technical">
+            <summary>Technical details</summary>
+            <dl className="notification-detail-panel__meta">
+              {notification.type && (
+                <div>
+                  <dt>Event type</dt>
+                  <dd>{notification.type}</dd>
+                </div>
+              )}
+              {notification.target_role && (
+                <div>
+                  <dt>Target role</dt>
+                  <dd>{notification.target_role}</dd>
+                </div>
+              )}
+            </dl>
+            {Object.keys(notification.metadata ?? {}).length > 0 && (
+              <pre className="notification-detail-panel__json">
+                {JSON.stringify(notification.metadata, null, 2)}
+              </pre>
+            )}
+          </details>
+        )}
     </div>
   );
 }
