@@ -695,6 +695,12 @@ Admin routes, mounted under `/api/v1/admin/notifications`:
 | `GET` | `/count/unread` | `notifications:read` | Count unread notifications. |
 | `DELETE` | `/cleanup` | `notifications:write` | Delete old notifications. |
 | `POST` | `/test-sms` | `notifications:write` | Send a test SMS. |
+| `POST` | `/test-email` | `notifications:write` | Send a test email. Body `{"to"}`; defaults to the admin address. |
+| `GET` | `/activity` | `notifications:read` | Notifications from the last 90 days with each channel's delivery status. Supports `search`, `channel`, `status`, `group` (default `true`: repeats to one recipient become one row), `limit` (max 200) and `offset`. |
+| `GET` | `/channels` | `notifications:read` | Setup and delivery totals per channel, including deliveries stuck in Pending for over 10 minutes. No secrets. |
+| `GET` | `/rules` | `notifications:read` | Every notification type with its admin email rule, the suggested rule and its count in the last 7 days. |
+| `PUT` | `/rules/:type` | `notifications:write` | Set a type's admin email rule: `admin_email` is `always`, `repeated` or `off`; `repeated` takes `repeat_count` (2–1000) and `repeat_window_minutes` (1–10080). Returns all rules. |
+| `POST` | `/rules/reset` | `notifications:write` | Go back to the suggested rule for `types` (1–200). Returns all rules. |
 | `GET` | `/deliveries` | `notifications:read` | List all notification deliveries. |
 | `GET` | `/deliveries/metrics` | `notifications:read` | Notification delivery metrics. |
 | `GET` | `/deliveries/:deliveryID` | `notifications:read` | Get one delivery. |

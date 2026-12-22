@@ -87,7 +87,7 @@ func TestEmailPolicyDropsRoutineAdminAlerts(t *testing.T) {
 func TestEmailPolicyKeepsActionableAdminAlerts(t *testing.T) {
 	svc, _ := newPolicyTestService(nil)
 
-	for _, actionable := range []string{string(model.BackupFailed), string(model.ClientDeleted), string(model.LoginFailedRepeated), "SURVEILLANCE_ALERT_IMPORT_FAILED"} {
+	for _, actionable := range []string{string(model.AccountRequested), string(model.BackupFailed), string(model.ClientDeleted), string(model.LoginFailedRepeated), "SURVEILLANCE_ALERT_IMPORT_FAILED"} {
 		kept := svc.applyEmailPolicy(context.Background(), actionable, []model.NotificationDeliveryRequest{inApp(), emailTo(testAdminEmail)})
 		if len(kept) != 2 {
 			t.Fatalf("%s: want in-app and email, got %v", actionable, channels(kept))

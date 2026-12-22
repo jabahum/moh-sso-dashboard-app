@@ -175,9 +175,9 @@ export default function HomePage() {
       id: "deliveries",
       allowed: canReadNotifications,
       icon: <Email size={20} />,
-      label: "Notification deliveries",
-      description: "Check failed or pending email and SMS deliveries.",
-      onClick: () => navigate("/admin/notifications/deliveries"),
+      label: "Manage notifications",
+      description: "Check deliveries and choose which notifications email admins.",
+      onClick: () => navigate("/admin/notifications"),
     },
   ]
     .filter((action) => action.allowed)

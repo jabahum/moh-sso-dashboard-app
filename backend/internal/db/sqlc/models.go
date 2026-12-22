@@ -1280,6 +1280,15 @@ type NotificationPreference struct {
 	Email           sql.NullString `json:"email"`
 }
 
+type NotificationRule struct {
+	Type                string         `json:"type"`
+	AdminEmail          string         `json:"admin_email"`
+	RepeatCount         int32          `json:"repeat_count"`
+	RepeatWindowMinutes int32          `json:"repeat_window_minutes"`
+	UpdatedBy           sql.NullString `json:"updated_by"`
+	UpdatedAt           time.Time      `json:"updated_at"`
+}
+
 type Process struct {
 	ID          uuid.UUID      `json:"id"`
 	DocumentID  uuid.UUID      `json:"document_id"`

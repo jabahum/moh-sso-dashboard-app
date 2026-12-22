@@ -17,6 +17,7 @@ import (
 	"github.com/moh-sso-dashboard/internal/config"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
 	"github.com/moh-sso-dashboard/internal/model"
+	notificationAdmin "github.com/moh-sso-dashboard/internal/repository/notification_admin"
 	notificationDeliveryRepository "github.com/moh-sso-dashboard/internal/repository/notification_delivery"
 	notificationPreferencesRepository "github.com/moh-sso-dashboard/internal/repository/notification_preferences"
 	repository "github.com/moh-sso-dashboard/internal/repository/notifications"
@@ -65,6 +66,15 @@ type NotificationsService interface {
 	QueueTestSMS(ctx context.Context, to string, message string) (uuid.UUID, error)
 	GetNotificationPreferences(ctx context.Context, userID string) (NotificationPreferences, error)
 	UpdateNotificationPreferences(ctx context.Context, userID string, input UpdateNotificationPreferencesInput) (NotificationPreferences, error)
+
+	// Admin -> Notifications console.
+	SetAdminRepository(repo notificationAdmin.Repository)
+	ListNotificationRules(ctx context.Context) ([]NotificationRule, error)
+	UpdateNotificationRule(ctx context.Context, notificationType string, input UpdateNotificationRuleInput, updatedBy string) error
+	ResetNotificationRules(ctx context.Context, types []string) error
+	ListNotificationActivity(ctx context.Context, filter NotificationActivityFilter) (NotificationActivityPage, error)
+	ListNotificationChannels(ctx context.Context) ([]NotificationChannelStatus, error)
+	QueueTestEmail(ctx context.Context, to string) (uuid.UUID, error)
 }
 
 type NotificationDeliveryListFilter struct {
@@ -105,6 +115,8 @@ type notificationsService struct {
 	notificationPreferencesRepo notificationPreferencesRepository.NotificationPreferencesRepository
 	publisher                   *cache.NotificationPublisher
 	loginFailures               *loginFailureTracker
+	adminRepo                   notificationAdmin.Repository
+	ruleCache                   *notificationRuleCache
 }
 
 func NewNotificationsService(

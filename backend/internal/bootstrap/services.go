@@ -145,6 +145,9 @@ func buildServices(deps serviceDependencies) services {
 		deps.Repositories.NotificationPreferences,
 		publisher,
 	)
+	if deps.Repositories.NotificationAdmin != nil {
+		notificationsService.SetAdminRepository(deps.Repositories.NotificationAdmin)
+	}
 
 	authService := service.NewAuthService(deps.Repositories.Auth, deps.CacheClient)
 	auditService := service.NewAuditService(
