@@ -11,7 +11,7 @@ import (
 )
 
 const getNotificationPreferencesByUserID = `-- name: GetNotificationPreferencesByUserID :one
-SELECT id, user_id, email_enabled, sms_enabled, phone_number, phone_verified, quiet_hours_start, quiet_hours_end, created_at, updated_at
+SELECT id, user_id, email_enabled, sms_enabled, phone_number, phone_verified, quiet_hours_start, quiet_hours_end, created_at, updated_at, email
 FROM notification_preferences
 WHERE user_id = $1
 LIMIT 1
@@ -31,12 +31,13 @@ func (q *Queries) GetNotificationPreferencesByUserID(ctx context.Context, userID
 		&i.QuietHoursEnd,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Email,
 	)
 	return i, err
 }
 
 const listNotificationPreferencesForSMS = `-- name: ListNotificationPreferencesForSMS :many
-SELECT id, user_id, email_enabled, sms_enabled, phone_number, phone_verified, quiet_hours_start, quiet_hours_end, created_at, updated_at
+SELECT id, user_id, email_enabled, sms_enabled, phone_number, phone_verified, quiet_hours_start, quiet_hours_end, created_at, updated_at, email
 FROM notification_preferences
 WHERE sms_enabled = TRUE
     AND phone_number IS NOT NULL
@@ -70,6 +71,7 @@ func (q *Queries) ListNotificationPreferencesForSMS(ctx context.Context, arg Lis
 			&i.QuietHoursEnd,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Email,
 		); err != nil {
 			return nil, err
 		}
@@ -84,9 +86,26 @@ func (q *Queries) ListNotificationPreferencesForSMS(ctx context.Context, arg Lis
 	return items, nil
 }
 
+const notificationEmailDisabledFor = `-- name: NotificationEmailDisabledFor :one
+SELECT EXISTS (
+    SELECT 1
+    FROM notification_preferences
+    WHERE lower(email) = lower($1::text)
+        AND email_enabled = FALSE
+)
+`
+
+func (q *Queries) NotificationEmailDisabledFor(ctx context.Context, email string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, notificationEmailDisabledFor, email)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const upsertNotificationPreferences = `-- name: UpsertNotificationPreferences :one
 INSERT INTO notification_preferences (
     user_id,
+    email,
     email_enabled,
     sms_enabled,
     phone_number,
@@ -100,9 +119,11 @@ INSERT INTO notification_preferences (
     $4,
     $5,
     $6,
-    $7
+    $7,
+    $8
 )
 ON CONFLICT (user_id) DO UPDATE SET
+    email = COALESCE(EXCLUDED.email, notification_preferences.email),
     email_enabled = EXCLUDED.email_enabled,
     sms_enabled = EXCLUDED.sms_enabled,
     phone_number = EXCLUDED.phone_number,
@@ -114,11 +135,12 @@ ON CONFLICT (user_id) DO UPDATE SET
     quiet_hours_start = EXCLUDED.quiet_hours_start,
     quiet_hours_end = EXCLUDED.quiet_hours_end,
     updated_at = now()
-RETURNING id, user_id, email_enabled, sms_enabled, phone_number, phone_verified, quiet_hours_start, quiet_hours_end, created_at, updated_at
+RETURNING id, user_id, email_enabled, sms_enabled, phone_number, phone_verified, quiet_hours_start, quiet_hours_end, created_at, updated_at, email
 `
 
 type UpsertNotificationPreferencesParams struct {
 	UserID          string         `json:"user_id"`
+	Email           sql.NullString `json:"email"`
 	EmailEnabled    bool           `json:"email_enabled"`
 	SmsEnabled      bool           `json:"sms_enabled"`
 	PhoneNumber     sql.NullString `json:"phone_number"`
@@ -130,6 +152,7 @@ type UpsertNotificationPreferencesParams struct {
 func (q *Queries) UpsertNotificationPreferences(ctx context.Context, arg UpsertNotificationPreferencesParams) (NotificationPreference, error) {
 	row := q.db.QueryRowContext(ctx, upsertNotificationPreferences,
 		arg.UserID,
+		arg.Email,
 		arg.EmailEnabled,
 		arg.SmsEnabled,
 		arg.PhoneNumber,
@@ -149,6 +172,7 @@ func (q *Queries) UpsertNotificationPreferences(ctx context.Context, arg UpsertN
 		&i.QuietHoursEnd,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Email,
 	)
 	return i, err
 }

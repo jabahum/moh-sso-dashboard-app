@@ -30,6 +30,7 @@ func (r *repository) GetByUserID(ctx context.Context, userID string) (Notificati
 		SELECT
 			id,
 			user_id,
+			email,
 			email_enabled,
 			sms_enabled,
 			phone_number,
@@ -57,6 +58,7 @@ func (r *repository) Upsert(
 	row := r.db.QueryRowContext(ctx, `
 		INSERT INTO notification_preferences (
 			user_id,
+			email,
 			email_enabled,
 			sms_enabled,
 			phone_number,
@@ -70,9 +72,11 @@ func (r *repository) Upsert(
 			$4,
 			$5,
 			$6,
-			$7
+			$7,
+			$8
 		)
 		ON CONFLICT (user_id) DO UPDATE SET
+			email = COALESCE(EXCLUDED.email, notification_preferences.email),
 			email_enabled = EXCLUDED.email_enabled,
 			sms_enabled = EXCLUDED.sms_enabled,
 			phone_number = EXCLUDED.phone_number,
@@ -87,6 +91,7 @@ func (r *repository) Upsert(
 		RETURNING
 			id,
 			user_id,
+			email,
 			email_enabled,
 			sms_enabled,
 			phone_number,
@@ -97,6 +102,7 @@ func (r *repository) Upsert(
 			updated_at
 	`,
 		arg.UserID,
+		sql.NullString{String: arg.Email, Valid: arg.Email != ""},
 		arg.EmailEnabled,
 		arg.SMSEnabled,
 		arg.PhoneNumber,
@@ -120,6 +126,7 @@ func (r *repository) ListForSMS(
 		SELECT
 			id,
 			user_id,
+			email,
 			email_enabled,
 			sms_enabled,
 			phone_number,
@@ -156,6 +163,27 @@ func (r *repository) ListForSMS(
 	return preferences, nil
 }
 
+func (r *repository) EmailDisabledFor(ctx context.Context, email string) (bool, error) {
+	if r == nil || r.db == nil {
+		return false, errors.New("notification preferences database is nil")
+	}
+
+	var disabled bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM notification_preferences
+			WHERE lower(email) = lower($1)
+				AND email_enabled = FALSE
+		)
+	`, email).Scan(&disabled)
+	if err != nil {
+		return false, err
+	}
+
+	return disabled, nil
+}
+
 type notificationPreferenceScanner interface {
 	Scan(dest ...any) error
 }
@@ -165,6 +193,7 @@ func scanNotificationPreference(scanner notificationPreferenceScanner) (Notifica
 	err := scanner.Scan(
 		&preference.ID,
 		&preference.UserID,
+		&preference.Email,
 		&preference.EmailEnabled,
 		&preference.SMSEnabled,
 		&preference.PhoneNumber,

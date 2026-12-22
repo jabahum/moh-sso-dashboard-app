@@ -9,6 +9,7 @@ import (
 
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
 	"github.com/moh-sso-dashboard/internal/http/response"
+	"github.com/moh-sso-dashboard/internal/keycloak"
 	"github.com/moh-sso-dashboard/internal/model"
 	"github.com/moh-sso-dashboard/internal/service"
 )
@@ -633,6 +634,7 @@ func (h *Handler) UpdateNotificationPreferences(c *gin.Context) {
 		c.Request.Context(),
 		userID,
 		service.UpdateNotificationPreferencesInput{
+			Email:           signedInEmail(c),
 			EmailEnabled:    input.EmailEnabled,
 			SMSEnabled:      input.SMSEnabled,
 			PhoneNumber:     input.PhoneNumber,
@@ -696,4 +698,14 @@ func isNotificationPreferencesValidationError(err error) bool {
 	default:
 		return false
 	}
+}
+
+// signedInEmail returns the signed-in user's email address, or "".
+func signedInEmail(c *gin.Context) string {
+	if user, ok := c.Get("user"); ok {
+		if authUser, ok := user.(*keycloak.AuthUser); ok && authUser != nil {
+			return authUser.Email
+		}
+	}
+	return ""
 }

@@ -7,6 +7,7 @@ LIMIT 1;
 -- name: UpsertNotificationPreferences :one
 INSERT INTO notification_preferences (
     user_id,
+    email,
     email_enabled,
     sms_enabled,
     phone_number,
@@ -20,9 +21,11 @@ INSERT INTO notification_preferences (
     $4,
     $5,
     $6,
-    $7
+    $7,
+    $8
 )
 ON CONFLICT (user_id) DO UPDATE SET
+    email = COALESCE(EXCLUDED.email, notification_preferences.email),
     email_enabled = EXCLUDED.email_enabled,
     sms_enabled = EXCLUDED.sms_enabled,
     phone_number = EXCLUDED.phone_number,
@@ -44,3 +47,11 @@ WHERE sms_enabled = TRUE
     AND trim(phone_number) <> ''
 ORDER BY updated_at DESC
 LIMIT $1 OFFSET $2;
+
+-- name: NotificationEmailDisabledFor :one
+SELECT EXISTS (
+    SELECT 1
+    FROM notification_preferences
+    WHERE lower(email) = lower(sqlc.arg(email)::text)
+        AND email_enabled = FALSE
+);

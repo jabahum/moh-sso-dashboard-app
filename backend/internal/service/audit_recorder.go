@@ -134,92 +134,11 @@ func (a *AuditService) auditNotificationFromAction(
 	metadata map[string]interface{},
 ) *model.Notification {
 	switch action {
-	case "auth.login":
-		success, _ := metadataBool(metadata, "success")
-		if success {
-			return nil
-		}
-
-		notification := model.Notification{
-			Type:       "AUTH_LOGIN_FAILED",
-			Title:      "Failed login attempt",
-			Severity:   "warning",
-			Message:    "A failed login attempt was recorded",
-			TargetRole: "admin",
-			UserID:     nullUUIDStringValue(userID),
-			Metadata: utils.MustJSON(map[string]any{
-				"action":     action,
-				"user_id":    nullUUIDStringValue(userID),
-				"client_id":  metadataString(metadata, "client_id"),
-				"ip":         metadataString(metadata, "ip"),
-				"user_agent": metadataString(metadata, "user_agent"),
-				"country":    metadataString(metadata, "country"),
-				"city":       metadataString(metadata, "city"),
-				"success":    success,
-			}),
-		}
-
-		a.attachAdminEmailDelivery(
-			&notification,
-			"login-failed",
-			"Failed login attempt",
-			"A failed login attempt was recorded.",
-			map[string]any{
-				"Name":      a.systemAdminName(),
-				"Platform":  a.platformName(),
-				"Username":  nullUUIDStringValue(userID),
-				"IP":        metadataString(metadata, "ip"),
-				"UserAgent": metadataString(metadata, "user_agent"),
-				"ActionURL": a.adminDashboardURL(),
-				"Details": fmt.Sprintf(
-					"Client ID: %s\nCountry: %s\nCity: %s\nUser Agent: %s",
-					metadataString(metadata, "client_id"),
-					metadataString(metadata, "country"),
-					metadataString(metadata, "city"),
-					metadataString(metadata, "user_agent"),
-				),
-			},
-		)
-
-		return &notification
-
-	case "auth.refresh_failed":
-		notification := model.Notification{
-			Type:       "AUTH_TOKEN_REFRESH_FAILED",
-			Title:      "Token refresh failed",
-			Severity:   "warning",
-			Message:    "A token refresh attempt failed",
-			TargetRole: "admin",
-			UserID:     nullUUIDStringValue(userID),
-			Metadata: utils.MustJSON(map[string]any{
-				"action":     action,
-				"user_id":    nullUUIDStringValue(userID),
-				"ip":         metadataString(metadata, "ip"),
-				"user_agent": metadataString(metadata, "user_agent"),
-				"success":    false,
-			}),
-		}
-
-		a.attachAdminEmailDelivery(
-			&notification,
-			"admin-alert",
-			"Token refresh failed",
-			"A token refresh attempt failed.",
-			map[string]any{
-				"Name":      a.systemAdminName(),
-				"Platform":  a.platformName(),
-				"Message":   "A token refresh attempt failed.",
-				"ActionURL": a.adminDashboardURL(),
-				"Details": fmt.Sprintf(
-					"User ID: %s\nIP: %s\nUser Agent: %s",
-					nullUUIDStringValue(userID),
-					metadataString(metadata, "ip"),
-					metadataString(metadata, "user_agent"),
-				),
-			},
-		)
-
-		return &notification
+	case "auth.login", "auth.refresh_failed":
+		// Audit log only. A timed-out session is normal, and failed sign-ins
+		// are counted by NotificationsService.NotifyLoginFailed, which alerts
+		// once when one address fails repeatedly.
+		return nil
 
 	case "auth.password_reset":
 		success, _ := metadataBool(metadata, "success")
