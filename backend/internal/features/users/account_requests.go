@@ -215,11 +215,12 @@ func (s *Service) SubmitAccountRequest(ctx context.Context, input AccountRequest
 		return err
 	}
 	nt := models.AccountRequested
-	s.notify(ctx, models.Notification{
+	message := fmt.Sprintf("%s %s (%s) asked for a portal account", request.FirstName, request.LastName, request.Organisation)
+	notification := models.Notification{
 		Type:       string(nt),
 		Title:      nt.Title(),
 		Severity:   nt.Severity(),
-		Message:    fmt.Sprintf("%s %s (%s) asked for a portal account", request.FirstName, request.LastName, request.Organisation),
+		Message:    message,
 		TargetRole: "admin",
 		Metadata: utils.MustJSON(map[string]any{
 			"account_request_id": request.ID,
@@ -227,7 +228,31 @@ func (s *Service) SubmitAccountRequest(ctx context.Context, input AccountRequest
 			"district":           request.District,
 			"applications":       request.Applications,
 		}),
-	})
+	}
+	// Someone is waiting for an account, so admins are also emailed.
+	s.attachAdminEmailDelivery(
+		&notification,
+		"notification",
+		"New account request",
+		message+". Review it in Users → Account requests.",
+		map[string]any{
+			"Subject":     "New account request",
+			"Heading":     "New account request",
+			"Message":     message + ".",
+			"ActionLabel": "Review request",
+			"Details": fmt.Sprintf(
+				"Name: %s %s\nEmail: %s\nJob title: %s\nDistrict: %s\nOrganisation: %s\nApplications: %s\n\nReview it in Users → Account requests.",
+				request.FirstName,
+				request.LastName,
+				request.Email,
+				request.JobTitle,
+				request.District,
+				request.Organisation,
+				strings.Join(request.Applications, ", "),
+			),
+		},
+	)
+	s.notify(ctx, notification)
 	return nil
 }
 

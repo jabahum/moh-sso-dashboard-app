@@ -14,6 +14,7 @@ import (
 // system admin address: each one needs someone to act. Every other admin
 // alert stays in the portal as an in-app notification only.
 var adminAlertEmailTypes = map[string]bool{
+	string(model.AccountRequested):                 true,
 	string(model.BackupFailed):                     true,
 	string(model.ClientDeleted):                    true,
 	string(model.ClientSecretRotated):              true,

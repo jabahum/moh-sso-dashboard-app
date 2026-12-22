@@ -21,7 +21,7 @@ The request form replaces the Ministry's Google access form and asks the same qu
 
 Applications every account already gets (reports, documents, the issue tracker) are not offered.
 
-Nothing is created when someone sends the form. Administrators are notified, and the request waits under **Admin → Users → Account requests** for anyone with `users:write`; the button shows how many are waiting. **Review** shows the answers and prefills:
+Nothing is created when someone sends the form. Administrators get a notification in the portal and an email to `SYSTEM_ADMIN_EMAIL` with the answers, and the request waits under **Admin → Users → Account requests** for anyone with `users:write`; the button shows how many are waiting. **Review** shows the answers and prefills:
 - the **username**, from the part of the email before the @;
 - the **work area**, when the district matches a district or city in health contexts;
 - each application asked for, with the role that opens it.

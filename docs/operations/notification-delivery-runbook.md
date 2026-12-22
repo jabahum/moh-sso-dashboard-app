@@ -23,6 +23,7 @@ Admin alerts are emailed to `SYSTEM_ADMIN_EMAIL` only when someone has to act. T
 
 | Emailed | Type |
 |---|---|
+| New account request, with the answers | `ACCOUNT_REQUESTED` |
 | Backup failed | `BACKUP_FAILED` |
 | Client deleted, client secret rotated | `CLIENT_DELETED`, `CLIENT_SECRET_ROTATED` |
 | Account locked, suspicious sign-in | `ACCOUNT_LOCKED`, `SUSPICIOUS_LOGIN` |

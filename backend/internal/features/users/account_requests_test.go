@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/moh-sso-dashboard/internal/config"
 	"github.com/moh-sso-dashboard/internal/keycloak"
 	models "github.com/moh-sso-dashboard/internal/model"
 	sharedservice "github.com/moh-sso-dashboard/internal/service"
@@ -203,6 +204,26 @@ func TestAccountRequestIsStoredForReviewWithoutCreatingAnAccount(t *testing.T) {
 	}
 	if len(f.notes.sent) != 1 || f.notes.sent[0].Type != string(models.AccountRequested) || f.notes.sent[0].TargetRole != "admin" {
 		t.Fatalf("administrators must be told once: %+v", f.notes.sent)
+	}
+
+	// With an admin address configured, the notice is also emailed there.
+	cfg := &config.Config{}
+	cfg.Notification.SystemAdminEmail = "alerts@health.example"
+	emailed := newAccountRequestFixture()
+	emailed.service.cfg = cfg
+	second := validAccountRequest()
+	if err := emailed.service.SubmitAccountRequest(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+	var email *models.NotificationDeliveryRequest
+	for i, d := range emailed.notes.sent[0].Deliveries {
+		if d.Channel == models.NotificationChannelEmail {
+			email = &emailed.notes.sent[0].Deliveries[i]
+		}
+	}
+	if email == nil || email.Recipient["email"] != "alerts@health.example" ||
+		!strings.Contains(email.TemplateData["Details"].(string), "grace.akello@example.org") {
+		t.Fatalf("account request email: %+v", emailed.notes.sent[0].Deliveries)
 	}
 
 	// Asking again while waiting is accepted without a second request or notice,
