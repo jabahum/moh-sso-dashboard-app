@@ -88,6 +88,9 @@ type NotificationPreferences struct {
 }
 
 type UpdateNotificationPreferencesInput struct {
+	// Email is the signed-in user's address, saved with the preferences so
+	// emails to that address respect EmailEnabled.
+	Email           string
 	EmailEnabled    *bool
 	SMSEnabled      *bool
 	PhoneNumber     *string
@@ -101,6 +104,7 @@ type notificationsService struct {
 	notificationDeliveryRepo    notificationDeliveryRepository.NotificationDeliveryRepository
 	notificationPreferencesRepo notificationPreferencesRepository.NotificationPreferencesRepository
 	publisher                   *cache.NotificationPublisher
+	loginFailures               *loginFailureTracker
 }
 
 func NewNotificationsService(
@@ -116,6 +120,7 @@ func NewNotificationsService(
 		notificationDeliveryRepo:    notificationDeliveryRepo,
 		notificationPreferencesRepo: notificationPreferencesRepo,
 		publisher:                   publisher,
+		loginFailures:               newLoginFailureTracker(repeatedLoginFailureThreshold, repeatedLoginFailureWindow),
 	}
 }
 
@@ -165,7 +170,7 @@ func (s *notificationsService) Notify(
 		}(*n)
 	}
 
-	deliveries := normalizeNotificationDeliveries(notification, *n)
+	deliveries := s.applyEmailPolicy(ctx, notification.Type, normalizeNotificationDeliveries(notification, *n))
 
 	for _, delivery := range deliveries {
 		if err := s.createNotificationDelivery(ctx, n.ID, delivery); err != nil {
@@ -476,6 +481,7 @@ func (s *notificationsService) UpdateNotificationPreferences(
 		ctx,
 		notificationPreferencesRepository.UpsertNotificationPreferencesParams{
 			UserID:          userID,
+			Email:           strings.ToLower(strings.TrimSpace(input.Email)),
 			EmailEnabled:    emailEnabled,
 			SMSEnabled:      smsEnabled,
 			PhoneNumber:     sqlNullString(phoneNumber),
@@ -491,12 +497,29 @@ func (s *notificationsService) UpdateNotificationPreferences(
 	return toNotificationPreferences(preference), nil
 }
 
+// NotifyLoginFailed counts a failed sign-in. One failure is only audited;
+// when one address fails repeatedLoginFailureThreshold times within
+// repeatedLoginFailureWindow, admins get a single notification and email.
 func (s *notificationsService) NotifyLoginFailed(
 	ctx context.Context,
 	clientID, ip, userAgent string,
 	err error,
 ) {
-	nt := model.LoginFailed
+	if s == nil {
+		return
+	}
+
+	key := strings.TrimSpace(ip)
+	if key == "" {
+		key = "unknown"
+	}
+
+	count, reached := s.loginFailures.Record(key)
+	if !reached {
+		return
+	}
+
+	nt := model.LoginFailedRepeated
 
 	errorMessage := ""
 	if err != nil {
@@ -504,7 +527,12 @@ func (s *notificationsService) NotifyLoginFailed(
 	}
 
 	title := nt.Title()
-	message := "Authentication failed during login"
+	message := fmt.Sprintf(
+		"%d failed sign-ins from %s in the last %d minutes",
+		count,
+		key,
+		int(repeatedLoginFailureWindow.Minutes()),
+	)
 
 	_, _ = s.Notify(ctx, model.Notification{
 		Type:       string(nt),
@@ -516,7 +544,8 @@ func (s *notificationsService) NotifyLoginFailed(
 			"client_id":  clientID,
 			"ip":         ip,
 			"user_agent": userAgent,
-			"error":      errorMessage,
+			"failures":   count,
+			"last_error": errorMessage,
 		}),
 		Deliveries: []model.NotificationDeliveryRequest{
 			buildInAppDelivery(defaultNotificationTargetRole, string(nt), title, message, nt.Severity()),
@@ -524,7 +553,7 @@ func (s *notificationsService) NotifyLoginFailed(
 				title,
 				message,
 				fmt.Sprintf(
-					"Client ID: %s\nIP: %s\nUser Agent: %s\nError: %s",
+					"Client ID: %s\nIP: %s\nUser Agent: %s\nLast error: %s",
 					clientID,
 					ip,
 					userAgent,
@@ -647,46 +676,20 @@ func (s *notificationsService) NotifySystemStartup(
 			"version": version,
 			"time":    time.Now().UTC(),
 		}),
+		// In-app only: a restart is routine and needs no email.
 		Deliveries: []model.NotificationDeliveryRequest{
 			buildInAppDelivery(defaultNotificationTargetRole, string(nt), title, message, nt.Severity()),
-			s.buildNotificationEmailDelivery(
-				title,
-				title,
-				message,
-				fmt.Sprintf("Version: %s\nTime: %s", version, time.Now().UTC().Format(time.RFC3339)),
-			),
 		},
 	})
 }
 
+// NotifySystemShutdown only logs. Each restart already leaves one
+// "System started" notification; a second one per restart was noise.
 func (s *notificationsService) NotifySystemShutdown(
-	ctx context.Context,
+	_ context.Context,
 	reason string,
 ) {
-	nt := model.SystemShutdown
-
-	title := nt.Title()
-	message := "SSO service shutting down"
-
-	_, _ = s.Notify(ctx, model.Notification{
-		Type:       string(nt),
-		Title:      title,
-		Severity:   nt.Severity(),
-		Message:    message,
-		TargetRole: defaultNotificationTargetRole,
-		Metadata: utils.MustJSON(map[string]interface{}{
-			"reason": reason,
-			"time":   time.Now().UTC(),
-		}),
-		Deliveries: []model.NotificationDeliveryRequest{
-			buildInAppDelivery(defaultNotificationTargetRole, string(nt), title, message, nt.Severity()),
-			s.buildAdminAlertEmailDelivery(
-				title,
-				message,
-				fmt.Sprintf("Reason: %s\nTime: %s", reason, time.Now().UTC().Format(time.RFC3339)),
-			),
-		},
-	})
+	log.Printf("SSO service shutting down: %s", reason)
 }
 
 func (s *notificationsService) NotifyConfigChanged(

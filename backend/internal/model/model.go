@@ -161,7 +161,10 @@ type Notification struct {
 type NotificationType string
 
 const (
-	LoginFailed            NotificationType = "LOGIN_FAILED"
+	LoginFailed NotificationType = "LOGIN_FAILED"
+	// LoginFailedRepeated: several failed sign-ins from one address in a
+	// short window. Sent once per burst instead of once per failure.
+	LoginFailedRepeated    NotificationType = "LOGIN_FAILED_REPEATED"
 	TokenRefreshFailed     NotificationType = "TOKEN_REFRESH_FAILED"
 	LoginSucceeded         NotificationType = "LOGIN_SUCCEEDED"
 	SuspiciousLogin        NotificationType = "SUSPICIOUS_LOGIN"
@@ -480,6 +483,7 @@ func (t NotificationType) Severity() string {
 
 	// 🟠 Warning
 	case LoginFailed,
+		LoginFailedRepeated,
 		UserDisabled,
 		UserRoleChanged,
 		ConfigChanged:
@@ -516,6 +520,8 @@ func (t NotificationType) Title() string {
 		return "Backup failed"
 	case LoginFailed:
 		return "Failed login attempt"
+	case LoginFailedRepeated:
+		return "Repeated failed sign-ins"
 	case SuspiciousLogin:
 		return "Suspicious login detected"
 	case UserImported:

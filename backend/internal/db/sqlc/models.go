@@ -1277,6 +1277,7 @@ type NotificationPreference struct {
 	QuietHoursEnd   sql.NullString `json:"quiet_hours_end"`
 	CreatedAt       time.Time      `json:"created_at"`
 	UpdatedAt       time.Time      `json:"updated_at"`
+	Email           sql.NullString `json:"email"`
 }
 
 type Process struct {

@@ -16,6 +16,30 @@ Required permissions:
 - `notifications:read` to view deliveries and metrics
 - `notifications:write` to retry, cancel, or send test SMS
 
+## Which notifications send email
+
+Admin alerts are emailed to `SYSTEM_ADMIN_EMAIL` only when someone has to act. The rule is in
+`backend/internal/service/notification_email_policy.go`:
+
+| Emailed | Type |
+|---|---|
+| Backup failed | `BACKUP_FAILED` |
+| Client deleted, client secret rotated | `CLIENT_DELETED`, `CLIENT_SECRET_ROTATED` |
+| Account locked, suspicious sign-in | `ACCOUNT_LOCKED`, `SUSPICIOUS_LOGIN` |
+| Repeated failed sign-ins: 5 from one IP address within 15 minutes, one email per burst | `LOGIN_FAILED_REPEATED` |
+| Application access removal incomplete | `IDENTITY_SYNC_REVOCATION_INCOMPLETE` |
+| Import failed, surveillance alert import failed | `IMPORT_FAILED`, `SURVEILLANCE_ALERT_IMPORT_FAILED` |
+| Policy violation | `POLICY_VIOLATION` |
+
+Every other admin alert, such as documents, templates, users, roles and restarts, is in-app only.
+A single failed sign-in and an expired session are recorded in the audit log and raise no
+notification. A restart leaves one "System started" notification.
+
+Emails to other people, such as announcements, are sent as before. No email is sent to an
+address whose owner turned off **Email notifications** in Settings → Notifications. The address
+is saved when they save that page, so anyone who turned email off before this change must save
+the page once more.
+
 ## Common checks
 
 1. Filter by `FAILED` and the affected channel.
