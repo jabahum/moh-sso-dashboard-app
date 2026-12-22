@@ -46,8 +46,8 @@ looking for a record in the wrong place.
 | **Admin → Clients →** a client **→ Client roles** (also on the onboarding result screen) | Keycloak: creates the client role |
 | **Admin → Clients →** enable switch | Keycloak: the client's enabled flag |
 | **Admin → Users →** a user **→ Roles and access → Application roles** | Keycloak: grants or removes the user's client roles |
-| **Admin → Systems → Import manifest** | Portal; from the release after 1.27.6 also Keycloak: it creates the access roles the client lacks, if the client exists |
-| **Admin → RBAC →** an application **→ Application lifecycle → Create in Keycloak** (after 1.27.6) | Keycloak: creates the access roles the client lacks |
+| **Admin → Systems → Import manifest** | Portal; since 1.27.7 also Keycloak: it creates the access roles the client lacks, if the client exists |
+| **Admin → RBAC →** an application **→ Application lifecycle → Create in Keycloak** (since 1.27.7) | Keycloak: creates the access roles the client lacks |
 | **Admin → RBAC →** an application **→ Application lifecycle** (status changes), **System Roles**, **Access Roles**, permission matrix | Portal only |
 
 ## The full process
@@ -55,7 +55,7 @@ looking for a record in the wrong place.
 Each step is labelled with the system it changes. Steps 1–3 are in Keycloak, 4–6
 in the portal, 7 in Keycloak again. **Step 3 is the one most often missed.** On
 1.27.6 and earlier nothing fails at the time: the application still reaches
-*active*, and then nobody sees it. From the release after 1.27.6 the portal
+*active*, and then nobody sees it. Since 1.27.7 the portal
 catches it in three places:
 
 - the onboarding result screen shows **Client roles** open, with a warning while
@@ -70,7 +70,7 @@ catches it in three places:
 | --- | --- | --- | --- | --- |
 | 1 | Create the client | **Keycloak** | Admin → Clients → Onboard application | No |
 | 2 | Enable the client | **Keycloak** | Admin → Clients, enable switch | No: onboarding leaves it disabled |
-| 3 | Create the client role `partners_portal_access` | **Keycloak** | Admin → Clients → `partners` → Client roles | On 1.27.6 and earlier, **no**. Later, the import in step 4 creates it if the client exists |
+| 3 | Create the client role `partners_portal_access` | **Keycloak** | Admin → Clients → `partners` → Client roles | On 1.27.6 and earlier, **no**. Since 1.27.7, the import in step 4 creates it if the client exists |
 | 4 | Import the manifest | **Portal** | Admin → Systems → Import manifest | Creates the application entry and the portal's copy of `partners_portal_access` as its access role |
 | 5 | Review: configured → validated → approved → active | **Portal** | Admin → RBAC → `partners` → Application lifecycle | No |
 | 6 | Map permissions to the role (only if needed) | **Portal** | Admin → RBAC → `partners` → System Roles, permission matrix | No |
@@ -120,7 +120,7 @@ preview**, tick the review box, **Import reviewed manifest**. The preview lists
 `partners_portal_access` under the access roles and **Local role definitions to
 create**. Those are the **portal's** records.
 
-From the release after 1.27.6 the preview also has a **Keycloak:** line, and the
+Since 1.27.7 the preview also has a **Keycloak:** line, and the
 import acts on it:
 
 | Preview says | On import |
@@ -137,7 +137,7 @@ reason and click, one step at a time: **Configure → Validate → Approve →
 Activate**. An import leaves the application *registered*. Approving and
 activating need `rbac:roles:write` as well as `rbac:write`.
 
-From the release after 1.27.6, **Validate**, **Approve** and **Activate** also
+Since 1.27.7, **Validate**, **Approve** and **Activate** also
 check Keycloak. They refuse with *Keycloak has no client partners* or *Keycloak
 client "partners" lacks the access roles partners_portal_access*, and the panel
 shows the same with a **Create in Keycloak** button (needs `rbac:roles:write` and

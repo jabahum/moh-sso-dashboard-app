@@ -363,7 +363,7 @@ Validate and preview write no RBAC audit records. Read them on Admin → Audits 
 - It does not create or change Keycloak clients, redirect URIs or credentials.
   The roles it creates are the portal's copies of `spec.access.roles`; each also
   needs a client role of the same name in Keycloak, or no user can be granted it.
-  From the release after 1.27.6, preview reports which of those the Keycloak
+  Since 1.27.7, preview reports which of those the Keycloak
   client lacks (`keycloak` in the response), and import creates them when the
   client exists and the importer holds `clients:write`. Validation then refuses
   while the client or any of them is missing. Create the client and roles first (see
