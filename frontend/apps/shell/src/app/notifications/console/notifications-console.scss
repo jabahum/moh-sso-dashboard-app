@@ -1,0 +1,404 @@
+@use "@carbon/react/scss/spacing" as *;
+@use "@carbon/react/scss/theme" as *;
+@use "@carbon/react/scss/type" as *;
+
+.notifications-console {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-06;
+
+  &__muted {
+    @include type-style("body-compact-01");
+    color: $text-secondary;
+  }
+
+  &__error {
+    @include type-style("body-compact-01");
+    color: $text-error;
+  }
+
+  // Summary cards
+  &__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: $spacing-05;
+  }
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-02;
+    padding: $spacing-05;
+    border: 1px solid $border-subtle-01;
+    background: $layer-01;
+
+    &--alert {
+      border-color: $support-error;
+      background: var(--cds-notification-background-error, #fff1f1);
+
+      .notifications-console__card-helper {
+        color: $text-error;
+      }
+    }
+  }
+
+  &__card-label {
+    @include type-style("label-01");
+    color: $text-secondary;
+  }
+
+  &__card-value {
+    @include type-style("heading-05");
+  }
+
+  &__card-helper {
+    @include type-style("body-compact-01");
+    color: $text-secondary;
+  }
+
+  // Tabs with the side panel
+  &__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: $spacing-06;
+    align-items: start;
+
+    @media (max-width: 66rem) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    &--full {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__mode-select {
+    min-width: 11rem;
+  }
+
+  &__main {
+    min-width: 0;
+  }
+
+  &__banner.cds--actionable-notification {
+    max-width: none;
+    width: 100%;
+  }
+
+  &__toggle {
+    flex: 0 0 auto;
+
+    .cds--toggle__label-text {
+      margin: 0;
+    }
+  }
+
+  .cds--tab-content {
+    padding: $spacing-05 0 0;
+  }
+
+  // Activity
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-05;
+    align-items: flex-end;
+    padding: $spacing-05;
+    background: $layer-01;
+
+    > .cds--search {
+      flex: 1 1 14rem;
+    }
+
+    > .cds--form-item,
+    > .cds--select {
+      flex: 0 1 10rem;
+    }
+
+    .cds--checkbox-wrapper,
+    > .cds--form-item.cds--checkbox-wrapper {
+      flex: 0 0 auto;
+      padding-bottom: $spacing-03;
+    }
+  }
+
+  &__table {
+    background: $layer-01;
+
+    td {
+      padding-top: $spacing-04;
+      padding-bottom: $spacing-04;
+      vertical-align: top;
+    }
+  }
+
+  &__nowrap {
+    white-space: nowrap;
+  }
+
+  &__recipient {
+    overflow-wrap: anywhere;
+    min-width: 8rem;
+  }
+
+  &__title {
+    @include type-style("heading-compact-01");
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $text-primary;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      color: $link-primary;
+      text-decoration: underline;
+    }
+
+    &:focus {
+      outline: 2px solid $focus;
+      outline-offset: 2px;
+    }
+  }
+
+  &__rule-label {
+    @include type-style("heading-compact-01");
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-03;
+    align-items: center;
+    margin-top: $spacing-02;
+    @include type-style("body-compact-01");
+    color: $text-secondary;
+
+    .cds--tag {
+      margin: 0;
+    }
+
+    strong {
+      color: $text-primary;
+    }
+
+    code {
+      @include type-style("code-01");
+    }
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-02;
+  }
+
+  &__chip {
+    @include type-style("label-01");
+    display: inline-flex;
+    align-items: center;
+    padding: 0 $spacing-03;
+    min-height: 1.5rem;
+    border-radius: 1rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &--ok {
+      background: var(--cds-tag-background-green, #a7f0ba);
+      color: var(--cds-tag-color-green, #0e6027);
+    }
+
+    &--waiting {
+      background: var(--cds-notification-background-warning, #fcf4d6);
+      color: $text-primary;
+      box-shadow: inset 0 0 0 1px $support-warning;
+    }
+
+    &--failed {
+      background: var(--cds-tag-background-red, #ffd7d9);
+      color: var(--cds-tag-color-red, #a2191f);
+      box-shadow: inset 0 0 0 1px $support-error;
+    }
+
+    &--muted {
+      background: var(--cds-tag-background-gray, #e0e0e0);
+      color: var(--cds-tag-color-gray, #161616);
+    }
+  }
+
+  &__row-action {
+    text-align: right;
+  }
+
+  &__table-footer {
+    padding: $spacing-04 $spacing-05;
+    border-top: 1px solid $border-subtle-01;
+    @include type-style("body-compact-01");
+    color: $text-secondary;
+  }
+
+  // Noisiest notifications
+  &__noisiest {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-04;
+    padding: $spacing-05;
+    border: 1px solid $border-subtle-01;
+    background: $layer-01;
+
+    h4 {
+      @include type-style("heading-03");
+    }
+  }
+
+  &__noisiest-list {
+    display: flex;
+    flex-direction: column;
+
+    li {
+      display: flex;
+      flex-direction: column;
+      gap: $spacing-02;
+      padding: $spacing-04 0;
+      border-top: 1px solid $border-subtle-01;
+      @include type-style("body-compact-01");
+    }
+
+    p {
+      @include type-style("body-compact-01");
+    }
+  }
+
+  &__noisiest-head {
+    display: flex;
+    justify-content: space-between;
+    gap: $spacing-04;
+
+    > div {
+      display: flex;
+      flex-direction: column;
+    }
+  }
+
+  &__suggested strong {
+    color: $support-success;
+  }
+
+  &__noisiest-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-03;
+    align-items: center;
+  }
+
+  // Rules
+  &__rules {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-05;
+  }
+
+  &__rules-intro {
+    display: flex;
+    justify-content: space-between;
+    gap: $spacing-05;
+    align-items: center;
+  }
+
+  &__repeat {
+    display: flex;
+    gap: $spacing-03;
+    align-items: end;
+    margin-top: $spacing-03;
+
+    .cds--number {
+      max-width: 9rem;
+    }
+  }
+
+  // Channels
+  &__channels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: $spacing-05;
+  }
+
+  &__channel {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-04;
+    padding: $spacing-05;
+    border: 1px solid $border-subtle-01;
+    background: $layer-01;
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+
+      h4 {
+        @include type-style("heading-03");
+      }
+    }
+  }
+
+  &__channel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-04;
+    align-items: center;
+    margin-top: auto;
+  }
+
+  &__facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: $spacing-02 $spacing-05;
+    @include type-style("body-compact-01");
+
+    dt {
+      color: $text-secondary;
+    }
+
+    dd {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__fact {
+    display: contents;
+  }
+
+  // Detail panel
+  &__detail h5 {
+    @include type-style("heading-compact-01");
+    margin-bottom: $spacing-03;
+  }
+
+  &__detail-message {
+    @include type-style("body-01");
+    margin-bottom: $spacing-05;
+  }
+
+  &__delivery-list li {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-03;
+    padding: $spacing-04 0;
+    border-top: 1px solid $border-subtle-01;
+  }
+
+  &__delivery-head,
+  &__delivery-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-03;
+    align-items: center;
+  }
+}
+
+// Panels open outside the page, so they need their own scope.
+.notifications-console__test-panel,
+.notifications-console__detail {
+  padding: $spacing-05;
+}

@@ -37,7 +37,13 @@ a failed attempt the worker schedules the next one 30 seconds, 2 minutes, then 5
 
 ## Admin dashboard
 
-Admins with `notifications:read` can open:
+**Admin → Notifications** (`/admin/notifications`) shows totals and stuck deliveries per channel,
+an Activity list, the rules that decide which notifications email admins, and each channel's
+setup. The rules are stored as overrides in `notification_rules`. A type without one uses the
+built-in rule in `notification_email_policy.go`. See the
+[runbook](./operations/notification-delivery-runbook.md#which-notifications-send-email).
+
+The full delivery log is at:
 
 ```text
 /admin/notifications/deliveries
@@ -63,6 +69,12 @@ GET /api/v1/admin/notifications/deliveries/:deliveryID
 POST /api/v1/admin/notifications/deliveries/:deliveryID/retry
 POST /api/v1/admin/notifications/deliveries/:deliveryID/cancel
 POST /api/v1/admin/notifications/test-sms
+POST /api/v1/admin/notifications/test-email
+GET /api/v1/admin/notifications/activity
+GET /api/v1/admin/notifications/channels
+GET /api/v1/admin/notifications/rules
+PUT /api/v1/admin/notifications/rules/:type
+POST /api/v1/admin/notifications/rules/reset
 ```
 
 Supported delivery list query parameters:

@@ -10,9 +10,10 @@ import (
 	"github.com/moh-sso-dashboard/internal/model"
 )
 
-// adminAlertEmailTypes lists the notification types worth an email to the
-// system admin address: each one needs someone to act. Every other admin
-// alert stays in the portal as an in-app notification only.
+// adminAlertEmailTypes lists the notification types emailed to the system
+// admin address by default: each one needs someone to act. Every other admin
+// alert stays in the portal as an in-app notification only. Admins can change
+// this per type in Admin -> Notifications -> Rules (see notification_rules.go).
 var adminAlertEmailTypes = map[string]bool{
 	string(model.AccountRequested):                 true,
 	string(model.BackupFailed):                     true,
@@ -27,15 +28,15 @@ var adminAlertEmailTypes = map[string]bool{
 	"SURVEILLANCE_ALERT_IMPORT_FAILED":             true,
 }
 
-// IsAdminAlertEmailType reports whether a notification of this type may be
-// emailed to the system admin address.
+// IsAdminAlertEmailType reports whether a notification of this type is
+// emailed to the system admin address by default.
 func IsAdminAlertEmailType(notificationType string) bool {
 	return adminAlertEmailTypes[strings.ToUpper(strings.TrimSpace(notificationType))]
 }
 
 // applyEmailPolicy drops email deliveries that should not be sent:
-//   - admin alerts (addressed to the system admin address) whose type is not
-//     in adminAlertEmailTypes;
+//   - admin alerts (addressed to the system admin address) that the type's
+//     rule does not email: built in, or set by an admin;
 //   - any email whose address belongs to a user who switched email off in
 //     their notification preferences.
 //
@@ -60,7 +61,7 @@ func (s *notificationsService) applyEmailPolicy(
 
 		address := strings.ToLower(strings.TrimSpace(recipientEmail(delivery.Recipient)))
 
-		if address != "" && address == adminEmail && !IsAdminAlertEmailType(notificationType) {
+		if address != "" && address == adminEmail && !s.adminEmailAllowed(ctx, notificationType) {
 			continue
 		}
 

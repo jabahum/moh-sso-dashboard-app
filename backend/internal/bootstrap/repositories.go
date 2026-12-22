@@ -18,6 +18,7 @@ import (
 	logger "github.com/moh-sso-dashboard/internal/log"
 	authRepo "github.com/moh-sso-dashboard/internal/repository/auth"
 	emailRepo "github.com/moh-sso-dashboard/internal/repository/email"
+	notificationAdminRepo "github.com/moh-sso-dashboard/internal/repository/notification_admin"
 	notificationDeliveryRepo "github.com/moh-sso-dashboard/internal/repository/notification_delivery"
 	notificationPreferencesRepo "github.com/moh-sso-dashboard/internal/repository/notification_preferences"
 	notificationsRepo "github.com/moh-sso-dashboard/internal/repository/notifications"
@@ -31,6 +32,7 @@ type repositories struct {
 	Notifications           notificationsRepo.NotificationsRepository
 	NotificationDelivery    notificationDeliveryRepo.NotificationDeliveryRepository
 	NotificationPreferences notificationPreferencesRepo.NotificationPreferencesRepository
+	NotificationAdmin       notificationAdminRepo.Repository
 	Documents               documentRepo.DocumentRepository
 	DocumentFiles           documentRepo.FileRepository
 	DocumentTemplates       documentTemplateRepo.DocumentTemplateRepository
@@ -76,6 +78,7 @@ func buildRepositories(
 		Notifications:           notificationsRepo.NewNotificationsRepository(store, *appLogger),
 		NotificationDelivery:    notificationDeliveryRepo.NewNotificationDeliveryRepository(store, *appLogger),
 		NotificationPreferences: notificationPreferencesRepo.NewNotificationPreferencesRepository(store),
+		NotificationAdmin:       notificationAdminRepo.NewRepository(store),
 		Documents:               documentRepo.NewDocumentRepository(cfg, store, *appLogger),
 		DocumentFiles:           documentRepo.NewFileRepository(),
 		DocumentTemplates:       documentTemplateRepo.NewDocumentTemplateRepository(store),

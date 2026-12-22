@@ -1,5 +1,7 @@
 package notifications
 
+import "github.com/moh-sso-dashboard/internal/service"
+
 type CountResponse struct {
 	Count int64 `json:"count"`
 }
@@ -103,4 +105,38 @@ type NotificationResponse struct {
 	Metadata   map[string]any `json:"metadata,omitempty"`
 	Read       bool           `json:"read"`
 	CreatedAt  string         `json:"created_at"`
+}
+
+// UpdateNotificationRuleRequest changes how admins are emailed about one
+// notification type: off (in-app only), always, or repeated.
+type UpdateNotificationRuleRequest struct {
+	AdminEmail          string `json:"admin_email" binding:"required"`
+	RepeatCount         int    `json:"repeat_count"`
+	RepeatWindowMinutes int    `json:"repeat_window_minutes"`
+}
+
+// ResetNotificationRulesRequest returns types to their suggested rule.
+type ResetNotificationRulesRequest struct {
+	Types []string `json:"types" binding:"required"`
+}
+
+// NotificationRuleListResponse lists every notification type's rule.
+type NotificationRuleListResponse struct {
+	Items []service.NotificationRule `json:"items"`
+}
+
+// NotificationChannelListResponse lists delivery channels.
+type NotificationChannelListResponse struct {
+	Items []service.NotificationChannelStatus `json:"items"`
+}
+
+// TestEmailRequest queues a test email.
+type TestEmailRequest struct {
+	To string `json:"to" binding:"required"`
+}
+
+// TestEmailResponse identifies the queued test email.
+type TestEmailResponse struct {
+	NotificationID string `json:"notification_id"`
+	Status         string `json:"status"`
 }

@@ -150,7 +150,7 @@ function DeliveryDetailPanel({ delivery }: { delivery: NotificationDelivery }) {
   );
 }
 
-function TestSMSPanel({ onSent }: { onSent: () => void }) {
+export function TestSMSPanel({ onSent }: { onSent: () => void }) {
   const toast = useToast();
   const [to, setTo] = useState("");
   const [message, setMessage] = useState("This is a test SMS from MOH Integrated Health Portal.");

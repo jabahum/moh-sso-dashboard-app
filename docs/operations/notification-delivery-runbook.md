@@ -5,7 +5,19 @@ email, SMS, and future webhook channels. It is for operators and administrators 
 
 ## Dashboard
 
-Open:
+Start at **Admin → Notifications** (`/admin/notifications`):
+
+- **Cards**: sent and failed per channel. A card turns red when deliveries failed or have
+  waited in Pending for more than 10 minutes. A banner names the channel with the most
+  stuck deliveries, and **Show pending** filters Activity to them.
+- **Activity**: notifications from the last 90 days, newest first, with each channel's
+  status. **Group repeats** joins the same notification sent to the same recipient
+  ("×4 in 3 days"). A row with a failed delivery has a **Retry** button. Open a title to
+  retry or cancel any of its deliveries.
+- **Rules**: which notifications email admins (see below).
+- **Channels**: how each channel is set up, its totals, and buttons to send a test email or SMS.
+
+The full delivery log, with bulk retry and cancel, is still at:
 
 ```text
 /admin/notifications/deliveries
@@ -13,13 +25,14 @@ Open:
 
 Required permissions:
 
-- `notifications:read` to view deliveries and metrics
-- `notifications:write` to retry, cancel, or send test SMS
+- `notifications:read` to view the page, deliveries and metrics
+- `notifications:write` to retry, cancel, change rules, or send a test email or SMS
 
 ## Which notifications send email
 
-Admin alerts are emailed to `SYSTEM_ADMIN_EMAIL` only when someone has to act. The rule is in
-`backend/internal/service/notification_email_policy.go`:
+Admin alerts are emailed to `SYSTEM_ADMIN_EMAIL` only when someone has to act. Out of the box
+these types are emailed (`adminAlertEmailTypes` in
+`backend/internal/service/notification_email_policy.go`):
 
 | Emailed | Type |
 |---|---|
@@ -33,6 +46,18 @@ Admin alerts are emailed to `SYSTEM_ADMIN_EMAIL` only when someone has to act. T
 | Policy violation | `POLICY_VIOLATION` |
 
 Every other admin alert, such as documents, templates, users, roles and restarts, is in-app only.
+Admins can change this per type in **Admin → Notifications → Rules**:
+
+- **Every time**: email each one.
+- **When it repeats**: email once the type has been sent a set number of times within a set
+  window, for example 3 times in an hour. It sends one email when the count is reached, not one
+  per notification after it.
+- **In-app only**: never email.
+
+Changes are saved in `notification_rules` and take effect within 30 seconds. **Use suggestion**
+deletes the change and goes back to the built-in rule. Test emails (`EMAIL_TEST`) always send.
+The **Noisiest notifications** panel on the Activity tab lists the four types admins received
+most in the last 7 days, with a toggle and the suggested rule for each.
 A single failed sign-in and an expired session are recorded in the audit log and raise no
 notification. A restart leaves one "System started" notification.
 
@@ -140,6 +165,8 @@ Expected audit events:
 - `notification_delivery.retry`
 - `notification_delivery.cancel`
 - `notification_delivery.test_sms_queued`
+- `notification_delivery.test_email_queued`
+- `notification_rule.update` and `notification_rule.reset`, with the type and the new rule
 - `notification_delivery.sms_sent`
 - `notification_delivery.sms_retry`
 - `notification_delivery.sms_failed`

@@ -118,9 +118,9 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     requiredAnyPermissions: [PERMISSIONS.emailRead, PERMISSIONS.emailManage],
   },
   {
-    id: "notification-deliveries",
-    label: "Deliveries",
-    path: "/admin/notifications/deliveries",
+    id: "notifications",
+    label: "Notifications",
+    path: "/admin/notifications",
     icon: Notification,
     group: "communications",
     requiredPermission: PERMISSIONS.notificationsRead,
