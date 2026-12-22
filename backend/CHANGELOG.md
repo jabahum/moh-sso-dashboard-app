@@ -2,6 +2,18 @@
 
 ## 1.29.0
 
+### Upgrade notes
+
+- **Old notifications are deleted on the first start.** The new `notification-retention` worker runs at start and then every 6 hours. It deletes notifications older than `NOTIFICATION_RETENTION_DAYS` (default 90), with their deliveries and read state. Set it before upgrading to keep more; `0` keeps them forever. See [notifications](../docs/notifications.md#retention).
+- **Migrations 000071–000073** run on start; nothing to do by hand:
+  - 000071 saves each person's email with their notification preferences, so emails to someone who switched email off are skipped;
+  - 000072 adds `notification_rules`, the email rules admins set in **Admin → Notifications**;
+  - 000073 adds the notification `audience` and per-person read state (`notification_user_states`). Existing notifications keep going to their role.
+- **Everyone has their own notifications and read state.** A notification goes to one person (`user:<id>`), a realm role or a permission. Feature notifications go to the people holding the permission that acts on them (for example `documents:process`). Access request decisions go to the requester, in the app and by email.
+- **Quiet hours hold emails** until the person's quiet hours end, read in `NOTIFICATION_TIMEZONE` (default `Africa/Kampala`). Critical alerts are not held.
+- **Admins are emailed only about notifications that need action**, and when someone requests an account. Admins can change the rule for each notification type in **Admin → Notifications → Rules**.
+- **New admin routes** under `/api/v1/admin/notifications`: `activity`, `channels` and `rules`. The delivery list now shows how many people read an in-app notification and when it was first read. See the [API reference](../docs/api-reference.md).
+
 <!-- scoped-source-changes -->
 ### Source changes
 
