@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -156,6 +157,13 @@ func TestNotificationInboxPostgres(t *testing.T) {
 	if c := count(carol, true); c != 2 {
 		t.Fatalf("carol unread = %d, want 2 (her admin notice and the legacy one)", c)
 	}
+	// One person has read the admin notice (twice counts once); nobody has read bob's.
+	if reads, first, err := repo.NotificationReads(ctx, forAdmins); err != nil || reads != 1 || first == nil {
+		t.Fatalf("admin notice reads=%d first=%v err=%v", reads, first, err)
+	}
+	if reads, first, err := repo.NotificationReads(ctx, forBob); err != nil || reads != 0 || first != nil {
+		t.Fatalf("bob's notice reads=%d first=%v err=%v", reads, first, err)
+	}
 	n, err := repo.GetInboxNotification(ctx, carol, forAdmins)
 	if err != nil || n == nil || n.Read {
 		t.Fatalf("carol's copy should be unread: %+v err=%v", n, err)
@@ -221,6 +229,26 @@ func TestNotificationInboxPostgres(t *testing.T) {
 	var states int
 	if err := sqlDB.QueryRowContext(ctx, `SELECT COUNT(*) FROM notification_user_states WHERE notification_id = $1`, forAdmins).Scan(&states); err != nil || states != 0 {
 		t.Fatalf("states left after delete = %d err=%v", states, err)
+	}
+
+	// Retention deletes only notifications older than the cutoff, in batches.
+	if _, err := sqlDB.ExecContext(ctx, `UPDATE notifications SET created_at = now() - interval '100 days' WHERE id IN ($1, $2, $3)`, forBob, forAlice, legacyRead); err != nil {
+		t.Fatal(err)
+	}
+	var before int
+	if err := sqlDB.QueryRowContext(ctx, `SELECT count(*) FROM notifications`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	cutoff := time.Now().Add(-90 * 24 * time.Hour)
+	if deleted, err := repo.DeleteNotificationsCreatedBefore(ctx, cutoff, 2); err != nil || deleted != 2 {
+		t.Fatalf("first batch deleted=%d err=%v", deleted, err)
+	}
+	if deleted, err := repo.DeleteNotificationsCreatedBefore(ctx, cutoff, 2); err != nil || deleted != 1 {
+		t.Fatalf("second batch deleted=%d err=%v", deleted, err)
+	}
+	var after int
+	if err := sqlDB.QueryRowContext(ctx, `SELECT count(*) FROM notifications`).Scan(&after); err != nil || after != before-3 {
+		t.Fatalf("notifications after retention=%d, want %d (err %v)", after, before-3, err)
 	}
 
 	// The migration backfilled audiences for role rows and left app rows alone.

@@ -232,6 +232,7 @@ func Run() {
 		SMTPService:                    services.SMTP,
 		NotificationDeliveryRepository: repos.NotificationDelivery,
 		EmailService:                   services.Email,
+		Notifications:                  services.Notifications,
 		SMSService:                     services.SMS,
 		AuditService:                   services.Audit,
 		Logger:                         appLogger,

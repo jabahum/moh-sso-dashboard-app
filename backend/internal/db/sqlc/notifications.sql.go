@@ -8,6 +8,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -101,6 +102,32 @@ WHERE id = $1
 func (q *Queries) DeleteNotificationByID(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, deleteNotificationByID, id)
 	return err
+}
+
+const deleteNotificationsCreatedBefore = `-- name: DeleteNotificationsCreatedBefore :execrows
+DELETE FROM notifications
+WHERE id IN (
+  SELECT old.id
+  FROM notifications old
+  WHERE old.created_at < $1::timestamptz
+  ORDER BY old.created_at
+  LIMIT $2::int
+)
+`
+
+type DeleteNotificationsCreatedBeforeParams struct {
+	CreatedBefore time.Time `json:"created_before"`
+	BatchSize     int32     `json:"batch_size"`
+}
+
+// Deletes one batch of notifications older than the cutoff, oldest first.
+// Deliveries and per-person read state go with them (ON DELETE CASCADE).
+func (q *Queries) DeleteNotificationsCreatedBefore(ctx context.Context, arg DeleteNotificationsCreatedBeforeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteNotificationsCreatedBefore, arg.CreatedBefore, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteOldNotifications = `-- name: DeleteOldNotifications :exec
@@ -210,6 +237,29 @@ func (q *Queries) GetNotificationByID(ctx context.Context, id uuid.UUID) (Notifi
 		&i.CreatedAt,
 		&i.Audience,
 	)
+	return i, err
+}
+
+const getNotificationReads = `-- name: GetNotificationReads :one
+SELECT
+  COUNT(*)::int AS read_count,
+  COALESCE(MIN(read_at), now())::timestamptz AS first_read_at
+FROM notification_user_states
+WHERE notification_id = $1
+  AND read_at IS NOT NULL
+`
+
+type GetNotificationReadsRow struct {
+	ReadCount   int32     `json:"read_count"`
+	FirstReadAt time.Time `json:"first_read_at"`
+}
+
+// How many people have read a notification, and when it was first read.
+// first_read_at is meaningless when read_count is 0.
+func (q *Queries) GetNotificationReads(ctx context.Context, notificationID uuid.UUID) (GetNotificationReadsRow, error) {
+	row := q.db.QueryRowContext(ctx, getNotificationReads, notificationID)
+	var i GetNotificationReadsRow
+	err := row.Scan(&i.ReadCount, &i.FirstReadAt)
 	return i, err
 }
 

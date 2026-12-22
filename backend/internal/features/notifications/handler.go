@@ -1,9 +1,11 @@
 package notifications
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -152,7 +154,39 @@ func (h *Handler) ListNotificationDeliveries(c *gin.Context) {
 		return
 	}
 
-	response.OK(c, http.StatusOK, toNotificationDeliveryResponses(deliveries))
+	items := toNotificationDeliveryResponses(deliveries)
+	h.attachInAppReads(c.Request.Context(), notificationID, items)
+	response.OK(c, http.StatusOK, items)
+}
+
+// attachInAppReads adds who has read the notification to its in-app
+// deliveries: an in-app delivery is stored at once, so being read is what
+// shows it reached anyone. A failed lookup leaves the list as it is.
+func (h *Handler) attachInAppReads(ctx context.Context, notificationID uuid.UUID, items []NotificationDeliveryResponse) {
+	hasInApp := false
+	for _, item := range items {
+		if item.Channel == string(model.NotificationChannelInApp) {
+			hasInApp = true
+			break
+		}
+	}
+	if !hasInApp {
+		return
+	}
+	count, firstReadAt, err := h.NotificationsSvc.NotificationReads(ctx, notificationID)
+	if err != nil {
+		return
+	}
+	for i := range items {
+		if items[i].Channel != string(model.NotificationChannelInApp) {
+			continue
+		}
+		readCount := count
+		items[i].ReadCount = &readCount
+		if firstReadAt != nil {
+			items[i].FirstReadAt = firstReadAt.UTC().Format(time.RFC3339)
+		}
+	}
 }
 
 func (h *Handler) ListAllNotificationDeliveries(c *gin.Context) {

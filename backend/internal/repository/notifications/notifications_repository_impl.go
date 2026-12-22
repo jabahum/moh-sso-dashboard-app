@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
@@ -97,6 +98,25 @@ func (r *notificationsRepository) DeleteOldNotifications(
 		return errors.New("notifications repository or database is nil")
 	}
 	return r.db.DeleteOldNotifications(ctx)
+}
+
+func (r *notificationsRepository) DeleteNotificationsCreatedBefore(ctx context.Context, before time.Time, batch int32) (int64, error) {
+	if r == nil || r.db == nil {
+		return 0, errors.New("notifications repository or database is nil")
+	}
+	return r.db.DeleteNotificationsCreatedBefore(ctx, db.DeleteNotificationsCreatedBeforeParams{CreatedBefore: before, BatchSize: batch})
+}
+
+func (r *notificationsRepository) NotificationReads(ctx context.Context, id uuid.UUID) (int, *time.Time, error) {
+	if r == nil || r.db == nil {
+		return 0, nil, errors.New("notifications repository or database is nil")
+	}
+	row, err := r.db.GetNotificationReads(ctx, id)
+	if err != nil || row.ReadCount == 0 {
+		return 0, nil, err
+	}
+	first := row.FirstReadAt
+	return int(row.ReadCount), &first, nil
 }
 
 func (r *notificationsRepository) ListInbox(

@@ -91,10 +91,12 @@ async function fixture(page, options = {}) {
         {
           id: "app",
           channel: "in_app",
-          status: "PENDING",
+          status: "SENT",
           attempts: 0,
           max_attempts: 1,
           updated_at: alerts[0].created_at,
+          read_count: 2,
+          first_read_at: alerts[0].created_at,
         },
         {
           id: "mail",
@@ -267,6 +269,11 @@ test("overview table opens details and delivery retries respect permissions", as
   await expect(
     panel.getByRole("button", { name: "Retry Email delivery", exact: true }),
   ).toHaveCount(0);
+  // An in-app delivery says how many people have read the notification.
+  const inApp = panel.getByRole("article", { name: "In app delivery", exact: true });
+  await expect(inApp.getByText("Read by", { exact: true })).toBeVisible();
+  await expect(inApp.getByText("2 people", { exact: true })).toBeVisible();
+  await expect(inApp.getByText("First read", { exact: true })).toBeVisible();
 });
 
 async function chooseFilter(page, name, value) {

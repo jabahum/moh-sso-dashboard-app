@@ -81,6 +81,27 @@ up to `NOTIFICATION_DELIVERY_BATCH_SIZE` (default `20`) due deliveries per chann
 - `RETRY`: an attempt failed with attempts remaining, or an admin queued a manual retry.
 - `CANCELLED`: manually cancelled.
 
+An in-app delivery is `SENT` as soon as the notification is stored, because the bell reads it from
+the notifications table. Whether it reached anyone shows as reads instead: in a notification's
+delivery list (`GET /api/v1/notifications/:id/deliveries`), the in-app delivery carries
+`read_count` (people who have read it) and `first_read_at`, and Delivery history shows them as
+"Read by" and "First read".
+
+### Quiet hours
+
+People set quiet hours in Settings → Notifications ("HH:MM" start and end, read in
+`NOTIFICATION_TIMEZONE`, default `Africa/Kampala`). A window whose end is before its start runs
+overnight. An email to someone inside their quiet hours is queued with `scheduled_at` set to when
+they end, so the worker sends it then. Critical notifications are sent straight away, and so are
+deliveries the sender already scheduled. Quiet hours are matched by the email address saved with
+the person's preferences; a failed lookup sends the email rather than holding it.
+
+### Retention
+
+The `notification-retention` worker deletes notifications older than `NOTIFICATION_RETENTION_DAYS`
+(default 90) at startup and every 6 hours, 500 at a time. Their deliveries and per-person read
+state are deleted with them. `0` keeps notifications forever.
+
 A delivery's `max_attempts` defaults to 5 when the caller does not set one (test SMS uses 3). After
 a failed attempt the worker schedules the next one 30 seconds, 2 minutes, then 5 minutes later
 (`retryDelay` in `backend/internal/worker/notification_delivery_worker.go`). Deliveries left in
