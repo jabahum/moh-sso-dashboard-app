@@ -48,7 +48,7 @@ func TestPlatformPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	for _, name := range []string{"000002_create_notifications_schema.up.sql", "000020_create_email_outbox_schema.up.sql", "000024_create_schema_notification_deliveries.up.sql", "000026_create_system_rbac_schema.up.sql", "000027_extend_rbac_governance.up.sql", "000030_add_realm_role_system_roles.up.sql", "000033_extend_system_launch_behavior.up.sql", "000048_application_registry_lifecycle.up.sql", "000049_application_identities.up.sql", "000050_application_notifications.up.sql", "000051_platform_worker_health.up.sql"} {
+	for _, name := range []string{"000002_create_notifications_schema.up.sql", "000020_create_email_outbox_schema.up.sql", "000024_create_schema_notification_deliveries.up.sql", "000026_create_system_rbac_schema.up.sql", "000027_extend_rbac_governance.up.sql", "000030_add_realm_role_system_roles.up.sql", "000033_extend_system_launch_behavior.up.sql", "000048_application_registry_lifecycle.up.sql", "000049_application_identities.up.sql", "000050_application_notifications.up.sql", "000051_platform_worker_health.up.sql", "000073_notification_audience.up.sql"} {
 		data, err := os.ReadFile(filepath.Join("..", "..", "db", "migrations", name))
 		if err != nil {
 			t.Fatal(err)
@@ -125,6 +125,25 @@ func TestPlatformPostgres(t *testing.T) {
 	var count int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM notifications WHERE target_role='application:pilot'`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("queue count=%d err=%v", count, err)
+	}
+	// Without a matching portal account the notification is email only.
+	var audience string
+	if err := db.QueryRowContext(ctx, `SELECT audience FROM notifications WHERE target_role='application:pilot'`).Scan(&audience); err != nil || audience != "" {
+		t.Fatalf("audience without an account=%q err=%v", audience, err)
+	}
+	// With one it also reaches that person's bell.
+	known := validNotification()
+	known.RecipientUserID = "11111111-1111-4111-8111-111111111111"
+	if _, err := repo.SubmitNotification(ctx, p, "known-recipient", known); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT n.audience FROM notifications n JOIN ihp_application_notifications a ON a.notification_id=n.id WHERE a.idempotency_key='known-recipient'`).Scan(&audience); err != nil || audience != "user:11111111-1111-4111-8111-111111111111" {
+		t.Fatalf("audience with an account=%q err=%v", audience, err)
+	}
+	// Remove it again so the quota and metrics checks below count as before.
+	if _, err := db.ExecContext(ctx, `WITH gone AS (DELETE FROM ihp_application_notifications WHERE idempotency_key='known-recipient' RETURNING notification_id)
+ DELETE FROM notifications WHERE id IN (SELECT notification_id FROM gone)`); err != nil {
+		t.Fatal(err)
 	}
 	changed := validNotification()
 	changed.Message = "different"

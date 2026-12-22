@@ -33,6 +33,10 @@ type Handler struct {
 	IdentitySyncOps IdentitySyncOperations
 	// ServiceAccounts resolves a client's service-account user; nil answers 503.
 	ServiceAccounts ServiceAccountResolver
+	// RecipientUsers finds the portal account of an application
+	// notification's recipient so it also shows in their bell; nil means
+	// email only.
+	RecipientUsers RecipientUserResolver
 }
 
 func (h *Handler) AuthenticateToken() gin.HandlerFunc {

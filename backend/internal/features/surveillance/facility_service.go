@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/moh-sso-dashboard/internal/authz"
 	"strings"
 
 	"github.com/google/uuid"
@@ -276,6 +277,7 @@ func (s *FacilityService) notify(
 	if strings.TrimSpace(notification.TargetRole) == "" {
 		notification.TargetRole = "admin"
 	}
+	notification.AddressToPermission(string(authz.PermissionSurveillanceManageLocations))
 
 	if _, err := s.notifications.Notify(ctx, notification); err != nil {
 		if s.log != nil {

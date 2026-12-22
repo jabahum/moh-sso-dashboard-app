@@ -192,6 +192,10 @@ const (
 	AccessRequested NotificationType = "ACCESS_REQUESTED"
 	// AccountRequested: someone without an account asked for one.
 	AccountRequested NotificationType = "ACCOUNT_REQUESTED"
+	// AccessRequestApproved / AccessRequestRejected: tell the person who
+	// asked for an application role what was decided.
+	AccessRequestApproved NotificationType = "ACCESS_REQUEST_APPROVED"
+	AccessRequestRejected NotificationType = "ACCESS_REQUEST_REJECTED"
 )
 const (
 	ClientCreated       NotificationType = "CLIENT_CREATED"
@@ -510,6 +514,10 @@ func (t NotificationType) Title() string {
 		return "Access requested"
 	case AccountRequested:
 		return "Account requested"
+	case AccessRequestApproved:
+		return "Access approved"
+	case AccessRequestRejected:
+		return "Access request not approved"
 	case IdentitySyncRevocationIncomplete:
 		return "Application access removal incomplete"
 	case SystemStartup:

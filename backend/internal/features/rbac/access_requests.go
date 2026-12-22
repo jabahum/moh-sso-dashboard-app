@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/moh-sso-dashboard/internal/authz"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -177,7 +178,9 @@ func (s *Service) notifyAccessRequest(ctx context.Context, request AccessRequest
 		Severity:   t.Severity(),
 		Message:    fmt.Sprintf("%s asked for %s on %s", who, request.RequestedRole, request.SystemClientID),
 		TargetRole: "admin",
-		UserID:     request.UserID,
+		// The people who can decide it, not every admin.
+		Audience: model.PermissionAudience(string(authz.PermissionRBACRolesWrite)),
+		UserID:   request.UserID,
 		Metadata: utils.MustJSON(map[string]any{
 			"access_request_id": request.ID,
 			"system_client_id":  request.SystemClientID,
@@ -256,7 +259,87 @@ func (s *Service) DecideAccessRequest(ctx context.Context, id string, status str
 	if err := s.recordAudit(ctx, "access_request."+status, "access-request", decided.ID, decided.SystemClientID, decided.RequestedRole, "", map[string]any{"note": input.Note, "actor_id": reviewer, "user_id": decided.UserID}); err != nil {
 		return AccessRequest{}, err
 	}
+	s.notifyAccessDecision(ctx, decided)
 	return decided, nil
+}
+
+// notifyAccessDecision tells the person who asked what was decided: in their
+// bell, and by email unless they turned email off. Cancelled requests and
+// requests without a portal account are not announced.
+func (s *Service) notifyAccessDecision(ctx context.Context, request AccessRequest) {
+	if s.accessNotifier == nil || strings.TrimSpace(request.UserID) == "" {
+		return
+	}
+	var t model.NotificationType
+	switch request.Status {
+	case "approved":
+		t = model.AccessRequestApproved
+	case "rejected":
+		t = model.AccessRequestRejected
+	default:
+		return
+	}
+
+	application, role := request.SystemClientID, request.RequestedRole
+	if system, err := s.repository.GetSystem(ctx, request.SystemClientID); err == nil {
+		application = firstNonEmpty(system.DisplayName, application)
+		for _, candidate := range system.Roles {
+			if candidate.Name == request.RequestedRole {
+				role = firstNonEmpty(candidate.DisplayName, role)
+			}
+		}
+	}
+
+	var message string
+	if t == model.AccessRequestApproved {
+		message = fmt.Sprintf("You now have %s in %s.", role, application)
+	} else {
+		message = fmt.Sprintf("Your request for %s in %s was not approved.", role, application)
+	}
+	if note := strings.TrimSpace(request.DecisionNote); note != "" {
+		message += " Note from the reviewer: " + note
+	}
+
+	notification := model.Notification{
+		Type:       string(t),
+		Title:      t.Title(),
+		Severity:   t.Severity(),
+		Message:    message,
+		TargetRole: "user",
+		Audience:   model.UserAudience(request.UserID),
+		UserID:     request.UserID,
+		Metadata: utils.MustJSON(map[string]any{
+			"access_request_id": request.ID,
+			"system_client_id":  request.SystemClientID,
+			"requested_role":    request.RequestedRole,
+			"status":            request.Status,
+		}),
+		Deliveries: []model.NotificationDeliveryRequest{{
+			Channel:     model.NotificationChannelInApp,
+			Recipient:   map[string]any{"user_id": request.UserID},
+			Payload:     map[string]any{"title": t.Title(), "message": message, "type": string(t), "severity": t.Severity()},
+			MaxAttempts: 1,
+		}},
+	}
+	if email := strings.TrimSpace(request.Email); email != "" {
+		portal := strings.TrimSpace(s.frontendBaseURL)
+		notification.Deliveries = append(notification.Deliveries, model.NotificationDeliveryRequest{
+			Channel:      model.NotificationChannelEmail,
+			Recipient:    map[string]any{"name": request.Username, "email": email},
+			TemplateName: "notification",
+			TemplateData: map[string]any{
+				"Name":        request.Username,
+				"Subject":     t.Title(),
+				"Heading":     t.Title(),
+				"Message":     message,
+				"ActionLabel": "Open the portal",
+				"ActionURL":   portal,
+			},
+			Payload:     map[string]any{"subject": t.Title(), "text_body": message},
+			MaxAttempts: 5,
+		})
+	}
+	_, _ = s.accessNotifier.Notify(ctx, notification)
 }
 
 func (s *Service) grantRequestedRole(ctx context.Context, request AccessRequest, actorID uuid.UUID) error {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/moh-sso-dashboard/internal/authz"
 	"log"
 	"net/http"
 	"strings"
@@ -1336,6 +1337,7 @@ func (s *Service) notify(
 	if strings.TrimSpace(notification.TargetRole) == "" {
 		notification.TargetRole = "admin"
 	}
+	notification.AddressToPermission(string(authz.PermissionUsersWrite))
 
 	_, _ = s.notifications.Notify(ctx, notification)
 }

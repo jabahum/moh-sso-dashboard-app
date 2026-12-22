@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/moh-sso-dashboard/internal/authz"
 	"strings"
 	"time"
 
@@ -531,6 +532,7 @@ func (s *AlertService) notify(
 	if strings.TrimSpace(notification.TargetRole) == "" {
 		notification.TargetRole = "admin"
 	}
+	notification.AddressToPermission(string(authz.PermissionSurveillanceManageAlerts))
 
 	if _, err := s.notifications.Notify(ctx, notification); err != nil {
 		if s.log != nil {

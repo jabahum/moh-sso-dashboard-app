@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/moh-sso-dashboard/internal/authz"
 	"strconv"
 	"strings"
 
@@ -627,6 +628,7 @@ func (s *documentTemplateColumnService) notify(
 	if strings.TrimSpace(notification.TargetRole) == "" {
 		notification.TargetRole = "admin"
 	}
+	notification.AddressToPermission(string(authz.PermissionDocumentTemplatesWrite))
 
 	_, _ = s.notifications.Notify(ctx, notification)
 }
