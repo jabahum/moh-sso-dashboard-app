@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/moh-sso-dashboard/internal/authz"
 
 	"github.com/google/uuid"
 
@@ -214,6 +215,7 @@ func (s *EpiWeekService) notify(
 	if notification.TargetRole == "" {
 		notification.TargetRole = "admin"
 	}
+	notification.AddressToPermission(string(authz.PermissionSurveillanceImport))
 
 	if _, err := s.notifications.Notify(ctx, notification); err != nil {
 		if s.log != nil {

@@ -148,8 +148,8 @@ type Notification struct {
 	Severity   string    `json:"severity"`    // info | warning | critical
 	TargetRole string    `json:"target_role"` // admin | super_admin | etc
 	// Audience says who the notification is for: user:<id>, role:<role> or
-	// permission:<permission>. When empty it is user:<UserID> if UserID is
-	// set, otherwise role:<TargetRole>.
+	// permission:<permission>. When empty it is role:<TargetRole>. UserID is
+	// who the notification is about, not who receives it.
 	Audience  string          `json:"audience,omitempty"`
 	ClientID  string          `json:"client_id,omitempty"`
 	UserID    string          `json:"user_id,omitempty"`
@@ -192,6 +192,10 @@ const (
 	AccessRequested NotificationType = "ACCESS_REQUESTED"
 	// AccountRequested: someone without an account asked for one.
 	AccountRequested NotificationType = "ACCOUNT_REQUESTED"
+	// AccessRequestApproved / AccessRequestRejected: tell the person who
+	// asked for an application role what was decided.
+	AccessRequestApproved NotificationType = "ACCESS_REQUEST_APPROVED"
+	AccessRequestRejected NotificationType = "ACCESS_REQUEST_REJECTED"
 )
 const (
 	ClientCreated       NotificationType = "CLIENT_CREATED"
@@ -510,6 +514,10 @@ func (t NotificationType) Title() string {
 		return "Access requested"
 	case AccountRequested:
 		return "Account requested"
+	case AccessRequestApproved:
+		return "Access approved"
+	case AccessRequestRejected:
+		return "Access request not approved"
 	case IdentitySyncRevocationIncomplete:
 		return "Application access removal incomplete"
 	case SystemStartup:

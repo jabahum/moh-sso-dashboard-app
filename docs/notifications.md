@@ -16,9 +16,32 @@ Each notification has an `audience`:
 - `permission:<permission>`: everyone holding that permission, for example
   `permission:documents:write`.
 
-A sender sets `Audience` on `model.Notification`; without one, `UserID` sends to that person and
-anything else goes to `role:<TargetRole>`, which is `role:admin` when no role is set. Use the
+A sender sets `Audience` on `model.Notification`; without one it goes to `role:<TargetRole>`,
+which is `role:admin` when no role is set. `UserID` is the person a notification is about (the
+user who was created, the person who asked for access), not who receives it. Use the
 helpers `model.UserAudience`, `model.RoleAudience` and `model.PermissionAudience`.
+
+### Who each notification goes to
+
+| Notification | Audience |
+| --- | --- |
+| Someone asks for an application role | `permission:rbac:roles:write`, the people who can decide it |
+| An access request is approved or rejected | the requester (`user:<id>`), in their bell and by email |
+| Account requests, user changes | `permission:users:write` |
+| Application (client) changes | `permission:clients:write` |
+| Uploads and document processing | `permission:documents:process` |
+| Document templates, columns and sheets | `permission:document_templates:write` |
+| Storage locations | `permission:storage_locations:write` |
+| Surveillance alerts and diseases | `permission:surveillance:manage_alerts` |
+| Surveillance locations and facilities | `permission:surveillance:manage_locations` |
+| Surveillance epi weeks | `permission:surveillance:import` |
+| An application's notification (`POST /api/v1/platform/notifications`) | the recipient's portal account (`user:<id>`) when exactly one enabled account has that email; otherwise email only |
+| Security, audit and system events | `role:admin` |
+
+Admins hold every permission, so they still see all of these. A feature's notify helper narrows its
+admin notifications with `notification.AddressToPermission(...)`; a notification that already names
+an audience, or targets a role other than admin, is left as it is. Who is emailed is decided
+separately, by the rules in Admin → Notifications.
 
 The bell lists the signed-in person's notifications from `/api/v1/me/notifications`. A notification
 is in their feed when its audience is their user ID, one of their realm roles or one of their

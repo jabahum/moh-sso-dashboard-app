@@ -689,7 +689,7 @@ Admin routes, mounted under `/api/v1/admin/notifications`:
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/` | `notifications:write` | Create notification. Optional `audience` (`user:<id>`, `role:<role>` or `permission:<permission>`); without it, `user_id` sends to one person, otherwise `target_role` (default `admin`). An unknown audience is a 400. |
+| `POST` | `/` | `notifications:write` | Create notification. Optional `audience` (`user:<id>`, `role:<role>` or `permission:<permission>`); without it, `target_role` (default `admin`). `user_id` is who it is about, not who receives it. An unknown audience is a 400. |
 | `GET` | `/` | `notifications:read` | The caller's own notifications, as `/api/v1/me/notifications`. |
 | `GET` | `/count` | `notifications:read` | Count the caller's notifications. |
 | `GET` | `/count/unread` | `notifications:read` | Count the caller's unread notifications. |

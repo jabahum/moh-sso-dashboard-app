@@ -59,7 +59,12 @@ func (r *PostgresRepository) SubmitNotification(ctx context.Context, p Principal
 	}
 	id, notificationID, deliveryID := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	metadata, _ := json.Marshal(map[string]string{"application_id": p.ApplicationID, "request_id": observability.RequestIDFromContext(ctx), "correlation_id": observability.CorrelationIDFromContext(ctx)})
-	_, err = tx.ExecContext(ctx, `INSERT INTO notifications (id,type,title,message,severity,target_role,metadata) VALUES ($1,'platform.application',$2,$3,'info',$4,$5::jsonb)`, notificationID, input.Title, input.Message, "application:"+p.ApplicationID, string(metadata))
+	// The recipient's bell shows it when they have a portal account.
+	audience := ""
+	if input.RecipientUserID != "" {
+		audience = "user:" + input.RecipientUserID
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO notifications (id,type,title,message,severity,target_role,metadata,audience) VALUES ($1,'platform.application',$2,$3,'info',$4,$5::jsonb,$6)`, notificationID, input.Title, input.Message, "application:"+p.ApplicationID, string(metadata), audience)
 	if err != nil {
 		return NotificationStatus{}, err
 	}

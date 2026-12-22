@@ -46,3 +46,17 @@ type NotificationViewer struct {
 	UserID    string
 	Audiences []string
 }
+
+// AddressToPermission sends an admin notification to the people who hold
+// permission instead of every admin. Admins hold every permission, so they
+// still see it. A notification that already names an audience, or targets a
+// role other than admin, is left alone.
+func (n *Notification) AddressToPermission(permission string) {
+	if n == nil || strings.TrimSpace(n.Audience) != "" {
+		return
+	}
+	if role := strings.TrimSpace(n.TargetRole); role != "" && role != "admin" {
+		return
+	}
+	n.Audience = PermissionAudience(permission)
+}

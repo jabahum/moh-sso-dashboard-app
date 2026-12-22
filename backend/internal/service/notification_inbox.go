@@ -24,9 +24,10 @@ var (
 	ErrNotificationNotFound = errors.New("notification not found")
 )
 
-// notificationAudience decides who a new notification is for. An explicit
-// audience wins; otherwise a UserID addresses one person, and anything else
-// goes to its target role (admins when none is set).
+// notificationAudience decides who a new notification is for: its audience
+// when set, otherwise its target role (admins when none is set). UserID does
+// not address anyone: senders use it for the person a notification is about,
+// such as the user who was created or who asked for access.
 func notificationAudience(n model.Notification) (string, error) {
 	if strings.TrimSpace(n.Audience) != "" {
 		audience, err := model.NormalizeAudience(n.Audience)
@@ -34,9 +35,6 @@ func notificationAudience(n model.Notification) (string, error) {
 			return "", fmt.Errorf("%w: %v", ErrInvalidNotificationAudience, err)
 		}
 		return audience, nil
-	}
-	if userID := strings.TrimSpace(n.UserID); userID != "" {
-		return model.UserAudience(userID), nil
 	}
 	role := strings.TrimSpace(n.TargetRole)
 	if role == "" {

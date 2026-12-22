@@ -94,3 +94,41 @@ func TestSubmissionRequiresScopeAndIdempotencyKey(t *testing.T) {
 		t.Fatal("unscoped request reached queue")
 	}
 }
+
+type recipientUsers map[string]string
+
+func (r recipientUsers) UserIDByEmail(_ context.Context, email string) (string, error) {
+	return r[email], nil
+}
+
+func TestTheRecipientsPortalAccountIsLookedUpButNotHashed(t *testing.T) {
+	repo := &notificationTestRepository{testRepository: testRepository{principal: Principal{ApplicationID: "pilot", Scopes: []string{NotificationsWrite}}}}
+	h := &Handler{Repository: repo, Verifier: testVerifier{token: validToken()}, RecipientUsers: recipientUsers{"recipient@example.org": " user-1 "}}
+	router := gin.New()
+	RegisterRoutes(router.Group("/api/v1"), router.Group("/api/v1"), h, nil)
+	send := func(email string) {
+		t.Helper()
+		req := httptest.NewRequest("POST", "/api/v1/platform/notifications", strings.NewReader(`{"title":"Pilot","message":"Hello","recipient":{"email":"`+email+`"}}`))
+		req.Header.Set("Authorization", "Bearer token")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", "pilot-"+strings.NewReplacer("@", "-").Replace(email))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != 202 {
+			t.Fatalf("%s: %d", email, w.Code)
+		}
+	}
+	send("recipient@example.org")
+	if repo.input.RecipientUserID != "user-1" {
+		t.Fatalf("recipient account: %q", repo.input.RecipientUserID)
+	}
+	withAccount := repo.input
+	withAccount.RecipientUserID = ""
+	if notificationHash(withAccount) != notificationHash(repo.input) {
+		t.Fatal("the looked-up account changed the idempotency hash")
+	}
+	send("stranger@example.org")
+	if repo.input.RecipientUserID != "" {
+		t.Fatalf("a stranger was matched to %q", repo.input.RecipientUserID)
+	}
+}

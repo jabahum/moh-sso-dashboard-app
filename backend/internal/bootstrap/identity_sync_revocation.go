@@ -1,9 +1,11 @@
 package bootstrap
 
 import (
+	"context"
 	"database/sql"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/moh-sso-dashboard/internal/config"
 	platformfeature "github.com/moh-sso-dashboard/internal/features/platform"
@@ -89,4 +91,40 @@ func serviceAccountResolver(admin *keycloak.KeyAdminClient) platformfeature.Serv
 		return nil
 	}
 	return admin
+}
+
+// recipientUserResolver finds the portal account for an application
+// notification's recipient by exact email. Several accounts with the same
+// address, or none, leave the notification email-only.
+func recipientUserResolver(admin *keycloak.KeyAdminClient) platformfeature.RecipientUserResolver {
+	if admin == nil {
+		return nil
+	}
+	return keycloakRecipientUsers{admin: admin}
+}
+
+type keycloakRecipientUsers struct{ admin *keycloak.KeyAdminClient }
+
+func (r keycloakRecipientUsers) UserIDByEmail(ctx context.Context, email string) (string, error) {
+	email = strings.TrimSpace(email)
+	if email == "" {
+		return "", nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	users, err := r.admin.SearchUsers(ctx, keycloak.UserSearch{Email: email, Max: 2})
+	if err != nil {
+		return "", err
+	}
+	match := ""
+	for _, user := range users {
+		if !user.Enabled || !strings.EqualFold(strings.TrimSpace(user.Email), email) {
+			continue
+		}
+		if match != "" {
+			return "", nil
+		}
+		match = user.ID
+	}
+	return match, nil
 }

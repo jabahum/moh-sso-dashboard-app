@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -26,6 +27,16 @@ type NotificationInput struct {
 		Email string `json:"email" binding:"required"`
 		Name  string `json:"name"`
 	} `json:"recipient" binding:"required"`
+	// RecipientUserID is the portal account with the recipient's email, found
+	// by the handler. When set the notification also appears in that person's
+	// bell. It is not part of the request or its idempotency hash.
+	RecipientUserID string `json:"-"`
+}
+
+// RecipientUserResolver finds the portal account for an email address. It
+// returns "" when no single account has that exact address.
+type RecipientUserResolver interface {
+	UserIDByEmail(ctx context.Context, email string) (string, error)
 }
 type NotificationStatus struct {
 	ID               string `json:"id"`
@@ -76,6 +87,12 @@ func (h *Handler) SubmitNotification(c *gin.Context) {
 		return
 	}
 	p := c.MustGet("platform_principal").(Principal)
+	if h.RecipientUsers != nil {
+		// Best effort: without a match the notification is still emailed.
+		if userID, err := h.RecipientUsers.UserIDByEmail(c.Request.Context(), input.Recipient.Email); err == nil {
+			input.RecipientUserID = strings.TrimSpace(userID)
+		}
+	}
 	result, err := h.Repository.SubmitNotification(c.Request.Context(), p, key, input)
 	if err != nil {
 		fail(c, err)

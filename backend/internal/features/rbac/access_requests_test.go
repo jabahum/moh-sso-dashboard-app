@@ -106,8 +106,8 @@ func TestARequestIsFiledInTheSignedInPersonsName(t *testing.T) {
 		request.RequestedRole != "document_viewer" || request.Reason != "I compile the monthly reports" || request.Status != "pending" {
 		t.Fatalf("request: %+v", request)
 	}
-	if len(notifier.sent) != 1 || notifier.sent[0].TargetRole != "admin" || !strings.Contains(notifier.sent[0].Message, "grace asked for document_viewer") {
-		t.Fatalf("admins were not told: %+v", notifier.sent)
+	if len(notifier.sent) != 1 || notifier.sent[0].Audience != "permission:rbac:roles:write" || !strings.Contains(notifier.sent[0].Message, "grace asked for document_viewer") {
+		t.Fatalf("the people who can decide were not told: %+v", notifier.sent)
 	}
 
 	_, err = service.RequestAccess(context.Background(), me, AccessRequestInput{SystemClientID: "data-statistics", RequestedRole: "document_viewer"})
@@ -251,5 +251,56 @@ func TestRequestRoutesUseTheSessionAndReportConflicts(t *testing.T) {
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/access-requests/mine", nil))
 	if w.Code != http.StatusOK || strings.Count(w.Body.String(), `"status":"pending"`) != 1 {
 		t.Fatalf("mine: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestTheRequesterIsToldWhatWasDecided(t *testing.T) {
+	for _, tc := range []struct {
+		decision, note, title, message string
+		emailed                        bool
+	}{
+		{"approved", "", "Access approved", "You now have document_viewer in Data & Statistics.", true},
+		{"rejected", "Ask your supervisor", "Access request not approved", "Your request for document_viewer in Data & Statistics was not approved. Note from the reviewer: Ask your supervisor", true},
+	} {
+		t.Run(tc.decision, func(t *testing.T) {
+			service, _, _, me, notifier := requestFixture(t)
+			request, err := service.RequestAccess(context.Background(), me, AccessRequestInput{SystemClientID: "data-statistics", RequestedRole: "document_viewer"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			notifier.sent = nil
+			if _, err := service.DecideAccessRequest(context.Background(), request.ID, tc.decision, AccessRequestDecisionInput{Note: tc.note}, uuid.New()); err != nil {
+				t.Fatal(err)
+			}
+			if len(notifier.sent) != 1 {
+				t.Fatalf("notifications: %+v", notifier.sent)
+			}
+			got := notifier.sent[0]
+			if got.Audience != "user:"+me.UserID || got.Title != tc.title || got.Message != tc.message {
+				t.Fatalf("notification: audience=%q title=%q message=%q", got.Audience, got.Title, got.Message)
+			}
+			channels := []string{}
+			for _, delivery := range got.Deliveries {
+				channels = append(channels, string(delivery.Channel))
+				if delivery.Channel == model.NotificationChannelEmail && delivery.Recipient["email"] != "grace@example.org" {
+					t.Fatalf("emailed %v", delivery.Recipient)
+				}
+			}
+			if !slices.Contains(channels, string(model.NotificationChannelEmail)) {
+				t.Fatalf("channels: %v", channels)
+			}
+		})
+	}
+}
+
+func TestAWithdrawnRequestIsNotAnnounced(t *testing.T) {
+	service, _, _, me, notifier := requestFixture(t)
+	request, _ := service.RequestAccess(context.Background(), me, AccessRequestInput{SystemClientID: "data-statistics", RequestedRole: "document_viewer"})
+	notifier.sent = nil
+	if _, err := service.CancelMyAccessRequest(context.Background(), me.UserID, request.ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(notifier.sent) != 0 {
+		t.Fatalf("a withdrawal was announced: %+v", notifier.sent)
 	}
 }
