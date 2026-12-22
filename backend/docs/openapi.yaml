@@ -4242,6 +4242,8 @@ components:
           type: string
         created_at:
           type: string
+        first_read_at:
+          type: string
         id:
           type: string
         last_error:
@@ -4265,6 +4267,10 @@ components:
           type: object
         provider_status:
           type: string
+        read_count:
+          format: int64
+          nullable: true
+          type: integer
         recipient:
           additionalProperties: {}
           type: object

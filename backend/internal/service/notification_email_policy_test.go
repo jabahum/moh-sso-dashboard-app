@@ -16,6 +16,7 @@ import (
 
 type fakeNotificationPreferencesRepo struct {
 	disabled map[string]bool
+	quiet    map[string][2]string
 	err      error
 	upserted []notificationPreferencesRepository.UpsertNotificationPreferencesParams
 }
@@ -38,6 +39,14 @@ func (f *fakeNotificationPreferencesRepo) EmailDisabledFor(_ context.Context, em
 		return false, f.err
 	}
 	return f.disabled[strings.ToLower(email)], nil
+}
+
+func (f *fakeNotificationPreferencesRepo) QuietHoursFor(_ context.Context, email string) (string, string, error) {
+	if f.err != nil {
+		return "", "", f.err
+	}
+	window := f.quiet[strings.ToLower(email)]
+	return window[0], window[1], nil
 }
 
 const testAdminEmail = "alerts@health.example"

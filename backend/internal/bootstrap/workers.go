@@ -36,11 +36,13 @@ type workerDependencies struct {
 	SMTPService                    worker.EmailSender
 	NotificationDeliveryRepository notificationDeliveryRepo.NotificationDeliveryRepository
 	EmailService                   service.EmailService
-	SMSService                     service.SMSService
-	AuditService                   *service.AuditService
-	Logger                         *logger.Logger
-	DQADB                          *sql.DB
-	DWHDB                          *sql.DB
+	// Notifications prunes old notifications; nil skips the retention task.
+	Notifications service.NotificationsService
+	SMSService    service.SMSService
+	AuditService  *service.AuditService
+	Logger        *logger.Logger
+	DQADB         *sql.DB
+	DWHDB         *sql.DB
 	// Announcements is nil when the module is disabled.
 	Announcements *announcementsfeature.Module
 	// ObservatoryDB and ObservatoryReady are nil in the core-only profile.
@@ -51,6 +53,10 @@ type workerDependencies struct {
 // announcementSchedulerInterval is how often due scheduled announcements are
 // published; a scheduled announcement goes live at most this late.
 const announcementSchedulerInterval = time.Minute
+
+// notificationRetentionInterval is how often notifications past
+// NOTIFICATION_RETENTION_DAYS are deleted.
+const notificationRetentionInterval = 6 * time.Hour
 
 func enabledDeliveryWorkers(cfg *config.Config) []string {
 	if cfg.CoreOnly() {
@@ -127,6 +133,20 @@ func startBackgroundWorkers(ctx context.Context, deps workerDependencies) (core.
 	email.SetSentRetention(time.Duration(deps.Config.Email.OutboxSentRetentionDays) * 24 * time.Hour)
 	email.SetHeartbeat(heartbeat("email-outbox"))
 	tasks = append(tasks, core.WorkerTask{Name: "email-outbox", Run: email.Start})
+	if deps.Notifications != nil && deps.Config != nil && deps.Config.Notification.RetentionDays > 0 {
+		keep := time.Duration(deps.Config.Notification.RetentionDays) * 24 * time.Hour
+		notifications := deps.Notifications
+		tasks = append(tasks, core.WorkerTask{Name: "notification-retention", Run: func(ctx context.Context) error {
+			notifications.RunNotificationRetention(ctx, keep, notificationRetentionInterval, func(deleted int64, err error) {
+				if err != nil {
+					deps.Logger.Error(fmt.Sprintf("old notification cleanup failed after deleting %d: %v", deleted, err))
+					return
+				}
+				deps.Logger.Info(fmt.Sprintf("deleted %d notifications older than %d days", deleted, deps.Config.Notification.RetentionDays))
+			})
+			return ctx.Err()
+		}})
+	}
 	if deps.Config == nil || deps.Config.NotificationDelivery.WorkerEnabled {
 		interval := 3 * time.Second
 		batch := int32(20)

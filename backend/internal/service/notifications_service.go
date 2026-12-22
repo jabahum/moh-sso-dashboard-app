@@ -46,6 +46,9 @@ type NotificationsService interface {
 	NotifyBackupFailed(ctx context.Context, backupID string, err error)
 	DeleteNotification(ctx context.Context, notificationID string) error
 	DeleteOldNotifications(ctx context.Context) error
+	PruneNotifications(ctx context.Context, cutoff time.Time) (int64, error)
+	RunNotificationRetention(ctx context.Context, keep, interval time.Duration, onResult func(deleted int64, err error))
+	NotificationReads(ctx context.Context, id uuid.UUID) (int, *time.Time, error)
 	// The signed-in person's feed. Each person has their own read and
 	// dismissed state, and sees only notifications addressed to them, a
 	// realm role they hold, or a permission they hold.
@@ -186,6 +189,11 @@ func (s *notificationsService) Notify(
 	}
 
 	deliveries := s.applyEmailPolicy(ctx, notification.Type, normalizeNotificationDeliveries(notification, *n))
+	severity := n.Severity
+	if strings.TrimSpace(severity) == "" {
+		severity = notification.Severity
+	}
+	deliveries = s.applyQuietHours(ctx, severity, deliveries)
 
 	for _, delivery := range deliveries {
 		if err := s.createNotificationDelivery(ctx, n.ID, delivery); err != nil {

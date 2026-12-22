@@ -255,6 +255,11 @@ type NotificationConfig struct {
 	SystemAdminName   string `mapstructure:"SYSTEM_ADMIN_NAME"`
 	SystemAdminEmail  string `mapstructure:"SYSTEM_ADMIN_EMAIL"`
 	AdminDashboardURL string `mapstructure:"ADMIN_DASHBOARD_URL"`
+	// Timezone is the IANA zone people's quiet hours are read in.
+	Timezone string `mapstructure:"NOTIFICATION_TIMEZONE"`
+	// RetentionDays deletes notifications, with their deliveries and read
+	// state, this many days after they were created. 0 keeps them.
+	RetentionDays int `mapstructure:"NOTIFICATION_RETENTION_DAYS"`
 }
 
 type NotificationDeliveryConfig struct {
@@ -415,6 +420,8 @@ func setDefaults() {
 	viper.SetDefault("NOTIFICATION_DELIVERY_WORKER_ENABLED", true)
 	viper.SetDefault("NOTIFICATION_DELIVERY_WORKER_INTERVAL", "3s")
 	viper.SetDefault("NOTIFICATION_DELIVERY_BATCH_SIZE", 20)
+	viper.SetDefault("NOTIFICATION_TIMEZONE", "Africa/Kampala")
+	viper.SetDefault("NOTIFICATION_RETENTION_DAYS", 90)
 
 	// ==================================================
 	// SMS defaults
@@ -558,6 +565,8 @@ func envBindings() map[string]string {
 		"NOTIFICATION_DELIVERY_WORKER_ENABLED":  "NOTIFICATION_DELIVERY_WORKER_ENABLED",
 		"NOTIFICATION_DELIVERY_WORKER_INTERVAL": "NOTIFICATION_DELIVERY_WORKER_INTERVAL",
 		"NOTIFICATION_DELIVERY_BATCH_SIZE":      "NOTIFICATION_DELIVERY_BATCH_SIZE",
+		"NOTIFICATION_TIMEZONE":                 "NOTIFICATION_TIMEZONE",
+		"NOTIFICATION_RETENTION_DAYS":           "NOTIFICATION_RETENTION_DAYS",
 		"SMS_ENABLED":                           "SMS_ENABLED",
 		"SMS_PROVIDER":                          "SMS_PROVIDER",
 		"SMS_DEFAULT_COUNTRY_CODE":              "SMS_DEFAULT_COUNTRY_CODE",
@@ -720,6 +729,10 @@ func normalizeConfig(c *Config) {
 	c.Notification.SystemAdminName = strings.TrimSpace(c.Notification.SystemAdminName)
 	c.Notification.SystemAdminEmail = strings.TrimSpace(c.Notification.SystemAdminEmail)
 	c.Notification.AdminDashboardURL = strings.TrimSpace(c.Notification.AdminDashboardURL)
+	c.Notification.Timezone = strings.TrimSpace(c.Notification.Timezone)
+	if c.Notification.Timezone == "" {
+		c.Notification.Timezone = "Africa/Kampala"
+	}
 	if c.NotificationDelivery.WorkerInterval <= 0 {
 		c.NotificationDelivery.WorkerInterval = 3 * time.Second
 	}
@@ -1274,6 +1287,9 @@ func validateNotificationConfig(c *Config) error {
 }
 
 func validateNotificationDeliveryConfig(c *Config) error {
+	if c.Notification.RetentionDays < 0 {
+		return errors.New("NOTIFICATION_RETENTION_DAYS must be 0 or more")
+	}
 	if c.NotificationDelivery.WorkerInterval <= 0 {
 		return errors.New("NOTIFICATION_DELIVERY_WORKER_INTERVAL must be greater than 0")
 	}

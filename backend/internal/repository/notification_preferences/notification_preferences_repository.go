@@ -46,4 +46,7 @@ type NotificationPreferencesRepository interface {
 	// EmailDisabledFor reports whether a user with this email address has
 	// switched email notifications off.
 	EmailDisabledFor(ctx context.Context, email string) (bool, error)
+	// QuietHoursFor returns the quiet hours ("HH:MM") set by the person with
+	// this email, or empty strings when they set none.
+	QuietHoursFor(ctx context.Context, email string) (start, end string, err error)
 }

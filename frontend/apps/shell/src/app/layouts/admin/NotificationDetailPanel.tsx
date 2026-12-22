@@ -7,8 +7,14 @@ import {
   useRetryNotificationDeliveryMutation,
   useMarkNotificationAsReadMutation,
 } from "../../api";
-import type { Notification } from "@moh-sso/types";
+import type { Notification, NotificationDelivery } from "@moh-sso/types";
 import { getSeverityTagType, getSeverityLabel } from "@moh-sso/ui";
+
+/** In-app deliveries carry who has read the notification (not yet in @moh-sso/types). */
+type InAppReads = { read_count?: number; first_read_at?: string };
+const inAppReads = (delivery: NotificationDelivery): InAppReads => delivery as InAppReads;
+const readByLabel = (count: number) =>
+  count === 0 ? "Nobody yet" : count === 1 ? "1 person" : `${count} people`;
 
 function formatDate(value?: string | null): string {
   const date = value ? new Date(value) : null;
@@ -181,6 +187,20 @@ export function NotificationDetailPanel({
                       <dt>Updated</dt>
                       <dd>{formatDate(delivery.updated_at)}</dd>
                     </div>
+                    {typeof inAppReads(delivery).read_count === "number" && (
+                      <>
+                        <div>
+                          <dt>Read by</dt>
+                          <dd>{readByLabel(inAppReads(delivery).read_count ?? 0)}</dd>
+                        </div>
+                        {inAppReads(delivery).first_read_at && (
+                          <div>
+                            <dt>First read</dt>
+                            <dd>{formatDate(inAppReads(delivery).first_read_at)}</dd>
+                          </div>
+                        )}
+                      </>
+                    )}
                   </dl>
                   {delivery.last_error && (
                     <p className="notification-detail-panel__error">{delivery.last_error}</p>

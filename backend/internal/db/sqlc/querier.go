@@ -87,6 +87,9 @@ type Querier interface {
 	DeleteFacilityMetricsByWeek(ctx context.Context, epiWeekID uuid.UUID) error
 	DeleteIndicator(ctx context.Context, id uuid.UUID) error
 	DeleteNotificationByID(ctx context.Context, id uuid.UUID) error
+	// Deletes one batch of notifications older than the cutoff, oldest first.
+	// Deliveries and per-person read state go with them (ON DELETE CASCADE).
+	DeleteNotificationsCreatedBefore(ctx context.Context, arg DeleteNotificationsCreatedBeforeParams) (int64, error)
 	DeleteOldNotifications(ctx context.Context) error
 	DeleteProcessedSurveillanceImportRawRows(ctx context.Context, batchID uuid.UUID) error
 	DeleteRegion(ctx context.Context, id uuid.UUID) error
@@ -145,6 +148,9 @@ type Querier interface {
 	GetNotificationByID(ctx context.Context, id uuid.UUID) (Notification, error)
 	GetNotificationDeliveryByID(ctx context.Context, id uuid.UUID) (NotificationDelivery, error)
 	GetNotificationPreferencesByUserID(ctx context.Context, userID string) (NotificationPreference, error)
+	// How many people have read a notification, and when it was first read.
+	// first_read_at is meaningless when read_count is 0.
+	GetNotificationReads(ctx context.Context, notificationID uuid.UUID) (GetNotificationReadsRow, error)
 	GetProcessByID(ctx context.Context, id uuid.UUID) (Process, error)
 	GetRegionByID(ctx context.Context, id uuid.UUID) (Region, error)
 	GetRegionByName(ctx context.Context, lower string) (Region, error)

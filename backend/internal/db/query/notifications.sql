@@ -115,3 +115,25 @@ SET read_at = COALESCE(notification_user_states.read_at, EXCLUDED.read_at),
     dismissed_at = COALESCE(notification_user_states.dismissed_at, EXCLUDED.dismissed_at),
     updated_at = now();
 
+
+-- name: DeleteNotificationsCreatedBefore :execrows
+-- Deletes one batch of notifications older than the cutoff, oldest first.
+-- Deliveries and per-person read state go with them (ON DELETE CASCADE).
+DELETE FROM notifications
+WHERE id IN (
+  SELECT old.id
+  FROM notifications old
+  WHERE old.created_at < sqlc.arg(created_before)::timestamptz
+  ORDER BY old.created_at
+  LIMIT sqlc.arg(batch_size)::int
+);
+
+-- name: GetNotificationReads :one
+-- How many people have read a notification, and when it was first read.
+-- first_read_at is meaningless when read_count is 0.
+SELECT
+  COUNT(*)::int AS read_count,
+  COALESCE(MIN(read_at), now())::timestamptz AS first_read_at
+FROM notification_user_states
+WHERE notification_id = sqlc.arg(notification_id)
+  AND read_at IS NOT NULL;

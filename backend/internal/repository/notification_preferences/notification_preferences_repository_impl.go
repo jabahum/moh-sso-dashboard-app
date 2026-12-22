@@ -184,6 +184,31 @@ func (r *repository) EmailDisabledFor(ctx context.Context, email string) (bool, 
 	return disabled, nil
 }
 
+func (r *repository) QuietHoursFor(ctx context.Context, email string) (string, string, error) {
+	if r == nil || r.db == nil {
+		return "", "", errors.New("notification preferences database is nil")
+	}
+
+	var start, end string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT quiet_hours_start, quiet_hours_end
+		FROM notification_preferences
+		WHERE lower(email) = lower($1)
+			AND COALESCE(quiet_hours_start, '') <> ''
+			AND COALESCE(quiet_hours_end, '') <> ''
+		ORDER BY updated_at DESC
+		LIMIT 1
+	`, email).Scan(&start, &end)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+
+	return start, end, nil
+}
+
 type notificationPreferenceScanner interface {
 	Scan(dest ...any) error
 }

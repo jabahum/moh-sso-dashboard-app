@@ -91,6 +91,11 @@ type NotificationDeliveryResponse struct {
 	ProviderMeta   map[string]any `json:"provider_metadata,omitempty"`
 	CreatedAt      string         `json:"created_at"`
 	UpdatedAt      string         `json:"updated_at"`
+	// ReadCount and FirstReadAt are set on in-app deliveries in a
+	// notification's delivery list: how many people have read it, and when
+	// the first did.
+	ReadCount   *int   `json:"read_count,omitempty"`
+	FirstReadAt string `json:"first_read_at,omitempty"`
 }
 
 type NotificationResponse struct {

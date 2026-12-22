@@ -108,6 +108,10 @@ export default function NotificationSettingsPage() {
               onChange={(event) => setQuietHoursEnd(event.target.value)}
             />
           </div>
+          <p className="settings-card__text" id="settings-notification-quiet-hours-help">
+            Emails that arrive during your quiet hours wait until they end. Urgent security alerts
+            still arrive straight away. Times are in East Africa Time.
+          </p>
 
           {notificationPreferences?.phone_verified ? (
             <InlineNotification

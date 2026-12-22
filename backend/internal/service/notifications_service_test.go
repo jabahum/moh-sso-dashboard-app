@@ -46,6 +46,7 @@ func (f *fakeNotificationDeliveryRepo) Create(_ context.Context, arg db.CreateNo
 	if maxAttempts, ok := arg.DeliveryMaxAttempts.(sql.NullInt32); ok && maxAttempts.Valid && maxAttempts.Int32 > 0 {
 		delivery.MaxAttempts = maxAttempts.Int32
 	}
+	delivery.ScheduledAt = arg.ScheduledAt
 	f.created = append(f.created, delivery)
 	return delivery, nil
 }
@@ -93,6 +94,10 @@ func (f *fakeNotificationDeliveryRepo) ListMetrics(context.Context) ([]db.ListNo
 type fakeNotificationsRepo struct {
 	saved []model.Notification
 
+	// pruneBatches is what each DeleteNotificationsCreatedBefore call returns.
+	pruneBatches []int64
+	pruneCalls   []time.Time
+
 	visible    map[uuid.UUID]bool
 	lastViewer model.NotificationViewer
 	lastLimit  int32
@@ -113,6 +118,18 @@ func (f *fakeNotificationsRepo) GetNotificationByID(context.Context, uuid.UUID) 
 }
 func (f *fakeNotificationsRepo) DeleteNotification(context.Context, uuid.UUID) error { return nil }
 func (f *fakeNotificationsRepo) DeleteOldNotifications(context.Context) error        { return nil }
+func (f *fakeNotificationsRepo) DeleteNotificationsCreatedBefore(_ context.Context, before time.Time, _ int32) (int64, error) {
+	f.pruneCalls = append(f.pruneCalls, before)
+	if len(f.pruneBatches) == 0 {
+		return 0, nil
+	}
+	deleted := f.pruneBatches[0]
+	f.pruneBatches = f.pruneBatches[1:]
+	return deleted, nil
+}
+func (f *fakeNotificationsRepo) NotificationReads(context.Context, uuid.UUID) (int, *time.Time, error) {
+	return 0, nil, nil
+}
 func (f *fakeNotificationsRepo) ListInbox(_ context.Context, viewer model.NotificationViewer, unreadOnly bool, limit, offset int32) ([]model.Notification, error) {
 	f.lastViewer, f.lastLimit, f.lastOffset, f.lastUnread = viewer, limit, offset, unreadOnly
 	return nil, nil
