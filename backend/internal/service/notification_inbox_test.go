@@ -24,7 +24,8 @@ func TestNotifySetsAudience(t *testing.T) {
 	}{
 		{"role", model.Notification{TargetRole: "admin"}, "role:admin"},
 		{"no role goes to admins", model.Notification{}, "role:admin"},
-		{"one person", model.Notification{TargetRole: "admin", UserID: "u-1"}, "user:u-1"},
+		{"about a person, still for admins", model.Notification{TargetRole: "admin", UserID: "u-1"}, "role:admin"},
+		{"one person", model.Notification{TargetRole: "admin", UserID: "u-1", Audience: "user:u-1"}, "user:u-1"},
 		{"explicit audience wins", model.Notification{TargetRole: "admin", UserID: "u-1", Audience: " permission:documents:write "}, "permission:documents:write"},
 	}
 	for _, tc := range cases {

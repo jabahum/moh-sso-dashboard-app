@@ -148,8 +148,8 @@ type Notification struct {
 	Severity   string    `json:"severity"`    // info | warning | critical
 	TargetRole string    `json:"target_role"` // admin | super_admin | etc
 	// Audience says who the notification is for: user:<id>, role:<role> or
-	// permission:<permission>. When empty it is user:<UserID> if UserID is
-	// set, otherwise role:<TargetRole>.
+	// permission:<permission>. When empty it is role:<TargetRole>. UserID is
+	// who the notification is about, not who receives it.
 	Audience  string          `json:"audience,omitempty"`
 	ClientID  string          `json:"client_id,omitempty"`
 	UserID    string          `json:"user_id,omitempty"`

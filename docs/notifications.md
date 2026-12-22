@@ -16,8 +16,9 @@ Each notification has an `audience`:
 - `permission:<permission>`: everyone holding that permission, for example
   `permission:documents:write`.
 
-A sender sets `Audience` on `model.Notification`; without one, `UserID` sends to that person and
-anything else goes to `role:<TargetRole>`, which is `role:admin` when no role is set. Use the
+A sender sets `Audience` on `model.Notification`; without one it goes to `role:<TargetRole>`,
+which is `role:admin` when no role is set. `UserID` is the person a notification is about (the
+user who was created, the person who asked for access), not who receives it. Use the
 helpers `model.UserAudience`, `model.RoleAudience` and `model.PermissionAudience`.
 
 The bell lists the signed-in person's notifications from `/api/v1/me/notifications`. A notification
