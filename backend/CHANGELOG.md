@@ -2,6 +2,13 @@
 
 ## 1.28.0
 
+### Upgrade notes
+
+- **Migrations 000069 and 000070** add the background user import queue and the `ihp_account_requests` table. They run on start; nothing to do by hand.
+- **Invite links now last 72 hours**, up from 12. Set `KEYCLOAK_INVITE_LINK_HOURS` (1–720) to change it. Password reset links stay at 12 hours. See [configuration](../docs/configuration.md).
+- **New public routes, no sign-in:** `GET /api/v1/account-requests/form` and `POST /api/v1/account-requests`, the portal's account request form. Their per-IP limits (60 and 5 a minute) are enforced only when Redis is configured; without Redis they are not rate limited. Nothing is created until someone with `users:write` and `users:roles:write` approves a request in **Admin → Users → Account requests**. See [user onboarding](../docs/user-onboarding.md#0-account-requests).
+- **Bulk user imports run in a background worker** in the backend process, in batches, so long imports no longer hit the 15-second write timeout.
+
 <!-- scoped-source-changes -->
 ### Source changes
 
