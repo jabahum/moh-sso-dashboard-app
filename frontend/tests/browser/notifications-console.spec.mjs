@@ -354,7 +354,9 @@ test("notifications console is read-only without notifications:write", async ({ 
     await expect(main.getByRole("button", { name: "Send a test" })).toHaveCount(0);
     await expect(main.getByRole("button", { name: "Retry SMS" })).toHaveCount(0);
     await expect(main.getByRole("button", { name: "Apply suggestions" })).toHaveCount(0);
-    await expect(main.getByLabel("Email admins about System started")).toBeDisabled();
+    await expect(
+      main.getByRole("switch", { name: "Email admins about System started" }),
+    ).toBeDisabled();
   } finally {
     admin.permissions = ["portal:access", "notifications:read", "notifications:write"];
   }

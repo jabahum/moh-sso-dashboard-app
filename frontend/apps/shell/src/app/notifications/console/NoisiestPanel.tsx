@@ -73,6 +73,9 @@ export function NoisiestPanel({
         <p className="notifications-console__muted">Nothing was sent in the last 7 days.</p>
       ) : null}
 
+      <span id="notifications-noisiest-email-label" className="cds--visually-hidden">
+        Email admins about
+      </span>
       <ul className="notifications-console__noisiest-list">
         {busiest.map((rule) => {
           const differs = ruleDiffersFromSuggestion(rule);
@@ -80,7 +83,7 @@ export function NoisiestPanel({
             <li key={rule.type}>
               <div className="notifications-console__noisiest-head">
                 <div>
-                  <strong>{rule.label}</strong>
+                  <strong id={`notifications-noisiest-${rule.type}-name`}>{rule.label}</strong>
                   <span className="notifications-console__muted">
                     {rule.action_needed ? "Action needed" : severityLabel(rule.severity)} ·{" "}
                     {rule.last_week} last week
@@ -90,8 +93,9 @@ export function NoisiestPanel({
                   id={`notifications-noisiest-${rule.type}`}
                   className="notifications-console__toggle"
                   size="sm"
-                  labelText={`Email admins about ${rule.label}`}
-                  hideLabel
+                  // Carbon shows a hidden labelText beside the switch, so the
+                  // name comes from the visible title instead.
+                  aria-labelledby={`notifications-noisiest-email-label notifications-noisiest-${rule.type}-name`}
                   labelA=""
                   labelB=""
                   toggled={rule.admin_email !== "off"}
