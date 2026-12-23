@@ -21,27 +21,27 @@ export function SectionCard({
   className = "",
 }: SectionCardProps) {
   return (
-    <Tile className={`moh-section-card ${className}`}>
+    <Tile className={`moh-card moh-section-card ${className}`.trim()}>
       {(title || description || actions) && (
-        <div className="moh-section-card__header">
-          <div className="moh-section-card__title-wrap">
+        <div className="moh-card__header">
+          <div className="moh-card__title-wrap">
             {Icon && (
-              <span className="moh-section-card__icon" aria-hidden="true">
+              <span className="moh-card__icon" aria-hidden="true">
                 <Icon size={18} />
               </span>
             )}
 
             <div>
-              {title && <h4 className="moh-section-card__title">{title}</h4>}
-              {description && <p className="moh-section-card__description">{description}</p>}
+              {title && <h3 className="moh-card__title">{title}</h3>}
+              {description && <p className="moh-card__description">{description}</p>}
             </div>
           </div>
 
-          {actions && <div className="moh-section-card__actions">{actions}</div>}
+          {actions && <div className="moh-card__actions">{actions}</div>}
         </div>
       )}
 
-      <div className="moh-section-card__content">{children}</div>
+      <div className="moh-card__body">{children}</div>
     </Tile>
   );
 }

@@ -136,8 +136,8 @@ export function SystemRolesPanel({
   };
 
   return (
-    <section className="rbac-card" aria-labelledby="rbac-system-roles-title">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-labelledby="rbac-system-roles-title">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2 id="rbac-system-roles-title">System roles</h2>
           <p>Choose a role, tick the permissions it grants, then save.</p>

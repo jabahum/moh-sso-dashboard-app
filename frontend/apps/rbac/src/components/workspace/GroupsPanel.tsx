@@ -70,8 +70,8 @@ export function GroupsPanel({
   };
 
   return (
-    <section className="rbac-card" aria-labelledby="rbac-groups-title">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-labelledby="rbac-groups-title">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2 id="rbac-groups-title">Groups</h2>
           <p>Map Keycloak groups to realm roles, system roles, and direct permissions.</p>

@@ -1,7 +1,8 @@
 .moh-stat-tile-group {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.75rem;
+  // The same 1rem gap as the admin filter bars and tables around it.
+  gap: 1rem;
   min-width: 0;
 }
 
@@ -12,8 +13,10 @@
   min-width: 0;
   min-height: 0;
   padding: 1rem;
+  // The same surface as moh-card (layout/SectionCard/section-card.scss).
   border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
-  background: var(--cds-layer-01, #f4f4f4);
+  border-radius: var(--moh-radius-md, 0.5rem);
+  background: var(--moh-card-background, #ffffff);
 }
 
 .moh-stat-tile__label {

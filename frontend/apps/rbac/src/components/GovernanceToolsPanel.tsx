@@ -192,7 +192,7 @@ export function GovernanceToolsPanel({ activeClientId }: GovernanceToolsPanelPro
   };
 
   return (
-    <section className="rbac-card">
+    <section className="rbac-card moh-card">
       <div className="rbac-page__panel-header">
         <div>
           <h2>Governance Tools</h2>

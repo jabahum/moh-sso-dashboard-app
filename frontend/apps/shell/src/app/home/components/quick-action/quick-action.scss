@@ -5,8 +5,10 @@
   min-width: 0;
   width: 100%;
   padding: 1rem;
+  // The same surface as the shared moh-card and stat tiles.
   border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
-  background: var(--cds-layer-01, #f4f4f4);
+  border-radius: var(--moh-radius-md, 0.5rem);
+  background: var(--moh-card-background, #ffffff);
   color: var(--cds-text-primary, #161616);
   text-align: start;
   font: inherit;
@@ -14,7 +16,8 @@
   transition: background-color 0.15s ease;
 }
 .quick-action:hover:not(:disabled) {
-  background: var(--cds-layer-hover-01, #e8e8e8);
+  border-color: var(--cds-border-strong-01, #8d8d8d);
+  background: var(--cds-layer-hover-01, #f4f4f4);
 }
 .quick-action:focus-visible {
   outline: 2px solid var(--cds-focus, #0f62fe);

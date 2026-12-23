@@ -58,8 +58,8 @@ const emptyDraft: Draft = {
 export function ServiceIdentitiesPanel({ clientId, canWrite }: Props) {
   if (!clientId) {
     return (
-      <section className="rbac-card" aria-label="Machine clients">
-        <div className="rbac-card__body">
+      <section className="rbac-card moh-card" aria-label="Machine clients">
+        <div className="rbac-card__body moh-card__body">
           <p className="rbac-identity-sync__muted">Select a saved application first.</p>
         </div>
       </section>
@@ -67,8 +67,8 @@ export function ServiceIdentitiesPanel({ clientId, canWrite }: Props) {
   }
   if (!canWrite) {
     return (
-      <section className="rbac-card" aria-label="Machine clients">
-        <div className="rbac-card__body">
+      <section className="rbac-card moh-card" aria-label="Machine clients">
+        <div className="rbac-card__body moh-card__body">
           <p className="rbac-identity-sync__muted">
             Viewing and binding machine clients needs both RBAC write and role write permissions.
           </p>
@@ -204,8 +204,8 @@ function ServiceIdentitiesCard({ clientId }: { clientId: string }) {
     !saving;
 
   return (
-    <section className="rbac-card" aria-label="Machine clients">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-label="Machine clients">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2>Machine clients</h2>
           <p>
@@ -214,7 +214,7 @@ function ServiceIdentitiesCard({ clientId }: { clientId: string }) {
             active and enabled. Changes take effect on the next request and are audited.
           </p>
         </div>
-        <div className="rbac-card__actions">
+        <div className="rbac-card__actions moh-card__actions">
           {!draft && (
             <Button size="sm" kind="tertiary" renderIcon={Add} onClick={startNew}>
               Bind a machine client
@@ -222,7 +222,7 @@ function ServiceIdentitiesCard({ clientId }: { clientId: string }) {
           )}
         </div>
       </div>
-      <div className="rbac-card__body">
+      <div className="rbac-card__body moh-card__body">
         {message && (
           <InlineNotification
             kind={message.kind}

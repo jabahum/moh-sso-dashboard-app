@@ -12,7 +12,7 @@ import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { PERMISSIONS, useAuthorization } from "@moh-sso/auth";
-import { PageShell, useHeaderPanel } from "@moh-sso/ui";
+import { PageShell, StatTile, StatTileGroup, useHeaderPanel } from "@moh-sso/ui";
 
 import {
   ActivityTab,
@@ -51,13 +51,13 @@ function SummaryCard({ name, channel }: { name: string; channel?: NotificationCh
   }
 
   const alert = stuck > 0 || (channel?.failed ?? 0) > 0;
+  // The shared stat tile, so these match the other admin pages; a channel
+  // with failed or stuck deliveries gets a red frame and helper line.
   return (
     <div
       className={`notifications-console__card${alert ? " notifications-console__card--alert" : ""}`}
     >
-      <span className="notifications-console__card-label">{channelLabel(name)}</span>
-      <strong className="notifications-console__card-value">{value}</strong>
-      <span className="notifications-console__card-helper">{helper}</span>
+      <StatTile label={channelLabel(name)} value={value} helperText={helper} />
     </div>
   );
 }
@@ -153,11 +153,11 @@ export default function NotificationsConsolePage() {
           />
         ) : null}
 
-        <div className="notifications-console__cards" aria-label="Deliveries by channel">
+        <StatTileGroup label="Deliveries by channel">
           {CHANNEL_ORDER.map((name) => (
             <SummaryCard key={name} name={name} channel={byChannel.get(name)} />
           ))}
-        </div>
+        </StatTileGroup>
 
         <div
           className={`notifications-console__body${
