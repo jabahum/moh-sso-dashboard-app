@@ -418,13 +418,7 @@ func (h *Handler) DownloadDocument(c *gin.Context) {
 	}
 	defer reader.Close()
 
-	contentType := nullStringValue(doc.ContentType)
-	if strings.TrimSpace(contentType) == "" {
-		contentType = "application/octet-stream"
-	}
-
-	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, doc.OriginalFilename))
-	c.Header("Content-Type", contentType)
+	writeFileHeaders(c, nullStringValue(doc.ContentType), doc.OriginalFilename, false)
 
 	_, _ = io.Copy(c.Writer, reader)
 }
@@ -464,13 +458,7 @@ func (h *Handler) ViewDocument(c *gin.Context) {
 	}
 	defer reader.Close()
 
-	contentType := nullStringValue(doc.ContentType)
-	if strings.TrimSpace(contentType) == "" {
-		contentType = "application/octet-stream"
-	}
-
-	c.Header("Content-Disposition", fmt.Sprintf(`inline; filename="%s"`, doc.OriginalFilename))
-	c.Header("Content-Type", contentType)
+	writeFileHeaders(c, nullStringValue(doc.ContentType), doc.OriginalFilename, true)
 
 	_, _ = io.Copy(c.Writer, reader)
 }
@@ -834,6 +822,13 @@ func (h *Handler) ExportDataPreview(c *gin.Context) {
 	documentID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		response.Fail(c, http.StatusBadRequest, "INVALID_ID", "invalid document id")
+		return
+	}
+
+	// Same district check as DataPreview: a document outside the caller's
+	// selected health context is not found, so its rows cannot be exported.
+	if _, err := h.documentService.GetDocumentInScope(ctx, documentID, selectedHealthContextScope(c)); err != nil {
+		response.Fail(c, http.StatusNotFound, "NOT_FOUND", "document not found")
 		return
 	}
 
