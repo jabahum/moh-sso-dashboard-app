@@ -29,7 +29,13 @@ export function PermissionCatalogPanel({
     return permissions
       .filter((permission) => {
         if (!query) return true;
-        return [permission.key, permission.displayName, permission.description, permission.category, permission.status]
+        return [
+          permission.key,
+          permission.displayName,
+          permission.description,
+          permission.category,
+          permission.status,
+        ]
           .filter(Boolean)
           .some((value) => value?.toLowerCase().includes(query));
       })
@@ -90,7 +96,9 @@ export function PermissionCatalogPanel({
                 type="button"
               >
                 <strong>{permission.displayName || permission.key}</strong>
-                <small>{permission.key}</small>
+                {permission.displayName && permission.displayName !== permission.key ? (
+                  <small>{permission.key}</small>
+                ) : null}
                 <small>{permission.description || "No description"}</small>
                 <small>
                   System roles: {permission.systemRoleUsageCount ?? 0} · Realm roles:{" "}

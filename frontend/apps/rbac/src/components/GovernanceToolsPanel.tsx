@@ -193,7 +193,7 @@ export function GovernanceToolsPanel({ activeClientId }: GovernanceToolsPanelPro
 
   return (
     <section className="rbac-card moh-card">
-      <div className="rbac-page__panel-header">
+      <div className="rbac-page__panel-header moh-card__header">
         <div>
           <h2>Governance Tools</h2>
           <p>Catalog, contextual access, audit, requests, approvals, templates, and simulation.</p>
@@ -215,7 +215,7 @@ export function GovernanceToolsPanel({ activeClientId }: GovernanceToolsPanelPro
           selectedIndex={governanceSections.findIndex((item) => item.id === activeSection)}
           onChange={({ selectedIndex }) => setActiveSection(governanceSections[selectedIndex].id)}
         >
-          <TabList aria-label="Governance tasks" contained>
+          <TabList aria-label="Governance tasks">
             {governanceSections.map((item) => (
               <Tab key={item.id}>{item.label}</Tab>
             ))}

@@ -61,7 +61,7 @@ export function EffectiveAccessPanel() {
 
   return (
     <section className="rbac-card moh-card">
-      <div className="rbac-page__panel-header">
+      <div className="rbac-page__panel-header moh-card__header">
         <div>
           <h2>Effective Access</h2>
           <p>Explain resolved permissions from Keycloak realm roles and client roles.</p>

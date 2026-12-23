@@ -105,7 +105,7 @@ function HealthContextDriftPanel({ contexts }: { contexts: HealthContextNode[] }
 
   return (
     <section className="health-context-drift">
-      <div className="rbac-page__panel-header">
+      <div className="rbac-page__panel-header moh-card__header">
         <div>
           <h3>Group mapping drift</h3>
           <p>Compare Keycloak-linked groups with portal health-context mappings.</p>
@@ -535,7 +535,7 @@ export function HealthContextsPanel() {
   return (
     <div className="health-context-admin">
       <div className="health-context-admin__browser">
-        <div className="rbac-page__panel-header">
+        <div className="rbac-page__panel-header moh-card__header">
           <div>
             <h3>Health hierarchy</h3>
             <p>Authorization scopes managed by the portal database.</p>
@@ -609,7 +609,7 @@ export function HealthContextsPanel() {
       <div className="health-context-admin__detail">
         {selected || creating ? (
           <>
-            <div className="rbac-page__panel-header">
+            <div className="rbac-page__panel-header moh-card__header">
               <div>
                 <h3>{creating ? "Create health context" : "Context metadata"}</h3>
                 <p>Parent relationships are cycle-checked by the backend.</p>
