@@ -3,8 +3,11 @@ package rbac
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
+
+	"github.com/moh-sso-dashboard/internal/keycloak"
 )
 
 type applicationsRepository struct {
@@ -40,12 +43,16 @@ func (r *applicationsRepository) ListGroupMembers(_ context.Context, groupID str
 type roleMembers struct {
 	fakeKeycloakRoles
 	holders map[string][]string // "client/role" → user IDs
+	missing map[string]error    // "client/role" → not-found error
 	err     error
 }
 
 func (r *roleMembers) ClientRoleUserIDs(_ context.Context, clientID, role string) ([]string, error) {
 	if r.err != nil {
 		return nil, r.err
+	}
+	if err := r.missing[clientID+"/"+role]; err != nil {
+		return nil, err
 	}
 	return r.holders[clientID+"/"+role], nil
 }
@@ -108,5 +115,35 @@ func TestListUserApplications(t *testing.T) {
 	plain.SetKeycloakClientRoles(&fakeKeycloakRoles{clients: map[string][]string{}})
 	if _, err := plain.ListUserApplications(context.Background()); !errors.Is(err, ErrApplicationsUnavailable) {
 		t.Fatalf("without role members: %v", err)
+	}
+}
+
+func TestListUserApplicationsSkipsClientsMissingFromKeycloak(t *testing.T) {
+	repo := &applicationsRepository{
+		systems: []SystemDetail{
+			application("clims", "CLIMS", true, "clims_access", "clims_old"),
+			application("repro-app", "Repro", true, "repro_access"),
+		},
+		groups: []Group{
+			{ID: "g-repro", Enabled: true, SystemRoles: []GroupSystemRole{{ClientID: "repro-app", RoleName: "repro_access"}}},
+		},
+		members: map[string][]GroupMember{"g-repro": {{UserID: "grace"}}},
+	}
+	service := NewService(repo)
+	service.SetKeycloakClientRoles(&roleMembers{
+		holders: map[string][]string{"clims/clims_access": {"sarah"}},
+		missing: map[string]error{
+			"repro-app/repro_access": fmt.Errorf("%w: repro-app", keycloak.ErrClientNotFound),
+			"clims/clims_old":        fmt.Errorf("%w: clims_old on clims", keycloak.ErrRoleNotFound),
+		},
+	})
+
+	got, err := service.ListUserApplications(context.Background())
+	if err != nil {
+		t.Fatalf("a client or role missing from Keycloak must not fail the list: %v", err)
+	}
+	wantUsers := map[string][]string{"sarah": {"clims"}, "grace": {"repro-app"}}
+	if !reflect.DeepEqual(got.Users, wantUsers) {
+		t.Fatalf("users = %+v", got.Users)
 	}
 }

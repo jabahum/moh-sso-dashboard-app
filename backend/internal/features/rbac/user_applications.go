@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/moh-sso-dashboard/internal/keycloak"
 )
 
 // KeycloakRoleMembers lists who holds a client role directly. The Keycloak
@@ -78,7 +80,8 @@ func (s *Service) ListUserApplications(ctx context.Context) (UserApplicationsRes
 		users[userID][clientID] = true
 	}
 
-	// Direct holders, from Keycloak, a few roles at a time.
+	// Direct holders, from Keycloak, a few roles at a time. A missing client
+	// or role counts as no holders; any other failure fails the whole list.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var (
@@ -97,6 +100,12 @@ func (s *Service) ListUserApplications(ctx context.Context) (UserApplicationsRes
 				return
 			}
 			ids, err := members.ClientRoleUserIDs(ctx, g.clientID, g.role)
+			if errors.Is(err, keycloak.ErrClientNotFound) || errors.Is(err, keycloak.ErrRoleNotFound) {
+				// A system registered here whose client or role is not in
+				// Keycloak yet has no direct holders; it must not hide the
+				// applications of everyone else.
+				return
+			}
 			if err != nil {
 				errOnce.Do(func() { firstErr = err; cancel() })
 				return

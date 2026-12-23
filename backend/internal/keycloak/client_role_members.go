@@ -3,6 +3,7 @@ package keycloak
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,9 +11,13 @@ import (
 	"strings"
 )
 
+// ErrRoleNotFound is returned when a client exists but has no role of that name.
+var ErrRoleNotFound = errors.New("keycloak client role not found")
+
 // ClientRoleUserIDs returns the IDs of the users who hold a client role
 // directly (not through a group or a composite role). clientID is the
-// client's clientId; ErrClientNotFound tells a missing client apart.
+// client's clientId; ErrClientNotFound and ErrRoleNotFound tell a missing
+// client or role apart.
 func (c *KeyAdminClient) ClientRoleUserIDs(ctx context.Context, clientID, roleName string) ([]string, error) {
 	roleName = strings.TrimSpace(roleName)
 	if roleName == "" {
@@ -34,6 +39,10 @@ func (c *KeyAdminClient) ClientRoleUserIDs(ctx context.Context, clientID, roleNa
 		res, err := c.GetWithContext(ctx, path)
 		if err != nil {
 			return nil, err
+		}
+		if res.StatusCode == http.StatusNotFound {
+			res.Body.Close()
+			return nil, fmt.Errorf("%w: %s on %s", ErrRoleNotFound, roleName, clientID)
 		}
 		if res.StatusCode != http.StatusOK {
 			body, _ := io.ReadAll(res.Body)
