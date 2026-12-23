@@ -17,43 +17,19 @@
     color: $text-error;
   }
 
-  // Summary cards
-  &__cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: $spacing-05;
-  }
-
+  // Channel totals use the shared stat tile; the wrapper only adds the
+  // alert colouring for failed or stuck deliveries.
   &__card {
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-02;
-    padding: $spacing-05;
-    border: 1px solid $border-subtle-01;
-    background: $layer-01;
+    display: grid;
+    min-width: 0;
 
-    &--alert {
+    &--alert .moh-stat-tile.cds--tile {
       border-color: $support-error;
-      background: var(--cds-notification-background-error, #fff1f1);
-
-      .notifications-console__card-helper {
-        color: $text-error;
-      }
     }
-  }
 
-  &__card-label {
-    @include type-style("label-01");
-    color: $text-secondary;
-  }
-
-  &__card-value {
-    @include type-style("heading-05");
-  }
-
-  &__card-helper {
-    @include type-style("body-compact-01");
-    color: $text-secondary;
+    &--alert .moh-stat-tile__helper {
+      color: $text-error;
+    }
   }
 
   // Tabs with the side panel

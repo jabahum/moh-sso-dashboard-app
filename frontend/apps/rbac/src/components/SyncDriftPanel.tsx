@@ -3,7 +3,7 @@ import { Button, InlineLoading, InlineNotification, Tag, TextArea } from "@carbo
 import { Renew, Save } from "@carbon/react/icons";
 
 import { useApplyRbacSyncMutation, useGetRbacDriftQuery, usePreviewRbacSyncMutation } from "../api";
-import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
+import { PermissionGuard, PERMISSIONS, StatTile, StatTileGroup } from "@moh-sso/framework";
 import type { RbacDriftReport, RbacSyncPayload, RbacSyncPreview } from "../types";
 import { useConfirm } from "./workspace/feedback";
 
@@ -151,14 +151,14 @@ function DriftReport({
         />
       ))}
 
-      <div className="rbac-drift-summary">
-        <SummaryTile label="Systems in sync" value={report.summary.systemsInSync} />
-        <SummaryTile label="Missing systems" value={report.summary.systemsMissingInRbac} />
-        <SummaryTile label="Stale systems" value={report.summary.systemsStaleInRbac} />
-        <SummaryTile label="Missing roles" value={report.summary.rolesMissingInRbac} />
-        <SummaryTile label="Stale roles" value={report.summary.rolesStaleInRbac} />
-        <SummaryTile label="Realm roles" value={report.summary.realmRolesMissing} />
-      </div>
+      <StatTileGroup label="Sync drift totals">
+        <StatTile label="Systems in sync" value={report.summary.systemsInSync} />
+        <StatTile label="Missing systems" value={report.summary.systemsMissingInRbac} />
+        <StatTile label="Stale systems" value={report.summary.systemsStaleInRbac} />
+        <StatTile label="Missing roles" value={report.summary.rolesMissingInRbac} />
+        <StatTile label="Stale roles" value={report.summary.rolesStaleInRbac} />
+        <StatTile label="Realm roles" value={report.summary.realmRolesMissing} />
+      </StatTileGroup>
 
       {preview && (
         <div className="rbac-sync-preview">
@@ -193,15 +193,6 @@ function DriftReport({
         })}
         {systems.length === 0 && <small>No drift rows to display.</small>}
       </div>
-    </div>
-  );
-}
-
-function SummaryTile({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rbac-summary-tile">
-      <strong>{value}</strong>
-      <span>{label}</span>
     </div>
   );
 }

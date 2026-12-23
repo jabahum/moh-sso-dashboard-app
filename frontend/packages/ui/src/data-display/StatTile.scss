@@ -1,7 +1,8 @@
 .moh-stat-tile-group {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.75rem;
+  // The same 1rem gap as the admin filter bars and tables around it.
+  gap: 1rem;
   min-width: 0;
 }
 
