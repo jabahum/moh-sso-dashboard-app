@@ -345,36 +345,6 @@
     border-bottom: 0;
   }
 
-  .moh-data-table-shell__filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 1rem;
-    padding: 1rem;
-    overflow: visible;
-    border: 1px solid var(--cds-border-subtle-01);
-    border-radius: 0;
-    background: var(--cds-layer-01);
-
-    > .cds--search {
-      flex: 1 1 20rem;
-      min-width: 16rem;
-      max-width: 28rem;
-
-      .cds--search-input,
-      .cds--search-close {
-        block-size: 2.5rem;
-      }
-    }
-
-    > .user-filters {
-      flex: 1 1 auto;
-      width: auto;
-      gap: 0.75rem;
-      margin: 0;
-    }
-  }
-
   .users-table {
     width: 100%;
 
@@ -438,21 +408,6 @@
 
   .users-table__verification--verified svg {
     color: var(--cds-support-success);
-  }
-
-  @media (max-width: 672px) {
-    .moh-data-table-shell__filters {
-      flex-direction: column;
-      align-items: stretch;
-
-      > .cds--search,
-      > .user-filters {
-        flex: 0 0 auto;
-        min-width: 0;
-        width: 100%;
-        max-width: none;
-      }
-    }
   }
 
   @media (max-width: 479px) {
