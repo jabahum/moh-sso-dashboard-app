@@ -162,6 +162,12 @@ This writes notes/changelogs into the worktree for review. Repeated generation r
 
 After npm publication is verified, the **Frontend Release** tag workflow publishes the combined frontend notes as the GitHub Release body and attaches a compressed archive of individual module notes. The backend release workflows publish scoped backend notes as the GitHub Release body instead of repository-wide automatic notes. Both regenerate notes from tagged source, so manual component tags also receive notes. These release-note jobs are separate from frontend image builds; inspect the image workflow before deployment.
 
+## Portal overview pages
+
+The [architecture](overview/architecture.md), [User SOP](overview/user-sop.md) and [presentation](overview/presentation.md) describe the portal as it is in production. Update them in the same PR as any change they describe: a new screen, route, setting, worker, migration, sign-in or access step, or connected system. At each release, also move the release numbers in the architecture page and in `documentation/presentation/slides.mjs`.
+
+The presentation is generated: edit `documentation/presentation/slides.mjs`, then run `npm run presentation` in `documentation/` to rewrite `docs/overview/presentation.md` and `documentation/static/files/integrated-health-portal.pptx`. The documentation workflow fails if the page and the slides file disagree. `npm run presentation -- --preview <dir>` writes one file per slide, for checking the layout in a viewer that shows only the first slide.
+
 ## Failures and retries
 
 If verification fails after preparation, fix the problem and keep the prepared versions for review. Rerunning with the same component and bump reuses the plan while the preparation commit is still HEAD and no component tag exists. If you commit a code fix after preparing, use `make release-manual` with the prepared versions to avoid an additional automatic bump.

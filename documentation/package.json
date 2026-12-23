@@ -8,7 +8,9 @@
   "scripts": {
     "start": "docusaurus start",
     "build": "docusaurus build",
-    "serve": "docusaurus serve"
+    "serve": "docusaurus serve",
+    "presentation": "node scripts/build-presentation.mjs",
+    "presentation:check": "node scripts/build-presentation.mjs --check"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",
@@ -17,5 +19,8 @@
     "@mermaid-js/layout-elk": "0.1.9",
     "react": "19.3.1",
     "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "pptxgenjs": "4.0.1"
   }
 }
