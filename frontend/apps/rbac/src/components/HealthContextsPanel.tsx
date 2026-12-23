@@ -15,8 +15,9 @@ import {
   TextInput,
   Toggle,
 } from "@carbon/react";
-import { Add, Renew, TrashCan } from "@carbon/react/icons";
+import { Add, TrashCan } from "@carbon/react/icons";
 
+import { HealthContextDriftPanel } from "./HealthContextDriftPanel";
 import { HealthContextPicker } from "./HealthContextPicker";
 
 import { useListUsersQuery } from "@moh-sso/users";
@@ -24,18 +25,15 @@ import { useModal, useToast } from "@moh-sso/framework";
 
 import {
   useCreateHealthContextMutation,
-  useApplyHealthContextSyncMutation,
   useDeleteHealthContextAliasMutation,
   useDeleteHealthContextMutation,
   useListGroupHealthContextsQuery,
-  useGetHealthContextDriftQuery,
   useListHealthContextAliasesQuery,
   useListHealthContextsQuery,
   useListRbacGroupsQuery,
   useListUserHealthContextsQuery,
   useReplaceGroupHealthContextsMutation,
   useReplaceUserHealthContextsMutation,
-  usePreviewHealthContextSyncMutation,
   useUpdateHealthContextMutation,
   useUpsertHealthContextAliasMutation,
 } from "../api";
@@ -45,7 +43,6 @@ import type {
   HealthContextNode,
   HealthContextNodePayload,
   HealthContextScopeMode,
-  HealthContextSyncMapping,
   HealthContextType,
 } from "../types";
 import { apiError } from "./governance/governance-utils";
@@ -306,181 +303,6 @@ function ContextAccessEditor({
                   );
                 })}
               </ul>
-            ) : null}
-          </div>
-        </>
-      ) : null}
-    </div>
-  );
-}
-
-function HealthContextDriftPanel({ contexts }: { contexts: HealthContextNode[] }) {
-  const toast = useToast();
-  const { openModal, closeModal } = useModal();
-  const drift = useGetHealthContextDriftQuery();
-  const [previewSync, preview] = usePreviewHealthContextSyncMutation();
-  const [applySync, applyState] = useApplyHealthContextSyncMutation();
-  const [mappings, setMappings] = useState<Record<string, HealthContextSyncMapping>>({});
-
-  const driftedItems = (drift.data?.items ?? []).filter((item) => item.status !== "IN_SYNC");
-  const selectedMappings = Object.values(mappings).filter((mapping) => mapping.contextNodeId);
-  const request = { mappings: selectedMappings, replaceExisting: false };
-
-  const updateMapping = (groupId: string, values: Partial<HealthContextSyncMapping>) => {
-    setMappings((current) => ({
-      ...current,
-      [groupId]: {
-        groupId,
-        contextNodeId: current[groupId]?.contextNodeId ?? "",
-        scopeMode: current[groupId]?.scopeMode ?? "NODE_ONLY",
-        ...values,
-      },
-    }));
-    preview.reset();
-  };
-
-  const confirmApply = () => {
-    if (!preview.data?.valid || selectedMappings.length === 0) return;
-    openModal({
-      title: "Apply health-context mappings",
-      content: (
-        <p>
-          Apply {selectedMappings.length} group mapping
-          {selectedMappings.length === 1 ? "" : "s"}? Mappings not listed here stay as they are.
-        </p>
-      ),
-      primaryAction: {
-        label: "Apply mappings",
-        onClick: async () => {
-          try {
-            const result = await applySync(request).unwrap();
-            closeModal();
-            setMappings({});
-            preview.reset();
-            toast.success(
-              "Health-context mappings applied",
-              `${result.appliedMappings} mappings across ${result.affectedGroups} groups.`,
-            );
-          } catch (error) {
-            toast.error("Unable to apply mappings", apiError(error, "No mappings were changed."));
-          }
-        },
-      },
-      secondaryAction: { label: "Cancel", onClick: closeModal },
-      onClose: closeModal,
-    });
-  };
-
-  return (
-    <div className="rbac-tool__block rbac-tool__block--ruled health-context-drift">
-      <div className="rbac-tool__block-header">
-        <div>
-          <h4>Group mapping check</h4>
-          <p className="rbac-tool__hint">
-            Groups linked to Keycloak whose health-context mapping is missing or out of date.
-          </p>
-        </div>
-        <Button kind="ghost" size="sm" renderIcon={Renew} onClick={() => void drift.refetch()}>
-          Check again
-        </Button>
-      </div>
-      {drift.isLoading ? <InlineLoading description="Checking mappings" /> : null}
-      {drift.isError ? (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          hideCloseButton
-          title="Check unavailable"
-          subtitle="The portal could not inspect group mappings."
-        />
-      ) : null}
-      {drift.data ? (
-        <div className="rbac-effective-tags">
-          <Tag type="green">{drift.data.inSync} in sync</Tag>
-          <Tag type={drift.data.drifted > 0 ? "red" : "gray"}>{drift.data.drifted} need review</Tag>
-        </div>
-      ) : null}
-      {!drift.isLoading && driftedItems.length === 0 ? (
-        <p className="rbac-empty rbac-empty--card">
-          Every linked group with a health-context mapping is in sync.
-        </p>
-      ) : null}
-      {driftedItems.length > 0 ? (
-        <>
-          <ul className="rbac-tool__list">
-            {driftedItems.map((item) => (
-              <li
-                className="rbac-tool__item health-context-drift__item"
-                key={`${item.groupId}:${item.contextNodeId ?? "none"}`}
-              >
-                <div>
-                  <div className="rbac-request-row__summary">
-                    <strong>{item.groupPath}</strong>
-                    <Tag
-                      size="sm"
-                      type={item.status === "MISSING_KEYCLOAK_LINK" ? "red" : "warm-gray"}
-                    >
-                      {typeLabel(item.status)}
-                    </Tag>
-                  </div>
-                  <small>{item.recommendedAction}</small>
-                </div>
-                <HealthContextPicker
-                  id={`health-context-drift-context-${item.groupId}`}
-                  titleText="Health context"
-                  contexts={contexts}
-                  enabledOnly
-                  value={mappings[item.groupId]?.contextNodeId ?? ""}
-                  disabled={
-                    item.status === "MISSING_KEYCLOAK_LINK" || item.status === "DISABLED_GROUP"
-                  }
-                  onChange={(contextNodeId) => updateMapping(item.groupId, { contextNodeId })}
-                />
-                <Select
-                  id={`health-context-drift-scope-${item.groupId}`}
-                  labelText="Covers"
-                  value={mappings[item.groupId]?.scopeMode ?? "NODE_ONLY"}
-                  disabled={!mappings[item.groupId]?.contextNodeId}
-                  onChange={(event) =>
-                    updateMapping(item.groupId, {
-                      scopeMode: event.target.value as HealthContextScopeMode,
-                    })
-                  }
-                >
-                  <SelectItem value="NODE_ONLY" text={scopeLabel.NODE_ONLY} />
-                  <SelectItem value="NODE_AND_DESCENDANTS" text={scopeLabel.NODE_AND_DESCENDANTS} />
-                </Select>
-              </li>
-            ))}
-          </ul>
-          <div className="rbac-sync-actions">
-            <Button
-              size="sm"
-              kind="secondary"
-              disabled={selectedMappings.length === 0 || preview.isLoading}
-              onClick={async () => {
-                try {
-                  await previewSync(request).unwrap();
-                  toast.success("Preview ready", "Apply the mappings when they look right.");
-                } catch (error) {
-                  toast.error(
-                    "Unable to preview mappings",
-                    apiError(error, "Review the selected contexts and try again."),
-                  );
-                }
-              }}
-            >
-              {preview.isLoading ? "Previewing…" : "Preview mappings"}
-            </Button>
-            <Button
-              size="sm"
-              disabled={!preview.data?.valid || applyState.isLoading}
-              onClick={confirmApply}
-            >
-              Apply mappings
-            </Button>
-            {selectedMappings.length === 0 ? (
-              <small className="rbac-tool__hint">Pick a context for a group to start.</small>
             ) : null}
           </div>
         </>
