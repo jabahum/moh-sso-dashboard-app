@@ -196,7 +196,7 @@ function AccountRequestReview({
       await reject({ id: request.id, note: note.trim() }).unwrap();
       toast.success({
         title: "Request rejected",
-        subtitle: `No account was created for ${fullName(request)}.`,
+        subtitle: `No account was created. ${fullName(request)} was emailed the decision.`,
       });
       onBack();
     } catch (err) {
@@ -260,7 +260,7 @@ function AccountRequestReview({
       <TextArea
         id="accountRequestNote"
         labelText="Note (optional)"
-        helperText="Kept with the decision."
+        helperText="Kept with the decision. If you reject the request, it is also emailed to them."
         rows={2}
         maxCount={500}
         enableCounter

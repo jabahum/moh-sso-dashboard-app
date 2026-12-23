@@ -555,7 +555,8 @@ func (s *Service) accountGrants(ctx context.Context, chosen map[string][]string)
 	return grants, nil
 }
 
-// RejectAccountRequest records the decision; no account is created.
+// RejectAccountRequest records the decision and emails the person who asked;
+// no account is created.
 func (s *Service) RejectAccountRequest(ctx context.Context, id, note string, actorID uuid.UUID) (*AccountRequest, error) {
 	if err := s.accountRequestsReady(); err != nil {
 		return nil, err
@@ -564,5 +565,58 @@ func (s *Service) RejectAccountRequest(ctx context.Context, id, note string, act
 	if utf8.RuneCountInString(note) > maxAccountRequestNote {
 		return nil, invalidAccountRequest("keep the note to %d characters", maxAccountRequestNote)
 	}
-	return s.accountRequests.Decide(ctx, id, AccountRequestRejected, note, actorID.String(), "")
+	decided, err := s.accountRequests.Decide(ctx, id, AccountRequestRejected, note, actorID.String(), "")
+	if err != nil {
+		return nil, err
+	}
+	s.notifyAccountRequestRejected(ctx, *decided)
+	return decided, nil
+}
+
+// notifyAccountRequestRejected emails the person who asked, with the
+// reviewer's note, so they are not left waiting. They have no account, so the
+// only in-portal record goes to the user administrators who review requests.
+func (s *Service) notifyAccountRequestRejected(ctx context.Context, request AccountRequest) {
+	email := strings.TrimSpace(request.Email)
+	if email == "" {
+		return
+	}
+	name := strings.TrimSpace(request.FirstName + " " + request.LastName)
+	t := models.AccountRequestRejected
+	told := fmt.Sprintf("Your request for a %s account was not approved.", s.platformName())
+	if request.DecisionNote != "" {
+		told += " Note from the reviewer: " + request.DecisionNote
+	}
+	told += " You can send a new request from the portal's sign-in page."
+	portal := ""
+	if s.cfg != nil {
+		portal = strings.TrimSpace(s.cfg.FrontendBaseURL)
+	}
+	s.notify(ctx, models.Notification{
+		Type:       string(t),
+		Title:      t.Title(),
+		Severity:   t.Severity(),
+		Message:    fmt.Sprintf("%s's account request was not approved; they were told by email", name),
+		TargetRole: "admin",
+		Metadata: utils.MustJSON(map[string]any{
+			"account_request_id": request.ID,
+			"organisation":       request.Organisation,
+		}),
+		Deliveries: []models.NotificationDeliveryRequest{{
+			Channel:      models.NotificationChannelEmail,
+			Recipient:    map[string]any{"name": name, "email": email},
+			TemplateName: "notification",
+			TemplateData: map[string]any{
+				"Name":        name,
+				"Platform":    s.platformName(),
+				"Subject":     t.Title(),
+				"Heading":     t.Title(),
+				"Message":     told,
+				"ActionLabel": "Open the portal",
+				"ActionURL":   portal,
+			},
+			Payload:     map[string]any{"subject": t.Title(), "text_body": told},
+			MaxAttempts: 5,
+		}},
+	})
 }

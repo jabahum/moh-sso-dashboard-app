@@ -46,6 +46,11 @@ these types are emailed (`adminAlertEmailTypes` in
 | Policy violation | `POLICY_VIOLATION` |
 
 Every other admin alert, such as documents, templates, users, roles and restarts, is in-app only.
+
+Some emails go to the person concerned instead of the admin address, and the Rules do not apply
+to them: the result of an access request (`ACCESS_REQUEST_APPROVED`, `ACCESS_REQUEST_REJECTED`),
+and a rejected account request (`ACCOUNT_REQUEST_REJECTED`), which is emailed to the address on
+the request with the reviewer's note. User administrators see the rejection in the portal.
 Admins can change this per type in **Admin → Notifications → Rules**:
 
 - **Every time**: email each one.

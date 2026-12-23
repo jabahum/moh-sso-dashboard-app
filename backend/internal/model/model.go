@@ -192,6 +192,9 @@ const (
 	AccessRequested NotificationType = "ACCESS_REQUESTED"
 	// AccountRequested: someone without an account asked for one.
 	AccountRequested NotificationType = "ACCOUNT_REQUESTED"
+	// AccountRequestRejected: an account request was turned down; the person
+	// who asked is told by email, as they have no account to sign in to.
+	AccountRequestRejected NotificationType = "ACCOUNT_REQUEST_REJECTED"
 	// AccessRequestApproved / AccessRequestRejected: tell the person who
 	// asked for an application role what was decided.
 	AccessRequestApproved NotificationType = "ACCESS_REQUEST_APPROVED"
@@ -514,6 +517,8 @@ func (t NotificationType) Title() string {
 		return "Access requested"
 	case AccountRequested:
 		return "Account requested"
+	case AccountRequestRejected:
+		return "Account request not approved"
 	case AccessRequestApproved:
 		return "Access approved"
 	case AccessRequestRejected:

@@ -141,7 +141,7 @@ A person asks for an account on the public request form, or an administrator cre
 
 | Step | How it works |
 | --- | --- |
-| Account request | Public, no sign-in: `GET /api/v1/account-requests/form` (districts, categories, partners, launcher apps with access roles; no role names) and `POST /api/v1/account-requests`, limited per IP to 60 and 5 a minute (enforced through Redis). Stored in `ihp_account_requests` (migration 000070); one waiting request per email; repeats and bot submissions get the same 202. Admins get an `ACCOUNT_REQUESTED` notification. Nothing is created in Keycloak yet |
+| Account request | Public, no sign-in: `GET /api/v1/account-requests/form` (districts, categories, partners, launcher apps with access roles; no role names) and `POST /api/v1/account-requests`, limited per IP to 60 and 5 a minute (enforced through Redis). Stored in `ihp_account_requests` (migration 000070); one waiting request per email; repeats and bot submissions get the same 202. Admins get an `ACCOUNT_REQUESTED` notification. Nothing is created in Keycloak yet. Approval creates the account and emails the set-password link; rejection emails the person the decision and the reviewer's note (`ACCOUNT_REQUEST_REJECTED`) |
 | Account approval | Admin → Users → Account requests. `POST /admin/account-requests/:id/approve` (`users:write` + `users:roles:write`) creates the enabled Keycloak user with the invite, grants the chosen client roles and assigns the work area (prefilled from the district). If the account cannot be created the request stays pending; later failures are returned as `unfinished`. A guarded update stops two reviewers deciding the same request |
 | Invite | Creating a user sends one Keycloak `execute-actions-email` (verify email, set password). The link lasts `KEYCLOAK_INVITE_LINK_HOURS`, default 72 h (range 1–720); password-reset links stay 12 h |
 | Disabled accounts | Keycloak will not email a disabled user, so the invite is `deferred` and sent when the account is enabled (switch, bulk enable or edit form). The enable endpoint returns 200 with `{enabled, onboardingEmail}` |
@@ -271,7 +271,6 @@ The largest gaps are in user onboarding: getting a person from a new Keycloak ac
 | Gap | Today | Direction |
 | --- | --- | --- |
 | Request access | Settings → Access requests; approving grants the role (since 1.28.0) | None: since 1.29.0 the requester is told the decision in the app and by email |
-| New-user notice | People are not told when their account request is rejected (approval sends the set-password email) | Notify on rejection, by email |
 | App accounts | Connected-app accounts must exist before identity sync links them; sync runs per person | Auto-link on grant (`IDENTITY_SYNC_AUTO_LINK_APPS`) and account creation |
 | New access shows late | A new tile appears only after a fresh sign-in | Refresh claims without sign-out |
 | Mobile apps | CLIMS and POES mobile apps use local passwords | Native OIDC sign-in |
