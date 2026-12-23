@@ -58,78 +58,84 @@ export function NoisiestPanel({
 
   return (
     <aside
-      className="notifications-console__noisiest"
+      className="notifications-console__noisiest moh-card"
       aria-labelledby="notifications-noisiest-title"
     >
-      <h4 id="notifications-noisiest-title">Noisiest notifications</h4>
-      <p className="notifications-console__muted">
-        What admins received most in the last 7 days. Email only the ones someone has to act on; the
-        rest stay in the portal.
-      </p>
+      <div className="moh-card__header">
+        <div>
+          <h4 id="notifications-noisiest-title">Noisiest notifications</h4>
+          <p>
+            What admins received most in the last 7 days. Email only the ones someone has to act on;
+            the rest stay in the portal.
+          </p>
+        </div>
+      </div>
 
-      {isLoading ? <InlineLoading description="Loading…" /> : null}
-      {isError ? <p className="notifications-console__error">Couldn't load the rules.</p> : null}
-      {!isLoading && !isError && busiest.length === 0 ? (
-        <p className="notifications-console__muted">Nothing was sent in the last 7 days.</p>
-      ) : null}
-
-      <span id="notifications-noisiest-email-label" className="cds--visually-hidden">
-        Email admins about
-      </span>
-      <ul className="notifications-console__noisiest-list">
-        {busiest.map((rule) => {
-          const differs = ruleDiffersFromSuggestion(rule);
-          return (
-            <li key={rule.type}>
-              <div className="notifications-console__noisiest-head">
-                <div>
-                  <strong id={`notifications-noisiest-${rule.type}-name`}>{rule.label}</strong>
-                  <span className="notifications-console__muted">
-                    {rule.action_needed ? "Action needed" : severityLabel(rule.severity)} ·{" "}
-                    {rule.last_week} last week
-                  </span>
-                </div>
-                <Toggle
-                  id={`notifications-noisiest-${rule.type}`}
-                  className="notifications-console__toggle"
-                  size="sm"
-                  // Carbon shows a hidden labelText beside the switch, so the
-                  // name comes from the visible title instead.
-                  aria-labelledby={`notifications-noisiest-email-label notifications-noisiest-${rule.type}-name`}
-                  labelA=""
-                  labelB=""
-                  toggled={rule.admin_email !== "off"}
-                  disabled={!canWrite || savingType === rule.type}
-                  onToggle={(on) => toggle(rule, on)}
-                />
-              </div>
-              <p>
-                {differs ? "Now: " : ""}
-                {adminEmailLabel(rule.admin_email, rule.repeat_count, rule.repeat_window_minutes)}
-              </p>
-              {differs ? (
-                <p className="notifications-console__suggested">
-                  <strong>Suggested:</strong> {adminEmailLabel(rule.suggested_admin_email)}
-                </p>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="notifications-console__noisiest-actions">
-        {canWrite ? (
-          <Button
-            size="md"
-            disabled={differing.length === 0 || applying}
-            onClick={applySuggestions}
-          >
-            Apply suggestions
-          </Button>
+      <div className="moh-card__body">
+        {isLoading ? <InlineLoading description="Loading…" /> : null}
+        {isError ? <p className="notifications-console__error">Couldn't load the rules.</p> : null}
+        {!isLoading && !isError && busiest.length === 0 ? (
+          <p className="notifications-console__muted">Nothing was sent in the last 7 days.</p>
         ) : null}
-        <Button size="md" kind="ghost" onClick={onShowAllRules}>
-          All rules
-        </Button>
+
+        <span id="notifications-noisiest-email-label" className="cds--visually-hidden">
+          Email admins about
+        </span>
+        <ul className="notifications-console__noisiest-list">
+          {busiest.map((rule) => {
+            const differs = ruleDiffersFromSuggestion(rule);
+            return (
+              <li key={rule.type}>
+                <div className="notifications-console__noisiest-head">
+                  <div>
+                    <strong id={`notifications-noisiest-${rule.type}-name`}>{rule.label}</strong>
+                    <span className="notifications-console__muted">
+                      {rule.action_needed ? "Action needed" : severityLabel(rule.severity)} ·{" "}
+                      {rule.last_week} last week
+                    </span>
+                  </div>
+                  <Toggle
+                    id={`notifications-noisiest-${rule.type}`}
+                    className="notifications-console__toggle"
+                    size="sm"
+                    // Carbon shows a hidden labelText beside the switch, so the
+                    // name comes from the visible title instead.
+                    aria-labelledby={`notifications-noisiest-email-label notifications-noisiest-${rule.type}-name`}
+                    labelA=""
+                    labelB=""
+                    toggled={rule.admin_email !== "off"}
+                    disabled={!canWrite || savingType === rule.type}
+                    onToggle={(on) => toggle(rule, on)}
+                  />
+                </div>
+                <p>
+                  {differs ? "Now: " : ""}
+                  {adminEmailLabel(rule.admin_email, rule.repeat_count, rule.repeat_window_minutes)}
+                </p>
+                {differs ? (
+                  <p className="notifications-console__suggested">
+                    <strong>Suggested:</strong> {adminEmailLabel(rule.suggested_admin_email)}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="notifications-console__noisiest-actions">
+          {canWrite ? (
+            <Button
+              size="md"
+              disabled={differing.length === 0 || applying}
+              onClick={applySuggestions}
+            >
+              Apply suggestions
+            </Button>
+          ) : null}
+          <Button size="md" kind="ghost" onClick={onShowAllRules}>
+            All rules
+          </Button>
+        </div>
       </div>
     </aside>
   );

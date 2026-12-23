@@ -1,0 +1,81 @@
+/* =========================================================
+ * One card for every tile-like box in the admin console.
+ *
+ * SectionCard renders it; apps that build their own markup add the same
+ * classes (moh-card, moh-card__header, __title, __description, __actions,
+ * __body). StatTile uses the same surface. White, a thin frame, the theme's
+ * radius and 1rem padding, so every box lines up with the filter bars and
+ * tables around it.
+ * ========================================================= */
+.moh-card,
+.moh-card.cds--tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  border-radius: var(--moh-radius-md, 0.5rem);
+  background: var(--moh-card-background, #ffffff);
+  color: var(--cds-text-primary, #161616);
+}
+
+.moh-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+
+  // The title block shrinks so actions stay to the right of a long description.
+  > :first-child {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  :is(h2, h3, h4) {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.375;
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+    color: var(--cds-text-secondary, #525252);
+    font-size: 0.875rem;
+    line-height: 1.43;
+  }
+}
+
+.moh-card__title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.moh-card__icon {
+  display: flex;
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--cds-icon-secondary, #525252);
+}
+
+.moh-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.moh-card__body {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem;
+}

@@ -71,14 +71,14 @@ export function AccessRolesPanel({ system, canWriteRoles }: AccessRolesPanelProp
   };
 
   return (
-    <section className="rbac-card" aria-labelledby="rbac-access-roles-title">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-labelledby="rbac-access-roles-title">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2 id="rbac-access-roles-title">Access roles</h2>
           <p>Users who hold any of these Keycloak client roles can open {system.displayName}.</p>
         </div>
       </div>
-      <div className="rbac-card__body">
+      <div className="rbac-card__body moh-card__body">
         {system.accessRoles.length ? (
           <ul className="rbac-item-list" aria-label="Access roles">
             {system.accessRoles.map((role) => (

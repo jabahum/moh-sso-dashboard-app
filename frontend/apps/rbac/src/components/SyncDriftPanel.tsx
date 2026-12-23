@@ -75,7 +75,7 @@ export function SyncDriftPanel({ onSynced }: SyncDriftPanelProps) {
   };
 
   return (
-    <section className="rbac-card">
+    <section className="rbac-card moh-card">
       <div className="rbac-page__panel-header">
         <div>
           <h2>Sync & Drift</h2>

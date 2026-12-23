@@ -49,8 +49,8 @@ export function RealmPermissionsPanel({
   };
 
   return (
-    <section className="rbac-card" aria-labelledby="rbac-realm-title">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-labelledby="rbac-realm-title">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2 id="rbac-realm-title">Realm permissions</h2>
           <p>Permissions granted to everyone who holds a Keycloak realm role, across the portal.</p>

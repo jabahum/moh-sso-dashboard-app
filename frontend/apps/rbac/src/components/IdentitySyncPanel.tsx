@@ -325,8 +325,8 @@ function IntegrationCard({ clientId, canWrite }: Props) {
     draft.reason.trim() !== "";
 
   return (
-    <section className="rbac-card" aria-label="Identity sync integration">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-label="Identity sync integration">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2>Integration</h2>
           <p>
@@ -336,7 +336,7 @@ function IntegrationCard({ clientId, canWrite }: Props) {
             here.
           </p>
         </div>
-        <div className="rbac-card__actions">
+        <div className="rbac-card__actions moh-card__actions">
           {integration ? (
             <>
               <Tag type={integration.enabled ? "green" : "gray"}>
@@ -349,7 +349,7 @@ function IntegrationCard({ clientId, canWrite }: Props) {
           )}
         </div>
       </div>
-      <div className="rbac-card__body">
+      <div className="rbac-card__body moh-card__body">
         {isLoading && <InlineLoading description="Loading integration..." />}
         {loadError && (
           <InlineNotification
@@ -671,8 +671,8 @@ function RunsCard({ clientId, canWrite }: Props) {
   };
 
   return (
-    <section className="rbac-card" aria-label="Identity sync runs">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-label="Identity sync runs">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2>Batch runs</h2>
           <p>
@@ -680,7 +680,7 @@ function RunsCard({ clientId, canWrite }: Props) {
             Nothing changes in the application or Keycloak until approved rows are applied.
           </p>
         </div>
-        <div className="rbac-card__actions">
+        <div className="rbac-card__actions moh-card__actions">
           {canWrite && (
             <Button
               size="sm"
@@ -693,7 +693,7 @@ function RunsCard({ clientId, canWrite }: Props) {
           )}
         </div>
       </div>
-      <div className="rbac-card__body">
+      <div className="rbac-card__body moh-card__body">
         {message && (
           <InlineNotification
             kind="error"
@@ -1164,8 +1164,8 @@ function RevocationsCard({ clientId, canWrite }: Props) {
     });
 
   return (
-    <section className="rbac-card" aria-label="Identity sync revocations">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-label="Identity sync revocations">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2>Access removals</h2>
           <p>
@@ -1173,7 +1173,7 @@ function RevocationsCard({ clientId, canWrite }: Props) {
             once. Steps that failed stay listed here until they are retried.
           </p>
         </div>
-        <div className="rbac-card__actions">
+        <div className="rbac-card__actions moh-card__actions">
           {canWrite && (
             <Button
               size="sm"
@@ -1187,7 +1187,7 @@ function RevocationsCard({ clientId, canWrite }: Props) {
           )}
         </div>
       </div>
-      <div className="rbac-card__body">
+      <div className="rbac-card__body moh-card__body">
         {message && (
           <InlineNotification
             kind={message.kind}

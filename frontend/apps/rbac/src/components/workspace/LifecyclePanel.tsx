@@ -168,8 +168,8 @@ export function LifecyclePanel({
     blockers.push("Approve and Activate also require the rbac:roles:write permission.");
 
   return (
-    <section className="rbac-card" aria-labelledby="rbac-lifecycle-title">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-labelledby="rbac-lifecycle-title">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2 id="rbac-lifecycle-title">Lifecycle</h2>
           <p>
@@ -181,7 +181,7 @@ export function LifecyclePanel({
           {lifecycleLabels[status]}
         </Tag>
       </div>
-      <div className="rbac-card__body">
+      <div className="rbac-card__body moh-card__body">
         <ProgressIndicator
           currentIndex={currentIndex < 0 ? 0 : currentIndex}
           spaceEqually={!narrow}

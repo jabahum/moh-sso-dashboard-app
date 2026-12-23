@@ -60,7 +60,7 @@ export function EffectiveAccessPanel() {
   };
 
   return (
-    <section className="rbac-card">
+    <section className="rbac-card moh-card">
       <div className="rbac-page__panel-header">
         <div>
           <h2>Effective Access</h2>

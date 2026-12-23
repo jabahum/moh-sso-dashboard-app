@@ -9,7 +9,7 @@ import {
   UserFollow,
   UserMultiple,
 } from "@carbon/react/icons";
-import { Tile, Tag, Search, InlineLoading } from "@carbon/react";
+import { Tag, Search, InlineLoading } from "@carbon/react";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -387,9 +387,11 @@ export default function HomePage() {
         <AdminHomeWidgets />
 
         {canReadNotifications && (
-          <Tile className="home-notifications">
-            <NotificationsTable />
-          </Tile>
+          <section className="home-notifications moh-card">
+            <div className="moh-card__body">
+              <NotificationsTable />
+            </div>
+          </section>
         )}
 
         {hasAdminSections && applicationsSection}

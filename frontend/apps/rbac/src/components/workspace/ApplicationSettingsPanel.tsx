@@ -153,15 +153,15 @@ export function ApplicationSettingsPanel({
   const tabHasProblem = (id: SettingsTab) => problems.some((problem) => problem.tab === id);
 
   return (
-    <section className="rbac-card" aria-labelledby="rbac-settings-title">
-      <div className="rbac-card__header">
+    <section className="rbac-card moh-card" aria-labelledby="rbac-settings-title">
+      <div className="rbac-card__header moh-card__header">
         <div>
           <h2 id="rbac-settings-title">
             {registering ? "Register a new application" : "Application settings"}
           </h2>
           <p>Changes in every tab below are saved together.</p>
         </div>
-        <div className="rbac-card__actions">
+        <div className="rbac-card__actions moh-card__actions">
           {dirty && (
             <Tag type="warm-gray" className="rbac-unsaved-tag">
               Unsaved changes

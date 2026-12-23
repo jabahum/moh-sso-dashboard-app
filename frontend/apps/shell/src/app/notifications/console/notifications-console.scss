@@ -214,17 +214,9 @@
   }
 
   // Noisiest notifications
-  &__noisiest {
-    display: flex;
-    flex-direction: column;
+  // The card itself is the shared moh-card; only the list inside is styled here.
+  &__noisiest .moh-card__body {
     gap: $spacing-04;
-    padding: $spacing-05;
-    border: 1px solid $border-subtle-01;
-    background: $layer-01;
-
-    h4 {
-      @include type-style("heading-03");
-    }
   }
 
   &__noisiest-list {

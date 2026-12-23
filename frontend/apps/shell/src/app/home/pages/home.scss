@@ -93,13 +93,6 @@
   flex: 1;
   min-width: 0;
 }
-.home-notifications.cds--tile {
-  min-width: 0;
-  min-height: 0;
-  padding: 1.25rem;
-  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
-  background: var(--cds-layer-01, #f4f4f4);
-}
 .home-notifications .notifications-table__heading h4 {
   font-size: 1.125rem;
 }
