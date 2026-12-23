@@ -76,7 +76,7 @@ export function SyncDriftPanel({ onSynced }: SyncDriftPanelProps) {
 
   return (
     <section className="rbac-card moh-card">
-      <div className="rbac-page__panel-header">
+      <div className="rbac-page__panel-header moh-card__header">
         <div>
           <h2>Sync & Drift</h2>
           <p>Compare portal RBAC with Keycloak clients and client roles.</p>
@@ -191,7 +191,7 @@ function DriftReport({
             </div>
           );
         })}
-        {systems.length === 0 && <small>No drift rows to display.</small>}
+        {systems.length === 0 && <p className="rbac-empty">No drift rows to display.</p>}
       </div>
     </div>
   );
