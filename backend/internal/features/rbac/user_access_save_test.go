@@ -12,7 +12,8 @@ import (
 
 type savingUserLookup struct {
 	testUserLookup
-	writes int
+	writes       int
+	clientWrites []string
 }
 
 func (l *savingUserLookup) UpdateUserRealmRoles(_ context.Context, _ uuid.UUID, roles []string, _ uuid.UUID) error {
@@ -23,6 +24,7 @@ func (l *savingUserLookup) UpdateUserRealmRoles(_ context.Context, _ uuid.UUID, 
 
 func (l *savingUserLookup) UpdateUserClientRoles(_ context.Context, _ uuid.UUID, clientID, _ string, roles []string, _ uuid.UUID) error {
 	l.writes++
+	l.clientWrites = append(l.clientWrites, clientID)
 	l.user.ClientRoles[clientID] = roles
 	return nil
 }
@@ -92,5 +94,29 @@ func TestSaveUserAccessRejectsNewUnassignableGrants(t *testing.T) {
 		if !errors.Is(err, ErrInvalidInput) || users.writes != 0 {
 			t.Fatalf("unassignable grant must fail before writes: input=%+v, err=%v, writes=%d", input, err, users.writes)
 		}
+	}
+}
+
+// A save touches only the systems whose roles changed, so its cost does not
+// grow with the number of registered systems.
+func TestSaveUserAccessWritesOnlyChangedSystems(t *testing.T) {
+	id := uuid.New()
+	users := &savingUserLookup{testUserLookup: testUserLookup{user: &model.User{
+		ID: id.String(), Username: "person", ClientRoles: map[string][]string{},
+	}}}
+	service := NewService(newTestRBACRepository(), users)
+	input := UpdateUserAccessRequest{ClientRoles: map[string][]string{"data-statistics": {"document_viewer"}}}
+	if _, err := service.UpdateUserAccess(context.Background(), id.String(), input, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(users.clientWrites, []string{"data-statistics"}) {
+		t.Fatalf("first save wrote %v", users.clientWrites)
+	}
+	users.clientWrites = nil
+	if _, err := service.UpdateUserAccess(context.Background(), id.String(), input, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if len(users.clientWrites) != 0 {
+		t.Fatalf("saving the same access again wrote %v", users.clientWrites)
 	}
 }
