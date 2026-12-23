@@ -54,3 +54,68 @@
     max-width: 100%;
   }
 }
+
+/* =========================================================
+ * One look for every admin table: page tables in DataTableShell, hand-built
+ * tables (.moh-table) and tables inside side panels (.moh-panel-table).
+ * A light header row, white rows that highlight on hover, a thin frame, and
+ * the same secondary-text style. Carbon's tokens are re-pointed here rather
+ * than each element restyled, so sortable headers, selection cells and
+ * pagination follow along.
+ * ========================================================= */
+.moh-data-table-shell__table,
+.moh-table,
+.moh-panel-table {
+  --cds-layer-accent: var(--cds-layer-02, #f4f4f4);
+  --cds-layer-accent-01: var(--cds-layer-02, #f4f4f4);
+  --cds-layer-accent-hover: var(--cds-layer-03, #e8e8e8);
+  --cds-layer-accent-active: var(--moh-border-subtle, #e0e0e0);
+  --cds-layer: var(--moh-card-background, #ffffff);
+  --cds-layer-01: var(--moh-card-background, #ffffff);
+  --cds-layer-hover: var(--cds-layer-02, #f4f4f4);
+  --cds-layer-hover-01: var(--cds-layer-02, #f4f4f4);
+
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--cds-border-subtle-01);
+  background: var(--moh-card-background, #ffffff);
+
+  .cds--data-table thead th,
+  .cds--data-table .cds--table-sort {
+    color: var(--cds-text-primary);
+    font-weight: 600;
+  }
+
+  .cds--data-table thead th {
+    border-bottom: 1px solid var(--cds-border-subtle-01);
+  }
+
+  .cds--data-table tbody td {
+    vertical-align: middle;
+  }
+
+  .cds--pagination {
+    border-top: 1px solid var(--cds-border-subtle-01);
+    background: var(--moh-card-background, #ffffff);
+  }
+}
+
+/* A table inside a framed container keeps one frame. */
+.moh-data-table-shell__table .moh-panel-table,
+.moh-data-table-shell__table .moh-table {
+  border: 0;
+}
+
+/* The second line of a cell: an ID under a name, a path under a mode. */
+.moh-table__secondary {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--cds-text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.33;
+}
+
+/* Text that stands in for a missing or "off" value, instead of a grey tag. */
+.moh-table__muted {
+  color: var(--cds-text-secondary);
+}

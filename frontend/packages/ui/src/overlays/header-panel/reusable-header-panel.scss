@@ -86,6 +86,11 @@ $panel-widths: (
   /* The panel is a white surface so form fields (field-01 grey) stand out;
      Carbon's theme puts layer-01, the same grey as the fields, here. */
   --moh-panel-surface: var(--moh-card-background, #ffffff);
+  /* Fields are white and outlined rather than solid grey blocks, so a long
+     form doesn't read as a stack of grey bars. */
+  --cds-field: var(--moh-panel-surface);
+  --cds-field-01: var(--moh-panel-surface);
+  --cds-field-hover: var(--cds-layer-02, #f4f4f4);
   background: var(--moh-panel-surface);
   border-left: 1px solid var(--cds-border-subtle);
   box-shadow: -2px 0 12px rgba(0, 0, 0, 0.16);
@@ -162,6 +167,48 @@ $panel-widths: (
     position: static;
     margin: 0;
     box-shadow: none;
+  }
+}
+
+.app-side-panel__body {
+  .cds--text-input,
+  .cds--text-area,
+  .cds--select-input,
+  .cds--date-picker__input,
+  .cds--number input[type="number"],
+  .cds--list-box,
+  .cds--search-input {
+    border: 1px solid var(--cds-border-subtle-02);
+    border-bottom-color: var(--cds-border-strong-01);
+  }
+  /* A combobox's input sits inside its list box, which carries the outline. */
+  .cds--list-box .cds--text-input {
+    border: 0;
+  }
+  .cds--list-box__menu {
+    background: var(--moh-panel-surface);
+  }
+}
+
+/* Secondary footer actions (Cancel, Reset, Clear) are outlined, so the
+   primary action is the only filled button. */
+.moh-panel-actions__buttons .cds--btn--secondary,
+.app-side-panel__footer .cds--btn--secondary {
+  background: transparent;
+  color: var(--cds-text-primary);
+  box-shadow: inset 0 0 0 1px var(--cds-border-strong-01);
+
+  &:hover {
+    background: var(--cds-layer-02, #f4f4f4);
+  }
+  &:active {
+    background: var(--cds-layer-03, #e8e8e8);
+  }
+  &:disabled,
+  &.cds--btn--disabled {
+    background: transparent;
+    color: var(--cds-text-disabled);
+    box-shadow: inset 0 0 0 1px var(--cds-border-subtle-02);
   }
 }
 

@@ -38,7 +38,7 @@ function FailedSignInsPanel({ summary }: { summary: FailedSignInsSummary }) {
             Only recorded portal sign-ins are included. An unidentified account appears as Unknown
             user.
           </p>
-          <div className="home-failed-signins-panel__table">
+          <div className="home-failed-signins-panel__table moh-table">
             <Table size="sm" aria-label="Recent failed sign-ins">
               <TableHead>
                 <TableRow>

@@ -182,7 +182,7 @@ export function RulesTab({ canWrite }: { canWrite: boolean }) {
         onChange={(event) => setSearch(event.target.value)}
       />
 
-      <TableContainer className="notifications-console__table">
+      <TableContainer className="notifications-console__table moh-table">
         <Table size="lg" aria-label="Notification rules">
           <TableHead>
             <TableRow>

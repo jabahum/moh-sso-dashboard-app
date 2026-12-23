@@ -717,7 +717,7 @@ function RunsCard({ clientId, canWrite }: Props) {
         ) : runs.length === 0 ? (
           <p>No runs yet.</p>
         ) : (
-          <div className="rbac-identity-sync__table">
+          <div className="moh-table rbac-identity-sync__table">
             <Table size="sm" aria-label="Recent runs">
               <TableHead>
                 <TableRow>
@@ -981,7 +981,7 @@ function RunDetail({ clientId, runId, canWrite, jobRunning, onJobStarted }: RunD
           </>
         )}
       </div>
-      <div className="rbac-identity-sync__table rbac-identity-sync__table--wide">
+      <div className="moh-table rbac-identity-sync__table rbac-identity-sync__table--wide">
         <Table size="sm" aria-label="Run rows">
           <TableHead>
             <TableRow>
@@ -1232,7 +1232,7 @@ function RevocationsCard({ clientId, canWrite }: Props) {
         ) : revocations.length === 0 ? (
           <p>No access removals recorded.</p>
         ) : (
-          <div className="rbac-identity-sync__table rbac-identity-sync__table--wide">
+          <div className="moh-table rbac-identity-sync__table rbac-identity-sync__table--wide">
             <Table size="sm" aria-label="Access removals">
               <TableHead>
                 <TableRow>

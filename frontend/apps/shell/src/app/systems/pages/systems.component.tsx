@@ -284,6 +284,11 @@ export default function SystemsPage() {
       isLoading={isLoading}
       loadingDescription="Loading systems..."
       emptyTitle={systems.length === 0 ? "No systems yet" : "No matching systems"}
+      resultsDescription={
+        !isLoading && systems.length > 0
+          ? `${matchingCount} of ${systems.length} systems`
+          : undefined
+      }
       emptyDescription={
         systems.length === 0
           ? "Register a Keycloak client as a portal system to manage its launch and access settings here."
@@ -525,18 +530,16 @@ export default function SystemsPage() {
                     })}
                   </TableBody>
                 </Table>
-                {matchingCount > SYSTEMS_PAGE_SIZES[0] ? (
-                  <DataTablePagination
-                    page={currentPage}
-                    pageSize={pageSize}
-                    pageSizes={SYSTEMS_PAGE_SIZES}
-                    totalItems={matchingCount}
-                    onChange={({ page: nextPage, pageSize: nextSize }) => {
-                      setPage(nextSize === pageSize ? nextPage : 1);
-                      setPageSize(nextSize);
-                    }}
-                  />
-                ) : null}
+                <DataTablePagination
+                  page={currentPage}
+                  pageSize={pageSize}
+                  pageSizes={SYSTEMS_PAGE_SIZES}
+                  totalItems={matchingCount}
+                  onChange={({ page: nextPage, pageSize: nextSize }) => {
+                    setPage(nextSize === pageSize ? nextPage : 1);
+                    setPageSize(nextSize);
+                  }}
+                />
               </>
             );
           }}
