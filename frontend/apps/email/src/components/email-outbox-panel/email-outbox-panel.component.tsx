@@ -11,7 +11,8 @@ import {
   Tag,
   TextArea,
   TextInput,
-  Tile,
+  RadioButton,
+  RadioButtonGroup,
 } from "@carbon/react";
 import { TrashCan } from "@carbon/react/icons";
 
@@ -556,6 +557,10 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
   usePanelActions(
     <>
       <div className="moh-panel-actions__buttons">
+        <Button type="button" kind="secondary" disabled={isSubmitting} onClick={resetForm}>
+          Clear
+        </Button>
+
         <Button type="submit" form={formId} disabled={isSubmitting}>
           {isSubmitting
             ? deliveryMode === "send"
@@ -565,10 +570,6 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
               ? "Send email"
               : "Queue email"}
         </Button>
-
-        <Button type="button" kind="secondary" disabled={isSubmitting} onClick={resetForm}>
-          Clear
-        </Button>
       </div>
 
       {isSubmitting && <Loading small withOverlay={false} />}
@@ -576,403 +577,395 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
   );
 
   return (
-    <div className="email-panel">
-      <Tile className="email-panel__tile">
-        <Stack gap={6}>
-          <div className="email-panel__header">
-            <h2 className="email-panel__title">Send email</h2>
-            <p className="email-panel__description">
-              Send immediately through SMTP or queue the message for background delivery and
-              retries. You can also use one of the default email templates.
-            </p>
-          </div>
+    <div className="email-panel moh-panel-content">
+      <Stack gap={6}>
+        <p className="moh-panel-intro">
+          Write to one person, a group or a work area. Start from a default template or write your
+          own message.
+        </p>
 
-          <Form id={formId} onSubmit={handleSubmit} className="email-form">
-            <Stack gap={5}>
-              <div className="email-form__mode">
-                <Button
-                  type="button"
-                  kind={deliveryMode === "queue" ? "primary" : "tertiary"}
-                  size="sm"
+        <Form id={formId} onSubmit={handleSubmit} className="email-form">
+          <Stack gap={5}>
+            <div className="moh-panel-section">
+              <h3 className="moh-panel-section__title">Delivery</h3>
+              <RadioButtonGroup
+                legendText="How it is sent"
+                name="email-delivery-mode"
+                orientation="vertical"
+                valueSelected={deliveryMode}
+                disabled={isSubmitting}
+                onChange={(value) => setDeliveryMode(value === "send" ? "send" : "queue")}
+              >
+                <RadioButton
+                  id="email-delivery-queue"
+                  value="queue"
+                  labelText="Queue it: sent in the background and retried if it fails"
+                />
+                <RadioButton id="email-delivery-send" value="send" labelText="Send now" />
+              </RadioButtonGroup>
+            </div>
+
+            <div className="moh-panel-section">
+              <h3 className="moh-panel-section__title">Recipient</h3>
+
+              <Stack gap={4}>
+                <TextInput
+                  id="recipient-name"
+                  labelText="Recipient name"
+                  value={recipientName}
+                  onChange={(event) => setRecipientName(event.target.value)}
+                  placeholder="Optional name"
                   disabled={isSubmitting}
-                  onClick={() => setDeliveryMode("queue")}
-                >
-                  Queue email
-                </Button>
+                />
 
-                <Button
-                  type="button"
-                  kind={deliveryMode === "send" ? "primary" : "tertiary"}
-                  size="sm"
+                <TextInput
+                  id="recipient"
+                  type="email"
+                  labelText="Recipient email"
+                  value={recipient}
+                  onChange={(event) => setRecipient(event.target.value)}
+                  placeholder="user@example.com"
+                  invalid={recipientError || recipientRequiredError}
+                  invalidText={
+                    recipientRequiredError
+                      ? "Enter a recipient email or select at least one group or health context."
+                      : "Enter a valid recipient email address"
+                  }
                   disabled={isSubmitting}
-                  onClick={() => setDeliveryMode("send")}
-                >
-                  Send now
-                </Button>
-              </div>
+                />
 
-              <div className="email-form__section">
-                <h3 className="email-form__section-title">Recipient</h3>
+                <MultiSelect
+                  id="recipient-groups"
+                  titleText="Recipient groups"
+                  label={groupsError ? "Unable to load groups" : "Select groups"}
+                  items={groupItems}
+                  itemToString={(item) => item?.text ?? ""}
+                  selectedItems={groupItems.filter((item) => recipientGroupIds.includes(item.id))}
+                  disabled={isSubmitting || groupsLoading || groupsError}
+                  invalid={recipientRequiredError}
+                  invalidText="Enter a recipient email or select at least one group or health context."
+                  onChange={({ selectedItems }) =>
+                    setRecipientGroupIds((selectedItems ?? []).map((item) => item.id))
+                  }
+                />
 
-                <Stack gap={4}>
-                  <TextInput
-                    id="recipient-name"
-                    labelText="Recipient name"
-                    value={recipientName}
-                    onChange={(event) => setRecipientName(event.target.value)}
-                    placeholder="Optional name"
-                    disabled={isSubmitting}
-                  />
+                <MultiSelect
+                  id="recipient-health-contexts"
+                  titleText="Recipient health contexts"
+                  label="Select health contexts"
+                  items={healthContextItems}
+                  itemToString={(item) => item?.text ?? ""}
+                  selectedItems={healthContextItems.filter((item) =>
+                    recipientHealthContextIds.includes(item.id),
+                  )}
+                  disabled={isSubmitting}
+                  invalid={recipientRequiredError}
+                  invalidText="Enter a recipient email or select at least one group or health context."
+                  onChange={({ selectedItems }) =>
+                    setRecipientHealthContextIds((selectedItems ?? []).map((item) => item.id))
+                  }
+                />
 
-                  <TextInput
-                    id="recipient"
-                    type="email"
-                    labelText="Recipient email"
-                    value={recipient}
-                    onChange={(event) => setRecipient(event.target.value)}
-                    placeholder="user@example.com"
-                    invalid={recipientError || recipientRequiredError}
-                    invalidText={
-                      recipientRequiredError
-                        ? "Enter a recipient email or select at least one group or health context."
-                        : "Enter a valid recipient email address"
-                    }
-                    disabled={isSubmitting}
-                  />
-
-                  <MultiSelect
-                    id="recipient-groups"
-                    titleText="Recipient groups"
-                    label={groupsError ? "Unable to load groups" : "Select groups"}
-                    items={groupItems}
-                    itemToString={(item) => item?.text ?? ""}
-                    selectedItems={groupItems.filter((item) => recipientGroupIds.includes(item.id))}
-                    disabled={isSubmitting || groupsLoading || groupsError}
-                    invalid={recipientRequiredError}
-                    invalidText="Enter a recipient email or select at least one group or health context."
-                    onChange={({ selectedItems }) =>
-                      setRecipientGroupIds((selectedItems ?? []).map((item) => item.id))
-                    }
-                  />
-
-                  <MultiSelect
-                    id="recipient-health-contexts"
-                    titleText="Recipient health contexts"
-                    label="Select health contexts"
-                    items={healthContextItems}
-                    itemToString={(item) => item?.text ?? ""}
-                    selectedItems={healthContextItems.filter((item) =>
-                      recipientHealthContextIds.includes(item.id),
-                    )}
-                    disabled={isSubmitting}
-                    invalid={recipientRequiredError}
-                    invalidText="Enter a recipient email or select at least one group or health context."
-                    onChange={({ selectedItems }) =>
-                      setRecipientHealthContextIds((selectedItems ?? []).map((item) => item.id))
-                    }
-                  />
-
-                  {hasHealthContextRecipients ? (
-                    <Checkbox
-                      id="recipient-health-context-descendants"
-                      labelText="Include users assigned to descendant health contexts"
-                      checked={includeHealthContextDescendants}
-                      onChange={(_, { checked }) =>
-                        setIncludeHealthContextDescendants(Boolean(checked))
-                      }
-                      disabled={isSubmitting}
-                    />
-                  ) : null}
-
-                  <TextInput
-                    id="cc"
-                    type="text"
-                    labelText="CC"
-                    value={cc}
-                    onChange={(event) => setCc(event.target.value)}
-                    placeholder="Optional, comma-separated emails"
-                    invalid={ccError}
-                    invalidText="One or more CC email addresses are invalid"
-                    disabled={isSubmitting}
-                  />
-
-                  <TextInput
-                    id="bcc"
-                    type="text"
-                    labelText="BCC"
-                    value={bcc}
-                    onChange={(event) => setBcc(event.target.value)}
-                    placeholder="Optional, comma-separated emails"
-                    invalid={bccError}
-                    invalidText="One or more BCC email addresses are invalid"
-                    disabled={isSubmitting}
-                  />
-                </Stack>
-              </div>
-
-              <div className="email-form__section">
-                <h3 className="email-form__section-title">Template</h3>
-
-                <Stack gap={4}>
+                {hasHealthContextRecipients ? (
                   <Checkbox
-                    id="use-template"
-                    labelText="Use default template"
-                    checked={useTemplate}
+                    id="recipient-health-context-descendants"
+                    labelText="Include users assigned to descendant health contexts"
+                    checked={includeHealthContextDescendants}
+                    onChange={(_, { checked }) =>
+                      setIncludeHealthContextDescendants(Boolean(checked))
+                    }
                     disabled={isSubmitting}
-                    onChange={(_, data) => {
-                      const checked = Boolean(data.checked);
-                      setUseTemplate(checked);
+                  />
+                ) : null}
 
-                      if (checked) {
-                        setUseHtmlBody(false);
-                        setHtmlBody("");
-                      } else {
-                        setTemplateName("");
-                      }
+                <TextInput
+                  id="cc"
+                  type="text"
+                  labelText="CC"
+                  value={cc}
+                  onChange={(event) => setCc(event.target.value)}
+                  placeholder="Optional, comma-separated emails"
+                  invalid={ccError}
+                  invalidText="One or more CC email addresses are invalid"
+                  disabled={isSubmitting}
+                />
+
+                <TextInput
+                  id="bcc"
+                  type="text"
+                  labelText="BCC"
+                  value={bcc}
+                  onChange={(event) => setBcc(event.target.value)}
+                  placeholder="Optional, comma-separated emails"
+                  invalid={bccError}
+                  invalidText="One or more BCC email addresses are invalid"
+                  disabled={isSubmitting}
+                />
+              </Stack>
+            </div>
+
+            <div className="moh-panel-section">
+              <h3 className="moh-panel-section__title">Template</h3>
+
+              <Stack gap={4}>
+                <Checkbox
+                  id="use-template"
+                  labelText="Use default template"
+                  checked={useTemplate}
+                  disabled={isSubmitting}
+                  onChange={(_, data) => {
+                    const checked = Boolean(data.checked);
+                    setUseTemplate(checked);
+
+                    if (checked) {
+                      setUseHtmlBody(false);
+                      setHtmlBody("");
+                    } else {
+                      setTemplateName("");
+                    }
+                  }}
+                />
+
+                {useTemplate && (
+                  <Select
+                    id="template-name"
+                    labelText="Default template"
+                    value={templateName}
+                    invalid={templateError}
+                    invalidText="Choose a template"
+                    disabled={isSubmitting}
+                    onChange={(event) => setTemplateName(event.target.value as DefaultTemplate)}
+                  >
+                    {TEMPLATE_OPTIONS.map((template) => (
+                      <SelectItem
+                        key={template.value || "empty"}
+                        value={template.value}
+                        text={template.label}
+                      />
+                    ))}
+                  </Select>
+                )}
+              </Stack>
+            </div>
+
+            <div className="moh-panel-section">
+              <h3 className="moh-panel-section__title">Message</h3>
+
+              <Stack gap={4}>
+                <TextInput
+                  id="subject"
+                  labelText="Subject"
+                  value={subject}
+                  onChange={(event) => setSubject(event.target.value)}
+                  placeholder="Email subject"
+                  invalid={subjectError}
+                  invalidText="Subject is required"
+                  disabled={isSubmitting}
+                  required
+                />
+
+                <TextArea
+                  id="message"
+                  labelText={useTemplate ? "Template message / content" : "Plain text message"}
+                  helperText={
+                    useTemplate ? "This content is mapped into the selected template." : undefined
+                  }
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                  placeholder="Write your message here"
+                  rows={7}
+                  invalid={messageError}
+                  invalidText="Message is required"
+                  disabled={isSubmitting}
+                  required
+                />
+
+                {!useTemplate && (
+                  <>
+                    <Checkbox
+                      id="use-html-body"
+                      labelText="Add HTML body"
+                      checked={useHtmlBody}
+                      disabled={isSubmitting}
+                      onChange={(_, data) => setUseHtmlBody(Boolean(data.checked))}
+                    />
+
+                    {useHtmlBody && (
+                      <TextArea
+                        id="html-body"
+                        labelText="HTML body"
+                        value={htmlBody}
+                        onChange={(event) => setHtmlBody(event.target.value)}
+                        placeholder="<p>Hello...</p>"
+                        rows={7}
+                        disabled={isSubmitting}
+                      />
+                    )}
+                  </>
+                )}
+              </Stack>
+            </div>
+
+            {deliveryMode === "queue" && (
+              <div className="moh-panel-section">
+                <h3 className="moh-panel-section__title">Scheduling</h3>
+
+                <TextInput
+                  id="scheduled-at"
+                  type="datetime-local"
+                  labelText="Scheduled time"
+                  helperText="Optional. Leave empty to queue immediately."
+                  value={scheduledAt}
+                  onChange={(event) => setScheduledAt(event.target.value)}
+                  disabled={isSubmitting}
+                />
+              </div>
+            )}
+
+            <div className="moh-panel-section">
+              <h3 className="moh-panel-section__title">Attachments</h3>
+
+              <Stack gap={4}>
+                <div className="email-form__attachment-upload">
+                  <TextInput
+                    id="email-attachment-file"
+                    type="file"
+                    labelText="Upload files"
+                    helperText="Files are sent as base64 payloads. Maximum 10 MB per file."
+                    multiple
+                    disabled={isSubmitting}
+                    onChange={(event) => {
+                      void handleFileAttachments(event.target.files);
+                      event.currentTarget.value = "";
                     }}
                   />
-
-                  {useTemplate && (
-                    <Select
-                      id="template-name"
-                      labelText="Default template"
-                      value={templateName}
-                      invalid={templateError}
-                      invalidText="Choose a template"
-                      disabled={isSubmitting}
-                      onChange={(event) => setTemplateName(event.target.value as DefaultTemplate)}
-                    >
-                      {TEMPLATE_OPTIONS.map((template) => (
-                        <SelectItem
-                          key={template.value || "empty"}
-                          value={template.value}
-                          text={template.label}
-                        />
-                      ))}
-                    </Select>
-                  )}
-                </Stack>
-              </div>
-
-              <div className="email-form__section">
-                <h3 className="email-form__section-title">Message</h3>
-
-                <Stack gap={4}>
-                  <TextInput
-                    id="subject"
-                    labelText="Subject"
-                    value={subject}
-                    onChange={(event) => setSubject(event.target.value)}
-                    placeholder="Email subject"
-                    invalid={subjectError}
-                    invalidText="Subject is required"
-                    disabled={isSubmitting}
-                    required
-                  />
-
-                  <TextArea
-                    id="message"
-                    labelText={useTemplate ? "Template message / content" : "Plain text message"}
-                    helperText={
-                      useTemplate ? "This content is mapped into the selected template." : undefined
-                    }
-                    value={message}
-                    onChange={(event) => setMessage(event.target.value)}
-                    placeholder="Write your message here"
-                    rows={7}
-                    invalid={messageError}
-                    invalidText="Message is required"
-                    disabled={isSubmitting}
-                    required
-                  />
-
-                  {!useTemplate && (
-                    <>
-                      <Checkbox
-                        id="use-html-body"
-                        labelText="Add HTML body"
-                        checked={useHtmlBody}
-                        disabled={isSubmitting}
-                        onChange={(_, data) => setUseHtmlBody(Boolean(data.checked))}
-                      />
-
-                      {useHtmlBody && (
-                        <TextArea
-                          id="html-body"
-                          labelText="HTML body"
-                          value={htmlBody}
-                          onChange={(event) => setHtmlBody(event.target.value)}
-                          placeholder="<p>Hello...</p>"
-                          rows={7}
-                          disabled={isSubmitting}
-                        />
-                      )}
-                    </>
-                  )}
-                </Stack>
-              </div>
-
-              {deliveryMode === "queue" && (
-                <div className="email-form__section">
-                  <h3 className="email-form__section-title">Scheduling</h3>
-
-                  <TextInput
-                    id="scheduled-at"
-                    type="datetime-local"
-                    labelText="Scheduled time"
-                    helperText="Optional. Leave empty to queue immediately."
-                    value={scheduledAt}
-                    onChange={(event) => setScheduledAt(event.target.value)}
-                    disabled={isSubmitting}
-                  />
                 </div>
-              )}
 
-              <div className="email-form__section">
-                <h3 className="email-form__section-title">Attachments</h3>
+                <div className="email-form__path-attachment">
+                  <TextInput
+                    id="email-path-attachment-name"
+                    labelText="Server path attachment file name"
+                    value={pathFileName}
+                    onChange={(event) => setPathFileName(event.target.value)}
+                    placeholder="report.pdf"
+                    disabled={isSubmitting}
+                  />
 
-                <Stack gap={4}>
-                  <div className="email-form__attachment-upload">
+                  <TextInput
+                    id="email-path-attachment-content-type"
+                    labelText="Content type"
+                    value={pathContentType}
+                    onChange={(event) => setPathContentType(event.target.value)}
+                    placeholder="application/pdf"
+                    disabled={isSubmitting}
+                  />
+
+                  <TextInput
+                    id="email-path-attachment-path"
+                    labelText="Server path"
+                    value={pathValue}
+                    onChange={(event) => setPathValue(event.target.value)}
+                    placeholder="/data/uploads/report.pdf"
+                    disabled={isSubmitting}
+                  />
+
+                  <Checkbox
+                    id="email-path-attachment-inline"
+                    labelText="Inline"
+                    checked={pathInline}
+                    disabled={isSubmitting}
+                    onChange={(_, data) => setPathInline(Boolean(data.checked))}
+                  />
+
+                  {pathInline && (
                     <TextInput
-                      id="email-attachment-file"
-                      type="file"
-                      labelText="Upload files"
-                      helperText="Files are sent as base64 payloads. Maximum 10 MB per file."
-                      multiple
-                      disabled={isSubmitting}
-                      onChange={(event) => {
-                        void handleFileAttachments(event.target.files);
-                        event.currentTarget.value = "";
-                      }}
-                    />
-                  </div>
-
-                  <div className="email-form__path-attachment">
-                    <TextInput
-                      id="email-path-attachment-name"
-                      labelText="Server path attachment file name"
-                      value={pathFileName}
-                      onChange={(event) => setPathFileName(event.target.value)}
-                      placeholder="report.pdf"
+                      id="email-path-attachment-content-id"
+                      labelText="Content ID"
+                      value={pathContentId}
+                      onChange={(event) => setPathContentId(event.target.value)}
+                      placeholder="logo"
                       disabled={isSubmitting}
                     />
+                  )}
 
-                    <TextInput
-                      id="email-path-attachment-content-type"
-                      labelText="Content type"
-                      value={pathContentType}
-                      onChange={(event) => setPathContentType(event.target.value)}
-                      placeholder="application/pdf"
-                      disabled={isSubmitting}
-                    />
+                  <Button
+                    type="button"
+                    kind="tertiary"
+                    size="sm"
+                    disabled={isSubmitting || !pathFileName.trim() || !pathValue.trim()}
+                    onClick={addPathAttachment}
+                  >
+                    Add path attachment
+                  </Button>
+                </div>
 
-                    <TextInput
-                      id="email-path-attachment-path"
-                      labelText="Server path"
-                      value={pathValue}
-                      onChange={(event) => setPathValue(event.target.value)}
-                      placeholder="/data/uploads/report.pdf"
-                      disabled={isSubmitting}
-                    />
+                {attachments.length === 0 ? (
+                  <p className="email-form__attachment-empty">No attachments added.</p>
+                ) : (
+                  <ul className="email-form__attachments">
+                    {attachments.map((attachment) => (
+                      <li key={attachment.id} className="email-form__attachment">
+                        <div className="email-form__attachment-main">
+                          <strong>{attachment.file_name}</strong>
+                          <span>
+                            {attachment.content_type || "application/octet-stream"}
+                            {attachment.file_size
+                              ? ` · ${formatFileSize(attachment.file_size)}`
+                              : ""}
+                          </span>
+                          <Tag type={attachment.source === "file" ? "blue" : "purple"} size="sm">
+                            {attachment.source === "file" ? "File" : "Path"}
+                          </Tag>
+                        </div>
 
-                    <Checkbox
-                      id="email-path-attachment-inline"
-                      labelText="Inline"
-                      checked={pathInline}
-                      disabled={isSubmitting}
-                      onChange={(_, data) => setPathInline(Boolean(data.checked))}
-                    />
+                        <div className="email-form__attachment-meta">
+                          <Checkbox
+                            id={`email-attachment-inline-${attachment.id}`}
+                            labelText="Inline"
+                            checked={Boolean(attachment.inline)}
+                            disabled={isSubmitting}
+                            onChange={(_, data) =>
+                              updateAttachment(attachment.id, {
+                                inline: Boolean(data.checked),
+                              })
+                            }
+                          />
 
-                    {pathInline && (
-                      <TextInput
-                        id="email-path-attachment-content-id"
-                        labelText="Content ID"
-                        value={pathContentId}
-                        onChange={(event) => setPathContentId(event.target.value)}
-                        placeholder="logo"
-                        disabled={isSubmitting}
-                      />
-                    )}
-
-                    <Button
-                      type="button"
-                      kind="tertiary"
-                      size="sm"
-                      disabled={isSubmitting || !pathFileName.trim() || !pathValue.trim()}
-                      onClick={addPathAttachment}
-                    >
-                      Add path attachment
-                    </Button>
-                  </div>
-
-                  {attachments.length === 0 ? (
-                    <p className="email-form__attachment-empty">No attachments added.</p>
-                  ) : (
-                    <ul className="email-form__attachments">
-                      {attachments.map((attachment) => (
-                        <li key={attachment.id} className="email-form__attachment">
-                          <div className="email-form__attachment-main">
-                            <strong>{attachment.file_name}</strong>
-                            <span>
-                              {attachment.content_type || "application/octet-stream"}
-                              {attachment.file_size
-                                ? ` · ${formatFileSize(attachment.file_size)}`
-                                : ""}
-                            </span>
-                            <Tag type={attachment.source === "file" ? "blue" : "purple"} size="sm">
-                              {attachment.source === "file" ? "File" : "Path"}
-                            </Tag>
-                          </div>
-
-                          <div className="email-form__attachment-meta">
-                            <Checkbox
-                              id={`email-attachment-inline-${attachment.id}`}
-                              labelText="Inline"
-                              checked={Boolean(attachment.inline)}
+                          {attachment.inline && (
+                            <TextInput
+                              id={`email-attachment-content-id-${attachment.id}`}
+                              labelText="Content ID"
+                              value={attachment.content_id ?? ""}
                               disabled={isSubmitting}
-                              onChange={(_, data) =>
+                              onChange={(event) =>
                                 updateAttachment(attachment.id, {
-                                  inline: Boolean(data.checked),
+                                  content_id: event.target.value,
                                 })
                               }
                             />
+                          )}
 
-                            {attachment.inline && (
-                              <TextInput
-                                id={`email-attachment-content-id-${attachment.id}`}
-                                labelText="Content ID"
-                                value={attachment.content_id ?? ""}
-                                disabled={isSubmitting}
-                                onChange={(event) =>
-                                  updateAttachment(attachment.id, {
-                                    content_id: event.target.value,
-                                  })
-                                }
-                              />
-                            )}
-
-                            <Button
-                              type="button"
-                              kind="ghost"
-                              size="sm"
-                              renderIcon={TrashCan}
-                              iconDescription="Remove attachment"
-                              disabled={isSubmitting}
-                              onClick={() => removeAttachment(attachment.id)}
-                            >
-                              Remove
-                            </Button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Stack>
-              </div>
-            </Stack>
-          </Form>
-        </Stack>
-      </Tile>
+                          <Button
+                            type="button"
+                            kind="ghost"
+                            size="sm"
+                            renderIcon={TrashCan}
+                            iconDescription="Remove attachment"
+                            disabled={isSubmitting}
+                            onClick={() => removeAttachment(attachment.id)}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Stack>
+            </div>
+          </Stack>
+        </Form>
+      </Stack>
     </div>
   );
 };

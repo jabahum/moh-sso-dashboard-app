@@ -14,7 +14,6 @@ import {
   TextArea,
   TextInput,
 } from "@carbon/react";
-import { Add, Save, Send } from "@carbon/react/icons";
 
 import type {
   Announcement,
@@ -361,133 +360,351 @@ export function AnnouncementForm({
   usePanelActions(
     <>
       <div className="moh-panel-actions__buttons">
-        <Button
-          type="submit"
-          form={formId}
-          renderIcon={mode === "create" ? Send : Save}
-          disabled={!isValid || isSubmitting}
-        >
+        {onCancel ? (
+          <Button type="button" kind="ghost" onClick={onCancel} disabled={isSubmitting}>
+            Cancel
+          </Button>
+        ) : null}
+        <Button type="button" kind="secondary" onClick={resetForm} disabled={isSubmitting}>
+          Reset
+        </Button>
+        <Button type="submit" form={formId} disabled={!isValid || isSubmitting}>
           {isSubmitting
             ? mode === "create"
               ? "Saving..."
               : "Updating..."
             : (submitLabel ?? (mode === "create" ? "Create announcement" : "Save changes"))}
         </Button>
-
-        <Button
-          type="button"
-          kind="secondary"
-          renderIcon={Add}
-          onClick={resetForm}
-          disabled={isSubmitting}
-        >
-          Reset form
-        </Button>
-
-        {onCancel ? (
-          <Button type="button" kind="ghost" onClick={onCancel} disabled={isSubmitting}>
-            Cancel
-          </Button>
-        ) : null}
       </div>
     </>,
   );
 
   return (
-    <Form id={formId} onSubmit={handleSubmit}>
-      <Stack gap={6}>
-        <TextInput
-          id="announcement-title"
-          labelText="Title"
-          placeholder="Enter announcement title"
-          value={form.title}
-          onChange={(e) => updateForm("title", e.target.value)}
-          maxLength={255}
-        />
-
-        <TextInput
-          id="announcement-summary"
-          labelText="Summary"
-          placeholder="Optional short summary"
-          value={form.summary}
-          onChange={(e) => updateForm("summary", e.target.value)}
-          maxLength={500}
-        />
-
-        <TextArea
-          id="announcement-message"
-          labelText="Message"
-          placeholder="Write the announcement message"
-          rows={8}
-          value={form.message}
-          onChange={(e) => updateForm("message", e.target.value)}
-          maxCount={2000}
-          enableCounter
-        />
-
-        <div className="announcement-form__grid">
+    <Form id={formId} onSubmit={handleSubmit} className="moh-panel-form">
+      <FormGroup legendText="Message">
+        <Stack gap={5}>
+          <TextInput
+            id="announcement-title"
+            labelText="Title"
+            placeholder="Enter announcement title"
+            value={form.title}
+            onChange={(e) => updateForm("title", e.target.value)}
+            maxLength={255}
+          />
+          <TextInput
+            id="announcement-summary"
+            labelText="Summary"
+            placeholder="Optional short summary"
+            value={form.summary}
+            onChange={(e) => updateForm("summary", e.target.value)}
+            maxLength={500}
+          />
+          <TextArea
+            id="announcement-message"
+            labelText="Message"
+            placeholder="Write the announcement message"
+            rows={8}
+            value={form.message}
+            onChange={(e) => updateForm("message", e.target.value)}
+            maxCount={2000}
+            enableCounter
+          />
           <Select
             id="announcement-level"
             labelText="Level"
             value={form.level}
             onChange={(e) => updateForm("level", e.target.value as AnnouncementLevel)}
           >
-            <SelectItem value="INFO" text="INFO" />
-            <SelectItem value="SUCCESS" text="SUCCESS" />
-            <SelectItem value="WARNING" text="WARNING" />
-            <SelectItem value="CRITICAL" text="CRITICAL" />
+            <SelectItem value="INFO" text="Information" />
+            <SelectItem value="SUCCESS" text="Success" />
+            <SelectItem value="WARNING" text="Warning" />
+            <SelectItem value="CRITICAL" text="Critical" />
           </Select>
+        </Stack>
+      </FormGroup>
 
+      <FormGroup legendText="Audience">
+        <Stack gap={5}>
+          <Select
+            id="announcement-audience-type"
+            labelText="Who sees it"
+            value={form.audience_type}
+            onChange={(e) =>
+              updateForm("audience_type", e.target.value as AnnouncementAudienceType)
+            }
+          >
+            <SelectItem value="ALL_USERS" text="All users" />
+            <SelectItem value="ADMINS_ONLY" text="Administrators only" />
+            <SelectItem value="SPECIFIC_CLIENTS" text="People with access to chosen systems" />
+            <SelectItem value="SPECIFIC_ROLES" text="People with chosen roles" />
+            <SelectItem value="SPECIFIC_USERS" text="Chosen people" />
+            <SelectItem value="SPECIFIC_GROUPS" text="Members of chosen groups" />
+            <SelectItem value="SPECIFIC_HEALTH_CONTEXTS" text="People in chosen work areas" />
+            <SelectItem
+              value="HEALTH_CONTEXT_AND_DESCENDANTS"
+              text="People in chosen work areas and the areas below them"
+            />
+          </Select>
+          {form.audience_type === "ALL_USERS" && (
+            <p className="announcement-form__hint">
+              This announcement will be visible to all portal users.
+            </p>
+          )}
+
+          {form.audience_type === "ADMINS_ONLY" && (
+            <p className="announcement-form__hint">
+              This announcement will be visible to users with the admin realm role.
+            </p>
+          )}
+
+          {form.audience_type === "SPECIFIC_CLIENTS" && (
+            <>
+              {systemsLoading && <InlineLoading description="Loading systems..." />}
+              <MultiSelect
+                id="announcement-client-audience"
+                titleText="Systems"
+                label={systemsError ? "Unable to load systems" : "Select systems"}
+                items={systemItems}
+                itemToString={(item) => item?.text ?? ""}
+                selectedItems={systemItems.filter((item) => form.client_ids.includes(item.id))}
+                disabled={systemsLoading || systemsError}
+                invalid={form.client_ids.length === 0}
+                invalidText="Select at least one system."
+                onChange={({ selectedItems }) =>
+                  updateForm(
+                    "client_ids",
+                    (selectedItems ?? []).map((item) => item.id),
+                  )
+                }
+              />
+            </>
+          )}
+
+          {form.audience_type === "SPECIFIC_ROLES" && (
+            <>
+              {rolesLoading && <InlineLoading description="Loading roles..." />}
+              <MultiSelect
+                id="announcement-role-audience"
+                titleText="Realm roles"
+                label={rolesError ? "Unable to load roles" : "Select realm roles"}
+                items={roleItems}
+                itemToString={(item) => item?.text ?? ""}
+                selectedItems={roleItems.filter((item) => form.role_names.includes(item.id))}
+                disabled={rolesLoading || rolesError}
+                invalid={form.role_names.length === 0}
+                invalidText="Select at least one role."
+                onChange={({ selectedItems }) =>
+                  updateForm(
+                    "role_names",
+                    (selectedItems ?? []).map((item) => item.id),
+                  )
+                }
+              />
+            </>
+          )}
+
+          {form.audience_type === "SPECIFIC_USERS" && (
+            <>
+              {usersLoading && <InlineLoading description="Loading users..." />}
+              <MultiSelect
+                id="announcement-user-audience"
+                titleText="Users"
+                label={usersError ? "Unable to load users" : "Select users"}
+                items={userItems}
+                itemToString={(item) => item?.text ?? ""}
+                selectedItems={userItems.filter((item) => form.user_ids.includes(item.id))}
+                disabled={usersLoading || usersError}
+                invalid={form.user_ids.length === 0}
+                invalidText="Select at least one user."
+                onChange={({ selectedItems }) =>
+                  updateForm(
+                    "user_ids",
+                    (selectedItems ?? []).map((item) => item.id),
+                  )
+                }
+              />
+            </>
+          )}
+
+          {form.audience_type === "SPECIFIC_GROUPS" && (
+            <>
+              {groupsLoading && <InlineLoading description="Loading groups..." />}
+              <MultiSelect
+                id="announcement-group-audience"
+                titleText="Groups"
+                label={groupsError ? "Unable to load groups" : "Select groups"}
+                items={groupItems}
+                itemToString={(item) => item?.text ?? ""}
+                selectedItems={groupItems.filter((item) => form.group_ids.includes(item.id))}
+                disabled={groupsLoading || groupsError}
+                invalid={form.group_ids.length === 0}
+                invalidText="Select at least one group."
+                onChange={({ selectedItems }) =>
+                  updateForm(
+                    "group_ids",
+                    (selectedItems ?? []).map((item) => item.id),
+                  )
+                }
+              />
+            </>
+          )}
+
+          {(form.audience_type === "SPECIFIC_HEALTH_CONTEXTS" ||
+            form.audience_type === "HEALTH_CONTEXT_AND_DESCENDANTS") && (
+            <>
+              <MultiSelect
+                id="announcement-health-context-audience"
+                titleText="Health contexts"
+                label="Select health contexts"
+                items={healthContextItems}
+                itemToString={(item) => item?.text ?? ""}
+                selectedItems={healthContextItems.filter((item) =>
+                  form.health_context_ids.includes(item.id),
+                )}
+                invalid={form.health_context_ids.length === 0}
+                invalidText="Select at least one health context."
+                onChange={({ selectedItems }) => {
+                  updateForm(
+                    "health_context_ids",
+                    (selectedItems ?? []).map((item) => item.id),
+                  );
+                  audiencePreview.reset();
+                }}
+              />
+              <div className="announcement-form__audience-preview">
+                <Button
+                  type="button"
+                  kind="tertiary"
+                  size="sm"
+                  disabled={form.health_context_ids.length === 0 || audiencePreview.isLoading}
+                  onClick={async () => {
+                    try {
+                      const request: AnnouncementAudiencePreviewRequest = {
+                        audience_type:
+                          form.audience_type as AnnouncementAudiencePreviewRequest["audience_type"],
+                        health_context_ids: form.health_context_ids,
+                      };
+                      await previewAudience(request).unwrap();
+                    } catch (error) {
+                      toast.error(
+                        "Unable to preview audience",
+                        "Confirm that you can access every selected health context.",
+                      );
+                    }
+                  }}
+                >
+                  Preview recipients
+                </Button>
+                {audiencePreview.isLoading ? (
+                  <InlineLoading description="Resolving recipients" />
+                ) : null}
+                {audiencePreview.data ? (
+                  <p className="announcement-form__hint" aria-live="polite">
+                    {audiencePreview.data.recipient_count} eligible recipient
+                    {audiencePreview.data.recipient_count === 1 ? "" : "s"}.
+                  </p>
+                ) : null}
+              </div>
+            </>
+          )}
+        </Stack>
+      </FormGroup>
+
+      <FormGroup legendText="Publishing">
+        <Stack gap={5}>
           <Select
             id="announcement-status"
             labelText="Status"
             value={form.status}
             onChange={(e) => updateForm("status", e.target.value as AnnouncementStatus)}
           >
-            <SelectItem value="DRAFT" text="DRAFT" />
-            <SelectItem value="SCHEDULED" text="SCHEDULED" />
-            <SelectItem value="PUBLISHED" text="PUBLISHED" />
-            <SelectItem value="ARCHIVED" text="ARCHIVED" />
+            <SelectItem value="DRAFT" text="Draft" />
+            <SelectItem value="SCHEDULED" text="Scheduled" />
+            <SelectItem value="PUBLISHED" text="Published" />
+            <SelectItem value="ARCHIVED" text="Archived" />
           </Select>
+          <div className="moh-panel-field-pair">
+            <div>
+              <DatePicker
+                datePickerType="single"
+                value={form.publish_at ? [form.publish_at] : []}
+                onChange={(dates) => {
+                  const selectedDate = dates?.[0];
 
-          <Select
-            id="announcement-audience-type"
-            labelText="Audience"
-            value={form.audience_type}
-            onChange={(e) =>
-              updateForm("audience_type", e.target.value as AnnouncementAudienceType)
-            }
-          >
-            <SelectItem value="ALL_USERS" text="ALL_USERS" />
-            <SelectItem value="ADMINS_ONLY" text="ADMINS_ONLY" />
-            <SelectItem value="SPECIFIC_CLIENTS" text="SPECIFIC_CLIENTS" />
-            <SelectItem value="SPECIFIC_ROLES" text="SPECIFIC_ROLES" />
-            <SelectItem value="SPECIFIC_USERS" text="SPECIFIC_USERS" />
-            <SelectItem value="SPECIFIC_GROUPS" text="SPECIFIC_GROUPS" />
-            <SelectItem value="SPECIFIC_HEALTH_CONTEXTS" text="SPECIFIC_HEALTH_CONTEXTS" />
-            <SelectItem
-              value="HEALTH_CONTEXT_AND_DESCENDANTS"
-              text="HEALTH_CONTEXT_AND_DESCENDANTS"
-            />
-          </Select>
+                  updateForm(
+                    "publish_at",
+                    selectedDate instanceof Date ? selectedDate.toISOString() : "",
+                  );
+                }}
+              >
+                <DatePickerInput
+                  id="announcement-publish-date"
+                  labelText="Publish date"
+                  placeholder="yyyy-mm-dd"
+                />
+              </DatePicker>
+            </div>
+            <div>
+              <DatePicker
+                datePickerType="single"
+                value={form.expires_at ? [form.expires_at] : []}
+                onChange={(dates) => {
+                  const selectedDate = dates?.[0];
 
-          <TextInput
-            id="announcement-tag"
-            labelText="Tag"
-            placeholder="Optional tag"
-            value={form.tag}
-            onChange={(e) => updateForm("tag", e.target.value)}
+                  updateForm(
+                    "expires_at",
+                    selectedDate instanceof Date ? selectedDate.toISOString() : "",
+                  );
+                }}
+              >
+                <DatePickerInput
+                  id="announcement-expiry-date"
+                  labelText="Expiry date"
+                  placeholder="yyyy-mm-dd"
+                />
+              </DatePicker>
+            </div>
+          </div>
+        </Stack>
+      </FormGroup>
+
+      <FormGroup legendText="Notifications">
+        <p className="moh-panel-section__description">
+          Email and SMS notifications are only queued when the announcement is published and the
+          matching option is enabled. Drafts and scheduled announcements will not notify users until
+          they are published.
+        </p>
+        <Stack gap={3}>
+          <Checkbox
+            id="announcement-notify-by-email"
+            labelText="Email the audience when it is published"
+            checked={form.notify_by_email}
+            onChange={(_, { checked }) => updateForm("notify_by_email", Boolean(checked))}
           />
-
-          <TextInput
-            id="announcement-priority"
-            labelText="Priority"
-            type="number"
-            min={0}
-            value={String(form.priority)}
-            onChange={(e) => updateForm("priority", Number(e.target.value || 0))}
+          <Checkbox
+            id="announcement-notify-by-sms"
+            labelText="Text the audience when it is published"
+            checked={form.notify_by_sms}
+            onChange={(_, { checked }) => updateForm("notify_by_sms", Boolean(checked))}
           />
+        </Stack>
+        {form.notify_by_sms ? (
+          <TextArea
+            id="announcement-sms-message"
+            labelText="SMS message"
+            helperText="Optional. Leave blank to use the announcement summary or message."
+            placeholder="Short SMS message"
+            rows={3}
+            value={form.sms_message}
+            onChange={(e) => updateForm("sms_message", e.target.value)}
+            maxCount={160}
+            enableCounter
+          />
+        ) : null}
+      </FormGroup>
 
+      <FormGroup legendText="Link and display">
+        <Stack gap={5}>
           <TextInput
             id="announcement-link-url"
             labelText="Link URL"
@@ -495,7 +712,6 @@ export function AnnouncementForm({
             value={form.link_url}
             onChange={(e) => updateForm("link_url", e.target.value)}
           />
-
           <TextInput
             id="announcement-link-label"
             labelText="Link label"
@@ -503,260 +719,31 @@ export function AnnouncementForm({
             value={form.link_label}
             onChange={(e) => updateForm("link_label", e.target.value)}
           />
-
-          <div>
-            <DatePicker
-              datePickerType="single"
-              value={form.publish_at ? [form.publish_at] : []}
-              onChange={(dates) => {
-                const selectedDate = dates?.[0];
-
-                updateForm(
-                  "publish_at",
-                  selectedDate instanceof Date ? selectedDate.toISOString() : "",
-                );
-              }}
-            >
-              <DatePickerInput
-                id="announcement-publish-date"
-                labelText="Publish date"
-                placeholder="yyyy-mm-dd"
-              />
-            </DatePicker>
+          <div className="moh-panel-field-pair">
+            <TextInput
+              id="announcement-tag"
+              labelText="Tag"
+              placeholder="Optional tag"
+              value={form.tag}
+              onChange={(e) => updateForm("tag", e.target.value)}
+            />
+            <TextInput
+              id="announcement-priority"
+              labelText="Priority"
+              type="number"
+              min={0}
+              value={String(form.priority)}
+              onChange={(e) => updateForm("priority", Number(e.target.value || 0))}
+            />
           </div>
-
-          <div>
-            <DatePicker
-              datePickerType="single"
-              value={form.expires_at ? [form.expires_at] : []}
-              onChange={(dates) => {
-                const selectedDate = dates?.[0];
-
-                updateForm(
-                  "expires_at",
-                  selectedDate instanceof Date ? selectedDate.toISOString() : "",
-                );
-              }}
-            >
-              <DatePickerInput
-                id="announcement-expiry-date"
-                labelText="Expiry date"
-                placeholder="yyyy-mm-dd"
-              />
-            </DatePicker>
-          </div>
-        </div>
-
-        <FormGroup legendText="Audience targeting">
-          <Stack gap={4}>
-            {form.audience_type === "ALL_USERS" && (
-              <p className="announcement-form__hint">
-                This announcement will be visible to all portal users.
-              </p>
-            )}
-
-            {form.audience_type === "ADMINS_ONLY" && (
-              <p className="announcement-form__hint">
-                This announcement will be visible to users with the admin realm role.
-              </p>
-            )}
-
-            {form.audience_type === "SPECIFIC_CLIENTS" && (
-              <>
-                {systemsLoading && <InlineLoading description="Loading systems..." />}
-                <MultiSelect
-                  id="announcement-client-audience"
-                  titleText="Systems"
-                  label={systemsError ? "Unable to load systems" : "Select systems"}
-                  items={systemItems}
-                  itemToString={(item) => item?.text ?? ""}
-                  selectedItems={systemItems.filter((item) => form.client_ids.includes(item.id))}
-                  disabled={systemsLoading || systemsError}
-                  invalid={form.client_ids.length === 0}
-                  invalidText="Select at least one system."
-                  onChange={({ selectedItems }) =>
-                    updateForm(
-                      "client_ids",
-                      (selectedItems ?? []).map((item) => item.id),
-                    )
-                  }
-                />
-              </>
-            )}
-
-            {form.audience_type === "SPECIFIC_ROLES" && (
-              <>
-                {rolesLoading && <InlineLoading description="Loading roles..." />}
-                <MultiSelect
-                  id="announcement-role-audience"
-                  titleText="Realm roles"
-                  label={rolesError ? "Unable to load roles" : "Select realm roles"}
-                  items={roleItems}
-                  itemToString={(item) => item?.text ?? ""}
-                  selectedItems={roleItems.filter((item) => form.role_names.includes(item.id))}
-                  disabled={rolesLoading || rolesError}
-                  invalid={form.role_names.length === 0}
-                  invalidText="Select at least one role."
-                  onChange={({ selectedItems }) =>
-                    updateForm(
-                      "role_names",
-                      (selectedItems ?? []).map((item) => item.id),
-                    )
-                  }
-                />
-              </>
-            )}
-
-            {form.audience_type === "SPECIFIC_USERS" && (
-              <>
-                {usersLoading && <InlineLoading description="Loading users..." />}
-                <MultiSelect
-                  id="announcement-user-audience"
-                  titleText="Users"
-                  label={usersError ? "Unable to load users" : "Select users"}
-                  items={userItems}
-                  itemToString={(item) => item?.text ?? ""}
-                  selectedItems={userItems.filter((item) => form.user_ids.includes(item.id))}
-                  disabled={usersLoading || usersError}
-                  invalid={form.user_ids.length === 0}
-                  invalidText="Select at least one user."
-                  onChange={({ selectedItems }) =>
-                    updateForm(
-                      "user_ids",
-                      (selectedItems ?? []).map((item) => item.id),
-                    )
-                  }
-                />
-              </>
-            )}
-
-            {form.audience_type === "SPECIFIC_GROUPS" && (
-              <>
-                {groupsLoading && <InlineLoading description="Loading groups..." />}
-                <MultiSelect
-                  id="announcement-group-audience"
-                  titleText="Groups"
-                  label={groupsError ? "Unable to load groups" : "Select groups"}
-                  items={groupItems}
-                  itemToString={(item) => item?.text ?? ""}
-                  selectedItems={groupItems.filter((item) => form.group_ids.includes(item.id))}
-                  disabled={groupsLoading || groupsError}
-                  invalid={form.group_ids.length === 0}
-                  invalidText="Select at least one group."
-                  onChange={({ selectedItems }) =>
-                    updateForm(
-                      "group_ids",
-                      (selectedItems ?? []).map((item) => item.id),
-                    )
-                  }
-                />
-              </>
-            )}
-
-            {(form.audience_type === "SPECIFIC_HEALTH_CONTEXTS" ||
-              form.audience_type === "HEALTH_CONTEXT_AND_DESCENDANTS") && (
-              <>
-                <MultiSelect
-                  id="announcement-health-context-audience"
-                  titleText="Health contexts"
-                  label="Select health contexts"
-                  items={healthContextItems}
-                  itemToString={(item) => item?.text ?? ""}
-                  selectedItems={healthContextItems.filter((item) =>
-                    form.health_context_ids.includes(item.id),
-                  )}
-                  invalid={form.health_context_ids.length === 0}
-                  invalidText="Select at least one health context."
-                  onChange={({ selectedItems }) => {
-                    updateForm(
-                      "health_context_ids",
-                      (selectedItems ?? []).map((item) => item.id),
-                    );
-                    audiencePreview.reset();
-                  }}
-                />
-                <div className="announcement-form__audience-preview">
-                  <Button
-                    type="button"
-                    kind="tertiary"
-                    size="sm"
-                    disabled={form.health_context_ids.length === 0 || audiencePreview.isLoading}
-                    onClick={async () => {
-                      try {
-                        const request: AnnouncementAudiencePreviewRequest = {
-                          audience_type:
-                            form.audience_type as AnnouncementAudiencePreviewRequest["audience_type"],
-                          health_context_ids: form.health_context_ids,
-                        };
-                        await previewAudience(request).unwrap();
-                      } catch (error) {
-                        toast.error(
-                          "Unable to preview audience",
-                          "Confirm that you can access every selected health context.",
-                        );
-                      }
-                    }}
-                  >
-                    Preview recipients
-                  </Button>
-                  {audiencePreview.isLoading ? (
-                    <InlineLoading description="Resolving recipients" />
-                  ) : null}
-                  {audiencePreview.data ? (
-                    <p className="announcement-form__hint" aria-live="polite">
-                      {audiencePreview.data.recipient_count} eligible recipient
-                      {audiencePreview.data.recipient_count === 1 ? "" : "s"}.
-                    </p>
-                  ) : null}
-                </div>
-              </>
-            )}
-          </Stack>
-        </FormGroup>
-
-        <div className="announcement-form__toggles">
           <Checkbox
             id="announcement-pinned"
             labelText="Pin this announcement"
             checked={form.is_pinned}
             onChange={(_, { checked }) => updateForm("is_pinned", Boolean(checked))}
           />
-
-          <Checkbox
-            id="announcement-notify-by-email"
-            labelText="Send email notification when this announcement is published"
-            checked={form.notify_by_email}
-            onChange={(_, { checked }) => updateForm("notify_by_email", Boolean(checked))}
-          />
-
-          <Checkbox
-            id="announcement-notify-by-sms"
-            labelText="Send SMS notification when this announcement is published"
-            checked={form.notify_by_sms}
-            onChange={(_, { checked }) => updateForm("notify_by_sms", Boolean(checked))}
-          />
-
-          {form.notify_by_sms ? (
-            <TextArea
-              id="announcement-sms-message"
-              labelText="SMS message"
-              helperText="Optional. Leave blank to use the announcement summary or message."
-              placeholder="Short SMS message"
-              rows={3}
-              value={form.sms_message}
-              onChange={(e) => updateForm("sms_message", e.target.value)}
-              maxCount={160}
-              enableCounter
-            />
-          ) : null}
-
-          <p className="announcement-form__notification-note">
-            Email and SMS notifications are only queued when the announcement is published and the
-            matching option is enabled. Drafts and scheduled announcements will not notify users
-            until they are published.
-          </p>
-        </div>
-      </Stack>
+        </Stack>
+      </FormGroup>
     </Form>
   );
 }

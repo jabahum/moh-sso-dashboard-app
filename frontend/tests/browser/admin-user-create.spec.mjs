@@ -124,10 +124,10 @@ test("A user is created with a portal role added to the standard one and is emai
 
   await panel.getByRole("combobox", { name: "Portal roles" }).click();
   await page.getByRole("option", { name: "Data officer" }).click();
-  await panel.getByText("Create a user account").click();
+  await panel.getByText(/^Add identity details/).click();
   await panel.getByRole("combobox", { name: "Applications" }).click();
   await page.getByRole("option", { name: "CLIMS" }).click();
-  await panel.getByText("Create a user account").click();
+  await panel.getByText(/^Add identity details/).click();
   await expect(panel.getByText("CLIMS roles")).toBeVisible();
   await create.click();
 

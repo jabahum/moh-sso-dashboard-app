@@ -25,7 +25,7 @@ import {
   Toggle,
   Switch,
 } from "@carbon/react";
-import { Add, CheckmarkOutline, Launch, Misuse, Save } from "@carbon/react/icons";
+import { Add, CheckmarkOutline, Launch, Misuse } from "@carbon/react/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { selectIsAdmin, useAuthorization } from "@moh-sso/auth";
@@ -589,7 +589,7 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
         <Button kind="secondary" disabled={saving} onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" form="edit-system-form" renderIcon={Save} disabled={saving}>
+        <Button type="submit" form="edit-system-form" disabled={saving}>
           {saving ? "Saving..." : "Save system"}
         </Button>
       </div>
@@ -613,15 +613,15 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
   return (
     <Form
       id="edit-system-form"
-      className="system-panel"
+      className="system-panel moh-panel-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!saving) void handleSave();
       }}
     >
       <Stack gap={6}>
-        <FormGroup legendText="System metadata">
-          <Stack gap={4}>
+        <FormGroup legendText="System">
+          <Stack gap={5}>
             <TextInput
               id="system-client-id"
               labelText="Client ID"
@@ -634,41 +634,47 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
               value={currentDraft.displayName}
               onChange={(event) => updateField("displayName", event.target.value)}
             />
-            <ContentSwitcher
-              selectedIndex={currentDraft.systemType === "external" ? 1 : 0}
-              onChange={({ index }) => {
-                const external = index === 1;
-                setDraft({
-                  ...currentDraft,
-                  systemType: external ? "external" : "platform",
-                  launchMode: external ? "new_tab" : "internal",
-                  displayInSideNav: external ? false : currentDraft.displayInSideNav,
-                  navigation: external ? "" : currentDraft.navigation,
-                });
-              }}
-            >
-              <Switch name="platform" text="Platform" />
-              <Switch name="external" text="External" />
-            </ContentSwitcher>
-            {currentDraft.systemType === "external" && (
-              <Select
-                id="system-launch-mode"
-                labelText="Launch mode"
-                value={currentDraft.launchMode}
-                onChange={(event) =>
-                  updateField("launchMode", event.target.value as "new_tab" | "same_tab")
-                }
-              >
-                <SelectItem value="new_tab" text="Open in a new tab" />
-                <SelectItem value="same_tab" text="Open in the current tab" />
-              </Select>
-            )}
             <TextArea
               id="system-description"
               labelText="Description"
               value={currentDraft.description}
               onChange={(event) => updateField("description", event.target.value)}
             />
+            <div className="moh-panel-choice">
+              <span className="cds--label">Type</span>
+              <ContentSwitcher
+                aria-label="System type"
+                selectedIndex={currentDraft.systemType === "external" ? 1 : 0}
+                onChange={({ index }) => {
+                  const external = index === 1;
+                  setDraft({
+                    ...currentDraft,
+                    systemType: external ? "external" : "platform",
+                    launchMode: external ? "new_tab" : "internal",
+                    displayInSideNav: external ? false : currentDraft.displayInSideNav,
+                    navigation: external ? "" : currentDraft.navigation,
+                  });
+                }}
+              >
+                <Switch name="platform" text="Platform" />
+                <Switch name="external" text="External" />
+              </ContentSwitcher>
+              <p className="moh-panel-section__description">
+                Platform: a page inside the portal, under /apps. External: a separate site the
+                portal links to.
+              </p>
+            </div>
+            <Toggle
+              id="system-enabled"
+              labelText="Enabled"
+              toggled={currentDraft.enabled}
+              onToggle={(enabled) => updateField("enabled", enabled)}
+            />
+          </Stack>
+        </FormGroup>
+
+        <FormGroup legendText="Launch">
+          <Stack gap={5}>
             <TextInput
               id="system-launch-url"
               labelText="Launch URL"
@@ -682,20 +688,24 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
               value={currentDraft.authenticatedLaunchUrl ?? ""}
               onChange={(event) => updateField("authenticatedLaunchUrl", event.target.value)}
             />
-            <Stack orientation="horizontal" gap={4}>
-              <TextInput
-                id="system-category"
-                labelText="Category"
-                value={currentDraft.category}
-                onChange={(event) => updateField("category", event.target.value)}
-              />
-              <TextInput
-                id="system-icon"
-                labelText="Icon"
-                value={currentDraft.icon}
-                onChange={(event) => updateField("icon", event.target.value)}
-              />
-            </Stack>
+            {currentDraft.systemType === "external" && (
+              <Select
+                id="system-launch-mode"
+                labelText="Launch mode"
+                value={currentDraft.launchMode}
+                onChange={(event) =>
+                  updateField("launchMode", event.target.value as "new_tab" | "same_tab")
+                }
+              >
+                <SelectItem value="new_tab" text="Open in a new tab" />
+                <SelectItem value="same_tab" text="Open in the current tab" />
+              </Select>
+            )}
+          </Stack>
+        </FormGroup>
+
+        <FormGroup legendText="Where it appears">
+          <Stack gap={5}>
             <RailPlacementSelect
               id="system-rail-placement"
               value={currentDraft.railPlacement}
@@ -725,7 +735,26 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
                 )}
               </>
             )}
-            <Stack orientation="horizontal" gap={4}>
+            <div className="moh-panel-field-pair">
+              <TextInput
+                id="system-category"
+                labelText="Category"
+                value={currentDraft.category}
+                onChange={(event) => updateField("category", event.target.value)}
+              />
+              <TextInput
+                id="system-icon"
+                labelText="Icon"
+                value={currentDraft.icon}
+                onChange={(event) => updateField("icon", event.target.value)}
+              />
+            </div>
+          </Stack>
+        </FormGroup>
+
+        <FormGroup legendText="Operations">
+          <Stack gap={5}>
+            <div className="moh-panel-field-pair">
               <TextInput
                 id="system-environment"
                 labelText="Environment"
@@ -738,13 +767,7 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
                 value={currentDraft.criticality}
                 onChange={(event) => updateField("criticality", event.target.value)}
               />
-            </Stack>
-            <Toggle
-              id="system-enabled"
-              labelText="Enabled"
-              toggled={currentDraft.enabled}
-              onToggle={(enabled) => updateField("enabled", enabled)}
-            />
+            </div>
           </Stack>
         </FormGroup>
 
@@ -756,7 +779,7 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
               value={currentDraft.ownerTeam}
               onChange={(event) => updateField("ownerTeam", event.target.value)}
             />
-            <Stack orientation="horizontal" gap={4}>
+            <div className="moh-panel-field-pair">
               <TextInput
                 id="system-owner-name"
                 labelText="Owner name"
@@ -769,7 +792,7 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
                 value={currentDraft.ownerEmail}
                 onChange={(event) => updateField("ownerEmail", event.target.value)}
               />
-            </Stack>
+            </div>
             <TextInput
               id="system-support-url"
               labelText="Support URL"
@@ -785,7 +808,7 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
           </Stack>
         </FormGroup>
 
-        <FormGroup legendText="RBAC mapping">
+        <FormGroup legendText="Access roles">
           <StatTileGroup label="RBAC mapping totals">
             <StatTile label="System roles" value={system.roles.length} />
             <StatTile label="Access roles" value={system.accessRoles.length} />
@@ -883,7 +906,7 @@ function CreateSystemPanel({ onClose }: { onClose: () => void }) {
         <Button kind="secondary" disabled={saving} onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" form="create-system-form" renderIcon={Save} disabled={saving}>
+        <Button type="submit" form="create-system-form" disabled={saving}>
           {saving ? "Adding..." : "Add system"}
         </Button>
       </div>
@@ -893,87 +916,117 @@ function CreateSystemPanel({ onClose }: { onClose: () => void }) {
   return (
     <Form
       id="create-system-form"
-      className="system-panel"
+      className="system-panel moh-panel-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!saving) void handleCreate();
       }}
     >
-      <Stack gap={5}>
-        <TextInput
-          id="new-system-client-id"
-          labelText="Client ID"
-          value={clientId}
-          onChange={(event) => setClientId(event.target.value)}
-        />
-        <TextInput
-          id="new-system-display-name"
-          labelText="Display name"
-          value={draft.displayName}
-          onChange={(event) => setDraft({ ...draft, displayName: event.target.value })}
-        />
-        <ContentSwitcher
-          selectedIndex={draft.systemType === "external" ? 1 : 0}
-          onChange={({ index }) => setSystemType(index === 1)}
-        >
-          <Switch name="platform" text="Platform" />
-          <Switch name="external" text="External" />
-        </ContentSwitcher>
-        <TextInput
-          id="new-system-launch-url"
-          labelText="Launch URL"
-          value={draft.launchUrl}
-          onChange={(event) => setDraft({ ...draft, launchUrl: event.target.value })}
-        />
-        <TextInput
-          id="new-system-authenticated-launch-url"
-          labelText="Authenticated launch URL"
-          helperText="Optional backend login URL used for cross-application SSO."
-          value={draft.authenticatedLaunchUrl ?? ""}
-          onChange={(event) => setDraft({ ...draft, authenticatedLaunchUrl: event.target.value })}
-        />
-        {draft.systemType === "external" && (
-          <Select
-            id="new-system-launch-mode"
-            labelText="Launch mode"
-            value={draft.launchMode}
-            onChange={(event) =>
-              setDraft({ ...draft, launchMode: event.target.value as "new_tab" | "same_tab" })
-            }
-          >
-            <SelectItem value="new_tab" text="Open in a new tab" />
-            <SelectItem value="same_tab" text="Open in the current tab" />
-          </Select>
-        )}
-        <RailPlacementSelect
-          id="new-system-rail-placement"
-          value={draft.railPlacement}
-          onChange={(value) => setDraft({ ...draft, railPlacement: value })}
-        />
-        <Toggle
-          id="new-system-display-launcher"
-          labelText="Display in application launcher"
-          toggled={draft.displayInLauncher}
-          onToggle={(value) => setDraft({ ...draft, displayInLauncher: value })}
-        />
-        {draft.systemType === "platform" && (
-          <>
-            <Toggle
-              id="new-system-display-sidenav"
-              labelText="Display in side navigation"
-              toggled={draft.displayInSideNav}
-              onToggle={(value) => setDraft({ ...draft, displayInSideNav: value })}
+      <Stack gap={6}>
+        <p className="moh-panel-intro">
+          Register a Keycloak client as a portal system, then choose how it opens and where people
+          find it.
+        </p>
+
+        <FormGroup legendText="System">
+          <Stack gap={5}>
+            <TextInput
+              id="new-system-client-id"
+              labelText="Client ID"
+              helperText="The Keycloak client this system signs in with."
+              value={clientId}
+              onChange={(event) => setClientId(event.target.value)}
             />
-            {draft.displayInSideNav && (
-              <TextArea
-                id="new-system-navigation"
-                labelText="Navigation JSON"
-                value={draft.navigation}
-                onChange={(event) => setDraft({ ...draft, navigation: event.target.value })}
-              />
+            <TextInput
+              id="new-system-display-name"
+              labelText="Display name"
+              value={draft.displayName}
+              onChange={(event) => setDraft({ ...draft, displayName: event.target.value })}
+            />
+            <div className="moh-panel-choice">
+              <span className="cds--label">Type</span>
+              <ContentSwitcher
+                aria-label="System type"
+                selectedIndex={draft.systemType === "external" ? 1 : 0}
+                onChange={({ index }) => setSystemType(index === 1)}
+              >
+                <Switch name="platform" text="Platform" />
+                <Switch name="external" text="External" />
+              </ContentSwitcher>
+              <p className="moh-panel-section__description">
+                Platform: a page inside the portal, under /apps. External: a separate site the
+                portal links to.
+              </p>
+            </div>
+          </Stack>
+        </FormGroup>
+
+        <FormGroup legendText="Launch">
+          <Stack gap={5}>
+            <TextInput
+              id="new-system-launch-url"
+              labelText="Launch URL"
+              value={draft.launchUrl}
+              onChange={(event) => setDraft({ ...draft, launchUrl: event.target.value })}
+            />
+            <TextInput
+              id="new-system-authenticated-launch-url"
+              labelText="Authenticated launch URL"
+              helperText="Optional backend login URL used for cross-application SSO."
+              value={draft.authenticatedLaunchUrl ?? ""}
+              onChange={(event) =>
+                setDraft({ ...draft, authenticatedLaunchUrl: event.target.value })
+              }
+            />
+            {draft.systemType === "external" && (
+              <Select
+                id="new-system-launch-mode"
+                labelText="Launch mode"
+                value={draft.launchMode}
+                onChange={(event) =>
+                  setDraft({ ...draft, launchMode: event.target.value as "new_tab" | "same_tab" })
+                }
+              >
+                <SelectItem value="new_tab" text="Open in a new tab" />
+                <SelectItem value="same_tab" text="Open in the current tab" />
+              </Select>
             )}
-          </>
-        )}
+          </Stack>
+        </FormGroup>
+
+        <FormGroup legendText="Where it appears">
+          <Stack gap={5}>
+            <RailPlacementSelect
+              id="new-system-rail-placement"
+              value={draft.railPlacement}
+              onChange={(value) => setDraft({ ...draft, railPlacement: value })}
+            />
+            <Toggle
+              id="new-system-display-launcher"
+              labelText="Display in application launcher"
+              toggled={draft.displayInLauncher}
+              onToggle={(value) => setDraft({ ...draft, displayInLauncher: value })}
+            />
+            {draft.systemType === "platform" && (
+              <>
+                <Toggle
+                  id="new-system-display-sidenav"
+                  labelText="Display in side navigation"
+                  toggled={draft.displayInSideNav}
+                  onToggle={(value) => setDraft({ ...draft, displayInSideNav: value })}
+                />
+                {draft.displayInSideNav && (
+                  <TextArea
+                    id="new-system-navigation"
+                    labelText="Navigation JSON"
+                    value={draft.navigation}
+                    onChange={(event) => setDraft({ ...draft, navigation: event.target.value })}
+                  />
+                )}
+              </>
+            )}
+          </Stack>
+        </FormGroup>
       </Stack>
     </Form>
   );
