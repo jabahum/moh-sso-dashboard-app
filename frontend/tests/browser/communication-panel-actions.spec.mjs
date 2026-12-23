@@ -103,7 +103,7 @@ for (const width of [1280, 390]) {
     await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
     await expectPinnedPanelActions(panel);
     await panel.getByRole("textbox", { name: "Title", exact: true }).fill("Edited notice");
-    await panel.getByRole("button", { name: "Reset form", exact: true }).click();
+    await panel.getByRole("button", { name: "Reset", exact: true }).click();
     await expect(panel.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(
       "Existing notice",
     );
@@ -159,7 +159,7 @@ for (const width of [1280, 390]) {
       },
     });
     await page.getByRole("button", { name: "Send email", exact: true }).click();
-    await panel.getByRole("button", { name: "Send now", exact: true }).click();
+    await panel.getByText("Send now", { exact: true }).click();
     await panel.getByRole("textbox", { name: "Subject", exact: true }).fill("Discard draft");
     await footer.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(panel.getByRole("textbox", { name: "Subject", exact: true })).toHaveValue("");

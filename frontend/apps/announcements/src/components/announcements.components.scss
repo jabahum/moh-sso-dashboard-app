@@ -50,25 +50,6 @@
   font-size: 0.875rem;
 }
 
-.announcement-form__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13.75rem, 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-
-.announcement-form__toggles {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.announcement-form__notification-note {
-  margin: 0;
-  color: var(--cds-text-secondary, #6f6f6f);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-
 .announcement-form__audience-preview {
   display: flex;
   flex-wrap: wrap;
@@ -84,19 +65,6 @@
 
 .announcements-page__tag-content {
   @extend .announcement-inline-icon;
-}
-
-.manage-announcement-panel {
-  padding: 1.5rem;
-}
-
-.manage-announcement-panel__title {
-  margin: 0;
-}
-
-.manage-announcement-panel__subtitle {
-  margin-top: 0.5rem;
-  color: var(--cds-text-secondary, #6f6f6f);
 }
 
 .manage-announcement-panel__assets {

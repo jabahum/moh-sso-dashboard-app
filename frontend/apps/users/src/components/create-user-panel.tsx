@@ -235,7 +235,9 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
           }
         }
         if (form.sendInvite && created.onboardingEmail === "failed") {
-          unfinished.push("the email to set a password was not sent; send it from the user's actions");
+          unfinished.push(
+            "the email to set a password was not sent; send it from the user's actions",
+          );
         }
 
         if (unfinished.length > 0) {
@@ -350,7 +352,8 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
     >
       <Stack gap={6}>
         <div className="moh-panel-intro">
-          <strong>{mode === "edit" ? initialUser?.username : "Create a user account"}</strong>
+          {/* The panel's title already says "Create user"; only an edit names whose account. */}
+          {mode === "edit" && <strong>{initialUser?.username}</strong>}
           <p>
             {mode === "edit"
               ? "Update identity and account settings. Manage application access from Roles and access."

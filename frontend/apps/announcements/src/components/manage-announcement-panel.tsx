@@ -1,11 +1,7 @@
-import { Link, Stack, Tag, Tile } from "@carbon/react";
+import { Link, Stack, Tag } from "@carbon/react";
 import { Attachment, Link as LinkIcon } from "@carbon/react/icons";
 
-import type {
-  Announcement,
-  CreateAnnouncementRequest,
-  UpdateAnnouncementRequest,
-} from "../types";
+import type { Announcement, CreateAnnouncementRequest, UpdateAnnouncementRequest } from "../types";
 
 import { useCreateAnnouncementMutation, useUpdateAnnouncementMutation } from "../api";
 
@@ -81,19 +77,13 @@ export function ManageAnnouncementsPanel({
   };
 
   return (
-    <Tile className="manage-announcement-panel">
+    <div className="moh-panel-content manage-announcement-panel">
       <Stack gap={6}>
-        <div>
-          <h3 className="manage-announcement-panel__title">
-            {mode === "create" ? "Create Announcement" : "Edit Announcement"}
-          </h3>
-
-          <p className="manage-announcement-panel__subtitle">
-            {mode === "create"
-              ? "Publish announcements, alerts, and important updates for dashboard users."
-              : "Update the announcement details, audience, status, schedule, and visibility."}
-          </p>
-        </div>
+        <p className="moh-panel-intro">
+          {mode === "create"
+            ? "Write the message, choose who sees it, then publish now or schedule it."
+            : "Update the message, audience, schedule and visibility."}
+        </p>
 
         <AnnouncementForm
           mode={mode}
@@ -142,6 +132,6 @@ export function ManageAnnouncementsPanel({
           <AnnouncementAttachments announcementId={announcement.id} />
         ) : null}
       </Stack>
-    </Tile>
+    </div>
   );
 }
