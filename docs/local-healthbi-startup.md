@@ -134,6 +134,19 @@ remains `https://dashboards.health.go.ug/report-browser`. For deployed environme
 configure the actual portal origin and Health BI base URL explicitly; this local
 helper does not change production credentials, Helm deployments, or warehouse data.
 
+## Health BI as a hosted module
+
+Health BI can also run without the iframe, as a hosted single-spa module at
+`/apps/extensions/dwh` (`@moh-sso/dwh-visualization`, from the `microfrontend/` folder of
+dwh_visualization). The bootstrap sets `PORTAL_ALLOWED_ORIGINS=http://localhost:3000` in
+Health BI's `.local-docker/.env`, so the module can read the page and call the API from
+the portal. The local realm's `datawarehouse-report-browser` client allows the
+module's redirect URIs (`http://localhost:3000/apps/extensions/dwh*`,
+`http://localhost:3000/silent-check-sso.html`) and the portal's web origin. An existing
+realm picks these up with `make sso-reconcile-keycloak`. Serve the module and import
+its manifest as dwh_visualization's `microfrontend/README.md` describes. The production
+realm export is unchanged: add the production portal's URIs when the module goes live.
+
 ## Tests
 
 Run `python3 infra/scripts/local-sso.test.py` for bootstrap contracts. Health BI's
