@@ -108,3 +108,25 @@ test("Audit trail shows why it failed to load", async ({ page }) => {
   await expect(main.getByText("Audit events did not load")).toBeVisible();
   await expect(main.getByText("No RBAC audit events found")).toHaveCount(0);
 });
+
+// Up to 100 events come back; the table shows them a page at a time, and a new
+// filter starts again at page 1.
+test("Audit trail pages through more events than fit on one page", async ({ page }) => {
+  const events = Array.from({ length: 13 }, (_, i) => ({
+    ...event,
+    id: `9d1f0e52-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    resourceId: `run-${i + 1}`,
+  }));
+  const { main } = await openAuditTrail(page, (route) =>
+    route.fulfill({ json: { success: true, data: events } }),
+  );
+  const rows = main.locator("tbody tr");
+  await expect(rows).toHaveCount(10);
+  await main.getByRole("button", { name: "Next page" }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(main.getByText("sync: run-13")).toBeVisible();
+
+  await main.getByRole("textbox", { name: "Actor user ID" }).fill("someone");
+  await expect(rows).toHaveCount(10);
+  await expect(main.getByText("sync: run-1", { exact: true })).toBeVisible();
+});

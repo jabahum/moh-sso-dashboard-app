@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+
 import {
   Button,
   DataTable,
@@ -15,6 +16,7 @@ import {
   Tile,
 } from "@carbon/react";
 
+import { usePagedRows } from "../../ui-containers/usePagedRows";
 import { useGetSessionsQuery, useLogoutSessionMutation } from "../../api";
 
 import "./user-sessions-table.scss";
@@ -62,6 +64,7 @@ export default function UserSessionsTable() {
       clients: Object.keys(session.clients ?? {}),
     }));
   }, [sessions]);
+  const { pageRows, pagination } = usePagedRows(rows);
 
   const handleLogoutSession = async (sessionId: string) => {
     setErrorMessage("");
@@ -113,7 +116,7 @@ export default function UserSessionsTable() {
         title="Active Sessions"
         description="Review and end active login sessions connected to your account."
       >
-        <DataTable rows={rows} headers={headers}>
+        <DataTable rows={pageRows} headers={headers}>
           {({ rows, headers, getHeaderProps, getRowProps }) => (
             <Table size="sm">
               <TableHead>
@@ -180,6 +183,7 @@ export default function UserSessionsTable() {
             </Table>
           )}
         </DataTable>
+        {pagination}
       </TableContainer>
     </div>
   );

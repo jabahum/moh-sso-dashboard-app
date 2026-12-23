@@ -19,7 +19,13 @@ import {
 } from "@carbon/react";
 import { Upload } from "@carbon/react/icons";
 
-import { EmptyState, PermissionGuard, PERMISSIONS, useHeaderPanel } from "@moh-sso/framework";
+import {
+  EmptyState,
+  PermissionGuard,
+  PERMISSIONS,
+  useHeaderPanel,
+  usePagedRows,
+} from "@moh-sso/framework";
 
 import { UploadDocumentModal } from "./UploadDocumentModal";
 import { DocumentRow } from "./document-row.component";
@@ -89,6 +95,9 @@ function DocumentsTabContent() {
       return matchesSearch && matchesStatus;
     });
   }, [documents, searchTerm, statusFilter]);
+  const { pageRows: pageDocs, pagination } = usePagedRows(filteredDocs, {
+    resetKey: `${searchTerm}|${statusFilter}`,
+  });
 
   const stats = {
     total: serverStats?.total ?? documents.length,
@@ -169,10 +178,7 @@ function DocumentsTabContent() {
             tone: "gray",
           },
         ].map(({ label, value, tone }) => (
-          <Tile
-            key={label}
-            className={`documents-tab__stat documents-tab__stat--${tone}`}
-          >
+          <Tile key={label} className={`documents-tab__stat documents-tab__stat--${tone}`}>
             <span>{label}</span>
 
             <strong>{value}</strong>
@@ -241,7 +247,7 @@ function DocumentsTabContent() {
                   </TableHead>
 
                   <TableBody>
-                    {filteredDocs.map((document) => (
+                    {pageDocs.map((document) => (
                       <DocumentRow key={document.id} document={document} />
                     ))}
                   </TableBody>
@@ -251,6 +257,7 @@ function DocumentsTabContent() {
           )}
         </DataTable>
       )}
+      {pagination}
     </div>
   );
 }

@@ -17,7 +17,7 @@ import {
   Toggle,
 } from "@carbon/react";
 import { Play, Renew, Save, TrashCan } from "@carbon/react/icons";
-import { formatDateTime, useModal, useToast } from "@moh-sso/framework";
+import { formatDateTime, useModal, usePagedRows, useToast } from "@moh-sso/framework";
 
 import {
   useApplyIdentitySyncRunMutation,
@@ -642,6 +642,9 @@ function RunsCard({ clientId, canWrite }: Props) {
   const jobs = useMemo(() => data?.jobs ?? [], [data?.jobs]);
   const runs = useMemo(() => data?.runs ?? [], [data?.runs]);
   const running = jobs.some((job) => job.status === "running");
+  const { pageRows: pageRuns, pagination: runsPagination } = usePagedRows(runs, {
+    resetKey: clientId,
+  });
 
   useEffect(() => {
     setPolling(running || runs.some((run) => run.status === "applying") ? POLL_MS : 0);
@@ -727,7 +730,7 @@ function RunsCard({ clientId, canWrite }: Props) {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {runs.map((run) => (
+                {pageRuns.map((run) => (
                   <TableRow key={run.id} isSelected={run.id === selectedRunId}>
                     <TableCell>{formatTime(run.createdAt)}</TableCell>
                     <TableCell>{run.createdBy}</TableCell>
@@ -753,6 +756,7 @@ function RunsCard({ clientId, canWrite }: Props) {
                 ))}
               </TableBody>
             </Table>
+            {runsPagination}
           </div>
         )}
         {selectedRunId && (
@@ -812,6 +816,9 @@ function RunDetail({ clientId, runId, canWrite, jobRunning, onJobStarted }: RunD
     [data?.rows, filter],
   );
   const decidable = rows.filter(isDecidable);
+  const { pageRows, pagination: rowsPagination } = usePagedRows(rows, {
+    resetKey: `${runId}|${filter}`,
+  });
   const approvedPending = (data?.rows ?? []).some(
     (row) => row.decision === "approved" && row.attempts === 0,
   );
@@ -1006,7 +1013,7 @@ function RunDetail({ clientId, runId, canWrite, jobRunning, onJobStarted }: RunD
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.map((row) => (
+            {pageRows.map((row) => (
               <TableRow key={row.id}>
                 {canWrite && (
                   <TableCell>
@@ -1055,6 +1062,7 @@ function RunDetail({ clientId, runId, canWrite, jobRunning, onJobStarted }: RunD
             ))}
           </TableBody>
         </Table>
+        {rowsPagination}
       </div>
     </div>
   );
@@ -1102,7 +1110,11 @@ function RevocationsCard({ clientId, canWrite }: Props) {
     [data?.jobs],
   );
   const running = (data?.jobs ?? []).some((job) => job.status === "running");
-  const revocations = data?.revocations ?? [];
+  const revocations = useMemo(() => data?.revocations ?? [], [data?.revocations]);
+  const { pageRows: pageRevocations, pagination: revocationsPagination } = usePagedRows(
+    revocations,
+    { resetKey: `${clientId}|${includeRestored}` },
+  );
   const unfinished = revocations.some((r) => !r.restoredAt && !r.complete);
 
   useEffect(() => setPolling(running ? POLL_MS : 0), [running]);
@@ -1237,7 +1249,7 @@ function RevocationsCard({ clientId, canWrite }: Props) {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {revocations.map((r) => (
+                {pageRevocations.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell>
                       <code>{r.subject}</code>
@@ -1286,6 +1298,7 @@ function RevocationsCard({ clientId, canWrite }: Props) {
                 ))}
               </TableBody>
             </Table>
+            {revocationsPagination}
           </div>
         )}
       </div>

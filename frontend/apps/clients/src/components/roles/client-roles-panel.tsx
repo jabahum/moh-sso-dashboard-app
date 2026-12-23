@@ -17,7 +17,7 @@ import {
 
 import { useListClientRolesQuery, useDeleteClientRoleMutation } from "../../api";
 import { useState } from "react";
-import { FormInlineAlert, useModal, useToast } from "@moh-sso/framework";
+import { FormInlineAlert, useModal, usePagedRows, useToast } from "@moh-sso/framework";
 
 import { CreateClientRoleForm } from "./create-client-role-form";
 
@@ -76,6 +76,12 @@ export function ClientRolesPanel({ clientUuid, clientId, active = true }: Props)
     });
   };
 
+  const query = search.trim().toLowerCase();
+  const visibleRoles = roles.filter((role) =>
+    [role.name, role.description].some((value) => value?.toLowerCase().includes(query)),
+  );
+  const { pageRows: pageRoles, pagination } = usePagedRows(visibleRoles, { resetKey: query });
+
   if (isLoading) {
     return <InlineLoading description="Loading roles…" />;
   }
@@ -107,10 +113,6 @@ export function ClientRolesPanel({ clientUuid, clientId, active = true }: Props)
         />
       </div>
     );
-  const query = search.trim().toLowerCase();
-  const visibleRoles = roles.filter((role) =>
-    [role.name, role.description].some((value) => value?.toLowerCase().includes(query)),
-  );
   return (
     <Stack gap={5}>
       {/* -----------------------------
@@ -161,7 +163,7 @@ export function ClientRolesPanel({ clientUuid, clientId, active = true }: Props)
             tabIndex={0}
           >
             <DataTable
-              rows={visibleRoles.map((r) => ({
+              rows={pageRoles.map((r) => ({
                 id: r.id,
                 name: r.name.replace(`${clientId}:`, ""),
                 roleName: r.name,
@@ -218,6 +220,7 @@ export function ClientRolesPanel({ clientUuid, clientId, active = true }: Props)
                 </Table>
               )}
             </DataTable>
+            {pagination}
           </div>
         )}
       </Tile>

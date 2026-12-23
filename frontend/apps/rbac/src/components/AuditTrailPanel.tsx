@@ -17,7 +17,7 @@ import { useMemo, useState } from "react";
 
 import { useListRbacAuditEventsQuery } from "../api";
 import type { RbacAuditEvent } from "../types";
-import { DataTableShell } from "@moh-sso/framework";
+import { DataTableShell, usePagedRows } from "@moh-sso/framework";
 import { getApiErrorMessage } from "./workspace/workspace-helpers";
 
 // A date, or a date and time with a time zone: what the server accepts.
@@ -88,6 +88,9 @@ export function AuditTrailPanel() {
       })),
     [auditEvents],
   );
+  const { pageRows, pagination } = usePagedRows(rows, {
+    resetKey: [actor, systemClientId, roleName, permissionKey, action, from, to].join("|"),
+  });
 
   const clearFilters = () => {
     setActor("");
@@ -104,7 +107,7 @@ export function AuditTrailPanel() {
       <DataTableShell
         title="Audit Trail"
         description="Review RBAC governance changes, sync activity, role mappings, and permission changes."
-        rows={rows}
+        rows={pageRows}
         headers={headers}
         getRowId={(row) => row.id}
         isLoading={isFetching}
@@ -254,6 +257,7 @@ export function AuditTrailPanel() {
           </DataTable>
         )}
       </DataTableShell>
+      {pagination}
     </section>
   );
 }
