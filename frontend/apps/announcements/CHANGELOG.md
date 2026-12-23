@@ -1,5 +1,27 @@
 # @moh-sso/announcements
 
+## 1.30.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/rbac@1.30.0
+  - @moh-sso/users@1.30.0
+  - @moh-sso/framework@1.31.0
+  - @moh-sso/utils@1.31.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.29.1`.
+
+- Give every admin table the same white frame, header and footer (`4637404a`)
+- Tidy the create forms for users, systems, announcements and email (`ac3b3849`)
+
 ## 1.29.1
 
 ### Patch Changes
@@ -12,6 +34,7 @@
   - @moh-sso/utils@1.30.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.29.0`.

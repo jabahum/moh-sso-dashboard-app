@@ -1,5 +1,30 @@
 # @moh-sso/ui
 
+## 1.31.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.31.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.29.1`.
+
+- Give every admin card the same surface (`c7c2aa70`)
+- Give every admin stat tile the same look (`3dc95e63`)
+- Merge pull request #602 from jabahum/feat/uniform-tables (`3ca02454`)
+- Give every admin table the same white frame, header and footer (`4637404a`)
+- Outline panel fields and secondary buttons instead of filling them grey (`8d2eb8f2`)
+- Keep the portal's white surfaces inside Carbon's theme (`3a7633d1`)
+- Give side-panel forms visible fields and clear sections (`ed575b37`)
+- Page the remaining admin tables (`6ce0ae5a`)
+
 ## 1.30.1
 
 ### Patch Changes
@@ -9,6 +34,7 @@
   - @moh-sso/types@1.30.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.29.0`.

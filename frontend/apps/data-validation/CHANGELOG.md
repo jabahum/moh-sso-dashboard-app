@@ -1,5 +1,23 @@
 # @moh-sso/data-validation
 
+## 1.30.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/framework@1.31.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.29.1`.
+
+- Page the remaining admin tables (`6ce0ae5a`)
+
 ## 1.29.1
 
 ### Patch Changes
@@ -9,6 +27,7 @@
   - @moh-sso/framework@1.30.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.29.0`.
