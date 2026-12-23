@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -23,10 +26,20 @@ type ClientSession struct {
 }
 
 // EndedSessions reports how many of the client's sessions were ended.
+// Pending sessions were still being ended when the answer was sent; they
+// finish in the background.
 type EndedSessions struct {
-	Ended  int `json:"ended"`
-	Failed int `json:"failed"`
+	Ended   int `json:"ended"`
+	Failed  int `json:"failed"`
+	Pending int `json:"pending"`
 }
+
+// endSessionWorkers is how many sessions are ended at once.
+const endSessionWorkers = 8
+
+// endSessionsAnswerAfter is how long the request waits before answering with
+// what is done so far; it stays well inside the server's 15-second limit.
+var endSessionsAnswerAfter = 10 * time.Second
 
 func (s *Service) ListClientSessions(ctx context.Context, id uuid.UUID) ([]ClientSession, error) {
 	sessions, err := s.repo.ClientSessions(ctx, id)
@@ -53,14 +66,42 @@ func (s *Service) EndClientSessions(ctx context.Context, id uuid.UUID) (EndedSes
 	if err != nil {
 		return EndedSessions{}, fmt.Errorf("list client sessions: %w", err)
 	}
-	var result EndedSessions
-	for _, session := range sessions {
-		if err := s.repo.EndSession(session.ID); err != nil {
-			result.Failed++
-			continue
-		}
-		result.Ended++
+	var ended, failed atomic.Int64
+	jobs := make(chan string)
+	var workers sync.WaitGroup
+	for range min(endSessionWorkers, len(sessions)) {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for id := range jobs {
+				if err := s.repo.EndSession(id); err != nil {
+					failed.Add(1)
+					continue
+				}
+				ended.Add(1)
+			}
+		}()
 	}
+	done := make(chan struct{})
+	go func() {
+		for _, session := range sessions {
+			jobs <- session.ID
+		}
+		close(jobs)
+		workers.Wait()
+		close(done)
+	}()
+
+	// Answer once everything is done, or after endSessionsAnswerAfter with
+	// what is done so far; the rest keeps going, as the admin asked for it.
+	timer := time.NewTimer(endSessionsAnswerAfter)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+	}
+	result := EndedSessions{Ended: int(ended.Load()), Failed: int(failed.Load())}
+	result.Pending = len(sessions) - result.Ended - result.Failed
 	return result, nil
 }
 

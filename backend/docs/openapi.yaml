@@ -1156,6 +1156,9 @@ components:
         failed:
           format: int64
           type: integer
+        pending:
+          format: int64
+          type: integer
       type: object
     clients.ProtocolMapper:
       properties:

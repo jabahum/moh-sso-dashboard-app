@@ -60,10 +60,16 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
       setFailure(null);
       const result = await endAll(client.id).unwrap();
       setConfirming(false);
+      const pending = result.pending ?? 0;
       if (result.failed > 0) {
         setFailure(
           `${result.ended} sessions ended; ${result.failed} could not be ended. Try again to end the rest.`,
         );
+      } else if (pending > 0) {
+        toast.success({
+          title: "Ending sessions",
+          subtitle: `${result.ended} sessions ended so far; the other ${pending} are being ended now. Refresh the list in a minute.`,
+        });
       } else {
         toast.success({
           title: "Sessions ended",
