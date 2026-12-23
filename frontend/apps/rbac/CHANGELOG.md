@@ -1,5 +1,31 @@
 # @moh-sso/rbac
 
+## 1.30.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/users@1.30.0
+  - @moh-sso/framework@1.31.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.29.1`.
+
+- Make the group mapping check say what is wrong and how to fix it (`a91feab3`)
+- Make health contexts easier to find, read and manage (`dbf737b3`)
+- Make the RBAC governance tools easier to use (`8aa4a977`)
+- Take the grey out of the RBAC governance and access views (`d5e678c5`)
+- Give every admin card the same surface (`c7c2aa70`)
+- Give every admin stat tile the same look (`3dc95e63`)
+- Give every admin table the same white frame, header and footer (`4637404a`)
+- Page the remaining admin tables (`6ce0ae5a`)
+
 ## 1.29.1
 
 ### Patch Changes
@@ -10,6 +36,7 @@
   - @moh-sso/framework@1.30.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.29.0`.

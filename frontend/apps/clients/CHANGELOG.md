@@ -1,5 +1,25 @@
 # @moh-sso/clients
 
+## 1.30.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/rbac@1.30.0
+  - @moh-sso/framework@1.31.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.29.1`.
+
+- End a client's sessions several at a time and answer in time (`804624ec`)
+- Page the remaining admin tables (`6ce0ae5a`)
+
 ## 1.29.1
 
 ### Patch Changes
@@ -10,6 +30,7 @@
   - @moh-sso/framework@1.30.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.29.0`.

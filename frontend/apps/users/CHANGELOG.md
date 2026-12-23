@@ -1,5 +1,30 @@
 # @moh-sso/users
 
+## 1.30.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/clients@1.30.0
+  - @moh-sso/rbac@1.30.0
+  - @moh-sso/framework@1.31.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.29.1`.
+
+- Line admin filter bars up in one grid (`3c994895`)
+- Give every admin table the same white frame, header and footer (`4637404a`)
+- Tidy the create forms for users, systems, announcements and email (`ac3b3849`)
+- Merge pull request #597 from jabahum/fix/table-pagination (`b0b681f7`)
+- Page the remaining admin tables (`6ce0ae5a`)
+- Email people when their account request is rejected (`0ab5bcbd`)
+
 ## 1.29.1
 
 ### Patch Changes
@@ -11,6 +36,7 @@
   - @moh-sso/framework@1.30.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.29.0`.
