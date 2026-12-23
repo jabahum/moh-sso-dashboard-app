@@ -9,24 +9,114 @@
     background: var(--cds-layer-01, #f4f4f4);
   }
 
-  // Filter boxes are one row: a compact search, then the filters, wrapping
-  // only when the screen is too narrow.
-  .moh-data-table-shell__filters,
-  .announcement-filter-grid,
-  .email-outbox-filter-grid,
-  .notification-delivery-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0.75rem 1rem;
+  // One layout for every admin filter bar: a grid of equal columns that spans
+  // the whole box, so fields line up edge to edge and across rows. The main
+  // search takes two columns, a date range two, and Clear filters (with any
+  // menu next to it) sits at the far right of its row. Filter groups an app
+  // wraps around its fields (user-filters, client-filters, ...) are flattened
+  // into the grid so every page follows the same columns.
+  :is(
+    .moh-data-table-shell__filters,
+    .announcement-filter-grid,
+    .email-outbox-filter-grid,
+    .notification-delivery-filters,
+    .notifications-console__filters
+  ) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 1rem;
+    align-items: end;
     overflow: visible;
   }
 
+  :is(.moh-data-table-shell__filters, .announcement-filter-grid, .email-outbox-filter-grid)
+    > :is(
+      .user-filters,
+      .client-filters,
+      .systems-filters,
+      .audit-log-filters,
+      .notification-delivery-filters,
+      .rbac-audit-filters
+    ) {
+    display: contents;
+  }
+
+  // Every field fills its column, whatever fixed width its app gave it.
+  :is(
+      .moh-data-table-shell__filters,
+      .announcement-filter-grid,
+      .email-outbox-filter-grid,
+      .notification-delivery-filters,
+      .notifications-console__filters,
+      .user-filters,
+      .client-filters,
+      .systems-filters,
+      .audit-log-filters,
+      .rbac-audit-filters
+    )
+    > * {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+
+    .cds--form-item,
+    .cds--dropdown__wrapper,
+    .cds--list-box__wrapper,
+    .cds--combo-box,
+    .cds--select,
+    .cds--select-input__wrapper,
+    .cds--search {
+      width: 100%;
+      max-width: none;
+    }
+  }
+
+  // A checkbox sits level with the middle of the fields' 40px boxes.
+  .user-filters__field--checkbox {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+  }
+
+  .notifications-console__filters > .cds--checkbox-wrapper {
+    margin-block-end: 0.5rem;
+  }
+
+  // Clear filters, and the export menu beside it on audit logs, end the row.
+  :is(
+      .moh-data-table-shell__filters,
+      .announcement-filter-grid,
+      .email-outbox-filter-grid,
+      .notification-delivery-filters,
+      .user-filters,
+      .client-filters,
+      .systems-filters
+    )
+    > .cds--btn--ghost,
+  .audit-log-filters > .cds--stack-horizontal,
+  .rbac-audit-filters > .rbac-audit-actions {
+    grid-column-end: -1;
+    justify-self: end;
+  }
+
+  .audit-log-filters > .cds--stack-horizontal,
+  .rbac-audit-filters > .rbac-audit-actions {
+    display: flex;
+    align-items: center;
+    width: max-content;
+  }
+
   // Same height as the 40px filter fields next to the search box.
-  .moh-data-table-shell__filters > .cds--search,
-  .announcement-filter-grid > .cds--search,
-  .email-outbox-filter-grid > .cds--search,
-  .notification-delivery-filters > .cds--search {
+  :is(
+      .moh-data-table-shell__filters,
+      .announcement-filter-grid,
+      .email-outbox-filter-grid,
+      .notification-delivery-filters,
+      .notifications-console__filters,
+      .audit-log-filters
+    )
+    > .cds--search {
     .cds--search-input {
       block-size: 2.5rem;
     }
@@ -37,35 +127,32 @@
     }
   }
 
-  // Row sizing only applies side by side; on phones everything stacks.
   @media (min-width: 673px) {
-    .moh-data-table-shell__filters > .cds--search,
-    .announcement-filter-grid > .cds--search,
-    .email-outbox-filter-grid > .cds--search,
-    .notification-delivery-filters > .cds--search {
-      flex: 0 1 16rem;
-      min-width: 12rem;
+    :is(
+        .moh-data-table-shell__filters,
+        .announcement-filter-grid,
+        .email-outbox-filter-grid,
+        .notification-delivery-filters,
+        .notifications-console__filters
+      )
+      > .cds--search:first-child,
+    .audit-log-filters > :has(.cds--date-picker--range) {
+      grid-column: span 2;
     }
+  }
 
-    .announcement-filter-grid > :not(.cds--search, .cds--btn),
-    .email-outbox-filter-grid > :not(.cds--search, .cds--btn),
-    .notification-delivery-filters > :not(.cds--search, .cds--btn) {
-      flex: 0 1 10rem;
-      min-width: 9rem;
-    }
+  // The From and To halves of a date range share its two columns.
+  .audit-log-filters .cds--date-picker--range {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    width: 100%;
 
-    // A filter row nested inside the shared filter box fills the whole box.
-    .moh-data-table-shell__filters > .notification-delivery-filters {
-      flex: 1 1 100%;
-    }
-
-    .moh-data-table-shell__filters > .user-filters,
-    .moh-data-table-shell__filters > .client-filters,
-    .moh-data-table-shell__filters > .systems-filters,
-    .moh-data-table-shell__filters > .audit-log-filters {
-      flex: 1 1 auto;
-      width: auto;
-      margin-top: 0;
+    .cds--date-picker-container,
+    .cds--date-picker__input {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
     }
   }
 
@@ -83,16 +170,6 @@
     font-size: 0.8125rem;
   }
 
-  .user-filters,
-  .client-filters,
-  .systems-filters,
-  .audit-log-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    justify-content: flex-start;
-  }
-
   .rbac-workspace-context {
     align-items: center;
     gap: 1rem;
@@ -103,26 +180,9 @@
   }
 
   @media (max-width: 672px) {
-    .user-filters,
-    .client-filters,
-    .systems-filters,
     .rbac-workspace-context {
       flex-direction: column;
       align-items: stretch;
-    }
-
-    .moh-data-table-shell__filters,
-    .announcement-filter-grid,
-    .email-outbox-filter-grid,
-    .notification-delivery-filters {
-      flex-direction: column;
-      align-items: stretch;
-
-      > * {
-        flex: 0 0 auto;
-        width: 100%;
-        max-width: none;
-      }
     }
 
     .audit-log-filters .cds--date-picker {
