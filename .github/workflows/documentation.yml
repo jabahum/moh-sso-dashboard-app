@@ -41,6 +41,8 @@ jobs:
           cache: npm
           cache-dependency-path: documentation/package-lock.json
       - run: npm ci
+      # The presentation page is generated from presentation/slides.mjs.
+      - run: npm run presentation:check
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:

@@ -28,6 +28,15 @@ export default {
     'documentation/pages/index',
     {
       type: 'category',
+      label: 'Portal overview',
+      items: [
+        {type: 'doc', id: 'docs/overview/architecture', label: 'Architecture'},
+        {type: 'doc', id: 'docs/overview/user-sop', label: 'User SOP'},
+        {type: 'doc', id: 'docs/overview/presentation', label: 'Presentation (slides)'},
+      ],
+    },
+    {
+      type: 'category',
       label: 'Getting started',
       items: [
         'docs/getting-started',
