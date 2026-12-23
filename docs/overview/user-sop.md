@@ -16,7 +16,7 @@ This SOP tells health workers and staff how to sign in to the Integrated Health 
 | Document control | |
 | --- | --- |
 | Owner | [Portal service owner, to be named] |
-| Applies to | Integrated Health Portal, production (release 1.29.0) |
+| Applies to | Integrated Health Portal, production (release 1.30.0) |
 | Review | Every 6 months, or after a release that changes sign-in, navigation or notifications |
 
 ## Before you start

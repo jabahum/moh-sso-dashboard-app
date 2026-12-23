@@ -5,7 +5,7 @@ description: How the Integrated Health Portal is built, how identity and access 
 
 # MoH Integrated Health Portal — Architecture
 
-The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.29.0 and frontend 1.29.0, with apps at 1.29.0 and shared packages at 1.30.0 (deployed 2026-12-22).
+The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.30.0 and frontend 1.30.0, with apps at 1.30.0 and shared packages at 1.31.0 (deployed 2026-12-23).
 
 This page describes the system as built on `main` at that release: components, identity and access, how other systems connect, data, deployment and security. It is for engineers, system owners and reviewers. User procedures are in the [User SOP](./user-sop.md); the [portal presentation](./presentation.md) is the short version for system owners.
 
@@ -56,14 +56,14 @@ The shell (`frontend/apps/shell`, not published) is a React 19 app with Carbon, 
 | e-services | `@moh-sso/e-services` | E-services |
 | email | `@moh-sso/email` | Email outbox |
 | issue-tracker | `@moh-sso/issue-tracker` | Data quality issues |
-| rbac | `@moh-sso/rbac` | Systems, roles, lifecycle, access governance |
+| rbac | `@moh-sso/rbac` | Systems, roles, lifecycle, access governance (permissions, access and change requests, role templates, policy simulator, health contexts, audit trail, import and export) |
 | report-browser | `@moh-sso/report-browser` | Embeds Health BI |
-| report-scheduler | `@moh-sso/report-scheduler` (0.30.0) | Scheduled Health BI reports |
+| report-scheduler | `@moh-sso/report-scheduler` (0.31.0) | Scheduled Health BI reports |
 | surveillance | `@moh-sso/surveillance` | Disease dashboards and imports |
 | users | `@moh-sso/users` | Keycloak users |
 | utilities | `@moh-sso/utilities` | Self-service utilities |
 
-Shared packages (all 1.30.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
+Shared packages (all 1.31.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
 
 **How modules reach the browser.** A tagged frontend release publishes the modules to npm. Production pins exact versions in `distribution.json`, `frontend/module-sources.json` and `frontend/module-locks/production/`. The production image stages each pinned module at `/mf/<app>/single-spa.js` and each package at `/packages/<pkg>/index.js`, bundles shared vendors (React, Carbon, single-spa) into hashed files on the same origin, and inlines the import map in `index.html`. Only externally hosted modules (CLIMS, Partners) load from another origin. `/version-manifest.json` lists what is served.
 
@@ -85,7 +85,7 @@ The API (`backend/cmd/server`) is Go 1.25 with Gin, golang-migrate, go-redis and
 
 Separately versioned Go modules under `backend/modules/`: admin-units, announcements, audit, geojson, metrics, report-scheduler.
 
-**Background jobs:** DQA scheduled runs, announcement scheduler, surveillance import (every 10 minutes), document worker and email outbox (every 3 seconds), notification email and SMS, report scheduler (every 30 seconds), bulk user import (queued jobs, processed in batches), notification retention (at start and every 6 hours; deletes notifications older than `NOTIFICATION_RETENTION_DAYS`, default 90). Each records a heartbeat.
+**Background jobs:** DQA scheduled runs, announcement scheduler, surveillance import (every 10 minutes), document worker and email outbox (every 3 seconds), notification email and SMS, report scheduler (every 30 seconds), bulk user import (queued jobs, processed in batches), notification retention (at start and every 6 hours; deletes notifications older than `NOTIFICATION_RETENTION_DAYS`, default 90). Each records a heartbeat. Admin actions that touch many records in Keycloak run in batches or as background jobs, so they finish within the backend's 15-second write timeout. These include announcement audiences, ending a client's sessions, saving system access and bulk user changes.
 
 **Contracts:** the API is described in `backend/docs/openapi.yaml`, served at `/swagger/`. The core module carries the Platform API and identity-sync contracts. The database has 73 migrations (`backend/internal/db/migrations`).
 
@@ -132,7 +132,7 @@ Effective access = **permission** × **system access** × **health-context scope
 
 - **Permissions** are `resource:action` strings (`portal:access`, `rbac:manage`, `report_scheduler:execute`…) mapped from realm and client roles in `internal/authz/policy.go`; route middleware enforces them.
 - **Systems** live in the registry (`ihp_systems`) with system roles, access roles, and Keycloak groups as a source of grants. Startup sync reads from Keycloak.
-- **Health context** is a hierarchy (national → region → district → facility) stored with a closure table. People and groups are assigned a node alone or with its descendants; the active context travels as `X-Health-Context-ID`.
+- **Health context** is a hierarchy (national → region → district → facility) stored with a closure table. People and groups are assigned a node alone or with its descendants; the active context travels as `X-Health-Context-ID`. Administrators manage the hierarchy and who has access to each node in RBAC → Governance → Health contexts. Its group mapping check lists Keycloak groups with no context, a disabled context, no Keycloak link or a disabled group. The first two are fixed on the same screen by picking a context, with a preview before applying; a picked context replaces a disabled one.
 - **Lifecycle:** an application moves registered → configured → validated → approved → active, can be suspended and reactivated, and can be retired from any state. Approval and activation need approval authority.
 
 ### Onboarding and access requests
@@ -145,6 +145,7 @@ A person asks for an account on the public request form, or an administrator cre
 | Account approval | Admin → Users → Account requests. `POST /admin/account-requests/:id/approve` (`users:write` + `users:roles:write`) creates the enabled Keycloak user with the invite, grants the chosen client roles and assigns the work area (prefilled from the district). If the account cannot be created the request stays pending; later failures are returned as `unfinished`. A guarded update stops two reviewers deciding the same request |
 | Invite | Creating a user sends one Keycloak `execute-actions-email` (verify email, set password). The link lasts `KEYCLOAK_INVITE_LINK_HOURS`, default 72 h (range 1–720); password-reset links stay 12 h |
 | Disabled accounts | Keycloak will not email a disabled user, so the invite is `deferred` and sent when the account is enabled (switch, bulk enable or edit form). The enable endpoint returns 200 with `{enabled, onboardingEmail}` |
+| Applications column | The Users list shows the systems each person can open, directly or through an enabled portal group (`GET /admin/rbac/user-access/applications`). A registered system whose client or access role is missing from Keycloak counts as having no direct holders; it no longer hides everyone else's applications (fixed in 1.30.0) |
 | Sign-up status | The Users list reads Keycloak's `UPDATE_PASSWORD` required action and shows Invite pending, Invited when enabled or Must set a new password, with an Invite pending filter |
 | Request | `POST /api/v1/access-requests` (`portal:access`) files a request in the signed-in person's name only. Roles that cannot be requested, roles already held (directly or through groups) and duplicate waiting requests are refused; admins get an `ACCESS_REQUESTED` notification. The requester is told the decision in the app and by email (since 1.29.0). Settings → Access requests is the screen |
 | Decide | `POST /admin/rbac/access-requests/:id/approve` (`rbac:roles:write`) grants the client role first, then marks the request approved with the reviewer recorded. A failed grant leaves it pending; a request already decided returns 409 `ACCESS_REQUEST_DECIDED` |
