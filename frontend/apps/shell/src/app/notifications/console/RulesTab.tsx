@@ -23,6 +23,7 @@ import {
   useResetNotificationRulesMutation,
   useUpdateNotificationRuleMutation,
 } from "./console.api";
+import { usePagedRows } from "../../ui-containers/usePagedRows";
 import { adminEmailLabel, formatShortDateTime, ruleDiffersFromSuggestion } from "./console.format";
 import type { AdminEmailMode, NotificationRule } from "./console.types";
 
@@ -97,6 +98,7 @@ export function RulesTab({ canWrite }: { canWrite: boolean }) {
       [rule.label, rule.type, rule.category].some((value) => value.toLowerCase().includes(term)),
     );
   }, [rules, search]);
+  const { pageRows: pageRules, pagination } = usePagedRows(shown, { resetKey: search });
 
   const differing = rules.filter(ruleDiffersFromSuggestion);
 
@@ -191,7 +193,7 @@ export function RulesTab({ canWrite }: { canWrite: boolean }) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {shown.map((rule) => {
+            {pageRules.map((rule) => {
               const differs = ruleDiffersFromSuggestion(rule);
               const saving = savingType === rule.type;
               return (
@@ -270,6 +272,7 @@ export function RulesTab({ canWrite }: { canWrite: boolean }) {
             })}
           </TableBody>
         </Table>
+        {pagination}
       </TableContainer>
     </div>
   );

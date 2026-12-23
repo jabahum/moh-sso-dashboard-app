@@ -12,7 +12,7 @@ import {
 } from "@carbon/react";
 import { useState } from "react";
 
-import { TableStatusTag } from "@moh-sso/framework";
+import { TableStatusTag, usePagedRows } from "@moh-sso/framework";
 
 import { useListDQAFlagsQuery } from "../../api";
 
@@ -28,7 +28,10 @@ const headers = [
 
 export function DQAFlagsPanel({ runId }: { runId: number }) {
   const [severity, setSeverity] = useState<string>("");
-  const { data: flags = [], isLoading } = useListDQAFlagsQuery({ runId, severity: severity || undefined });
+  const { data: flags = [], isLoading } = useListDQAFlagsQuery({
+    runId,
+    severity: severity || undefined,
+  });
 
   const rows = flags.map((f) => ({
     id: String(f.id),
@@ -40,6 +43,7 @@ export function DQAFlagsPanel({ runId }: { runId: number }) {
     period_date: f.period_date || "—",
     detail: f.detail,
   }));
+  const { pageRows, pagination } = usePagedRows(rows, { resetKey: `${runId}|${severity}` });
 
   return (
     <div>
@@ -59,53 +63,56 @@ export function DQAFlagsPanel({ runId }: { runId: number }) {
       {isLoading ? (
         <p>Loading…</p>
       ) : (
-        <DataTable rows={rows} headers={headers}>
-          {({ rows, headers, getHeaderProps, getRowProps, getTableProps }) => (
-            <TableContainer>
-              <Table {...getTableProps()} size="sm">
-                <TableHead>
-                  <TableRow>
-                    {headers.map((header) => {
-                      const { key, ...headerProps } = getHeaderProps({ header });
-                      return (
-                        <TableHeader key={key} {...headerProps}>
-                          {header.header}
-                        </TableHeader>
-                      );
-                    })}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.length === 0 ? (
+        <>
+          <DataTable rows={pageRows} headers={headers}>
+            {({ rows, headers, getHeaderProps, getRowProps, getTableProps }) => (
+              <TableContainer>
+                <Table {...getTableProps()} size="sm">
+                  <TableHead>
                     <TableRow>
-                      <TableCell colSpan={headers.length}>No flags for this run.</TableCell>
+                      {headers.map((header) => {
+                        const { key, ...headerProps } = getHeaderProps({ header });
+                        return (
+                          <TableHeader key={key} {...headerProps}>
+                            {header.header}
+                          </TableHeader>
+                        );
+                      })}
                     </TableRow>
-                  ) : (
-                    rows.map((row) => {
-                      const { key, ...rowProps } = getRowProps({ row });
-                      return (
-                        <TableRow key={key} {...rowProps}>
-                          {row.cells.map((cell) =>
-                            cell.info.header === "severity" ? (
-                              <TableCell key={cell.id}>
-                                <TableStatusTag
-                                  status={String(cell.value)}
-                                  kind={cell.value === "fail" ? "red" : "magenta"}
-                                />
-                              </TableCell>
-                            ) : (
-                              <TableCell key={cell.id}>{cell.value}</TableCell>
-                            ),
-                          )}
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-        </DataTable>
+                  </TableHead>
+                  <TableBody>
+                    {rows.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={headers.length}>No flags for this run.</TableCell>
+                      </TableRow>
+                    ) : (
+                      rows.map((row) => {
+                        const { key, ...rowProps } = getRowProps({ row });
+                        return (
+                          <TableRow key={key} {...rowProps}>
+                            {row.cells.map((cell) =>
+                              cell.info.header === "severity" ? (
+                                <TableCell key={cell.id}>
+                                  <TableStatusTag
+                                    status={String(cell.value)}
+                                    kind={cell.value === "fail" ? "red" : "magenta"}
+                                  />
+                                </TableCell>
+                              ) : (
+                                <TableCell key={cell.id}>{cell.value}</TableCell>
+                              ),
+                            )}
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </DataTable>
+          {pagination}
+        </>
       )}
     </div>
   );

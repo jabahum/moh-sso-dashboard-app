@@ -14,7 +14,7 @@ import {
 import { Play, ChevronDown, ChevronUp } from "@carbon/react/icons";
 import { useState } from "react";
 
-import { useToast } from "@moh-sso/framework";
+import { usePagedRows, useToast } from "@moh-sso/framework";
 
 import {
   useCancelDQAScheduledRunMutation,
@@ -42,7 +42,9 @@ const headers = [
 export function DQARunsPanel() {
   const { data: tables = [] } = useListDQATablesQuery();
   const [selectedTable, setSelectedTable] = useState("");
-  const { data: runs = [], isLoading } = useListDQARunsQuery({ tableId: selectedTable || undefined });
+  const { data: runs = [], isLoading } = useListDQARunsQuery({
+    tableId: selectedTable || undefined,
+  });
   const [runDQATable, { isLoading: isRunning }] = useRunDQATableMutation();
   const [scheduleRun, { isLoading: isScheduling }] = useScheduleDQARunMutation();
   const [cancelSchedule] = useCancelDQAScheduledRunMutation();
@@ -81,7 +83,10 @@ export function DQARunsPanel() {
         scope,
         scheduled_at: scheduledAt.toISOString(),
       }).unwrap();
-      toast.success("Run scheduled", `${selectedTable} will be scanned at ${scheduledAt.toLocaleString()}.`);
+      toast.success(
+        "Run scheduled",
+        `${selectedTable} will be scanned at ${scheduledAt.toLocaleString()}.`,
+      );
       setScheduling(false);
     } catch {
       toast.error("Could not schedule the run", "Check the period and filters, then try again.");
@@ -99,10 +104,19 @@ export function DQARunsPanel() {
     warnings: r.warnings,
     triggered_by: r.triggered_by || "—",
   }));
+  const { pageRows, pagination } = usePagedRows(rows, { resetKey: selectedTable });
 
   return (
     <div>
-      <div style={{ display: "flex", gap: "1rem", alignItems: "flex-end", marginBottom: "1.5rem", flexWrap: "wrap" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "1rem",
+          alignItems: "flex-end",
+          marginBottom: "1.5rem",
+          flexWrap: "wrap",
+        }}
+      >
         <div style={{ minWidth: "16rem" }}>
           <Select
             id="dqa-runs-table-filter"
@@ -123,7 +137,10 @@ export function DQARunsPanel() {
 
       {pending.length > 0 ? (
         <div style={{ marginBottom: "1.5rem" }}>
-          <TableContainer title="Scheduled runs" description="Queued scans that have not executed yet.">
+          <TableContainer
+            title="Scheduled runs"
+            description="Queued scans that have not executed yet."
+          >
             <Table size="sm">
               <TableHead>
                 <TableRow>
@@ -173,66 +190,69 @@ export function DQARunsPanel() {
       {isLoading ? (
         <p>Loading…</p>
       ) : (
-        <DataTable rows={rows} headers={headers}>
-          {({ rows, headers, getHeaderProps, getRowProps, getTableProps }) => (
-            <TableContainer>
-              <Table {...getTableProps()} size="sm">
-                <TableHead>
-                  <TableRow>
-                    {headers.map((header) => {
-                      const { key, ...headerProps } = getHeaderProps({ header });
-                      return (
-                        <TableHeader key={key} {...headerProps}>
-                          {header.header}
-                        </TableHeader>
-                      );
-                    })}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.length === 0 ? (
+        <>
+          <DataTable rows={pageRows} headers={headers}>
+            {({ rows, headers, getHeaderProps, getRowProps, getTableProps }) => (
+              <TableContainer>
+                <Table {...getTableProps()} size="sm">
+                  <TableHead>
                     <TableRow>
-                      <TableCell colSpan={headers.length}>No runs yet.</TableCell>
+                      {headers.map((header) => {
+                        const { key, ...headerProps } = getHeaderProps({ header });
+                        return (
+                          <TableHeader key={key} {...headerProps}>
+                            {header.header}
+                          </TableHeader>
+                        );
+                      })}
                     </TableRow>
-                  ) : (
-                    rows.map((row) => {
-                      const { key, ...rowProps } = getRowProps({ row });
-                      const runId = Number(row.id);
-                      const expanded = expandedRunId === runId;
-                      return (
-                        <>
-                          <TableRow
-                            key={key}
-                            {...rowProps}
-                            style={{ cursor: "pointer" }}
-                            onClick={() => setExpandedRunId(expanded ? null : runId)}
-                          >
-                            {row.cells.map((cell) =>
-                              cell.info.header === "expand" ? (
-                                <TableCell key={cell.id}>
-                                  {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                                </TableCell>
-                              ) : (
-                                <TableCell key={cell.id}>{cell.value}</TableCell>
-                              ),
-                            )}
-                          </TableRow>
-                          {expanded ? (
-                            <TableRow key={`${key}-flags`}>
-                              <TableCell colSpan={headers.length}>
-                                <DQAFlagsPanel runId={runId} />
-                              </TableCell>
+                  </TableHead>
+                  <TableBody>
+                    {rows.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={headers.length}>No runs yet.</TableCell>
+                      </TableRow>
+                    ) : (
+                      rows.map((row) => {
+                        const { key, ...rowProps } = getRowProps({ row });
+                        const runId = Number(row.id);
+                        const expanded = expandedRunId === runId;
+                        return (
+                          <>
+                            <TableRow
+                              key={key}
+                              {...rowProps}
+                              style={{ cursor: "pointer" }}
+                              onClick={() => setExpandedRunId(expanded ? null : runId)}
+                            >
+                              {row.cells.map((cell) =>
+                                cell.info.header === "expand" ? (
+                                  <TableCell key={cell.id}>
+                                    {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                  </TableCell>
+                                ) : (
+                                  <TableCell key={cell.id}>{cell.value}</TableCell>
+                                ),
+                              )}
                             </TableRow>
-                          ) : null}
-                        </>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-        </DataTable>
+                            {expanded ? (
+                              <TableRow key={`${key}-flags`}>
+                                <TableCell colSpan={headers.length}>
+                                  <DQAFlagsPanel runId={runId} />
+                                </TableCell>
+                              </TableRow>
+                            ) : null}
+                          </>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+          </DataTable>
+          {pagination}
+        </>
       )}
     </div>
   );

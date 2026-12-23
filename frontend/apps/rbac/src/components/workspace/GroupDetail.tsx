@@ -21,7 +21,7 @@ import {
   TextInput,
 } from "@carbon/react";
 import { Add, Copy, Renew, TrashCan } from "@carbon/react/icons";
-import { PermissionGuard, PERMISSIONS, useToast } from "@moh-sso/framework";
+import { PermissionGuard, PERMISSIONS, usePagedRows, useToast } from "@moh-sso/framework";
 import { type User } from "@moh-sso/users";
 
 import {
@@ -141,6 +141,7 @@ function GroupMembers({ group, users, canWriteRoles }: GroupDetailProps) {
       })),
     [members],
   );
+  const { pageRows, pagination } = usePagedRows(rows, { resetKey: groupName });
 
   const notifyWarnings = (warnings?: string[]) => {
     if (warnings?.length) toast.warning("Group updated with warnings", warnings.join(" "));
@@ -274,7 +275,7 @@ function GroupMembers({ group, users, canWriteRoles }: GroupDetailProps) {
       {(isLoading || isFetching) && <InlineLoading description="Loading group members..." />}
 
       <DataTable
-        rows={rows}
+        rows={pageRows}
         headers={[
           { key: "username", header: "Username" },
           { key: "email", header: "Email" },
@@ -340,6 +341,7 @@ function GroupMembers({ group, users, canWriteRoles }: GroupDetailProps) {
           </TableContainer>
         )}
       </DataTable>
+      {pagination}
     </div>
   );
 }

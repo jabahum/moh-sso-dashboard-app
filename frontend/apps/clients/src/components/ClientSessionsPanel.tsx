@@ -14,7 +14,7 @@ import {
   TableRow,
   Tag,
 } from "@carbon/react";
-import { usePanelActions, formatDateTime, useToast } from "@moh-sso/framework";
+import { usePanelActions, formatDateTime, usePagedRows, useToast } from "@moh-sso/framework";
 import type { Client } from "@moh-sso/framework";
 
 import { useEndClientSessionsMutation, useListClientSessionsQuery } from "../api";
@@ -51,6 +51,9 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
       value?.toLowerCase().includes(query),
     ),
   );
+  const { pageRows: pageSessions, pagination } = usePagedRows(visibleSessions, {
+    resetKey: query,
+  });
 
   const handleEndAll = async () => {
     try {
@@ -173,7 +176,7 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
                 </TableRow>
               </TableHead>
               <TableBody>
-                {visibleSessions.map((session) => (
+                {pageSessions.map((session) => (
                   <TableRow key={session.id}>
                     <TableCell>{session.username || session.userId}</TableCell>
                     <TableCell>{session.ipAddress || "—"}</TableCell>
@@ -190,6 +193,7 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
               </TableBody>
             </Table>
           </div>
+          {pagination}
           {visibleSessions.length === 0 && (
             <div className="moh-panel-empty">
               <strong>No matching sessions</strong>

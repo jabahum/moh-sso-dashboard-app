@@ -361,3 +361,27 @@ test("notifications console is read-only without notifications:write", async ({ 
     admin.permissions = ["portal:access", "notifications:read", "notifications:write"];
   }
 });
+
+test("notifications rules page through more types than fit on one page", async ({ page }) => {
+  const state = await fixture(page);
+  const [template] = rulesFixture();
+  state.rules = Array.from({ length: 13 }, (_, i) => ({
+    ...template,
+    type: `TYPE_${i + 1}`,
+    label: `Type ${i + 1}`,
+    customized: false,
+  }));
+  await page.goto("/admin/notifications?tab=rules");
+  const main = page.locator("#main-content");
+  const rows = main.locator(".notifications-console__table tbody tr");
+
+  await expect(rows).toHaveCount(10);
+  await main.getByRole("button", { name: "Next page" }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(main.getByText("Type 13", { exact: true })).toBeVisible();
+
+  // A search goes back to the first page of what matches.
+  await main.getByRole("searchbox").fill("Type 1");
+  await expect(rows).toHaveCount(5);
+  await expect(main.getByRole("button", { name: "Next page" })).toHaveCount(0);
+});
