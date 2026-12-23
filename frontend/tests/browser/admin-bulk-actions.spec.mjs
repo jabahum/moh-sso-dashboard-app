@@ -174,3 +174,41 @@ test("deliveries bulk retry only retries rows the row menu allows", async ({ pag
   expect(cancelled).toEqual([]);
   await expect(bar).toHaveCount(0);
 });
+
+test("systems list pages through more systems than fit on one page", async ({ page }) => {
+  const systems = Array.from({ length: 13 }, (_, index) => {
+    const n = String(index + 1).padStart(2, "0");
+    return {
+      clientId: `system-${n}`,
+      displayName: `System ${n}`,
+      enabled: true,
+      systemType: "platform",
+      launchMode: "internal",
+    };
+  });
+  await page.route(`${API}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const fulfill = (data) => route.fulfill({ json: { success: true, data } });
+    if (path.endsWith("/auth/me")) return fulfill({ user: admin });
+    if (path.includes("unread")) return fulfill({ count: 0 });
+    if (path.endsWith("/admin/rbac/systems")) return fulfill(systems);
+    return fulfill([]);
+  });
+
+  await page.goto("/admin/systems");
+  const main = page.locator("#main-content");
+  const bodyRows = main.locator("tbody tr");
+  await expect(main.getByText("System 01", { exact: true })).toBeVisible();
+  await expect(bodyRows).toHaveCount(10);
+  await expect(main.getByText("System 11", { exact: true })).toHaveCount(0);
+
+  await main.getByRole("button", { name: "Next page" }).click();
+  await expect(bodyRows).toHaveCount(3);
+  await expect(main.getByText("System 13", { exact: true })).toBeVisible();
+
+  // A new search starts again from the first page.
+  await main.getByPlaceholder(/Search by system/).fill("System 1");
+  await expect(bodyRows).toHaveCount(4);
+  await expect(main.getByText("System 01", { exact: true })).toHaveCount(0);
+  await expect(main.getByText("System 10", { exact: true })).toBeVisible();
+});
