@@ -1,5 +1,20 @@
 # @moh-sso/report-scheduler
 
+## 0.30.1
+
+### Patch Changes
+
+- Automatic patch release of all frontend apps and shared packages.
+- Updated dependencies
+  - @moh-sso/framework@1.30.1
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.29.0`.
+
+- No direct source changes; this release updates version or dependency metadata.
+
 ## 0.30.0
 
 ### Minor Changes
@@ -12,6 +27,7 @@
   - @moh-sso/framework@1.30.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.28.0`.
