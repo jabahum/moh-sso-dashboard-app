@@ -449,6 +449,17 @@ func TestRejectingRecordsTheNoteAndCreatesNothing(t *testing.T) {
 	if len(f.repo.writes) != 0 {
 		t.Fatal("rejecting must not create an account")
 	}
+	// The person who asked is emailed the decision and the note; there is no
+	// account, so nothing goes to an in-portal inbox of theirs.
+	last := f.notes.sent[len(f.notes.sent)-1]
+	if last.Type != string(models.AccountRequestRejected) || len(last.Deliveries) != 1 {
+		t.Fatalf("rejection notice: %+v", last)
+	}
+	email := last.Deliveries[0]
+	if email.Channel != models.NotificationChannelEmail || email.Recipient["email"] != "grace.akello@example.org" ||
+		!strings.Contains(email.TemplateData["Message"].(string), "Ask your supervisor first") {
+		t.Fatalf("rejection email: %+v", email)
+	}
 	// Once rejected, the same address can ask again.
 	if err := f.service.SubmitAccountRequest(context.Background(), validAccountRequest()); err != nil || len(f.store.requests) != 2 {
 		t.Fatalf("asking again: %v (%d)", err, len(f.store.requests))
