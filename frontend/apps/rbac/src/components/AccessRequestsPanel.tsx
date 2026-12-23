@@ -69,12 +69,18 @@ export function AccessRequestsPanel({ accessRequests }: AccessRequestsPanelProps
   };
 
   return (
-    <section aria-labelledby="rbac-access-requests-title">
-      <h3 id="rbac-access-requests-title">Access requests</h3>
-      <small>
+    <section
+      className="rbac-governance-wide rbac-tool"
+      aria-labelledby="rbac-access-requests-title"
+    >
+      <header className="rbac-tool__header">
+        <h3 id="rbac-access-requests-title">Access requests</h3>
+        <p>People asking for a role on a system. Approving gives them the role at once.</p>
+      </header>
+      <small className="rbac-tool__count">
         {pending.length === 0
           ? "No requests are waiting for review."
-          : `${pending.length} waiting for review. Approving gives the person the role at once.`}
+          : `${pending.length} waiting for review.`}
       </small>
 
       <div className="rbac-effective-stack">
