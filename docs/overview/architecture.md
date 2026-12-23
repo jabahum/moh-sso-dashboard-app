@@ -257,9 +257,11 @@ These are the controls in place. Open security findings are tracked privately by
 | Sign-in | Keycloak code flow; brute-force protection; passwords of 12+ characters with mixed classes; `sslRequired: external` | `infra/keycloak/realm-export-prod.json` |
 | Sessions | Opaque HttpOnly session cookie backed by Redis; no token in browser storage or links; validated `returnTo` bound to OAuth state | `features/auth`, `authsession` |
 | Token lifetimes | Access token 5 minutes; SSO idle 30 minutes, maximum 10 hours | Realm settings |
-| Authorization | `resource:action` permissions per role and system, enforced by middleware; health-context scope on data | `internal/authz`, `internal/middleware/auth.go` |
-| Rate limits | Per user 300/min; login 20/min by IP and username; public account request form 60/min (form) and 5/min (send) per IP; tighter limits on sensitive routes. Enforced only when Redis is configured | `internal/ratelimit` |
+| Token checks | Each request's access token is checked against the realm's published signing keys, its expiry and issuer before any claim is used; Keycloak's userinfo then confirms the session | `internal/keycloak/token_verifier.go` |
+| Authorization | `resource:action` permissions per role and system, enforced by middleware; health-context scope on data, including document previews and their exports | `internal/authz`, `internal/middleware/auth.go` |
+| Rate limits | Per user 300/min; login 20/min by IP and username; public account request form 60/min (form) and 5/min (send) per IP; tighter limits on sensitive routes. Counted in Redis; if Redis cannot be reached, each backend process counts on its own, so limits stay in force | `internal/ratelimit` |
 | Headers | `X-Frame-Options: SAMEORIGIN`, `nosniff`, `strict-origin-when-cross-origin`, request IDs; HSTS at the host server | `infra/docker/frontend/nginx.conf` |
+| Uploaded files | Shown in the browser only as PDF, PNG, JPEG, GIF, WebP or plain text; everything else, including HTML and SVG, downloads. Every file carries a `Content-Security-Policy` that blocks scripts | `features/documents/file_response.go` |
 | Secrets | Docker secrets through `*_FILE` variables; private env files ignored by git; dev auth bypass refused outside development | `infra/docker/backend/entrypoint.sh` |
 | Audit | Every protected API call logged with request ID, IP, status and latency; lifecycle and admin events recorded | `internal/middleware/audit.go`, `backend/modules/audit` |
 | Logs | Web server access logs omit query strings, cookies and auth headers | `infra/nginx/host/http-common.conf` |
