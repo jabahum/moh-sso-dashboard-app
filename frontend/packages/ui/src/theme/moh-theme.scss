@@ -3,7 +3,13 @@
  * Shared across shell app + microfrontends
  * ========================================================= */
 
-:root {
+/* Carbon's <Theme> re-declares its own tokens on its wrapper (and on :root),
+   which put its grey layer-01 on every surface the portal means to be white:
+   side nav, breadcrumb bar, tiles, panels, dialogs. Declaring the portal's
+   tokens again on .moh-theme-root (inside <Theme>) and with :root:root (above
+   Carbon's :root) keeps them in force wherever the content renders. */
+:root:root,
+.moh-theme-root {
   /* =========================
    * Brand colors
    * ========================= */
@@ -204,7 +210,8 @@
  * Use by adding `data-moh-theme="dark"` on html/body/root
  * ========================================================= */
 
-[data-moh-theme="dark"] {
+:root[data-moh-theme="dark"],
+[data-moh-theme="dark"] .moh-theme-root {
   --moh-app-background: #161616;
   --moh-page-background: #161616;
   --moh-card-background: #262626;
