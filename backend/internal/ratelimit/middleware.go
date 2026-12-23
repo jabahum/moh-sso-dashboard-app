@@ -42,7 +42,7 @@ func MiddlewareForPolicy(limiter *Limiter, policy Policy) gin.HandlerFunc {
 
 		key := policy.key(c)
 
-		allowed, remaining, reset, err := limiter.Allow(
+		allowed, remaining, reset, _ := limiter.Allow(
 			c.Request.Context(),
 			key,
 			policy.Limit,
@@ -51,12 +51,8 @@ func MiddlewareForPolicy(limiter *Limiter, policy Policy) gin.HandlerFunc {
 
 		SetHeaders(c.Writer.Header(), policy.Name, policy.Limit, remaining, reset)
 
-		if err != nil {
-			// fail-open
-			c.Next()
-			return
-		}
-
+		// When Redis failed, allowed comes from the in-process count, so the
+		// limit still holds.
 		if !allowed {
 			response.Fail(c, http.StatusTooManyRequests, "RATE_LIMIT_EXCEEDED", "Too many requests, slow down")
 			c.Abort()

@@ -107,6 +107,7 @@ type Client struct {
 	httpClient   *http.Client
 	cache        *cache.RedisCache
 	config       *config.Config
+	verifier     *tokenVerifier
 }
 
 func NewWebClient(
@@ -119,15 +120,32 @@ func NewWebClient(
 ) *Client {
 
 	baseURL = strings.TrimSuffix(baseURL, "/")
+	httpClient := &http.Client{Timeout: 10 * time.Second}
+
+	// Tokens name the realm by the URL browsers use, which may differ from the
+	// one the backend calls; any of the configured Keycloak URLs is accepted.
+	issuers := []string{baseURL + "/realms/" + realm}
+	if config != nil {
+		for _, u := range []string{config.KeycloakExternalURL, config.KeycloakBaseURL, config.KeycloakInternalURL} {
+			if u = strings.TrimRight(strings.TrimSpace(u), "/"); u != "" {
+				issuers = append(issuers, u+"/realms/"+realm)
+			}
+		}
+	}
 
 	return &Client{
 		BaseURL:      baseURL,
 		Realm:        realm,
 		ClientID:     clientID,
 		ClientSecret: clientSecret,
-		httpClient:   &http.Client{Timeout: 10 * time.Second},
+		httpClient:   httpClient,
 		cache:        cache,
 		config:       config,
+		verifier: newTokenVerifier(
+			fmt.Sprintf("%s/realms/%s/protocol/openid-connect/certs", baseURL, realm),
+			issuers,
+			httpClient,
+		),
 	}
 }
 
@@ -268,6 +286,15 @@ func (c *Client) GetLogoutURL(idTokenHint, postLogoutRedirectURI string) string 
 // TOKEN → FULL USER PROFILE (ADMIN API)
 // ----------------------------------------------------
 func (c *Client) Me(accessToken string) (*AuthUser, error) {
+	// Check the signature, expiry and issuer here first: the claims below
+	// decide the person's roles, so they must come from a token the realm
+	// signed. Keycloak's userinfo then confirms the session is still open.
+	if c.verifier != nil {
+		if _, err := c.verifier.verify(accessToken); err != nil {
+			return nil, err
+		}
+	}
+
 	ui, err := c.getUserInfo(accessToken)
 	if err != nil {
 		return nil, err
