@@ -24,6 +24,23 @@ Portal RBAC owns:
 - access request and RBAC change request governance
 - drift detection, seed import/export, and environment promotion
 
+## Governance tabs
+
+Administrators open the governance tools in **RBAC → Portal-wide → Governance**. The tabs are:
+
+| Tab | What it is for |
+| --- | --- |
+| Permissions | The permission catalog: a searchable list with a detail pane showing where each permission is used |
+| Access requests | Requests people sent from Settings → Access requests; approve or reject with a note |
+| Change requests | Stage a sensitive change for review; the form shows a risk check before you send it |
+| Templates | Role templates built by picking a system, its roles and the permissions they carry |
+| Simulator | Check what a person or a set of roles could do, starting from a user or roles and then trying "what if" changes |
+| Health contexts | The context hierarchy, who has access to each node, and the group mapping check (see [Health context administration](./admin/health-context-management.md)) |
+| Audit trail | RBAC write events, with filters |
+| Import / Export | Download the seed, or upload one and preview it before applying |
+
+Each tab loads its data only when opened, and results are reported with toasts.
+
 ## Onboarding a system
 
 1. Create or confirm the Keycloak client.
@@ -121,7 +138,7 @@ Recommended flow:
 
 ## Permission catalog
 
-The permission catalog in `/admin/rbac` is searchable by key, label, description, category, and status.
+The permission catalog (Governance → Permissions) is searchable by key, label, description, category, and status. Selecting a permission opens its details beside the list.
 
 Each permission shows usage counts for:
 - mapped system roles
@@ -148,8 +165,6 @@ RBAC change requests let admins stage sensitive changes for review. High-risk ex
 - removing access roles
 - bulk removing permissions
 - importing destructive changes
-
-Automatic Keycloak role assignment on access approval is a future integration point. Until configured, approved requests represent a governed decision and can be completed manually in Keycloak.
 
 ## Auditing
 
