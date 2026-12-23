@@ -26,7 +26,7 @@ import {
   Switch,
 } from "@carbon/react";
 import { Add, CheckmarkOutline, Launch, Misuse, Save } from "@carbon/react/icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { selectIsAdmin, useAuthorization } from "@moh-sso/auth";
 import type { AppDispatch } from "@moh-sso/state";
@@ -40,6 +40,7 @@ import {
 } from "@moh-sso/rbac/api";
 import type { RbacSystem, UpsertRbacSystemPayload } from "@moh-sso/rbac/types";
 import {
+  DataTablePagination,
   DataTableShell,
   ErrorState,
   usePanelActions,
@@ -153,6 +154,8 @@ function toDraft(system: RbacSystem): SystemDraft {
   };
 }
 
+const SYSTEMS_PAGE_SIZES = [10, 20, 50, 100];
+
 export default function SystemsPage() {
   const isAdmin = useSelector(selectIsAdmin);
   const { canAll } = useAuthorization();
@@ -165,6 +168,12 @@ export default function SystemsPage() {
   const dispatch = useDispatch<AppDispatch>();
   const [updateSystem] = useUpdateRbacSystemMutation();
   const [bulkAction, setBulkAction] = useState<"enable" | "disable" | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(SYSTEMS_PAGE_SIZES[0]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, typeFilter]);
 
   // Saves load each system's full detail first, like the edit panel, so
   // changing `enabled` never blanks fields the list response leaves out.
@@ -245,6 +254,11 @@ export default function SystemsPage() {
     [search, statusFilter, systems, typeFilter],
   );
 
+  const matchingCount = rows.length;
+  const pageCount = Math.max(1, Math.ceil(matchingCount / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
   const enabledCount = systems.filter((system) => system.enabled).length;
   const hasActiveFilters = search.trim() !== "" || statusFilter !== "all" || typeFilter !== "all";
   const clearFilters = () => {
@@ -264,7 +278,7 @@ export default function SystemsPage() {
     <DataTableShell
       title="Systems"
       description="Connected Keycloak clients registered as portal systems."
-      rows={rows}
+      rows={pageRows}
       headers={headers}
       getRowId={(row) => row.id}
       isLoading={isLoading}
@@ -511,6 +525,18 @@ export default function SystemsPage() {
                     })}
                   </TableBody>
                 </Table>
+                {matchingCount > SYSTEMS_PAGE_SIZES[0] ? (
+                  <DataTablePagination
+                    page={currentPage}
+                    pageSize={pageSize}
+                    pageSizes={SYSTEMS_PAGE_SIZES}
+                    totalItems={matchingCount}
+                    onChange={({ page: nextPage, pageSize: nextSize }) => {
+                      setPage(nextSize === pageSize ? nextPage : 1);
+                      setPageSize(nextSize);
+                    }}
+                  />
+                ) : null}
               </>
             );
           }}
