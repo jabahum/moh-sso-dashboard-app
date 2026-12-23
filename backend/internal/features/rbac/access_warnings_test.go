@@ -22,7 +22,9 @@ func (l *warningUserLookup) UpdateUserClientRoles(ctx context.Context, userID uu
 func TestUpdateUserAccessReturnsRevocationWarnings(t *testing.T) {
 	user := uuid.New()
 	repo := newTestRBACRepository() // one assignable system: data-statistics
-	users := &warningUserLookup{testUserLookup{user: &model.User{ID: user.String(), Username: "person"}}}
+	// The person holds an access role that the save removes.
+	users := &warningUserLookup{testUserLookup{user: &model.User{ID: user.String(), Username: "person",
+		ClientRoles: map[string][]string{"data-statistics": {"document_viewer"}}}}}
 	service := NewService(repo, users)
 	result, err := service.UpdateUserAccess(context.Background(), user.String(), UpdateUserAccessRequest{}, uuid.New())
 	if err != nil {

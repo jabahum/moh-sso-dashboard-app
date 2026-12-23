@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -355,6 +356,11 @@ func (s *Service) UpdateUserAccess(
 
 	for _, system := range assignable.Systems {
 		roles := clientRoles[system.ClientID]
+		// Each update costs Keycloak calls, so systems whose roles did not
+		// change are left alone; otherwise a save grows with the registry.
+		if slices.Equal(sortedStrings(current.ClientRoles[system.ClientID]), sortedStrings(roles)) {
+			continue
+		}
 		if err := s.users.UpdateUserClientRoles(ctx, userUUID, system.ClientID, "", roles, actorID); err != nil {
 			return UserAccessProfileResponse{}, err
 		}

@@ -115,13 +115,17 @@ export const clientsApi = baseApi.injectEndpoints({
       transformResponse: (res: { data: ClientSession[] }) => res.data ?? [],
       providesTags: (_r, _e, id) => [{ type: "Client", id: `sessions:${id}` }],
     }),
-    endClientSessions: builder.mutation<{ ended: number; failed: number }, string>({
+    endClientSessions: builder.mutation<
+      { ended: number; failed: number; pending?: number },
+      string
+    >({
       query: (id) => ({
         url: `${API.clients.byId(id)}/logout`,
         method: "POST",
         credentials: "include",
       }),
-      transformResponse: (res: { data: { ended: number; failed: number } }) => res.data,
+      transformResponse: (res: { data: { ended: number; failed: number; pending?: number } }) =>
+        res.data,
       invalidatesTags: (_r, _e, id) => [{ type: "Client", id: `sessions:${id}` }],
     }),
 
