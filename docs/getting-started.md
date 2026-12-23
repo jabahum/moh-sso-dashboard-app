@@ -66,6 +66,13 @@ sibling Health BI checkout and its test database, then the portal. Plain `make d
 an alias for `make compose-dev-up` and does not start Health BI. Prerequisites, `make sso-status` and
 `make sso-down` are in [start the portal and Health BI together](local-healthbi-startup.md).
 
+To fill the admin Users table with sample data, run `make dev-seed-users` once the dev
+stack is up. It adds 12 fake accounts (`seed.*`, `@seed.example.org`) to the local
+Keycloak realm with an organisation, job title, phone, application access, health areas
+and a last sign-in time, including some disabled and unverified accounts. Running it again
+resets them, and `make dev-seed-users-remove` deletes them. It only talks to a loopback
+Keycloak and changes no other accounts.
+
 ### Run the backend or frontend natively
 
 Backend, from `backend/`:

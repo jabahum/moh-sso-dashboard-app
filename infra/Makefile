@@ -20,7 +20,7 @@ endif
  compose-dev-up compose-prod-up compose-gateway-up compose-remote-up compose-external-up \
  dev-https-setup dev-https-up dev-https-secrets dev-https-trust \
  infra-check infra-runtime-check infra-nginx-check infra-test docker-build docker-run backend-dev backend-dev-logs \
- sso-up sso-down sso-status sso-reconcile-keycloak
+ sso-up sso-down sso-status sso-reconcile-keycloak dev-seed-users dev-seed-users-remove
 infra-help:
 	@echo 'Deployment commands (COMPOSE_ENV defaults to prod):'
 	@echo '  make compose-config                        Validate configuration; starts nothing'
@@ -202,6 +202,12 @@ sso-status:
 	$(PYTHON) "$(REPO_ROOT)/infra/scripts/local-sso.py" status
 sso-reconcile-keycloak:
 	$(PYTHON) "$(REPO_ROOT)/infra/scripts/local-sso.py" reconcile-keycloak
+# Sample users for the dev stack, so every Users column has data
+# (infra/scripts/seed-dev-users.py). Only seed.* accounts are touched.
+dev-seed-users:
+	$(PYTHON) "$(REPO_ROOT)/infra/scripts/seed-dev-users.py"
+dev-seed-users-remove:
+	$(PYTHON) "$(REPO_ROOT)/infra/scripts/seed-dev-users.py" --remove
 
 # -----------------------------
 # Kubernetes Local (Docker Desktop)
