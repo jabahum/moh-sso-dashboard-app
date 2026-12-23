@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	emailutil "github.com/moh-sso-dashboard/internal/email"
+	"github.com/moh-sso-dashboard/internal/keycloak"
 	models "github.com/moh-sso-dashboard/internal/model"
 	"github.com/moh-sso-dashboard/internal/modulehttp"
 	a "github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements"
@@ -42,6 +43,12 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 		return out
 	}
 	users := deps.Repositories.Users
+	audience := newAnnouncementAudience(
+		func(context.Context) ([]models.User, error) { return users.ListUsers() },
+		func(ctx context.Context) (map[string][]keycloak.ClientAccess, error) {
+			return deps.AdminKeycloak.UsersWithClientAccess(ctx)
+		},
+	)
 	groups := deps.Repositories.RBAC
 	cfg := deps.Config
 	settings := &a.Settings{}
@@ -95,12 +102,18 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 					if err := ctx.Err(); err != nil {
 						return nil, err
 					}
-					items, err := users.ListUsers()
+					items, err := audience.Users(ctx)
 					return mapUsers(items), err
 				},
 				Get: func(ctx context.Context, id uuid.UUID) (*a.AudienceUser, error) {
 					if err := ctx.Err(); err != nil {
 						return nil, err
+					}
+					// A "specific users" audience asks for each person in turn;
+					// a recent realm list answers without a Keycloak call each.
+					if cached, ok, err := audience.User(ctx, id.String()); err == nil && ok {
+						out := mapUser(cached)
+						return &out, nil
 					}
 					item, err := users.GetUserByID(id)
 					if item == nil {
@@ -114,6 +127,19 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 					return mapUsers(items), err
 				},
 				ClientRoles: func(ctx context.Context, id string) ([]a.ClientAccess, error) {
+					if deps.AdminKeycloak != nil {
+						// A "specific clients" audience asks this for every user
+						// in the realm; one per-role lookup answers them all.
+						held, err := audience.ClientAccess(ctx, id)
+						if err != nil {
+							return nil, err
+						}
+						out := make([]a.ClientAccess, len(held))
+						for i, item := range held {
+							out[i] = a.ClientAccess{ID: item.ID, ClientID: item.ClientID}
+						}
+						return out, nil
+					}
 					items, err := users.GetUserClientRoles(ctx, id)
 					if items == nil {
 						return nil, err
