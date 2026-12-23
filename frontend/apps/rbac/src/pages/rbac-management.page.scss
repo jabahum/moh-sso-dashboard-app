@@ -1105,6 +1105,260 @@
   grid-column: 1 / -1;
 }
 
+// Governance tools share one layout: a header with a one-line purpose, then
+// blocks of fields, side by side where there is room.
+.rbac-tool {
+  gap: 1.25rem;
+}
+
+.rbac-tool__header {
+  display: grid;
+  gap: 0.25rem;
+
+  p {
+    margin: 0;
+    color: var(--cds-text-secondary);
+    font-size: 0.875rem;
+  }
+}
+
+.rbac-tool__split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 2rem;
+  align-items: start;
+}
+
+.rbac-tool__block {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+
+  h4 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+}
+
+.rbac-tool__block-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+
+  // Carbon stretches the switcher and its buttons to fill; here they fit their labels.
+  .cds--content-switcher.cds--content-switcher {
+    inline-size: auto;
+    width: auto;
+  }
+
+  .cds--content-switcher .cds--content-switcher-btn {
+    flex: 0 0 auto;
+    inline-size: auto;
+    width: auto;
+    min-width: 0;
+    padding-inline: 1rem;
+    white-space: nowrap;
+  }
+}
+
+.rbac-tool__split--ruled,
+.rbac-tool__block--ruled {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+}
+
+.rbac-tool__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+
+.rbac-tool__hint,
+.rbac-tool__count {
+  margin: 0;
+  color: var(--cds-text-secondary);
+  font-size: 0.75rem;
+}
+
+.rbac-tool__system {
+  max-width: 28rem;
+}
+
+.rbac-tool__result {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  border-radius: var(--moh-radius-md, 0.5rem);
+}
+
+.rbac-tool__tags {
+  display: grid;
+  gap: 0.375rem;
+
+  > small {
+    color: var(--cds-text-secondary);
+    font-size: 0.75rem;
+  }
+}
+
+.rbac-tool__list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rbac-tool__item {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  border-radius: var(--moh-radius-sm, 0.25rem);
+
+  small {
+    color: var(--cds-text-secondary);
+    font-size: 0.75rem;
+  }
+}
+
+// Permission catalog: the list on the left, the picked permission on the right.
+.rbac-catalog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.rbac-catalog__list {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.rbac-catalog__detail {
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  border-radius: var(--moh-radius-md, 0.5rem);
+
+  .rbac-empty {
+    padding: 0;
+  }
+}
+
+.rbac-catalog__detail-title {
+  display: grid;
+  gap: 0.25rem;
+
+  h4 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.rbac-catalog__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+
+  > div {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 0.125rem;
+  }
+
+  dt {
+    color: var(--cds-text-secondary);
+    font-size: 0.75rem;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+}
+
+.rbac-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem;
+}
+
+// Import steps: numbered, with finished steps ticked off.
+.rbac-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rbac-step;
+  color: var(--cds-text-secondary);
+  font-size: 0.8125rem;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    counter-increment: rbac-step;
+  }
+
+  li::before {
+    content: counter(rbac-step);
+    display: inline-grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1px solid var(--cds-border-strong-01, #8d8d8d);
+    border-radius: 50%;
+    font-size: 0.6875rem;
+  }
+
+  li.is-done {
+    color: var(--cds-text-primary);
+  }
+
+  li.is-done::before {
+    content: "✓";
+    border-color: var(--cds-support-success, #24a148);
+    color: #fff;
+    background: var(--cds-support-success, #24a148);
+  }
+}
+
+@media (max-width: 1056px) {
+  .rbac-catalog,
+  .rbac-tool__split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rbac-catalog__detail {
+    position: static;
+  }
+}
+
+@media (max-width: 672px) {
+  .rbac-tool__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .rbac-permission-catalog,
 .rbac-permission-catalog__group,
 .rbac-bulk-grid {
@@ -1112,11 +1366,24 @@
   gap: 0.75rem;
 }
 
+.rbac-permission-catalog__group {
+  gap: 0.5rem;
+}
+
 .rbac-permission-catalog__group h4 {
-  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
   text-transform: capitalize;
   color: var(--cds-text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+
+  span {
+    color: var(--cds-text-helper, #6f6f6f);
+    font-weight: 400;
+  }
 }
 
 .rbac-permission-catalog__row {
@@ -1135,9 +1402,15 @@
     font-weight: 600;
   }
 
-  small {
+  small,
+  code {
     color: var(--cds-text-secondary);
     font-size: 0.75rem;
+    line-height: 1.34;
+  }
+
+  code {
+    font-family: var(--cds-code-01-font-family, "IBM Plex Mono", monospace);
   }
 
   &:hover {
@@ -1145,9 +1418,20 @@
   }
 }
 
-.rbac-permission-catalog__row.is-active {
+.rbac-permission-catalog__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--cds-text-secondary);
+  font-size: 0.75rem;
+}
+
+.rbac-permission-catalog__row.is-active,
+.rbac-permission-catalog__row.is-active:hover {
   border-color: var(--cds-border-interactive);
   box-shadow: inset 0.25rem 0 var(--cds-border-interactive);
+  background: var(--cds-highlight, #edf5ff);
 }
 
 .rbac-audit-filters {
@@ -1523,4 +1807,11 @@
 .rbac-delete-system {
   display: grid;
   gap: 1rem;
+}
+
+// Requests inside a governance tool sit in the same framed boxes as change requests.
+.rbac-tool .rbac-request-row {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  border-radius: var(--moh-radius-sm, 0.25rem);
 }
