@@ -375,21 +375,8 @@
     }
   }
 
-  .moh-data-table-shell__table {
-    padding: 0;
-    border: 1px solid var(--cds-border-subtle-01);
-  }
-
   .users-table {
     width: 100%;
-
-    th {
-      background: var(--cds-layer-01);
-    }
-
-    tbody {
-      background: var(--cds-layer-02);
-    }
 
     td {
       height: 4rem;

@@ -211,7 +211,7 @@ export function NotificationsTable() {
           </p>
           <DataTable rows={rows} headers={HEADERS}>
             {({ rows, headers, getHeaderProps, getRowProps }) => (
-              <TableContainer>
+              <TableContainer className="moh-table">
                 <div
                   className="notifications-table__scroll"
                   role="region"

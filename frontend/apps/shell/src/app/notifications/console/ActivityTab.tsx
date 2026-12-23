@@ -304,7 +304,7 @@ export function ActivityTab({
           description="Nothing in the last 90 days matches these filters."
         />
       ) : (
-        <TableContainer className="notifications-console__table">
+        <TableContainer className="notifications-console__table moh-table">
           <Table size="lg" aria-label="Notification activity">
             <TableHead>
               <TableRow>

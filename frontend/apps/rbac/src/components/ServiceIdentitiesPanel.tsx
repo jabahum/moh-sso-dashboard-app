@@ -256,7 +256,7 @@ function ServiceIdentitiesCard({ clientId }: { clientId: string }) {
             subtitle={getIdentitySyncErrorMessage(error, "Unable to load machine clients.")}
           />
         ) : identities && identities.length > 0 ? (
-          <div className="rbac-identity-sync__table">
+          <div className="moh-table rbac-identity-sync__table">
             <Table size="sm" aria-label="Bound machine clients">
               <TableHead>
                 <TableRow>

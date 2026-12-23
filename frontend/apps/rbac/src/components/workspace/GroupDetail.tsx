@@ -283,7 +283,7 @@ function GroupMembers({ group, users, canWriteRoles }: GroupDetailProps) {
         ]}
       >
         {({ rows: tableRows, headers, getHeaderProps, getRowProps, getTableProps }) => (
-          <TableContainer className="rbac-table">
+          <TableContainer className="rbac-table moh-table">
             <Table {...getTableProps()} size="lg" aria-label={`Members of ${groupName}`}>
               <TableHead>
                 <TableRow>

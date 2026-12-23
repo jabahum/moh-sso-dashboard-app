@@ -387,7 +387,7 @@ export default function EmailOutbox() {
         </Tile>
 
         {/* Table */}
-        <Tile className="email-outbox-page__table-tile">
+        <Tile className="email-outbox-page__table-tile moh-table">
           <DataTable rows={rows} headers={headers}>
             {({
               rows,

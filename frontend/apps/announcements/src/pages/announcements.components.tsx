@@ -448,8 +448,14 @@ export function AnnouncementsPage() {
         />
       </Tile>
 
+      {announcements.length > 0 && (
+        <p className="moh-data-table-shell__results" role="status">
+          {filteredAnnouncements.length} of {announcements.length} announcements
+        </p>
+      )}
+
       {/* Table */}
-      <Tile className="announcements-page__table-tile">
+      <Tile className="announcements-page__table-tile moh-table">
         {filteredAnnouncements.length === 0 ? (
           <TableEmptyState
             title={announcements.length === 0 ? "No announcements yet" : "No matching announcements"}
@@ -704,9 +710,7 @@ export function AnnouncementsPage() {
                                       </span>
                                     </Tag>
                                   ) : (
-                                    <Tag type="gray" size="sm">
-                                      None
-                                    </Tag>
+                                    <span className="moh-table__muted">None</span>
                                   )}
                                 </TableCell>
                               );
@@ -735,9 +739,11 @@ export function AnnouncementsPage() {
                             if (cell.info.header === "pinned") {
                               return (
                                 <TableCell key={cell.id}>
-                                  <Tag type={announcement.is_pinned ? "warm-gray" : "gray"}>
-                                    {announcement.is_pinned ? "Pinned" : "No"}
-                                  </Tag>
+                                  {announcement.is_pinned ? (
+                                    <Tag type="warm-gray">Pinned</Tag>
+                                  ) : (
+                                    <span className="moh-table__muted">No</span>
+                                  )}
                                 </TableCell>
                               );
                             }
@@ -747,9 +753,11 @@ export function AnnouncementsPage() {
 
                               return (
                                 <TableCell key={cell.id}>
-                                  <Tag type={active ? "green" : "gray"}>
-                                    {active ? "Active" : "Inactive"}
-                                  </Tag>
+                                  {active ? (
+                                    <Tag type="green">Active</Tag>
+                                  ) : (
+                                    <span className="moh-table__muted">Inactive</span>
+                                  )}
                                 </TableCell>
                               );
                             }
