@@ -8,7 +8,8 @@ function IssueRedirect() {
 
 /**
  * Health BI, a hosted module (@moh-sso/dwh-visualization) imported from its application
- * manifest. It replaced the Report Browser page at /apps/dwh/dashboards.
+ * manifest, with its own rail item above Data & Statistics. It replaced the Report
+ * Browser page at /apps/dwh/dashboards.
  */
 const HEALTH_BI_ROUTE = "/apps/extensions/datawarehouse-report-browser";
 
@@ -49,6 +50,7 @@ import AboutSettingsPage from "@/app/settings/pages/AboutSettingsPage";
 
 import { SingleSpaApp } from "@/app/microfrontends/SingleSpaApp";
 import { ManifestApplication } from "@/app/microfrontends/ManifestApplication";
+import { DataStatisticsHome } from "./DataStatisticsHome";
 
 import {
   dataVisualizerLifecycles,
@@ -144,7 +146,7 @@ export const userRoutes = (
         DWH
        ========================= */}
     <Route path="dwh">
-      <Route index element={<HealthBiRedirect />} />
+      <Route index element={<DataStatisticsHome />} />
 
       <Route
         path="report-scheduler/*"

@@ -655,6 +655,10 @@ applications need no slot:
   navigation is off (`spec.sideNavigation: false` or **Show in the side
   navigation** off). That module gets no `navigation` prop and keeps its own menu.
 
+**Health BI** (the hosted module `datawarehouse-report-browser`) is placed directly
+above Data & Statistics, with the main applications, whatever the sort orders, unless
+a rail placement is set for it.
+
 **Choosing where a system goes.** Each system has a **rail placement**, set in
 Admin → Systems next to "Show in the launcher" (`railPlacement` in the systems API
 and in RBAC seed and export files):
