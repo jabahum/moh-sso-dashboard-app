@@ -154,61 +154,6 @@ const dataStatisticsNavigation = `[
   {"id":"report-scheduler","label":"Report Scheduler","path":"/apps/dwh/report-scheduler","permission":"report_scheduler:read","icon":"reporting","description":"Schedule report generation and delivery.","order":70,"displayInLauncher":true,"displayInSideNav":true}
 ]`
 
-const utilitiesNavigation = `[
-  {"id":"self-service","label":"Self Service","children":[
-    {"id":"my-timesheet","label":"My Timesheet","path":"/apps/utilities/self-service/timesheet"},
-    {"id":"elearning","label":"eLearning","path":"/apps/utilities/self-service/elearning"},
-    {"id":"leave-plan","label":"Leave Plan","path":"/apps/utilities/self-service/leave-plan"},
-    {"id":"absence-requests","label":"Absence Requests","path":"/apps/utilities/self-service/absence-requests"},
-    {"id":"absence-dashboard","label":"My Absence Dashboard","path":"/apps/utilities/self-service/absence-dashboard"},
-    {"id":"eservice-requests","label":"eService Requests","children":[
-      {"id":"document-upload","label":"Document Upload","path":"/apps/utilities/self-service/eservice/document-upload","permission":"documents:write"},
-      {"id":"service-access","label":"Service Access","path":"/apps/utilities/self-service/eservice/service-access"},
-      {"id":"equipment-request","label":"Equipment Request","path":"/apps/utilities/self-service/eservice/equipment-request"}
-    ]}
-  ]}
-]`
-const caseRegistersNavigation = `[
-  {"id":"external-referrals","label":"External Referrals","path":"/apps/case-registers/external-referrals"},
-  {"id":"disease-registers","label":"Disease Registers","path":"/apps/case-registers/disease-registers"}
-]`
-
-const outbreakManagementNavigation = `[
-  {"id":"signals-alerts","label":"Signals & Alerts","path":"/apps/outbreak-management/signals-alerts"},
-  {"id":"poe-management","label":"PoE Management","path":"/apps/outbreak-management/poe-management"},
-  {"id":"case-management","label":"Case Management","path":"/apps/outbreak-management/case-management"}
-]`
-
-const referenceRegistersNavigation = `[
-  {"id":"facility-register","label":"Facility Register","path":"/apps/reference-registers/facility-register"},
-  {"id":"terminology-service","label":"Terminology Service","children":[
-    {"id":"test-menu","label":"Test Menu","path":"/apps/reference-registers/terminology/test-menu"},
-    {"id":"pharmaceuticals","label":"Pharmaceuticals","path":"/apps/reference-registers/terminology/pharmaceuticals"},
-    {"id":"procedures","label":"Procedures","path":"/apps/reference-registers/terminology/procedures"},
-    {"id":"equipment","label":"Equipment","path":"/apps/reference-registers/terminology/equipment"}
-  ]}
-]`
-
-const eServicesNavigation = `[
-  {"id":"ihris","label":"iHRIS","path":"/apps/eservices/ihris"},
-  {"id":"meeting-manager","label":"Meeting Manager","path":"/apps/eservices/meeting-manager"},
-  {"id":"action-tracker","label":"Action Tracker","path":"/apps/eservices/action-tracker"},
-  {"id":"clinician-outputs","label":"Clinician Outputs","path":"/apps/eservices/clinician-outputs"},
-  {"id":"leave-absence","label":"Leave & Absence Management","path":"/apps/eservices/leave-absence"},
-  {"id":"workplans","label":"Workplans","path":"/apps/eservices/workplans"},
-  {"id":"budget-tracker","label":"Budget Tracker","path":"/apps/eservices/budget-tracker"},
-  {"id":"activity-reporting","label":"Activity Reporting","path":"/apps/eservices/activity-reporting"},
-  {"id":"partner-management","label":"Partner Management","path":"/apps/eservices/partner-management"},
-  {"id":"observatory-uploads","label":"Observatory Uploads","path":"/apps/eservices/observatory-uploads"}
-]`
-
-const researchStudiesNavigation = `[
-  {"id":"studies","label":"Studies","path":"/apps/research-studies/studies"},
-  {"id":"datasets","label":"Datasets","path":"/apps/research-studies/datasets"},
-  {"id":"ethics-approvals","label":"Ethics & Approvals","path":"/apps/research-studies/ethics"},
-  {"id":"publications","label":"Publications","path":"/apps/research-studies/publications"}
-]`
-
 func LoadSeedFile(path string) (SeedFile, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -902,126 +847,7 @@ func DefaultSeed() SeedFile {
 					},
 				},
 			},
-			{
-				ClientID:    authz.SystemOutbreakManagement,
-				DisplayName: "Outbreak Management",
-				Description: "Signals, alerts, surveillance, points of entry, and case management.",
-				Icon:        "warning-alt",
-				LaunchURL:   "/apps/outbreak-management",
-				Category:    "surveillance",
-				Navigation:  outbreakManagementNavigation,
-				Enabled:     &enabled,
-				AccessRoles: []string{
-					authz.OutbreakManagementAccess,
-					authz.OutbreakManagementViewer,
-					authz.OutbreakManagementDataEntry,
-					authz.OutbreakManagementSurveillanceOfficer,
-					authz.OutbreakManagementManager,
-					authz.OutbreakManagementAdmin,
-					authz.OutbreakManagementSuperAdmin,
-				},
-				Roles: []SeedRole{
-					{
-						Name:        authz.OutbreakManagementAccess,
-						DisplayName: "Outbreak Management Access",
-						Permissions: []string{
-							string(authz.PermissionPortalAccess),
-							string(authz.PermissionSystemsRead),
-							string(authz.PermissionSystemsLaunch),
-							string(authz.PermissionOutbreakAccess),
-							string(authz.PermissionSurveillanceRead),
-						},
-					},
-					{
-						Name: authz.OutbreakManagementSuperAdmin,
-						Permissions: []string{
-							string(authz.PermissionOutbreakAccess),
-							string(authz.PermissionOutbreakManage),
-							string(authz.PermissionSurveillanceRead),
-							string(authz.PermissionSurveillanceImport),
-							string(authz.PermissionSurveillanceManageLocations),
-							string(authz.PermissionSurveillanceManageAlerts),
-							string(authz.PermissionDataQualityRead),
-							string(authz.PermissionDataQualityWrite),
-							string(authz.PermissionDataQualityResolve),
-							string(authz.PermissionDocumentsRead),
-							string(authz.PermissionDocumentsWrite),
-							string(authz.PermissionDocumentsProcess),
-						},
-					},
-					{
-						Name: authz.OutbreakManagementAdmin,
-						Permissions: []string{
-							string(authz.PermissionOutbreakAccess),
-							string(authz.PermissionOutbreakManage),
-							string(authz.PermissionSurveillanceRead),
-							string(authz.PermissionSurveillanceImport),
-							string(authz.PermissionSurveillanceManageLocations),
-							string(authz.PermissionSurveillanceManageAlerts),
-							string(authz.PermissionDataQualityRead),
-							string(authz.PermissionDataQualityWrite),
-							string(authz.PermissionDataQualityResolve),
-						},
-					},
-					{
-						Name: authz.OutbreakManagementManager,
-						Permissions: []string{
-							string(authz.PermissionOutbreakAccess),
-							string(authz.PermissionSurveillanceRead),
-							string(authz.PermissionDataQualityRead),
-							string(authz.PermissionDataQualityWrite),
-							string(authz.PermissionDocumentsRead),
-						},
-					},
-					{
-						Name: authz.OutbreakManagementViewer,
-						Permissions: []string{
-							string(authz.PermissionOutbreakAccess),
-							string(authz.PermissionSurveillanceRead),
-							string(authz.PermissionDataQualityRead),
-							string(authz.PermissionDocumentsRead),
-						},
-					},
-					{
-						Name: authz.OutbreakManagementDataEntry,
-						Permissions: []string{
-							string(authz.PermissionOutbreakAccess),
-							string(authz.PermissionSurveillanceRead),
-							string(authz.PermissionSurveillanceImport),
-							string(authz.PermissionDataQualityRead),
-							string(authz.PermissionDataQualityWrite),
-						},
-					},
-					{
-						Name: authz.OutbreakManagementLabTechnician,
-						Permissions: []string{
-							string(authz.PermissionOutbreakAccess),
-							string(authz.PermissionSurveillanceRead),
-							string(authz.PermissionDataQualityRead),
-							string(authz.PermissionDataQualityWrite),
-						},
-					},
-					{
-						Name: authz.OutbreakManagementSurveillanceOfficer,
-						Permissions: []string{
-							string(authz.PermissionOutbreakAccess),
-							string(authz.PermissionSurveillanceRead),
-							string(authz.PermissionSurveillanceImport),
-							string(authz.PermissionSurveillanceManageAlerts),
-						},
-					},
-				},
-			},
 			defaultDataStatisticsSystem(enabled),
-			defaultPortalSystem("eservices", "eServices", "Digital service requests and operational tools.", "application", "/apps/eservices", "services", eServicesNavigation, nil, enabled),
-			defaultPortalSystem("research-studies", "Research & Studies", "Research studies, datasets, ethics approvals, and publications.", "microscope", "/apps/research-studies", "research", researchStudiesNavigation, nil, enabled),
-			defaultPortalSystem("case-registers", "Case Registers", "Case registers and referral tracking.", "document", "/apps/case-registers", "clinical", caseRegistersNavigation, []string{
-				string(authz.PermissionDocumentsRead),
-			}, enabled),
-			defaultPortalSystem("reference-registers", "Reference Registers", "Facility, terminology, and reference data registers.", "catalog", "/apps/reference-registers", "registry", referenceRegistersNavigation, []string{
-				string(authz.PermissionSystemsRead),
-			}, enabled),
-			defaultPortalSystem(authz.SystemUtilities, "Utilities", "Self-service utilities and staff tools.", "tools", "/apps/utilities/self-service", "utilities", utilitiesNavigation, nil, enabled),
 			defaultSettingsSystem(enabled),
 		},
 		RealmRoles: []SeedRealmRole{
@@ -1073,8 +899,7 @@ func DefaultSeed() SeedFile {
 						authz.IssueTrackerManager,
 						authz.DocumentManager,
 					},
-					authz.SystemUtilities: {authz.UtilitiesAccess},
-					authz.SystemSettings:  {authz.SettingsAccess},
+					authz.SystemSettings: {authz.SettingsAccess},
 				},
 			},
 		},
@@ -1089,13 +914,7 @@ func DefaultSeed() SeedFile {
 func applyDefaultSortOrder(systems []SeedSystem) {
 	sortOrders := map[string]int32{
 		authz.SystemDashboardWeb:   0,
-		"outbreak-management":      10,
 		authz.SystemDataStatistics: 20,
-		"eservices":                30,
-		"research-studies":         40,
-		"case-registers":           50,
-		"reference-registers":      60,
-		authz.SystemUtilities:      90,
 		"settings":                 100,
 	}
 

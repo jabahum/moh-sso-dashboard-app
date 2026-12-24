@@ -11,14 +11,12 @@ import {
   dataValidationLifecycles,
   dataVisualizerLifecycles,
   documentsLifecycles,
-  eServicesLifecycles,
   emailLifecycles,
   issueTrackerLifecycles,
   reportSchedulerLifecycles,
   rbacLifecycles,
   surveillanceLifecycles,
   usersLifecycles,
-  utilitiesLifecycles,
 } from "./lifecycles";
 import { getMicrofrontendContainer } from "./containers";
 import { isModuleEnabled } from "../../portal";
@@ -55,14 +53,12 @@ const lifecycleLoaders: Record<string, () => Promise<MicrofrontendLifecycle>> = 
   "@moh-sso/data-validation": dataValidationLifecycles,
   "@moh-sso/data-visualizer": dataVisualizerLifecycles,
   "@moh-sso/documents": documentsLifecycles,
-  "@moh-sso/e-services": eServicesLifecycles,
   "@moh-sso/email": emailLifecycles,
   "@moh-sso/issue-tracker": issueTrackerLifecycles,
   "@moh-sso/report-scheduler": reportSchedulerLifecycles,
   "@moh-sso/rbac": rbacLifecycles,
   "@moh-sso/surveillance": surveillanceLifecycles,
   "@moh-sso/users": usersLifecycles,
-  "@moh-sso/utilities": utilitiesLifecycles,
 };
 
 function notifyOrchestrationState() {

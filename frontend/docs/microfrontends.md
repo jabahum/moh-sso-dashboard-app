@@ -92,14 +92,11 @@ Examples:
 - data-validation: `/apps/dwh/data-validation`
 - report-scheduler: `/apps/dwh/report-scheduler` (`/apps/report-scheduler` redirects there)
 - issue-tracker: `/apps/dwh/issue-tracker`
-- e-services: `/apps/eservices`
 
 Documents owns:
 
 - `/apps/dwh/documents`
 - `/apps/dwh/documents/:id`
-- `/apps/utilities/self-service/eservice/document-upload`
-- `/apps/utilities/self-service/eservice/document-upload/:id`
 
 The documents root still accepts the legacy `/apps/dwh/filesvr` basename, but the shell no longer routes that path.
 
@@ -107,16 +104,6 @@ Surveillance owns:
 
 - `/apps/dwh/surveillance`
 - `/apps/dwh/surveillance/:diseaseName`
-
-Utilities owns:
-
-- `/apps/utilities/self-service/timesheet`
-- `/apps/utilities/self-service/elearning`
-- `/apps/utilities/self-service/leave-plan`
-- `/apps/utilities/self-service/absence-requests`
-- `/apps/utilities/self-service/absence-dashboard`
-- `/apps/utilities/self-service/eservice/service-access`
-- `/apps/utilities/self-service/eservice/equipment-request`
 
 The shell routes are in `apps/shell/src/app/routes/admin.routes.tsx` and `user.routes.tsx`; base paths are listed in `apps/shell/src/app/microfrontends/routes.ts`.
 
@@ -183,8 +170,6 @@ All 15 application roots follow this pattern:
 | Announcements, Email Outbox, RBAC Management | Their root page component |
 | Data Visualizer, Data Validation | Application root |
 | Document Management, Issue Tracker, Report Scheduler, Surveillance | Their workspace/root page |
-| E-services | `EservicePageShell` and individual placeholder routes |
-| Utilities | Route-specific `UtilityPage` |
 
 The portal layout supplies outer page padding. Page components avoid adding a
 second outer gutter. `PageShell` spaces its content sections and keeps header

@@ -4,10 +4,9 @@ import "testing"
 
 func TestUserDefaultsPreserveExplicitGrantsAndAdministratorAccess(t *testing.T) {
 	user := NewContext("human", []string{RoleUser}, map[string][]string{
-		SystemUtilities:      {UtilitiesAccess},
 		SystemDataStatistics: {DocumentEditor},
 	})
-	if !user.HasSystem(SystemUtilities) || !user.HasPermission(PermissionDocumentsWrite) {
+	if !user.HasPermission(PermissionDocumentsWrite) {
 		t.Fatal("explicit assignments must remain additive to the baseline")
 	}
 	admin := NewContext("admin", []string{RoleAdmin, RoleUser}, nil)

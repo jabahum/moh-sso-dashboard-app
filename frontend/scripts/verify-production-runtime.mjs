@@ -11,14 +11,12 @@ const requiredApps = [
   "data-validation",
   "data-visualizer",
   "documents",
-  "e-services",
   "email",
   "issue-tracker",
   "report-scheduler",
   "rbac",
   "surveillance",
   "users",
-  "utilities",
 ];
 const requiredPackages = [
   "api",

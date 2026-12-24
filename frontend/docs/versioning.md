@@ -40,14 +40,12 @@ Apps version independently because they are deployable units. `@moh-sso/shell` i
 - `@moh-sso/data-validation`
 - `@moh-sso/data-visualizer`
 - `@moh-sso/documents`
-- `@moh-sso/e-services`
 - `@moh-sso/email`
 - `@moh-sso/issue-tracker`
 - `@moh-sso/rbac`
 - `@moh-sso/report-scheduler`
 - `@moh-sso/surveillance`
 - `@moh-sso/users`
-- `@moh-sso/utilities`
 
 Examples:
 

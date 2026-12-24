@@ -124,8 +124,6 @@ export type Permission =
   | "report_scheduler:execute"
   | "report_scheduler:history"
   | "report_scheduler:manage"
-  | "outbreak:access"
-  | "outbreak:manage"
   | "metrics:read"
   | "audit:read"
   | "notifications:read"

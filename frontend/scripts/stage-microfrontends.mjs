@@ -21,14 +21,12 @@ const apps = [
   "data-validation",
   "data-visualizer",
   "documents",
-  "e-services",
   "email",
   "issue-tracker",
   "report-scheduler",
   "rbac",
   "surveillance",
   "users",
-  "utilities",
 ];
 
 const packages = ["api", "auth", "config", "extensions", "framework", "microfrontend", "state", "types", "ui", "utils"];

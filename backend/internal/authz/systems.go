@@ -1,10 +1,8 @@
 package authz
 
 const (
-	SystemDashboardWeb       = "dashboard-web"
-	SystemOutbreakManagement = "outbreak-management"
-	SystemDataStatistics     = "data-statistics"
-	SystemUtilities          = "utilities"
+	SystemDashboardWeb   = "dashboard-web"
+	SystemDataStatistics = "data-statistics"
 
 	SystemSettings = "settings"
 )
@@ -14,15 +12,6 @@ const (
 	DashboardWebAdmin   = "portal_admin"
 	DashboardWebManager = "portal_manager"
 	DashboardWebUser    = "portal_user"
-
-	OutbreakManagementAccess              = "outbreak-management_access"
-	OutbreakManagementSuperAdmin          = "super_admin"
-	OutbreakManagementAdmin               = "admin"
-	OutbreakManagementManager             = "manager"
-	OutbreakManagementViewer              = "viewer"
-	OutbreakManagementDataEntry           = "data_entry"
-	OutbreakManagementLabTechnician       = "lab_technician"
-	OutbreakManagementSurveillanceOfficer = "surveillance_officer"
 
 	ReportBrowserAdmin   = "report_admin"
 	ReportBrowserManager = "report_manager"
@@ -50,7 +39,6 @@ const (
 	DocumentTemplateEditor    = "document_template_editor"
 	DocumentTemplatePublisher = "document_template_publisher"
 
-	UtilitiesAccess       = "utilities_access"
 	SettingsAccess        = "settings_access"
 	ReportSchedulerAccess = "report-scheduler_access"
 )

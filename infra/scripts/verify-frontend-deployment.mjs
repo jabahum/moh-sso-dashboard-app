@@ -2,8 +2,8 @@ import { pathToFileURL } from "node:url";
 
 const requiredApps = [
   "announcements", "audit", "clients", "data-validation", "data-visualizer",
-  "documents", "e-services", "email", "issue-tracker",
-  "rbac", "report-scheduler", "surveillance", "users", "utilities",
+  "documents", "email", "issue-tracker",
+  "rbac", "report-scheduler", "surveillance", "users",
 ];
 const requiredPackages = ["api", "auth", "config", "extensions", "framework", "microfrontend", "state", "types", "ui", "utils"];
 

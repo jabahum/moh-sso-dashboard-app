@@ -27,7 +27,7 @@ const user = {
     "documents:read",
     "document_templates:read",
   ],
-  systems: ["data-statistics", "utilities"],
+  systems: ["data-statistics"],
   accessibleSystems: [],
 };
 
@@ -119,7 +119,7 @@ test("malformed accumulated paths recover to the app root before a tile click", 
   page,
 }) => {
   await fixture(page);
-  await page.goto(`${base}/apps/utilities/self-service/eservice/document-upload/malaria/measles`);
+  await page.goto(`${base}/apps/dwh/documents/malaria/measles`);
   await expect(page).toHaveURL(new RegExp(`${base}/?$`));
   await page
     .locator(".surveillance-tile")
@@ -134,12 +134,9 @@ test("relevant document links leave the surveillance router at the portal root",
   await fixture(page);
   await page.goto(`${base}/measles?weekId=${weekId}`);
   const link = page.getByRole("link", { name: "Measles Surveillance Guidelines", exact: true });
-  await expect(link).toHaveAttribute(
-    "href",
-    "/apps/utilities/self-service/eservice/document-upload",
-  );
+  await expect(link).toHaveAttribute("href", "/apps/dwh/documents");
   await link.click();
-  await expect(page).toHaveURL("/apps/utilities/self-service/eservice/document-upload");
+  await expect(page).toHaveURL("/apps/dwh/documents");
 });
 
 test("direct disease detail loads use the single shell breadcrumb", async ({ page }) => {

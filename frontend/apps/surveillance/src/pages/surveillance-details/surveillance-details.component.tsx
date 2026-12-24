@@ -372,7 +372,7 @@ function DiseaseDetailsContent() {
       .map((doc) => ({
         id: doc.id,
         label: doc.original_filename,
-        href: `/apps/utilities/self-service/eservice/document-upload/${doc.id}`,
+        href: `/apps/dwh/documents/${doc.id}`,
         uploaded: true,
         status: doc.status,
       }));
@@ -384,11 +384,11 @@ function DiseaseDetailsContent() {
     return [
       {
         label: `${title} Surveillance Guidelines`,
-        href: "/apps/utilities/self-service/eservice/document-upload",
+        href: "/apps/dwh/documents",
       },
       {
         label: `${title} Data Collection Tools`,
-        href: "/apps/utilities/self-service/eservice/document-upload",
+        href: "/apps/dwh/documents",
       },
     ];
   }, [uploadedDocuments, normalizedDiseaseSlug, title, matchedDisease?.name, diseaseName]);

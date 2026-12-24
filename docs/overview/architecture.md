@@ -53,14 +53,12 @@ The shell (`frontend/apps/shell`, not published) is a React 19 app with Carbon, 
 | data-validation | `@moh-sso/data-validation` | Data quality (DQA) rules and runs |
 | data-visualizer | `@moh-sso/data-visualizer` | Data warehouse charting |
 | documents | `@moh-sso/documents` | Document upload and processing |
-| e-services | `@moh-sso/e-services` | E-services |
 | email | `@moh-sso/email` | Email outbox |
 | issue-tracker | `@moh-sso/issue-tracker` | Data quality issues |
 | rbac | `@moh-sso/rbac` | Systems, roles, lifecycle, access governance (permissions, access and change requests, role templates, policy simulator, health contexts, audit trail, import and export) |
 | report-scheduler | `@moh-sso/report-scheduler` (0.31.0) | Scheduled Health BI reports |
 | surveillance | `@moh-sso/surveillance` | Disease dashboards and imports |
 | users | `@moh-sso/users` | Keycloak users |
-| utilities | `@moh-sso/utilities` | Self-service utilities |
 
 Shared packages (all 1.31.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
 

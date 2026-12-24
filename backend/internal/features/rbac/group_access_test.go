@@ -199,7 +199,7 @@ func TestGroupMemberMutationCreatesMissingKeycloakGroup(t *testing.T) {
 	ctx := context.Background()
 	repo := newTestRBACRepository()
 	repo.group.KeycloakGroupID = ""
-	repo.group.Path = "/MOH/Data and Statistics/Report Viewers"
+	repo.group.Path = "/MOH/Portal Users/Report Viewers"
 	repo.group.Name = "Report Viewers"
 	service := NewService(repo, &testUserLookup{})
 	source := &testKeycloakGroupSource{
@@ -217,7 +217,7 @@ func TestGroupMemberMutationCreatesMissingKeycloakGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddGroupMember returned error: %v", err)
 	}
-	if source.ensurePath != "/MOH/Data and Statistics/Report Viewers" {
+	if source.ensurePath != "/MOH/Portal Users/Report Viewers" {
 		t.Fatalf("expected missing Keycloak group path to be ensured, got %q", source.ensurePath)
 	}
 	if source.addedGroupID != "kc-report-viewers" {

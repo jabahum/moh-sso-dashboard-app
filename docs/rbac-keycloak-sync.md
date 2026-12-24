@@ -24,7 +24,7 @@ Keycloak can tell us that a user has:
 ```text
 realm role: admin
 client role: data-statistics:report_admin
-client role: outbreak-management:super_admin
+client role: data-statistics:surveillance_manager
 ```
 
 But Keycloak does not know that `report_admin` should mean:
@@ -126,7 +126,7 @@ The curated seed maps the `user` realm role to these default system roles (the s
 | Data & Statistics (`data-statistics`) | `report-scheduler_access`, `report_viewer`, `data-statistics_access`, `issue_tracker_viewer`, `document_viewer` |
 | Settings (`settings`) | `settings_access` |
 
-The mappings live in the `ihp_realm_role_system_roles` table, which migration `000030_add_realm_role_system_roles` created. Migration `000053_standard_user_client_role_defaults` replaced the earlier `user` mappings (which included `utilities_access`) with this baseline. The DB authorization resolver (`backend/internal/authz/db_resolver.go`) reads that table, so it exposes these systems to every user carrying the `user` realm role, even before a refreshed Keycloak token contains the composite client roles. See [Standard human-user role defaults](./standard-user-defaults.md) for the reconciliation procedure.
+The mappings live in the `ihp_realm_role_system_roles` table, which migration `000030_add_realm_role_system_roles` created. Migration `000053_standard_user_client_role_defaults` replaced the earlier `user` mappings with this baseline. The DB authorization resolver (`backend/internal/authz/db_resolver.go`) reads that table, so it exposes these systems to every user carrying the `user` realm role, even before a refreshed Keycloak token contains the composite client roles. See [Standard human-user role defaults](./standard-user-defaults.md) for the reconciliation procedure.
 
 When push-to-Keycloak runs (step 5 above), startup also adds those client roles as composites of the Keycloak `user` realm role. Existing users receive the composite roles on their next login or token refresh. The `user` role in `infra/keycloak/realm-export.json` currently carries only `data-statistics_access`, `document_viewer` and `settings_access` as composites, so a realm imported from that file needs push-to-Keycloak or the reconciliation tool to receive the full baseline.
 
@@ -368,27 +368,41 @@ If a client is removed from Keycloak:
 
 Startup synchronization never deletes a live Keycloak client, so retiring a client is a manual procedure.
 
-### Retiring the Integrated Outbreak System client
+### Removing the placeholder systems
 
-`outbreak-management` is the canonical replacement for the retired
-`integrated-outbreak-system` client. Migration
-`000031_consolidate_outbreak_management_system` merges the legacy portal RBAC
-roles, permissions, access-role markers, realm-role mappings, access requests,
-and audit references into the replacement system.
+Outbreak Management (`outbreak-management`, which had absorbed the legacy
+`integrated-outbreak-system` in migration 000031), eServices (`eservices`),
+Research & Studies (`research-studies`), Reference Registers
+(`reference-registers`), Case Registers (`case-registers`: External Referrals,
+Disease Registers) and Utilities (`utilities`: Self Service, with the
+`@moh-sso/utilities` app) only ever had "Coming soon" or empty pages. They are
+gone from the seed, the routes, the realm exports and the permission catalog:
 
-Startup synchronization is intentionally non-destructive and will not delete a
-live Keycloak client. For an existing realm:
+- Migration `000075_remove_placeholder_systems` deletes their registry
+  entries the way **Admin → Systems → Delete** does. Their roles, access
+  roles, role permissions and group and realm-role grants go with them, and
+  so do the `outbreak:access` and `outbreak:manage` permissions. Each
+  deletion is audited.
+- Synchronization ignores those client IDs (`removedClientIDs` in
+  `internal/features/rbac/sync.go`), so a Keycloak client that hasn't been
+  deleted yet cannot bring a system or its roles back.
+- Outbreak Management roles grant nothing any more. Anyone who relied on them
+  for surveillance, data-quality or document access needs the matching
+  Data & Statistics roles (`surveillance_viewer`, `surveillance_officer`,
+  `surveillance_data_entry`, `surveillance_manager`, document roles).
+- The portal has no routes for them any more. Document upload, which the
+  shell also mounted under Utilities, is in Data & Statistics → Documents
+  (`/apps/dwh/documents`) and needs a document role with `documents:write`
+  (`document_editor` or `document_manager`).
 
-1. Confirm `outbreak-management` exists with the required roles.
-2. Move or recreate user, group, service-account, and realm-role composite
-   assignments on `outbreak-management`.
-3. Refresh a representative user's token and verify portal access.
-4. Delete `integrated-outbreak-system` and its legacy admin client in Keycloak.
-5. Run the RBAC drift report and confirm the retired client is absent.
-
-Do not delete the legacy Keycloak client before its assignments have been
-verified on the replacement. Realm exports in this repository now contain only
-`outbreak-management`.
+On an existing realm, before deploying: list who holds `outbreak-management`
+roles, directly or through `/MOH/Outbreak Management/*`, and give them the
+Data & Statistics roles above; do the same for anyone who uploaded documents
+through Utilities. After deploying, delete the
+`outbreak-management`, `outbreak-management-admin`, `eservices`,
+`research-studies`, `reference-registers`, `case-registers`, `utilities` and
+any `integrated-outbreak-system` clients, the `/MOH/Outbreak Management` group and the dashboard-web role
+`outbreak-management_access` in Keycloak.
 
 ### Retiring the Report Browser client
 

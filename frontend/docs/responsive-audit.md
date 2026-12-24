@@ -46,7 +46,7 @@ Use these viewports when checking the portal:
 - Data visualizer: `/apps/dwh/data-visualizer`
 - Issue tracker: `/apps/dwh/issue-tracker`
 - Surveillance: `/apps/dwh/surveillance`
-- Utilities/settings: `/apps/utilities/self-service`
+- Settings: `/apps/settings`
 
 ## Remaining manual QA
 

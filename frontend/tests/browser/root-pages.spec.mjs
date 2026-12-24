@@ -18,8 +18,6 @@ const rootPages = [
   ["/apps/dwh/issue-tracker", "Registered Issues"],
   ["/apps/dwh/report-scheduler", "Report Scheduler"],
   ["/apps/dwh/surveillance", "Surveillance Dashboard"],
-  ["/apps/eservices/ihris/meeting-manager", "Meeting Manager"],
-  ["/apps/utilities/self-service/timesheet", "Timesheet"],
 ];
 
 const user = {
@@ -49,7 +47,7 @@ const user = {
     "report_scheduler:read",
     "surveillance:read",
   ],
-  systems: ["data-statistics", "eservices", "utilities"],
+  systems: ["data-statistics"],
   accessibleSystems: [],
   emailVerified: true,
   requirePwdChange: false,

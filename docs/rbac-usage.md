@@ -118,7 +118,7 @@ Use the backend CLI to explain expected access. `system-rbac explain` resolves r
 cd backend
 GOCACHE=/private/tmp/moh-sso-go-build go run ./cmd/cli system-rbac explain \
   --realm-role user \
-  --client-role outbreak-management:viewer
+  --client-role data-statistics:surveillance_viewer
 ```
 
 Use frontend checks:

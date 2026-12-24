@@ -31,7 +31,7 @@ Startup discovery still uses the existing lifecycle/metadata behavior.
 
 Deploy a release that includes migration 53 through the normal release process
 to apply the migration and provisioning change. Updating Keycloak alone does not remove the old application's
-database-derived Utilities default. Avoid reseeding with an older application
+database-derived default. Avoid reseeding with an older application
 image after applying the new database baseline.
 
 ## Keycloak reconciliation

@@ -99,7 +99,7 @@ export function PolicySimulatorPanel() {
           <TextInput
             id="rbac-sim-client"
             labelText="Client roles (client:role)"
-            placeholder="outbreak-management:viewer"
+            placeholder="data-statistics:surveillance_viewer"
             {...field("clientRoles")}
           />
         </div>

@@ -187,44 +187,6 @@
         {
           "name": "dashboard-web_access",
           "description": "Access MOH Dashboard"
-        },
-        {
-          "name": "outbreak-management_access",
-          "description": "Can open IOS from the dashboard"
-        }
-      ],
-      "outbreak-management": [
-        {
-          "name": "outbreak-management_access",
-          "description": "Base access to Outbreak Management"
-        },
-        {
-          "name": "super_admin",
-          "description": "Super Administrator with full system access"
-        },
-        {
-          "name": "admin",
-          "description": "Administrator with management access"
-        },
-        {
-          "name": "manager",
-          "description": "Department manager with oversight access"
-        },
-        {
-          "name": "viewer",
-          "description": "Read-only access to reports and data"
-        },
-        {
-          "name": "data_entry",
-          "description": "Data entry personnel"
-        },
-        {
-          "name": "lab_technician",
-          "description": "Laboratory technician with lab-specific access"
-        },
-        {
-          "name": "surveillance_officer",
-          "description": "Surveillance officer with monitoring access"
         }
       ],
       "data-statistics": [
@@ -323,19 +285,6 @@
       "authorizationServicesEnabled": false
     },
     {
-      "clientId": "outbreak-management-admin",
-      "name": "Outbreak Management Admin Client",
-      "description": "Admin client for managing Outbreak Management",
-      "enabled": true,
-      "protocol": "openid-connect",
-      "publicClient": false,
-      "secret": "ios-admin-secret",
-      "serviceAccountsEnabled": true,
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "authorizationServicesEnabled": false
-    },
-    {
       "clientId": "dashboard-web",
       "name": "MOH SSO Dashboard Web",
       "description": "MOH SSO Dashboard Web",
@@ -373,37 +322,6 @@
         "ui.launchMode": "internal",
         "ui.launchUrl": "http://localhost:3000"
       }
-    },
-    {
-      "clientId": "outbreak-management",
-      "name": "Outbreak Management",
-      "description": "Outbreak Management Backend API",
-      "rootUrl": "http://localhost:3001",
-      "baseUrl": "http://localhost:3001",
-      "enabled": true,
-      "publicClient": false,
-      "protocol": "openid-connect",
-      "secret": "ios-secret",
-      "serviceAccountsEnabled": true,
-      "authorizationServicesEnabled": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:3001/auth/callback"],
-      "webOrigins": ["http://localhost:3001"],
-      "attributes": {
-        "access.token.lifespan": "1800",
-        "ui.icon": "warning-alt",
-        "ui.home": "/apps/outbreak-management",
-        "ui.category": "surveillance",
-        "portal.system": "true",
-        "portal.accessRoles": "outbreak-management_access,viewer,data_entry,surveillance_officer,manager,admin,super_admin",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "true",
-        "ui.displayInSideNav": "false",
-        "ui.launchMode": "internal",
-        "ui.launchUrl": "/apps/outbreak-management"
-      },
-      "defaultClientScopes": ["openid", "profile", "email", "roles"]
     },
     {
       "clientId": "data-statistics",
@@ -526,115 +444,8 @@
       "clientRoles": {
         "dashboard-web": [
           "dashboard-web_access",
-          "outbreak-management_access",
           "report-browser_access"
-        ],
-        "outbreak-management": ["outbreak-management_access", "super_admin"]
-      }
-    },
-    {
-      "username": "testuser",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Test",
-      "lastName": "User",
-      "email": "user@moh.go.ug",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "User@123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": ["user"],
-      "clientRoles": {
-        "dashboard-web": [
-          "dashboard-web_access",
-          "outbreak-management_access",
-          "report-browser_access"
-        ],
-        "outbreak-management": ["outbreak-management_access", "viewer"],
-        "data-statistics": ["report-scheduler_access"]
-      },
-      "attributes": {
-        "accessible_systems": ["data-statistics"]
-      }
-    },
-    {
-      "username": "pwaiswa",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "System",
-      "lastName": "Admin",
-      "email": "admin@system.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "password123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": ["user"],
-      "clientRoles": {
-        "dashboard-web": ["dashboard-web_access", "outbreak-management_access"],
-        "outbreak-management": [
-          "outbreak-management_access",
-          "super_admin",
-          "admin"
         ]
-      },
-      "attributes": {
-        "accessible_systems": ["data-statistics"]
-      }
-    },
-    {
-      "username": "pmbaka",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Mbaka",
-      "lastName": "Paul",
-      "email": "paul.mbaka@gmail.com",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "123456789=p",
-          "temporary": false
-        }
-      ],
-      "realmRoles": ["user"],
-      "clientRoles": {
-        "dashboard-web": ["dashboard-web_access", "outbreak-management_access"],
-        "outbreak-management": [
-          "outbreak-management_access",
-          "super_admin",
-          "admin"
-        ]
-      },
-      "attributes": {
-        "accessible_systems": ["data-statistics"]
-      }
-    },
-    {
-      "username": "outbreak_viewer@example.com",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Outbreak",
-      "lastName": "Viewer",
-      "email": "outbreak_viewer@example.com",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Viewer@123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": ["user"],
-      "clientRoles": {
-        "dashboard-web": ["dashboard-web_access", "outbreak-management_access"],
-        "outbreak-management": ["viewer"]
-      },
-      "attributes": {
-        "accessible_systems": ["data-statistics"]
       }
     },
     {
@@ -649,21 +460,6 @@
           "manage-clients",
           "view-users",
           "manage-users",
-          "view-realm"
-        ]
-      }
-    },
-    {
-      "username": "service-account-outbreak-management-admin",
-      "enabled": true,
-      "serviceAccountClientId": "outbreak-management-admin",
-      "clientRoles": {
-        "realm-management": [
-          "realm-admin",
-          "view-users",
-          "manage-users",
-          "view-clients",
-          "manage-clients",
           "view-realm"
         ]
       }

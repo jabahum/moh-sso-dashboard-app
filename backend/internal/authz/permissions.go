@@ -60,9 +60,6 @@ const (
 	PermissionReportSchedulerHistory Permission = "report_scheduler:history"
 	PermissionReportSchedulerManage  Permission = "report_scheduler:manage"
 
-	PermissionOutbreakAccess Permission = "outbreak:access"
-	PermissionOutbreakManage Permission = "outbreak:manage"
-
 	PermissionMetricsRead Permission = "metrics:read"
 	PermissionAuditRead   Permission = "audit:read"
 
@@ -150,9 +147,6 @@ var AllPermissions = []Permission{
 	PermissionReportSchedulerExecute,
 	PermissionReportSchedulerHistory,
 	PermissionReportSchedulerManage,
-
-	PermissionOutbreakAccess,
-	PermissionOutbreakManage,
 
 	PermissionMetricsRead,
 	PermissionAuditRead,

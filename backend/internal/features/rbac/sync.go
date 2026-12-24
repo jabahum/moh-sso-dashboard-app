@@ -605,9 +605,22 @@ func defaultRealmExportPath() (string, bool) {
 	return "", false
 }
 
+// removedClientIDs are the placeholder systems deleted by migration 000075. Synchronization ignores
+// them, so a Keycloak client that has not been deleted yet cannot bring the system or its roles back.
+var removedClientIDs = map[string]bool{
+	"outbreak-management":        true,
+	"outbreak-management-admin":  true,
+	"integrated-outbreak-system": true,
+	"eservices":                  true,
+	"research-studies":           true,
+	"reference-registers":        true,
+	"case-registers":             true,
+	"utilities":                  true,
+}
+
 func shouldSkipClientID(clientID string) bool {
 	clientID = strings.TrimSpace(clientID)
-	if clientID == "" {
+	if clientID == "" || removedClientIDs[clientID] {
 		return true
 	}
 	for _, prefix := range []string{"account", "realm-management", "security-admin-console", "admin-cli"} {

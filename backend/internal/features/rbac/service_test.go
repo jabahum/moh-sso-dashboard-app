@@ -129,8 +129,8 @@ func TestKeycloakClientURLResolvesPortalRelativeLaunchURL(t *testing.T) {
 	service := NewService(nil)
 	service.SetFrontendBaseURL("http://localhost:3000")
 
-	got := service.keycloakClientURL("/apps/outbreak-management")
-	want := "http://localhost:3000/apps/outbreak-management"
+	got := service.keycloakClientURL("/apps/extensions/partners")
+	want := "http://localhost:3000/apps/extensions/partners"
 	if got != want {
 		t.Fatalf("keycloakClientURL returned %q, want %q", got, want)
 	}
@@ -140,8 +140,8 @@ func TestKeycloakClientURLMapsLegacyPortalLaunchURL(t *testing.T) {
 	service := NewService(nil)
 	service.SetFrontendBaseURL("http://localhost:3000")
 
-	got := service.keycloakClientURL("/portal/apps/outbreak-management")
-	want := "http://localhost:3000/apps/outbreak-management"
+	got := service.keycloakClientURL("/portal/apps/extensions/partners")
+	want := "http://localhost:3000/apps/extensions/partners"
 	if got != want {
 		t.Fatalf("keycloakClientURL returned %q, want %q", got, want)
 	}
@@ -162,8 +162,8 @@ func TestKeycloakClientURLKeepsAbsoluteLaunchURL(t *testing.T) {
 	service := NewService(nil)
 	service.SetFrontendBaseURL("http://localhost:3000")
 
-	got := service.keycloakClientURL("https://systems.health.go.ug/outbreak")
-	want := "https://systems.health.go.ug/outbreak"
+	got := service.keycloakClientURL("https://systems.health.go.ug/partners")
+	want := "https://systems.health.go.ug/partners"
 	if got != want {
 		t.Fatalf("keycloakClientURL returned %q, want %q", got, want)
 	}
@@ -173,7 +173,7 @@ func TestKeycloakClientURLReturnsEmptyWithoutAbsoluteFrontendBase(t *testing.T) 
 	service := NewService(nil)
 	service.SetFrontendBaseURL("/")
 
-	if got := service.keycloakClientURL("/apps/outbreak-management"); got != "" {
+	if got := service.keycloakClientURL("/apps/extensions/partners"); got != "" {
 		t.Fatalf("keycloakClientURL returned %q, want empty string", got)
 	}
 }

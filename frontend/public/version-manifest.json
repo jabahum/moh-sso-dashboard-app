@@ -31,10 +31,6 @@
       "name": "@moh-sso/documents",
       "version": "1.31.1"
     },
-    "e-services": {
-      "name": "@moh-sso/e-services",
-      "version": "1.31.1"
-    },
     "email": {
       "name": "@moh-sso/email",
       "version": "1.31.1"
@@ -61,10 +57,6 @@
     },
     "users": {
       "name": "@moh-sso/users",
-      "version": "1.31.1"
-    },
-    "utilities": {
-      "name": "@moh-sso/utilities",
       "version": "1.31.1"
     }
   },
