@@ -9,3 +9,13 @@
   height: 100%;
   border: 0;
 }
+
+// Health BI's module sizes itself to the viewport below the portal's header.
+.report-browser--module {
+  height: auto;
+  overflow: visible;
+}
+
+.report-browser__error {
+  padding: 1rem 0;
+}
