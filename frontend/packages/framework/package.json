@@ -4,7 +4,7 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "version": "1.32.0",
+  "version": "1.32.1",
   "license": "UNLICENSED",
   "module": "./dist/index.js",
   "files": [
@@ -30,14 +30,14 @@
     }
   },
   "dependencies": {
-    "@moh-sso/api": "^1.32.0",
-    "@moh-sso/auth": "^1.32.0",
-    "@moh-sso/config": "^1.32.0",
-    "@moh-sso/microfrontend": "^1.32.0",
-    "@moh-sso/state": "^1.32.0",
-    "@moh-sso/types": "^1.32.0",
-    "@moh-sso/ui": "^1.32.0",
-    "@moh-sso/utils": "^1.32.0"
+    "@moh-sso/api": "^1.32.1",
+    "@moh-sso/auth": "^1.32.1",
+    "@moh-sso/config": "^1.32.1",
+    "@moh-sso/microfrontend": "^1.32.1",
+    "@moh-sso/state": "^1.32.1",
+    "@moh-sso/types": "^1.32.1",
+    "@moh-sso/ui": "^1.32.1",
+    "@moh-sso/utils": "^1.32.1"
   },
   "peerDependencies": {
     "@reduxjs/toolkit": "^2.11.2",
