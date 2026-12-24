@@ -23,6 +23,9 @@ spec:
     route: /admin/home
   access:
     roles: [metrics_viewer]
+  # true: the portal's side panel shows the navigation below while the application
+  # is open. false: no panel, and the module keeps its own navigation.
+  sideNavigation: true
   navigation:
     - id: metrics
       label: Portal metrics

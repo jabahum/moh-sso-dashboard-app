@@ -85,6 +85,9 @@ spec:
   access:
     # Client roles on the Keycloak client "partners". A user needs any one.
     roles: [partners_viewer, partners_editor]
+  # true: the portal's side panel shows the navigation below. false: no panel, and
+  # the module keeps its own navigation.
+  sideNavigation: true
   navigation:
     # Side navigation entries; every path stays under the route.
     - id: partners-home

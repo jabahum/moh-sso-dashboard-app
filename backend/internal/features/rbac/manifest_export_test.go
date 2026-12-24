@@ -80,7 +80,7 @@ func TestManifestExportOfHandRegisteredApplication(t *testing.T) {
 
 // A module that keeps its own navigation exports sideNavigation: false and its pages.
 func TestManifestExportKeepsSideNavigationOff(t *testing.T) {
-	document := strings.Replace(manifestFixture(t, "microfrontend"), "  navigation:\n", "  sideNavigation: false\n  navigation:\n", 1)
+	document := strings.Replace(manifestFixture(t, "microfrontend"), "sideNavigation: true", "sideNavigation: false", 1)
 	imported, input, err := parseApplicationManifest(document, "development", nil)
 	if err != nil {
 		t.Fatal(err)

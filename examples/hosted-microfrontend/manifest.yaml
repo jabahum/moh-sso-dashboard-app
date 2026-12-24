@@ -31,6 +31,9 @@ spec:
       apiBaseUrl: http://localhost:4318/api
   access:
     roles: [hosted_example_user]
+  # true: the portal's side panel shows the navigation below while the application
+  # is open. false: no panel, and the module keeps its own navigation.
+  sideNavigation: true
   navigation:
     - id: hosted-example
       label: Hosted example

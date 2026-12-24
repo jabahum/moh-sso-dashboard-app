@@ -258,7 +258,10 @@ func TestApplicationManifestSideNavigation(t *testing.T) {
 		t.Fatalf("default: side navigation should follow the navigation entries: %+v %v", input, err)
 	}
 
-	own := strings.Replace(document, "  navigation:\n", "  sideNavigation: false\n  navigation:\n", 1)
+	own := strings.Replace(document, "sideNavigation: true", "sideNavigation: false", 1)
+	if own == document {
+		t.Fatal("the microfrontend example has no sideNavigation field")
+	}
 	manifest, input, err := parseApplicationManifest(own, "development", nil)
 	if err != nil {
 		t.Fatal(err)

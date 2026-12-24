@@ -114,9 +114,11 @@ func buildManifestExport(detail SystemDetail, stored *ApplicationManifest, envir
 			manifest.Spec.Navigation = navigation
 		}
 	}
-	if manifest.Spec.Launch.Mode == "microfrontend" && !system.DisplayInSideNav {
-		off := false
-		manifest.Spec.SideNavigation = &off
+	// Written when the imported manifest stated it, or when the panel is off.
+	if manifest.Spec.Launch.Mode != "external" &&
+		((stored != nil && stored.Spec.SideNavigation != nil) || (manifest.Spec.Launch.Mode == "microfrontend" && !system.DisplayInSideNav)) {
+		shown := system.DisplayInSideNav
+		manifest.Spec.SideNavigation = &shown
 	}
 	if manifest.Spec.Launch.Mode == "external" && strings.TrimSpace(system.Navigation) != "" {
 		warn("Side panel pages are left out: an external launch has no portal pages.")
