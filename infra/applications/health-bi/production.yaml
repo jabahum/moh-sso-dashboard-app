@@ -1,0 +1,55 @@
+# Health BI for portals.health.go.ug, loading the published package from jsDelivr.
+# Before importing: publish @moh-sso/dwh-visualization at metadata.version and set
+# PORTAL_ALLOWED_ORIGINS=https://portals.health.go.ug on the Health BI server.
+#
+# One Keycloak client throughout: datawarehouse-report-browser is the portal entry (metadata.id),
+# holds the access role and signs people in (keycloakClientId). Its portal redirect URIs, web
+# origin and logout URIs are in onboarding-draft.production.json: import that draft in
+# Admin → Clients → Onboard application, then this manifest in Admin → Systems → Import manifest,
+# which creates the access role report_browser_access.
+#
+# Onboarding turns off the client's full scope, so its tokens stop carrying the data-statistics
+# roles Health BI reads. Straight after onboarding, assign those roles in Keycloak: Clients →
+# datawarehouse-report-browser → Client scopes → datawarehouse-report-browser-dedicated → Scope.
+#
+# In the portal: the rail puts Health BI with the main applications, directly above Data & Statistics,
+# with no rail placement to set (a placement an admin sets overrides it). sideNavigation: false
+# keeps Health BI's own menu (its header menu and report list) instead of the portal's side panel.
+apiVersion: portal.moh.go.ug/v1alpha1
+kind: Application
+metadata:
+  id: datawarehouse-report-browser
+  name: Health BI
+  version: 1.0.0
+  description: Health BI dashboards and reports from the national data warehouse
+spec:
+  environment: production
+  owner:
+    team: Health BI team
+    name: Health BI team
+    # To confirm: the Health BI support mailbox and page.
+    email: healthbi@health.go.ug
+  supportUrl: https://dashboards.health.go.ug/report-browser/
+  icon: dashboard
+  category: Data & Statistics
+  launch:
+    mode: microfrontend
+    route: /apps/extensions/datawarehouse-report-browser
+    appName: "@moh-extensions/datawarehouse-report-browser"
+    entryUrl: https://cdn.jsdelivr.net/npm/@moh-sso/dwh-visualization@1.0.0/dist/single-spa.js
+    config:
+      apiBaseUrl: https://dashboards.health.go.ug/report-browser
+      # Health BI's own defaults (public/js/config.js), the portal's realm.
+      keycloakUrl: https://auth.health.go.ug
+      keycloakRealm: MoH
+      keycloakClientId: datawarehouse-report-browser
+  access:
+    roles: [report_browser_access]
+  # Health BI keeps its own navigation: no portal side panel, and no navigation prop. The entry below
+  # is still stored, and shown if an admin turns "Show in the side navigation" back on.
+  sideNavigation: false
+  navigation:
+    - id: health-bi-home
+      label: Health BI
+      path: /apps/extensions/datawarehouse-report-browser
+      icon: dashboard
