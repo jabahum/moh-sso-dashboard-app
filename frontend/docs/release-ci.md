@@ -117,7 +117,6 @@ Standalone app bundles currently include:
 - `@moh-sso/email`
 - `@moh-sso/issue-tracker`
 - `@moh-sso/rbac`
-- `@moh-sso/report-browser`
 - `@moh-sso/report-scheduler`
 - `@moh-sso/surveillance`
 - `@moh-sso/users`

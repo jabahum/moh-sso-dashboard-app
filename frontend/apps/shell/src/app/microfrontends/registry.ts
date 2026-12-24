@@ -58,14 +58,6 @@ export const issueTrackerRoute: MicrofrontendRoute = {
   requiredSystems: ["data-statistics"],
 };
 
-export const reportBrowserRoute: MicrofrontendRoute = {
-  appName: "@moh-sso/report-browser",
-  path: "/apps/dwh/dashboards",
-  paths: ["/apps/dwh/dashboards"],
-  requiredPermissions: ["report_browser:read"],
-  requiredSystems: ["data-statistics"],
-};
-
 export const rbacRoute: MicrofrontendRoute = {
   appName: "@moh-sso/rbac",
   path: "/admin/rbac",
@@ -110,7 +102,6 @@ export const registeredMicrofrontends: MicrofrontendRoute[] = [
   eServicesRoute,
   emailRoute,
   issueTrackerRoute,
-  reportBrowserRoute,
   reportSchedulerRoute,
   rbacRoute,
   surveillanceRoute,

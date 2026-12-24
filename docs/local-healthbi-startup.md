@@ -2,7 +2,7 @@
 
 This page explains how to run the portal and a local Health BI checkout together
 with shared local Keycloak, how the Health BI clients are provisioned, and how to
-check and stop the stack. It is for developers working on the report browser or
+check and stop the stack. It is for developers working on Health BI or the
 report scheduler.
 
 ## Requirements
@@ -68,7 +68,7 @@ for a reused process.
 
 | Component                                  | Identity / address                                                     |
 | ------------------------------------------ | ---------------------------------------------------------------------- |
-| Portal report-browser module               | `/apps/dwh/dashboards`, permission `report_browser:read`               |
+| Health BI in the portal (hosted module)    | `/apps/extensions/datawarehouse-report-browser`, role `report_browser_access` |
 | Parent system and existing report roles    | Keycloak client `data-statistics`                                      |
 | Health BI browser login                    | Public PKCE client `datawarehouse-report-browser`                      |
 | Scheduled generation                       | Confidential client `report-scheduler-worker`                          |
@@ -91,12 +91,11 @@ The realm export is the only canonical client configuration. Health BI's
 `tools/keycloak/healthbi-local-client.json` is a standalone example, not another
 startup source.
 
-The report-browser frontend module and the Keycloak browser login client are
-separate components. Reusing a confidential portal/worker client in browser code
+The worker client and the browser login client are separate components. Reusing a confidential portal/worker client in browser code
 would expose credentials. The public browser client reads the existing report
 roles from `data-statistics`; the worker has no portal user permissions or launcher
-entry. Both authentication clients explicitly opt out of the portal launcher;
-the existing report-browser module remains the navigation entry.
+entry. The worker opts out of the portal launcher; Health BI's manifest gives the
+browser client its launcher entry.
 
 ### Local admin credentials
 
@@ -118,21 +117,38 @@ worker environment, Compose override, buildx metadata, managed Health BI PID, an
   Health BI's isolated `.local-docker/.env` receives the aligned local auth
   settings; unrelated local settings are preserved.
 
-## Embedding Health BI in the portal
+## Framing
 
-Health BI permits embedding only from `http://localhost:3000` using
-`PORTAL_FRAME_ANCESTORS`. Other origins remain blocked by CSP. Leaving the setting
-empty preserves an unconfigured deployment's existing reverse-proxy framing
-policy. Invalid explicit settings fail closed with `frame-ancestors 'none'` and
-`X-Frame-Options: DENY`; the general security-header middleware also denies
-framing by default. Configure the reverse proxy consistently if it sets its own
-CSP or X-Frame-Options headers.
+The portal no longer shows Health BI in an iframe. Health BI still permits framing
+only from the origins in `PORTAL_FRAME_ANCESTORS` (the bootstrap sets
+`http://localhost:3000`); other origins are blocked by CSP. Leaving the setting
+empty preserves an unconfigured deployment's existing reverse-proxy framing policy.
+Invalid explicit settings fail closed with `frame-ancestors 'none'` and
+`X-Frame-Options: DENY`.
 
-The portal iframe uses `VITE_HEALTH_BI_BASE_URL` for local development, or runtime
-`window.__APP_CONFIG__.HEALTH_BI_BASE_URL` when configured. Its production default
-remains `https://dashboards.health.go.ug/report-browser`. For deployed environments,
-configure the actual portal origin and Health BI base URL explicitly; this local
-helper does not change production credentials, Helm deployments, or warehouse data.
+## Health BI as a hosted module
+
+Health BI runs in the portal as a hosted single-spa module at
+`/apps/extensions/datawarehouse-report-browser` (`@moh-sso/dwh-visualization`, from the
+`microfrontend/` folder of dwh_visualization). It replaced the portal's Report Browser
+module; `/apps/dwh` and `/apps/dwh/dashboards` redirect to it. One Keycloak client does everything:
+`datawarehouse-report-browser` is the portal entry (the manifest's `metadata.id`), holds the
+access role `report_browser_access` and signs people in. Health BI accepts tokens only from
+that client.
+
+Import the manifest only. Don't onboard the client through **Admin → Clients**: onboarding
+would turn off its full scope (Health BI reads the `data-statistics` roles from its tokens)
+and replace the wildcard redirect URIs that standalone Health BI needs.
+
+The bootstrap sets `PORTAL_ALLOWED_ORIGINS=http://localhost:3000` in Health BI's
+`.local-docker/.env`, so the module can read the page and call the API from the portal. The
+local realm's client allows the module's redirect URIs
+(`http://localhost:3000/apps/extensions/datawarehouse-report-browser*`,
+`http://localhost:3000/silent-check-sso.html`) and the portal's web origin, and declares the
+client role. An existing realm picks up the URIs with `make sso-reconcile-keycloak`; the
+manifest import creates the role if it is missing. Serve the module and import its manifest as
+dwh_visualization's `microfrontend/README.md` describes. The production realm export is
+unchanged: add the production portal's URIs and the role when the module goes live.
 
 ## Tests
 

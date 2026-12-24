@@ -8,7 +8,6 @@ export const microfrontendRoutes = {
   eServices: "/apps/eservices",
   email: "/admin/emails",
   issueTracker: "/apps/dwh/issue-tracker",
-  reportBrowser: "/apps/dwh/dashboards",
   reportScheduler: "/apps/dwh/report-scheduler",
   surveillance: "/apps/dwh/surveillance",
   users: "/admin/users",

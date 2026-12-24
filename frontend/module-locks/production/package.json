@@ -12,7 +12,6 @@
     "@moh-sso/email": "1.30.0",
     "@moh-sso/issue-tracker": "1.30.0",
     "@moh-sso/rbac": "1.30.0",
-    "@moh-sso/report-browser": "1.30.0",
     "@moh-sso/report-scheduler": "0.31.0",
     "@moh-sso/surveillance": "1.30.0",
     "@moh-sso/users": "1.30.0",

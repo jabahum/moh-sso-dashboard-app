@@ -6,6 +6,17 @@ function IssueRedirect() {
   return <Navigate to={{ pathname: "/apps/dwh/issue-tracker/issues", search: location.search }} replace />;
 }
 
+/**
+ * Health BI, a hosted module (@moh-sso/dwh-visualization) imported from its application
+ * manifest. It replaced the Report Browser page at /apps/dwh/dashboards.
+ */
+const HEALTH_BI_ROUTE = "/apps/extensions/datawarehouse-report-browser";
+
+function HealthBiRedirect() {
+  const location = useLocation();
+  return <Navigate to={{ pathname: HEALTH_BI_ROUTE, search: location.search }} replace />;
+}
+
 import { ProtectedRoute } from "./guards/ProtectedRoute";
 import { PermissionRoute } from "./guards/PermissionRoute";
 import { UserRoute } from "./guards/UserRoute";
@@ -19,7 +30,6 @@ import {
   documentsRoute,
   eServicesRoute,
   issueTrackerRoute,
-  reportBrowserRoute,
   reportSchedulerRoute,
   surveillanceRoute,
   utilitiesRoute,
@@ -45,7 +55,6 @@ import {
   dataValidationLifecycles,
   documentsLifecycles,
   issueTrackerLifecycles,
-  reportBrowserLifecycles,
   reportSchedulerLifecycles,
   surveillanceLifecycles,
   utilitiesLifecycles,
@@ -135,7 +144,7 @@ export const userRoutes = (
         DWH
        ========================= */}
     <Route path="dwh">
-      <Route index element={<Navigate to="dashboards" replace />} />
+      <Route index element={<HealthBiRedirect />} />
 
       <Route
         path="report-scheduler/*"
@@ -173,17 +182,7 @@ export const userRoutes = (
         )}
       />
 
-      <Route
-        path="dashboards/*"
-        element={userPage(
-          <SingleSpaApp
-            appName="@moh-sso/report-browser"
-            lifecycles={reportBrowserLifecycles}
-            basename="/apps/dwh/dashboards"
-          />,
-          withSystemAccess(SYSTEMS.dataStatistics, accessFromRoute(reportBrowserRoute)),
-        )}
-      />
+      <Route path="dashboards/*" element={<HealthBiRedirect />} />
 
       <Route
         path="documents/*"

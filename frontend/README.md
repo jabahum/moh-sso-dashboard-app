@@ -20,7 +20,6 @@ frontend/
     email/
     issue-tracker/
     rbac/
-    report-browser/
     report-scheduler/
     surveillance/
     users/
@@ -85,7 +84,6 @@ Local ports:
 - surveillance: `4107`
 - data-visualizer: `4108`
 - issue-tracker: `4109`
-- report-browser: `4110`
 - e-services: `4111`
 - utilities: `4112`
 - rbac: `4113`

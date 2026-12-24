@@ -454,12 +454,6 @@
       ]
     },
     {
-      "package": "@moh-sso/report-browser",
-      "kind": "application",
-      "stage": "published",
-      "backendFeatures": []
-    },
-    {
       "package": "@moh-sso/report-scheduler",
       "kind": "application",
       "stage": "published",

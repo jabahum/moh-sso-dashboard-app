@@ -90,7 +90,6 @@ Examples:
 - rbac: `/admin/rbac`
 - data-visualizer: `/apps/dwh/data-visualizer`
 - data-validation: `/apps/dwh/data-validation`
-- report-browser: `/apps/dwh/dashboards`
 - report-scheduler: `/apps/dwh/report-scheduler` (`/apps/report-scheduler` redirects there)
 - issue-tracker: `/apps/dwh/issue-tracker`
 - e-services: `/apps/eservices`
@@ -182,7 +181,7 @@ All 15 application roots follow this pattern:
 | --- | --- |
 | Users, Clients, Audit Logs | Shared `DataTableShell`, which uses `PageShell` |
 | Announcements, Email Outbox, RBAC Management | Their root page component |
-| Data Visualizer, Data Validation, Report Browser | Application root |
+| Data Visualizer, Data Validation | Application root |
 | Document Management, Issue Tracker, Report Scheduler, Surveillance | Their workspace/root page |
 | E-services | `EservicePageShell` and individual placeholder routes |
 | Utilities | Route-specific `UtilityPage` |

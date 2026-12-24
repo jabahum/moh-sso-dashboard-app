@@ -16,7 +16,7 @@ This page describes the system as built on `main` at that release: components, i
 | Identity | Keycloak at auth.health.go.ug, realm `moh-realm` |
 | Backend | Go 1.25, Gin, PostgreSQL 15, Redis 7 |
 | Frontend | React 19, Carbon, single-spa 6, Vite 7 |
-| Connected systems | CLIMS, POES, Digital Timesheets, Partners Portal, Report Browser |
+| Connected systems | CLIMS, POES, Digital Timesheets, Partners Portal, Health BI |
 
 ## System overview
 
@@ -57,7 +57,6 @@ The shell (`frontend/apps/shell`, not published) is a React 19 app with Carbon, 
 | email | `@moh-sso/email` | Email outbox |
 | issue-tracker | `@moh-sso/issue-tracker` | Data quality issues |
 | rbac | `@moh-sso/rbac` | Systems, roles, lifecycle, access governance (permissions, access and change requests, role templates, policy simulator, health contexts, audit trail, import and export) |
-| report-browser | `@moh-sso/report-browser` | Embeds Health BI |
 | report-scheduler | `@moh-sso/report-scheduler` (0.31.0) | Scheduled Health BI reports |
 | surveillance | `@moh-sso/surveillance` | Disease dashboards and imports |
 | users | `@moh-sso/users` | Keycloak users |
@@ -201,7 +200,7 @@ Removing access drops the person's `<app>_access` role in Keycloak, so new sign-
 | POES | External, `poes.health.go.ug` | `poesgo_access` | Core v0.2.0; in OIDC mode only portal sign-in is accepted |
 | Digital Timesheets | External, `timesheet.health.go.ug` | from its manifest | Core v0.2.0 sign-in and sync in review |
 | Partners Portal | Hosted module (`@moh-sso/partners-portal` 1.0.3) | `partners_portal_access` | Manifest ready |
-| Report Browser | External, dashboards.health.go.ug | — | Launches the portal with `authenticatedLaunchUrl` |
+| Health BI | Hosted module (`@moh-sso/dwh-visualization` 0.1.0 via jsDelivr), server at dashboards.health.go.ug | `report_browser_access` | Replaced the Report Browser module; `/apps/dwh/dashboards` redirects to it |
 
 ## Data and integrations
 

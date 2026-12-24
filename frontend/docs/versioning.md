@@ -44,7 +44,6 @@ Apps version independently because they are deployable units. `@moh-sso/shell` i
 - `@moh-sso/email`
 - `@moh-sso/issue-tracker`
 - `@moh-sso/rbac`
-- `@moh-sso/report-browser`
 - `@moh-sso/report-scheduler`
 - `@moh-sso/surveillance`
 - `@moh-sso/users`

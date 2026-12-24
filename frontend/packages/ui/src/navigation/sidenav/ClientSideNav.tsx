@@ -111,28 +111,19 @@ function isValidSideNavItem(value: unknown): value is SideNavItem {
   return typeof item.id === "string" && typeof item.label === "string";
 }
 
+const REMOVED_DASHBOARD_PATHS = new Set(["/apps/dwh", "/apps/dwh/reports", "/apps/dwh/dashboards"]);
+
 function normalizeLegacySideNavItems(items: SideNavItem[]): SideNavItem[] {
   const normalizedItems = items
     .filter(
       (item) => item.id !== "data-exports" && normalizePath(item.path) !== "/apps/dwh/exports",
     )
+    // Dashboards (and its older /apps/dwh and /apps/dwh/reports paths) is Health BI's
+    // hosted module now, with its own launcher entry.
+    .filter((item) => !REMOVED_DASHBOARD_PATHS.has(normalizePath(item.path)))
     .map((item) => {
       const children = item.children ? normalizeLegacySideNavItems(item.children) : undefined;
       const itemPath = normalizePath(item.path);
-
-      if (
-        itemPath === "/apps/dwh" ||
-        itemPath === "/apps/dwh/reports" ||
-        itemPath === "/apps/dwh/dashboards"
-      ) {
-        return {
-          ...item,
-          id: "dashboards",
-          label: "Dashboards",
-          path: "/apps/dwh/dashboards",
-          children,
-        };
-      }
 
       if (itemPath === "/apps/dwh/filesvr") {
         return {

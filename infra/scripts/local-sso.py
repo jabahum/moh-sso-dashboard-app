@@ -212,6 +212,8 @@ def configure_healthbi(repo, credential):
         'BASE_PATH': '', 'SERVER_PORT': '8080',
         'PORTAL_API_BASE_URL': 'http://localhost:9000',
         'PORTAL_FRAME_ANCESTORS': 'http://localhost:3000',
+        # Health BI as a single-spa module at /apps/extensions/dwh (dwh_visualization microfrontend/).
+        'PORTAL_ALLOWED_ORIGINS': 'http://localhost:3000',
         'SCHEDULER_PUBLIC_BASE_URL': 'http://localhost:8080',
         'SCHEDULER_KEYCLOAK_CLIENT_ID': WORKER_CLIENT, 'SCHEDULER_KEYCLOAK_AUDIENCE': ROLE_CLIENT,
         'SCHEDULER_KEYCLOAK_ROLE': SERVICE_ROLE,

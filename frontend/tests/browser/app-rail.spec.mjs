@@ -8,7 +8,6 @@ import { test, expect } from "@playwright/test";
 import { admin, contribute, enabled, fixture } from "./shell-extension-fixture.mjs";
 
 const dataNavigation = JSON.stringify([
-  { id: "dashboards", label: "Dashboards", path: "/apps/dwh/dashboards", order: 10 },
   { id: "data-validation", label: "Data Validation", path: "/apps/dwh/data-validation", order: 20 },
   { id: "data-visualizer", label: "Data Visualizer", path: "/apps/dwh/data-visualizer", order: 30 },
   { id: "documents", label: "Document Management", path: "/apps/dwh/documents", order: 40 },
@@ -294,12 +293,12 @@ test("modules can add applications to the rail through shell.app-rail", async ({
   await fixture(page, { user, config: enabled });
   await page.goto("/apps/news");
   await contribute(page, "shell.app-rail", [
-    { id: "rail-test.reports", title: "Reports", text: "Reports", to: "/apps/dwh/dashboards" },
+    { id: "rail-test.reports", title: "Reports", text: "Reports", to: "/apps/dwh/data-validation" },
   ]);
 
   const slot = rail(page).getByRole("region", { name: "Extension applications" });
   await slot.getByRole("button", { name: "Reports" }).click();
-  await expect(page).toHaveURL(/\/apps\/dwh\/dashboards$/);
+  await expect(page).toHaveURL(/\/apps\/dwh\/data-validation$/);
   await expect(rail(page).getByRole("link", { name: "Data & Stats" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -309,7 +308,7 @@ test("modules can add applications to the rail through shell.app-rail", async ({
 test("on a narrow screen the rail and the panel open as a drawer", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 });
   await fixture(page, { user });
-  await page.goto("/apps/dwh/dashboards");
+  await page.goto("/apps/dwh/data-validation");
 
   await expect(rail(page)).not.toBeInViewport();
   const main = await page.locator("#main-content").boundingBox();

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T18:57:22.385Z",
+  "generatedAt": "2026-12-24T07:12:49.912Z",
   "service": {
     "name": "moh-sso-dashboard-frontend",
     "version": "1.30.0",
@@ -45,10 +45,6 @@
     },
     "rbac": {
       "name": "@moh-sso/rbac",
-      "version": "1.30.0"
-    },
-    "report-browser": {
-      "name": "@moh-sso/report-browser",
       "version": "1.30.0"
     },
     "report-scheduler": {
