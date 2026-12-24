@@ -90,8 +90,8 @@ function isExternalUrl(url: string): boolean {
 
 /**
  * Pages that no longer exist, dropped from navigation still stored with them: the
- * Report Browser's Dashboards, now Health BI's own rail item. The startup seed
- * removes it; this covers registries not yet reseeded.
+ * Report Browser's Dashboards, now Health BI's own rail item. Migration 000074
+ * removes it from the registry; this covers a backend that has not run it yet.
  */
 const REMOVED_PAGES = new Set(["/apps/dwh/dashboards", "/apps/dwh/reports"]);
 
