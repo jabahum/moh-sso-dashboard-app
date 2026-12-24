@@ -27,7 +27,6 @@ const apps = [
   "rbac",
   "surveillance",
   "users",
-  "utilities",
 ];
 
 const packages = ["api", "auth", "config", "extensions", "framework", "microfrontend", "state", "types", "ui", "utils"];

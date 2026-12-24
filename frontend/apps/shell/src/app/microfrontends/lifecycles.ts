@@ -35,6 +35,3 @@ export const surveillanceLifecycles = () =>
 
 export const usersLifecycles = () =>
   import("@moh-sso/users/single-spa") as Promise<MicrofrontendLifecycle>;
-
-export const utilitiesLifecycles = () =>
-  import("@moh-sso/utilities/single-spa") as Promise<MicrofrontendLifecycle>;

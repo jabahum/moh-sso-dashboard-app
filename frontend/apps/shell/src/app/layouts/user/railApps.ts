@@ -67,7 +67,6 @@ const SHORT_LABELS: Record<string, string> = {
   "data & statistics": "Data & Stats",
   "health workforce portal": "Workforce",
   "partners portal": "Partners",
-  "case registers": "Cases",
 };
 
 export function railLabel(name: string): string {

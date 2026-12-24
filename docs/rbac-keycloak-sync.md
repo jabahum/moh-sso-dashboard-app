@@ -372,9 +372,11 @@ Startup synchronization never deletes a live Keycloak client, so retiring a clie
 
 Outbreak Management (`outbreak-management`, which had absorbed the legacy
 `integrated-outbreak-system` in migration 000031), eServices (`eservices`),
-Research & Studies (`research-studies`) and Reference Registers
-(`reference-registers`) only ever had "Coming soon" pages. They are gone from
-the seed, the routes, the realm exports and the permission catalog:
+Research & Studies (`research-studies`), Reference Registers
+(`reference-registers`), Case Registers (`case-registers`: External Referrals,
+Disease Registers) and Utilities (`utilities`: Self Service, with the
+`@moh-sso/utilities` app) only ever had "Coming soon" or empty pages. They are
+gone from the seed, the routes, the realm exports and the permission catalog:
 
 - Migration `000075_remove_placeholder_systems` deletes their registry
   entries the way **Admin → Systems → Delete** does. Their roles, access
@@ -389,14 +391,21 @@ the seed, the routes, the realm exports and the permission catalog:
   Data & Statistics roles (`surveillance_viewer`, `surveillance_officer`,
   `surveillance_data_entry`, `surveillance_manager`, document roles).
 - Old addresses (`/apps/outbreak-management`, `/apps/eservices`,
-  `/apps/research-studies`, `/apps/reference-registers`) redirect to `/apps`.
+  `/apps/research-studies`, `/apps/reference-registers`,
+  `/apps/case-registers`, `/apps/utilities`) redirect to `/apps`. Document
+  upload, which the shell mounted under Utilities
+  (`/apps/utilities/self-service/eservice/document-upload[/:id]`), redirects
+  to Data & Statistics → Documents (`/apps/dwh/documents[/:id]`). Uploading
+  there needs a Data & Statistics document role with `documents:write`
+  (`document_editor` or `document_manager`), not `utilities_access`.
 
 On an existing realm, before deploying: list who holds `outbreak-management`
 roles, directly or through `/MOH/Outbreak Management/*`, and give them the
-Data & Statistics roles above. After deploying, delete the
+Data & Statistics roles above; do the same for anyone who uploaded documents
+through Utilities. After deploying, delete the
 `outbreak-management`, `outbreak-management-admin`, `eservices`,
-`research-studies`, `reference-registers` and any `integrated-outbreak-system`
-clients, the `/MOH/Outbreak Management` group and the dashboard-web role
+`research-studies`, `reference-registers`, `case-registers`, `utilities` and
+any `integrated-outbreak-system` clients, the `/MOH/Outbreak Management` group and the dashboard-web role
 `outbreak-management_access` in Keycloak.
 
 ### Retiring the Report Browser client

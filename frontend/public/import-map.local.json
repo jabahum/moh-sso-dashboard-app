@@ -20,7 +20,6 @@
     "@moh-sso/data-visualizer": "http://localhost:4108/single-spa.js",
     "@moh-sso/data-validation": "http://localhost:4114/single-spa.js",
     "@moh-sso/issue-tracker": "http://localhost:4109/single-spa.js",
-    "@moh-sso/utilities": "http://localhost:4112/single-spa.js",
     "@moh-sso/report-scheduler": "http://localhost:4115/single-spa.js"
   }
 }

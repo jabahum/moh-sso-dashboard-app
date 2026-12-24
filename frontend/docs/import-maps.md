@@ -123,7 +123,6 @@ Environment variables:
 - surveillance: `http://localhost:4107/single-spa.js`
 - data-visualizer: `http://localhost:4108/single-spa.js`
 - issue-tracker: `http://localhost:4109/single-spa.js`
-- utilities: `http://localhost:4112/single-spa.js`
 - data-validation: `http://localhost:4114/single-spa.js`
 - report-scheduler: `http://localhost:4115/single-spa.js`
 

@@ -105,7 +105,7 @@ const groupedUser = {
         },
       ]),
     },
-    { ...user.accessibleSystems[1], category: "utilities" },
+    { ...user.accessibleSystems[1], category: "services" },
     {
       clientId: "administration-tools",
       displayName: "Administration tools",
@@ -442,7 +442,7 @@ test("the application panel is a tree whose levels line up", async ({ page }) =>
             id: "self-service",
             label: "Self Service",
             children: [
-              { id: "timesheet", label: "My Timesheet", path: "/apps/utilities/timesheet" },
+              { id: "timesheet", label: "My Timesheet", path: "/apps/self-service/timesheet" },
               {
                 id: "requests",
                 label: "eService Requests",
@@ -450,12 +450,12 @@ test("the application panel is a tree whose levels line up", async ({ page }) =>
                   {
                     id: "service-access",
                     label: "Service Access",
-                    path: "/apps/utilities/service-access",
+                    path: "/apps/self-service/service-access",
                   },
                   {
                     id: "equipment",
                     label: "Equipment Request",
-                    path: "/apps/utilities/equipment",
+                    path: "/apps/self-service/equipment",
                   },
                 ],
               },

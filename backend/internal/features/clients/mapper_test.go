@@ -53,8 +53,8 @@ func TestFilterAccessibleClientsReturnsAssignedApplicationClients(t *testing.T) 
 			Attributes: map[string]string{"ui.icon": "dashboard", "portal.system": "true"},
 		},
 		{
-			ClientID:   "case-registers",
-			Name:       "Case Registers",
+			ClientID:   "partners",
+			Name:       "Partners",
 			Attributes: map[string]string{"ui.icon": "document", "portal.system": "true"},
 		},
 		{
@@ -72,9 +72,9 @@ func TestFilterAccessibleClientsReturnsAssignedApplicationClients(t *testing.T) 
 	filtered := filterAccessibleClients(
 		clients,
 		map[string][]string{
-			"dashboard-web":       {"dashboard-web_access", "portal_user"},
-			"case-registers": {"case-registers_access", "viewer"},
-			"data-statistics":     {"data-statistics_access", "report_viewer"},
+			"dashboard-web":   {"dashboard-web_access", "portal_user"},
+			"partners":        {"partners_access", "viewer"},
+			"data-statistics": {"data-statistics_access", "report_viewer"},
 		},
 		false,
 	)
@@ -84,7 +84,7 @@ func TestFilterAccessibleClientsReturnsAssignedApplicationClients(t *testing.T) 
 		got = append(got, client.ClientID)
 	}
 
-	want := []string{"dashboard-web", "case-registers", "data-statistics"}
+	want := []string{"dashboard-web", "partners", "data-statistics"}
 	if len(got) != len(want) {
 		t.Fatalf("expected %v, got %v", want, got)
 	}
@@ -99,8 +99,8 @@ func TestFilterAccessibleClientsSkipsClientsWithoutUiMetadata(t *testing.T) {
 	filtered := filterAccessibleClients(
 		[]model.Client{
 			{
-				ClientID:   "case-registers",
-				Name:       "Case Registers",
+				ClientID:   "partners",
+				Name:       "Partners",
 				Attributes: map[string]string{"ui.icon": "document", "portal.system": "true"},
 			},
 			{
@@ -109,13 +109,13 @@ func TestFilterAccessibleClientsSkipsClientsWithoutUiMetadata(t *testing.T) {
 			},
 		},
 		map[string][]string{
-			"case-registers": {"case-registers_access"},
-			"technical-client":    {"technical-client_access"},
+			"partners":         {"partners_access"},
+			"technical-client": {"technical-client_access"},
 		},
 		false,
 	)
 
-	if len(filtered) != 1 || filtered[0].ClientID != "case-registers" {
-		t.Fatalf("expected only Case Registers client, got %v", filtered)
+	if len(filtered) != 1 || filtered[0].ClientID != "partners" {
+		t.Fatalf("expected only Partners client, got %v", filtered)
 	}
 }

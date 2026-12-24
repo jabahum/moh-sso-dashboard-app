@@ -103,7 +103,7 @@ test("embedded router basenames preserve deployment prefixes and path boundaries
   t.after(() => { delete globalThis.window; });
   for (const [pathname, basename, deployment, expected] of [
     ["/portal/apps/eservices/ihris", "/apps/eservices", undefined, "/portal/apps/eservices"],
-    ["/proxy/portal/apps/utilities/self-service/timesheet", "/apps/utilities", undefined, "/proxy/portal/apps/utilities"],
+    ["/proxy/portal/apps/dwh/documents/42", "/apps/dwh", undefined, "/proxy/portal/apps/dwh"],
     ["/apps/reports-archive/apps/reports/run", "/apps/reports", undefined, "/apps/reports-archive/apps/reports"],
     ["/portal/apps/reports-archive", "/apps/reports", undefined, "/apps/reports"],
     ["/other/portal/apps/reports", "/portal/apps/reports/", "/portal/", "/portal/apps/reports"],

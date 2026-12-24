@@ -14,7 +14,6 @@ const appScripts = {
   rbac: "dev:mf:rbac",
   surveillance: "dev:mf:surveillance",
   users: "dev:mf:users",
-  utilities: "dev:mf:utilities",
 };
 
 const previewScripts = Object.fromEntries(

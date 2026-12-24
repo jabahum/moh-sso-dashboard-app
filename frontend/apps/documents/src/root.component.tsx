@@ -6,7 +6,6 @@ import DocumentPage from "./pages/document-management/documents.component";
 
 const DEFAULT_DOCUMENTS_BASE = "/apps/dwh/documents";
 const LEGACY_FILESVR_BASE = "/apps/dwh/filesvr";
-const DEFAULT_DOCUMENT_UPLOAD_BASE = "/apps/utilities/self-service/eservice/document-upload";
 function normalizePath(value?: string) {
   if (!value) return "";
   return value.startsWith("/") ? value : `/${value}`;
@@ -16,9 +15,6 @@ function resolveDocumentsBasename(props: MicrofrontendRuntimeProps) {
   const pathname = window.location.pathname;
   if (propBasename) {
     return resolveRuntimeBasename(propBasename);
-  }
-  if (pathname.includes(DEFAULT_DOCUMENT_UPLOAD_BASE)) {
-    return resolveRuntimeBasename(DEFAULT_DOCUMENT_UPLOAD_BASE);
   }
   if (pathname.includes(LEGACY_FILESVR_BASE)) {
     return resolveRuntimeBasename(LEGACY_FILESVR_BASE);

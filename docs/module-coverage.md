@@ -63,5 +63,4 @@ The shell is built from the checkout. This table covers every publishable applic
 | @moh-sso/types | shared | published | 1.32.1 | frontend/shared or external integration |
 | @moh-sso/ui | shared | published | 1.32.1 | frontend/shared or external integration |
 | @moh-sso/users | application | published | 1.31.1 | users |
-| @moh-sso/utilities | application | published | 1.31.1 | frontend/shared or external integration |
 | @moh-sso/utils | shared | published | 1.32.1 | frontend/shared or external integration |

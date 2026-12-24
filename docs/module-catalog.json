@@ -470,12 +470,6 @@
       ]
     },
     {
-      "package": "@moh-sso/utilities",
-      "kind": "application",
-      "stage": "published",
-      "backendFeatures": []
-    },
-    {
       "package": "@moh-sso/api",
       "kind": "shared",
       "stage": "published",

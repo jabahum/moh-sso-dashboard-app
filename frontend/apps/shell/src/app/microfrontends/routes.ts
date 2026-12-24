@@ -10,5 +10,4 @@ export const microfrontendRoutes = {
   reportScheduler: "/apps/dwh/report-scheduler",
   surveillance: "/apps/dwh/surveillance",
   users: "/admin/users",
-  utilities: "/apps/utilities/self-service",
 } as const;

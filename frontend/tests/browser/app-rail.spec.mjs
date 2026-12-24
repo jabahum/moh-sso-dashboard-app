@@ -58,15 +58,15 @@ const systems = [
     navigation: dataNavigation,
     sortOrder: 10,
   }),
-  system("case-registers", "Case Registers", {
-    launchUrl: "/apps/case-registers",
+  system("registers", "Registers", {
+    launchUrl: "/apps/registers",
     systemType: "platform",
     displayInSideNav: true,
     navigation: JSON.stringify([
       {
-        id: "external-referrals",
-        label: "External Referrals",
-        path: "/apps/case-registers/external-referrals",
+        id: "referrals",
+        label: "Referrals",
+        path: "/apps/registers/referrals",
       },
     ]),
     sortOrder: 20,
@@ -127,7 +127,7 @@ test("the rail lists the user's applications and the open one's pages", async ({
   expect(labels).toEqual([
     "Home",
     "Data & Stats",
-    "Cases",
+    "Registers",
     "CLIMS",
     "Workforce",
     "Partners",
@@ -215,7 +215,7 @@ test("a system's rail placement decides where the rail shows it", async ({ page 
     "Home",
     "Partners",
     "Data & Stats",
-    "Cases",
+    "Registers",
     "Reports",
     "More apps",
     "Admin",
@@ -271,7 +271,7 @@ test("Health BI sits directly above Data & Statistics, which has no Dashboards p
   await page.goto("/apps/dwh");
   await expect(page).toHaveURL(/\/apps\/dwh\/data-validation$/);
   const labels = await rail(page).locator(".app-rail__label").allTextContents();
-  expect(labels.slice(0, 4)).toEqual(["Home", "Health BI", "Data & Stats", "Cases"]);
+  expect(labels.slice(0, 4)).toEqual(["Home", "Health BI", "Data & Stats", "Registers"]);
   await expect(panel(page).getByRole("link", { name: "Dashboards" })).toHaveCount(0);
   await expect(panel(page).getByRole("link", { name: "Data Validation" })).toBeVisible();
 });

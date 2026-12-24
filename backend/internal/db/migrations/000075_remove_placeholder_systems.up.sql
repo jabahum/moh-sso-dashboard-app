@@ -1,5 +1,5 @@
--- Outbreak Management, eServices, Research & Studies and Reference Registers were placeholder
--- systems (their pages said "Coming soon"); integrated-outbreak-system is the legacy entry 000031
+-- Outbreak Management, eServices, Research & Studies, Reference Registers, Case Registers and
+-- Utilities were placeholder systems (their pages said "Coming soon" or showed empty states); integrated-outbreak-system is the legacy entry 000031
 -- folded into Outbreak Management. They are no longer seeded, routed or exported, and
 -- synchronization ignores their client IDs (rbac.removedClientIDs), so nothing recreates them.
 --
@@ -13,7 +13,8 @@ DECLARE
 BEGIN
     FOR app IN SELECT s.id, s.client_id, s.display_name, s.lifecycle_status FROM ihp_systems s
         WHERE s.client_id IN ('outbreak-management', 'outbreak-management-admin', 'integrated-outbreak-system',
-                              'eservices', 'research-studies', 'reference-registers')
+                              'eservices', 'research-studies', 'reference-registers',
+                              'case-registers', 'utilities')
           AND NOT EXISTS (SELECT 1 FROM ihp_identity_sync_integrations i WHERE i.application_client_id = s.client_id)
     LOOP
         DELETE FROM ihp_application_notifications WHERE application_client_id = app.client_id;

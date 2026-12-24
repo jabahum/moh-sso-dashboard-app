@@ -17,7 +17,6 @@ const requiredApps = [
   "rbac",
   "surveillance",
   "users",
-  "utilities",
 ];
 const requiredPackages = [
   "api",

@@ -224,14 +224,6 @@ var systemRolePermissions = map[string]map[string][]Permission{
 		},
 	},
 
-	SystemUtilities: {
-		UtilitiesAccess: {
-			PermissionPortalAccess,
-			PermissionSystemsRead,
-			PermissionSystemsLaunch,
-		},
-	},
-
 	SystemSettings: {
 		SettingsAccess: {
 			PermissionPortalAccess,
@@ -245,7 +237,6 @@ var defaultSystemRolesForRealmRole = map[string]map[string][]string{
 	RoleUser: DefaultUserClientRoles(),
 	RoleManager: {
 		SystemDataStatistics: {DataStatisticsAccess, SurveillanceManager, ReportBrowserManager, IssueTrackerManager, DocumentManager},
-		SystemUtilities:      {UtilitiesAccess},
 		SystemSettings:       {SettingsAccess},
 	},
 }
@@ -321,7 +312,7 @@ func AccessibleSystemDetailsForContext(clientRoles map[string][]string) []System
 		switch system {
 		case SystemDashboardWeb:
 			add(systemAccess(system, roles))
-		case SystemDataStatistics, SystemUtilities, SystemSettings:
+		case SystemDataStatistics, SystemSettings:
 			add(systemAccess(system, roles))
 		}
 	}
@@ -350,12 +341,6 @@ var staticSystemMetadata = map[string]systemMetadata{
 		LaunchURL:   "/apps/dwh",
 		Icon:        "home",
 		Category:    "platform",
-	},
-	SystemUtilities: {
-		DisplayName: "Utilities",
-		LaunchURL:   "/apps/utilities",
-		Icon:        "tools",
-		Category:    "utilities",
 	},
 	SystemSettings: {
 		DisplayName: "Settings",

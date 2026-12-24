@@ -113,7 +113,7 @@ func TestRequireSystemRejectsMissingSystem(t *testing.T) {
 	router := gin.New()
 	router.GET("/surveillance", func(c *gin.Context) {
 		c.Set(authz.ContextKey, authz.NewContext("user-1", []string{authz.RoleUser}, nil))
-	}, RequireSystem("case-registers"), func(c *gin.Context) {
+	}, RequireSystem("partners"), func(c *gin.Context) {
 		c.Status(http.StatusNoContent)
 	})
 

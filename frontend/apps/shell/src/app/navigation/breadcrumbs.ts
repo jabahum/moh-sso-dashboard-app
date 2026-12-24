@@ -16,22 +16,6 @@ const LABEL_MAP: Record<string, string> = {
   "issue-tracker": "Issue Tracker",
   "report-scheduler": "Report Scheduler",
 
-  "case-registers": "Case Registers",
-  "external-referrals": "External Referrals",
-  "disease-registers": "Disease Registers",
-
-  utilities: "Utilities",
-  "self-service": "Self Service",
-  timesheet: "Timesheet",
-  elearning: "E-learning",
-  "leave-plan": "Leave Plan",
-  "absence-requests": "Absence Requests",
-  "absence-dashboard": "Absence Dashboard",
-  eservice: "E-Service",
-  "document-upload": "Document Upload",
-  "service-access": "Service Access",
-  "equipment-request": "Equipment Request",
-
   settings: "Settings",
   profile: "Profile",
   sessions: "Active Sessions",

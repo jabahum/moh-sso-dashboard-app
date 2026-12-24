@@ -44,7 +44,6 @@
       "@moh-sso/rbac/single-spa": ["apps/rbac/src/single-spa.tsx"],
       "@moh-sso/surveillance/single-spa": ["apps/surveillance/src/single-spa.tsx"],
       "@moh-sso/users/single-spa": ["apps/users/src/single-spa.tsx"],
-      "@moh-sso/utilities/single-spa": ["apps/utilities/src/single-spa.tsx"],
       "@moh-sso/*/api": ["apps/*/src/api/index.ts"],
       "@moh-sso/*/types": ["apps/*/src/types/index.ts"],
       "@moh-sso/*": ["apps/*/src/index.ts"]

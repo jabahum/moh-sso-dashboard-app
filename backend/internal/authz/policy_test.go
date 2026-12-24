@@ -45,8 +45,8 @@ func TestUserRoleGetsConfiguredPortalBaseline(t *testing.T) {
 			t.Fatalf("expected user realm role to have %s", permission)
 		}
 	}
-	if ctx.HasSystem(SystemUtilities) {
-		t.Fatal("utilities must require an explicit grant")
+	if ctx.HasSystem("utilities") {
+		t.Fatal("the removed Utilities system must not be accessible")
 	}
 }
 

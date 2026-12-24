@@ -17,7 +17,6 @@ import {
   rbacLifecycles,
   surveillanceLifecycles,
   usersLifecycles,
-  utilitiesLifecycles,
 } from "./lifecycles";
 import { getMicrofrontendContainer } from "./containers";
 import { isModuleEnabled } from "../../portal";
@@ -60,7 +59,6 @@ const lifecycleLoaders: Record<string, () => Promise<MicrofrontendLifecycle>> = 
   "@moh-sso/rbac": rbacLifecycles,
   "@moh-sso/surveillance": surveillanceLifecycles,
   "@moh-sso/users": usersLifecycles,
-  "@moh-sso/utilities": utilitiesLifecycles,
 };
 
 function notifyOrchestrationState() {

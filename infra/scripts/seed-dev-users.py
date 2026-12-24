@@ -36,7 +36,7 @@ USERS = [
          phone='+256782100102', apps=['data-statistics'],
          areas=[('Gulu', 'DISTRICT'), ('Acholi', 'REGION')], last_login=1),
     dict(first='Grace', last='Atim', job='Records Assistant', org='Lira District Local Government',
-         phone='+256752100103', apps=['case-registers', 'data-statistics'],
+         phone='+256752100103', apps=['data-statistics'],
          areas=[('Acholi', 'REGION')], last_login=3),
     dict(first='David', last='Mugisha', job='Biostatistician', org='Ministry of Health',
          phone='+256702100104', apps=['data-statistics'],
@@ -45,7 +45,7 @@ USERS = [
          phone='+256772100105', apps=['digital-timesheets'],
          areas=[('Mbarara', 'DISTRICT'), ('Ankole', 'REGION')], last_login=12),
     dict(first='Peter', last='Ssempala', job='Laboratory Technologist', org='Jinja Regional Referral Hospital',
-         phone='+256782100106', apps=['case-registers'],
+         phone='+256782100106', apps=['data-statistics'],
          areas=[('Jinja', 'DISTRICT')], last_login=None, verified=False),
     dict(first='Ruth', last='Achieng', job='Nursing Officer', org='Mbale Regional Referral Hospital',
          phone='+256752100107', apps=['digital-timesheets'],
@@ -62,7 +62,7 @@ USERS = [
          phone='+256782100111', apps=['data-statistics'],
          areas=[('Bunyoro', 'REGION')], last_login=90, enabled=False),
     dict(first='Brian', last='Tumusiime', job='Systems Administrator', org='Ministry of Health',
-         phone='+256752100112', apps=['case-registers'],
+         phone='+256752100112', apps=['data-statistics'],
          areas=[('Kampala', 'DISTRICT'), ('Uganda', 'NATIONAL')], last_login=0),
 ]
 

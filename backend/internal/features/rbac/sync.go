@@ -614,6 +614,8 @@ var removedClientIDs = map[string]bool{
 	"eservices":                  true,
 	"research-studies":           true,
 	"reference-registers":        true,
+	"case-registers":             true,
+	"utilities":                  true,
 }
 
 func shouldSkipClientID(clientID string) bool {

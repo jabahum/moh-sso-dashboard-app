@@ -129,8 +129,8 @@ func TestKeycloakClientURLResolvesPortalRelativeLaunchURL(t *testing.T) {
 	service := NewService(nil)
 	service.SetFrontendBaseURL("http://localhost:3000")
 
-	got := service.keycloakClientURL("/apps/case-registers")
-	want := "http://localhost:3000/apps/case-registers"
+	got := service.keycloakClientURL("/apps/extensions/partners")
+	want := "http://localhost:3000/apps/extensions/partners"
 	if got != want {
 		t.Fatalf("keycloakClientURL returned %q, want %q", got, want)
 	}
@@ -140,8 +140,8 @@ func TestKeycloakClientURLMapsLegacyPortalLaunchURL(t *testing.T) {
 	service := NewService(nil)
 	service.SetFrontendBaseURL("http://localhost:3000")
 
-	got := service.keycloakClientURL("/portal/apps/case-registers")
-	want := "http://localhost:3000/apps/case-registers"
+	got := service.keycloakClientURL("/portal/apps/extensions/partners")
+	want := "http://localhost:3000/apps/extensions/partners"
 	if got != want {
 		t.Fatalf("keycloakClientURL returned %q, want %q", got, want)
 	}
@@ -173,7 +173,7 @@ func TestKeycloakClientURLReturnsEmptyWithoutAbsoluteFrontendBase(t *testing.T) 
 	service := NewService(nil)
 	service.SetFrontendBaseURL("/")
 
-	if got := service.keycloakClientURL("/apps/case-registers"); got != "" {
+	if got := service.keycloakClientURL("/apps/extensions/partners"); got != "" {
 		t.Fatalf("keycloakClientURL returned %q, want empty string", got)
 	}
 }

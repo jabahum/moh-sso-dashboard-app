@@ -59,7 +59,6 @@ The shell (`frontend/apps/shell`, not published) is a React 19 app with Carbon, 
 | report-scheduler | `@moh-sso/report-scheduler` (0.31.0) | Scheduled Health BI reports |
 | surveillance | `@moh-sso/surveillance` | Disease dashboards and imports |
 | users | `@moh-sso/users` | Keycloak users |
-| utilities | `@moh-sso/utilities` | Self-service utilities |
 
 Shared packages (all 1.31.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
 

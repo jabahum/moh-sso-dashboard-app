@@ -154,25 +154,6 @@ const dataStatisticsNavigation = `[
   {"id":"report-scheduler","label":"Report Scheduler","path":"/apps/dwh/report-scheduler","permission":"report_scheduler:read","icon":"reporting","description":"Schedule report generation and delivery.","order":70,"displayInLauncher":true,"displayInSideNav":true}
 ]`
 
-const utilitiesNavigation = `[
-  {"id":"self-service","label":"Self Service","children":[
-    {"id":"my-timesheet","label":"My Timesheet","path":"/apps/utilities/self-service/timesheet"},
-    {"id":"elearning","label":"eLearning","path":"/apps/utilities/self-service/elearning"},
-    {"id":"leave-plan","label":"Leave Plan","path":"/apps/utilities/self-service/leave-plan"},
-    {"id":"absence-requests","label":"Absence Requests","path":"/apps/utilities/self-service/absence-requests"},
-    {"id":"absence-dashboard","label":"My Absence Dashboard","path":"/apps/utilities/self-service/absence-dashboard"},
-    {"id":"eservice-requests","label":"eService Requests","children":[
-      {"id":"document-upload","label":"Document Upload","path":"/apps/utilities/self-service/eservice/document-upload","permission":"documents:write"},
-      {"id":"service-access","label":"Service Access","path":"/apps/utilities/self-service/eservice/service-access"},
-      {"id":"equipment-request","label":"Equipment Request","path":"/apps/utilities/self-service/eservice/equipment-request"}
-    ]}
-  ]}
-]`
-const caseRegistersNavigation = `[
-  {"id":"external-referrals","label":"External Referrals","path":"/apps/case-registers/external-referrals"},
-  {"id":"disease-registers","label":"Disease Registers","path":"/apps/case-registers/disease-registers"}
-]`
-
 func LoadSeedFile(path string) (SeedFile, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -867,10 +848,6 @@ func DefaultSeed() SeedFile {
 				},
 			},
 			defaultDataStatisticsSystem(enabled),
-			defaultPortalSystem("case-registers", "Case Registers", "Case registers and referral tracking.", "document", "/apps/case-registers", "clinical", caseRegistersNavigation, []string{
-				string(authz.PermissionDocumentsRead),
-			}, enabled),
-			defaultPortalSystem(authz.SystemUtilities, "Utilities", "Self-service utilities and staff tools.", "tools", "/apps/utilities/self-service", "utilities", utilitiesNavigation, nil, enabled),
 			defaultSettingsSystem(enabled),
 		},
 		RealmRoles: []SeedRealmRole{
@@ -922,8 +899,7 @@ func DefaultSeed() SeedFile {
 						authz.IssueTrackerManager,
 						authz.DocumentManager,
 					},
-					authz.SystemUtilities: {authz.UtilitiesAccess},
-					authz.SystemSettings:  {authz.SettingsAccess},
+					authz.SystemSettings: {authz.SettingsAccess},
 				},
 			},
 		},
@@ -939,8 +915,6 @@ func applyDefaultSortOrder(systems []SeedSystem) {
 	sortOrders := map[string]int32{
 		authz.SystemDashboardWeb:   0,
 		authz.SystemDataStatistics: 20,
-		"case-registers":           50,
-		authz.SystemUtilities:      90,
 		"settings":                 100,
 	}
 

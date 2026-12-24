@@ -20,7 +20,6 @@ frontend/
     report-scheduler/
     surveillance/
     users/
-    utilities/
   packages/
     api/
     auth/

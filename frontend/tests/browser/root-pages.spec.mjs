@@ -18,7 +18,6 @@ const rootPages = [
   ["/apps/dwh/issue-tracker", "Registered Issues"],
   ["/apps/dwh/report-scheduler", "Report Scheduler"],
   ["/apps/dwh/surveillance", "Surveillance Dashboard"],
-  ["/apps/utilities/self-service/timesheet", "Timesheet"],
 ];
 
 const user = {
@@ -48,7 +47,7 @@ const user = {
     "report_scheduler:read",
     "surveillance:read",
   ],
-  systems: ["data-statistics", "utilities"],
+  systems: ["data-statistics"],
   accessibleSystems: [],
   emailVerified: true,
   requirePwdChange: false,
@@ -351,4 +350,20 @@ test("Systems panel docks beside the table and becomes an overlay on narrow scre
     () => globalThis.document.elementFromPoint(globalThis.innerWidth / 2, 10)?.className,
   );
   expect(atNarrowHeader).toContain("app-side-panel__backdrop");
+});
+
+// Utilities was removed; its document upload pages now live in Data & Statistics.
+test("old Utilities document upload links open Data & Statistics documents", async ({ page }) => {
+  await page.route("http://127.0.0.1:5417/ssobackend/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    await route.fulfill({ json: { success: true, data: fixtureData(path) } });
+  });
+  await page.goto("/apps/utilities/self-service/eservice/document-upload/42?tab=details");
+  await expect(page).toHaveURL("/apps/dwh/documents/42?tab=details");
+  await page.goto("/apps/utilities/self-service/eservice/document-upload");
+  await expect(page).toHaveURL("/apps/dwh/documents");
+  await page.goto("/apps/utilities/self-service/timesheet");
+  await expect(page).toHaveURL("/apps");
+  await page.goto("/apps/case-registers/external-referrals");
+  await expect(page).toHaveURL("/apps");
 });

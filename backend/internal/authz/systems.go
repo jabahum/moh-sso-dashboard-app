@@ -3,7 +3,6 @@ package authz
 const (
 	SystemDashboardWeb   = "dashboard-web"
 	SystemDataStatistics = "data-statistics"
-	SystemUtilities      = "utilities"
 
 	SystemSettings = "settings"
 )
@@ -40,7 +39,6 @@ const (
 	DocumentTemplateEditor    = "document_template_editor"
 	DocumentTemplatePublisher = "document_template_publisher"
 
-	UtilitiesAccess       = "utilities_access"
 	SettingsAccess        = "settings_access"
 	ReportSchedulerAccess = "report-scheduler_access"
 )

@@ -119,7 +119,6 @@ Standalone app bundles currently include:
 - `@moh-sso/report-scheduler`
 - `@moh-sso/surveillance`
 - `@moh-sso/users`
-- `@moh-sso/utilities`
 
 ## Rollback job
 

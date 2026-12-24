@@ -34,7 +34,7 @@ const BUILT_IN_ROUTES: [RegExp, GroupKey][] = [
   [/^\/apps\/dwh\/(documents|issue-tracker)(\/|$)/, "documents-support"],
   [/^\/apps\/(dwh\/surveillance)(\/|$)/, "surveillance"],
   [/^\/apps\/dwh(\/|$)/, "data-reporting"],
-  [/^\/apps\/(utilities|settings)(\/|$)/, "services-utilities"],
+  [/^\/apps\/settings(\/|$)/, "services-utilities"],
   [/^\/admin(\/|$)/, "administration"],
 ];
 

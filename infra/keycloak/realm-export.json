@@ -229,8 +229,7 @@
               "report_manager",
               "issue_tracker_manager",
               "document_manager"
-            ],
-            "utilities": ["utilities_access"]
+            ]
           }
         },
         "attributes": {
@@ -594,19 +593,6 @@
           "clientRole": true
         }
       ],
-      "utilities": [
-        {
-          "name": "utilities_access",
-          "description": "Default access to Utilities",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch"
-            ]
-          }
-        }
-      ],
       "settings": [
         {
           "name": "settings_access",
@@ -616,20 +602,6 @@
               "portal:access",
               "systems:read",
               "systems:launch"
-            ]
-          }
-        }
-      ],
-      "case-registers": [
-        {
-          "name": "case-registers_access",
-          "description": "Default access to Case Registers",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch",
-              "documents:read"
             ]
           }
         }
@@ -722,33 +694,6 @@
       }
     },
     {
-      "clientId": "utilities",
-      "name": "Utilities",
-      "description": "Self-service utilities and staff tools",
-      "rootUrl": "http://localhost:3000/apps/utilities/self-service",
-      "baseUrl": "http://localhost:3000/apps/utilities/self-service",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "ui.icon": "tools",
-        "ui.home": "/apps/utilities/self-service",
-        "ui.category": "utilities",
-        "portal.system": "true",
-        "portal.accessRoles": "utilities_access",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "false",
-        "ui.displayInSideNav": "true",
-        "ui.launchMode": "internal",
-        "ui.order": "90",
-        "ui.launchUrl": "/apps/utilities/self-service",
-        "ui.navigation": "[{\"id\":\"timesheet\",\"label\":\"My Timesheet\",\"path\":\"/apps/utilities/self-service/timesheet\"},{\"id\":\"elearning\",\"label\":\"eLearning\",\"path\":\"/apps/utilities/self-service/elearning\"},{\"id\":\"leave-plan\",\"label\":\"Leave Plan\",\"path\":\"/apps/utilities/self-service/leave-plan\"},{\"id\":\"absence-requests\",\"label\":\"Absence Requests\",\"path\":\"/apps/utilities/self-service/absence-requests\"},{\"id\":\"absence-dashboard\",\"label\":\"My Absence Dashboard\",\"path\":\"/apps/utilities/self-service/absence-dashboard\"},{\"id\":\"service-access\",\"label\":\"Service Access\",\"path\":\"/apps/utilities/self-service/eservice/service-access\"},{\"id\":\"equipment-request\",\"label\":\"Equipment Request\",\"path\":\"/apps/utilities/self-service/eservice/equipment-request\"}]"
-      }
-    },
-    {
       "clientId": "settings",
       "name": "Settings",
       "description": "User profile, session, and security settings",
@@ -773,32 +718,6 @@
         "ui.order": "100",
         "ui.launchUrl": "/apps/settings",
         "ui.navigation": "[]"
-      }
-    },
-    {
-      "clientId": "case-registers",
-      "name": "Case Registers",
-      "description": "Case registers and referral tracking.",
-      "baseUrl": "/apps/case-registers",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "portal.system": "true",
-        "portal.accessRoles": "case-registers_access",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "false",
-        "ui.displayInSideNav": "true",
-        "ui.launchMode": "internal",
-        "ui.launchUrl": "/apps/case-registers",
-        "ui.home": "/apps/case-registers",
-        "ui.icon": "document",
-        "ui.category": "clinical",
-        "ui.order": "50",
-        "ui.navigation": "[{\"id\":\"external-referrals\",\"label\":\"External Referrals\",\"path\":\"/apps/case-registers/external-referrals\"},{\"id\":\"disease-registers\",\"label\":\"Disease Registers\",\"path\":\"/apps/case-registers/disease-registers\"}]"
       }
     },
     {
@@ -902,7 +821,6 @@
               "issue_tracker_manager",
               "document_manager"
             ],
-            "utilities": ["utilities_access"],
             "settings": ["settings_access"]
           }
         },
@@ -921,7 +839,6 @@
               "issue_tracker_manager",
               "document_manager"
             ],
-            "utilities": ["utilities_access"],
             "settings": ["settings_access"]
           }
         },

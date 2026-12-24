@@ -38,7 +38,7 @@ const user = {
     "documents:read",
     "document_templates:read",
   ],
-  systems: ["data-statistics", "utilities"],
+  systems: ["data-statistics"],
   accessibleSystems: [],
 };
 

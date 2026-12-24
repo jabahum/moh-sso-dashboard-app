@@ -282,60 +282,6 @@ systems:
           - document_templates:write
           - document_templates:publish
           - storage_locations:read
-  - clientId: case-registers
-    displayName: Case Registers
-    description: Case registers and referral tracking.
-    icon: document
-    launchUrl: /apps/case-registers
-    category: clinical
-    systemType: platform
-    displayInLauncher: false
-    displayInSideNav: true
-    launchMode: internal
-    sortOrder: 50
-    navigation:
-      '[{"id":"external-referrals","label":"External Referrals","path":"/apps/case-registers/external-referrals"},{"id":"disease-registers","label":"Disease
-      Registers","path":"/apps/case-registers/disease-registers"}]'
-    enabled: true
-    accessRoles:
-      - case-registers_access
-    roles:
-      - name: case-registers_access
-        displayName: Case Registers Access
-        description: Default access to Case Registers
-        permissions:
-          - portal:access
-          - systems:read
-          - systems:launch
-          - documents:read
-  - clientId: utilities
-    displayName: Utilities
-    description: Self-service utilities and staff tools.
-    icon: tools
-    launchUrl: /apps/utilities/self-service
-    category: utilities
-    systemType: platform
-    displayInLauncher: false
-    displayInSideNav: true
-    launchMode: internal
-    sortOrder: 90
-    navigation:
-      '[{"id":"self-service","label":"Self Service","children":[{"id":"my-timesheet","label":"My Timesheet","path":"/apps/utilities/self-service/timesheet"},{"id":"elearning","label":"eLearning","path":"/apps/utilities/self-service/elearning"},{"id":"leave-plan","label":"Leave
-      Plan","path":"/apps/utilities/self-service/leave-plan"},{"id":"absence-requests","label":"Absence Requests","path":"/apps/utilities/self-service/absence-requests"},{"id":"absence-dashboard","label":"My
-      Absence Dashboard","path":"/apps/utilities/self-service/absence-dashboard"},{"id":"eservice-requests","label":"eService
-      Requests","children":[{"id":"service-access","label":"Service Access","path":"/apps/utilities/self-service/eservice/service-access"},{"id":"equipment-request","label":"Equipment
-      Request","path":"/apps/utilities/self-service/eservice/equipment-request"}]}]}]'
-    enabled: true
-    accessRoles:
-      - utilities_access
-    roles:
-      - name: utilities_access
-        displayName: Utilities Access
-        description: Default access to Utilities
-        permissions:
-          - portal:access
-          - systems:read
-          - systems:launch
   - clientId: settings
     displayName: Settings
     description: User profile, session, and security settings.
@@ -453,8 +399,6 @@ groups:
             - report_manager
             - issue_tracker_manager
             - document_manager
-          utilities:
-            - utilities_access
           settings:
             - settings_access
         attributes:
@@ -479,8 +423,6 @@ groups:
             - report_manager
             - issue_tracker_manager
             - document_manager
-          utilities:
-            - utilities_access
           settings:
             - settings_access
         attributes:

@@ -24,7 +24,6 @@
     "@moh-sso/rbac": "/mf/rbac/single-spa.js",
     "@moh-sso/surveillance": "/mf/surveillance/single-spa.js",
     "@moh-sso/users": "http://localhost:4101/single-spa.js",
-    "@moh-sso/utilities": "/mf/utilities/single-spa.js",
     "@moh-sso/api": "/packages/api/index.js",
     "@moh-sso/auth": "/packages/auth/index.js",
     "@moh-sso/config": "/packages/config/index.js",

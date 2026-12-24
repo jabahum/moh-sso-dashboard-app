@@ -297,33 +297,6 @@
           "clientRole": true
         }
       ],
-      "case-registers": [
-        {
-          "name": "case-registers_access",
-          "description": "Default access to Case Registers",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch",
-              "documents:read"
-            ]
-          }
-        }
-      ],
-      "utilities": [
-        {
-          "name": "utilities_access",
-          "description": "Default access to Utilities",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch"
-            ]
-          }
-        }
-      ],
       "settings": [
         {
           "name": "settings_access",
@@ -421,58 +394,6 @@
         "ui.launchMode": "internal",
         "ui.launchUrl": "/apps/dwh",
         "ui.navigation": "[{\"id\":\"dashboards\",\"label\":\"Dashboards\",\"path\":\"/apps/dwh/dashboards\",\"permission\":\"report_browser:read\"},{\"id\":\"data-validation\",\"label\":\"Data Validation\",\"path\":\"/apps/dwh/data-validation\",\"permission\":\"data_quality:read\"},{\"id\":\"documents\",\"label\":\"Documents\",\"path\":\"/apps/dwh/documents\",\"permission\":\"documents:read\"},{\"id\":\"surveillance\",\"label\":\"Surveillance\",\"path\":\"/apps/dwh/surveillance\",\"permission\":\"surveillance:read\"},{\"id\":\"issue-tracker\",\"label\":\"Issue Tracker\",\"path\":\"/apps/dwh/issue-tracker\",\"permission\":\"issue_tracker:read\"},{\"id\":\"report-scheduler\",\"label\":\"Report Scheduler\",\"path\":\"/apps/dwh/report-scheduler\",\"permission\":\"report_scheduler:read\",\"icon\":\"reporting\",\"description\":\"Schedule report generation and delivery.\",\"order\":70,\"displayInLauncher\":true,\"displayInSideNav\":true}]"
-      }
-    },
-    {
-      "clientId": "case-registers",
-      "name": "Case Registers",
-      "description": "Case registers and referral tracking.",
-      "baseUrl": "/apps/case-registers",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "portal.system": "true",
-        "portal.accessRoles": "case-registers_access",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "false",
-        "ui.displayInSideNav": "true",
-        "ui.launchMode": "internal",
-        "ui.launchUrl": "/apps/case-registers",
-        "ui.home": "/apps/case-registers",
-        "ui.icon": "document",
-        "ui.category": "clinical",
-        "ui.order": "50",
-        "ui.navigation": "[{\"id\":\"external-referrals\",\"label\":\"External Referrals\",\"path\":\"/apps/case-registers/external-referrals\"},{\"id\":\"disease-registers\",\"label\":\"Disease Registers\",\"path\":\"/apps/case-registers/disease-registers\"}]"
-      }
-    },
-    {
-      "clientId": "utilities",
-      "name": "Utilities",
-      "description": "Self-service utilities and staff tools.",
-      "baseUrl": "/apps/utilities/self-service",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "portal.system": "true",
-        "portal.accessRoles": "utilities_access",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "false",
-        "ui.displayInSideNav": "true",
-        "ui.launchMode": "internal",
-        "ui.launchUrl": "/apps/utilities/self-service",
-        "ui.home": "/apps/utilities/self-service",
-        "ui.icon": "tools",
-        "ui.category": "utilities",
-        "ui.order": "90",
-        "ui.navigation": "[{\"id\":\"self-service\",\"label\":\"Self Service\",\"children\":[{\"id\":\"my-timesheet\",\"label\":\"My Timesheet\",\"path\":\"/apps/utilities/self-service/timesheet\"},{\"id\":\"elearning\",\"label\":\"eLearning\",\"path\":\"/apps/utilities/self-service/elearning\"},{\"id\":\"leave-plan\",\"label\":\"Leave Plan\",\"path\":\"/apps/utilities/self-service/leave-plan\"},{\"id\":\"absence-requests\",\"label\":\"Absence Requests\",\"path\":\"/apps/utilities/self-service/absence-requests\"},{\"id\":\"absence-dashboard\",\"label\":\"My Absence Dashboard\",\"path\":\"/apps/utilities/self-service/absence-dashboard\"},{\"id\":\"eservice-requests\",\"label\":\"eService Requests\",\"children\":[{\"id\":\"service-access\",\"label\":\"Service Access\",\"path\":\"/apps/utilities/self-service/eservice/service-access\"},{\"id\":\"equipment-request\",\"label\":\"Equipment Request\",\"path\":\"/apps/utilities/self-service/eservice/equipment-request\"}]}]}]"
       }
     },
     {

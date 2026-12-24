@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Navigate, Route, useLocation } from "react-router-dom";
+import { Navigate, Route, useLocation, useParams } from "react-router-dom";
 
 function IssueRedirect() {
   const location = useLocation();
@@ -13,6 +13,17 @@ function IssueRedirect() {
  */
 const HEALTH_BI_ROUTE = "/apps/extensions/datawarehouse-report-browser";
 
+/**
+ * Document upload lived under Utilities (removed); documents are in Data & Statistics.
+ * Old links keep the document ID: .../document-upload/<id> opens /apps/dwh/documents/<id>.
+ */
+function DocumentUploadRedirect() {
+  const location = useLocation();
+  const rest = useParams()["*"] ?? "";
+  const pathname = rest ? `/apps/dwh/documents/${rest}` : "/apps/dwh/documents";
+  return <Navigate to={{ pathname, search: location.search }} replace />;
+}
+
 function HealthBiRedirect() {
   const location = useLocation();
   return <Navigate to={{ pathname: HEALTH_BI_ROUTE, search: location.search }} replace />;
@@ -22,7 +33,6 @@ import { ProtectedRoute } from "./guards/ProtectedRoute";
 import { PermissionRoute } from "./guards/PermissionRoute";
 import { UserRoute } from "./guards/UserRoute";
 import UserLayout from "../layouts/user/user-layout.component";
-import { ComingSoon } from "@moh-sso/ui";
 import { PERMISSIONS, type Permission, type System } from "@moh-sso/auth";
 import type { MicrofrontendRoute } from "@moh-sso/microfrontend";
 import {
@@ -32,7 +42,6 @@ import {
   issueTrackerRoute,
   reportSchedulerRoute,
   surveillanceRoute,
-  utilitiesRoute,
 } from "@/app/microfrontends/registry";
 
 import NewsFeedPage from "@/app/newsfeed/pages/news_feed.component";
@@ -58,7 +67,6 @@ import {
   issueTrackerLifecycles,
   reportSchedulerLifecycles,
   surveillanceLifecycles,
-  utilitiesLifecycles,
 } from "@/app/microfrontends/lifecycles";
 
 type RouteAccess = {
@@ -78,8 +86,6 @@ const accessFromRoute = (route: MicrofrontendRoute): RouteAccess => ({
 
 const SYSTEMS = {
   dataStatistics: "data-statistics",
-  caseRegisters: "case-registers",
-  utilities: "utilities",
   settings: "settings",
 } as const;
 
@@ -224,75 +230,18 @@ export const userRoutes = (
     <Route path="issues/*" element={<IssueRedirect />} />
 
     {/* Removed placeholder systems (eServices, Research & Studies, Outbreak Management,
-        Reference Registers): old links go to the applications page. */}
+        Reference Registers, Case Registers, Utilities): old links go to the applications page,
+        and Utilities' document upload goes to Data & Statistics' documents. */}
     <Route path="eservices/*" element={<Navigate to="/apps" replace />} />
     <Route path="research-studies/*" element={<Navigate to="/apps" replace />} />
     <Route path="outbreak-management/*" element={<Navigate to="/apps" replace />} />
     <Route path="reference-registers/*" element={<Navigate to="/apps" replace />} />
-
-    {/* =========================
-        CASE REGISTERS
-       ========================= */}
-    <Route path="case-registers">
-      <Route index element={<Navigate to="external-referrals" replace />} />
-
-      <Route
-        path="external-referrals"
-        element={userPage(
-          <ComingSoon title="External Referrals" />,
-          withSystemAccess(SYSTEMS.caseRegisters, PERMISSIONS.documentsRead),
-        )}
-      />
-
-      <Route
-        path="disease-registers"
-        element={userPage(
-          <ComingSoon title="Disease Registers" />,
-          withSystemAccess(SYSTEMS.caseRegisters, PERMISSIONS.documentsRead),
-        )}
-      />
-    </Route>
-
-    {/* =========================
-    UTILITIES MICROFRONTEND
-   ========================= */}
-    <Route path="utilities">
-      <Route index element={<Navigate to="self-service" replace />} />
-
-      {/* E-Service routes should stay in the host because they mount other apps */}
-      <Route path="self-service/eservice">
-        <Route index element={<Navigate to="document-upload" replace />} />
-
-        <Route
-          path="document-upload/*"
-          element={userPage(
-            <SingleSpaApp
-              appName="@moh-sso/documents"
-              lifecycles={documentsLifecycles}
-              basename="/apps/utilities/self-service/eservice/document-upload"
-            />,
-            {
-              anyOf: [PERMISSIONS.documentsWrite],
-              systems: [SYSTEMS.utilities],
-              allOf: [PERMISSIONS.systemsLaunch],
-            },
-          )}
-        />
-      </Route>
-
-      {/* Mount utilities once here */}
-      <Route
-        path="self-service/*"
-        element={userPage(
-          <SingleSpaApp
-            appName="@moh-sso/utilities"
-            lifecycles={utilitiesLifecycles}
-            basename="/apps/utilities/self-service"
-          />,
-          withSystemAccess(SYSTEMS.utilities, accessFromRoute(utilitiesRoute)),
-        )}
-      />
-    </Route>
+    <Route path="case-registers/*" element={<Navigate to="/apps" replace />} />
+    <Route
+      path="utilities/self-service/eservice/document-upload/*"
+      element={<DocumentUploadRedirect />}
+    />
+    <Route path="utilities/*" element={<Navigate to="/apps" replace />} />
 
     {/* =========================
         SETTINGS

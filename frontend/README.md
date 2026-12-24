@@ -22,7 +22,6 @@ frontend/
     report-scheduler/
     surveillance/
     users/
-    utilities/
   packages/
     api/
     auth/
@@ -83,7 +82,6 @@ Local ports:
 - surveillance: `4107`
 - data-visualizer: `4108`
 - issue-tracker: `4109`
-- utilities: `4112`
 - rbac: `4113`
 - data-validation: `4114`
 - report-scheduler: `4115`
