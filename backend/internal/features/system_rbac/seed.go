@@ -801,7 +801,7 @@ func DefaultSeed() SeedFile {
 				AuthenticatedLaunchURL: "/api/v1/auth/launch?returnTo=%2Fapps%2Fnews",
 				Category:               "platform",
 				Enabled:                &enabled,
-				AccessRoles:            []string{authz.DashboardWebAccess, authz.DashboardWebUser},
+				AccessRoles:            []string{authz.DashboardWebAccess, authz.DashboardWebUser, authz.DashboardWebManager, authz.DashboardWebAdmin},
 				Roles: []SeedRole{
 					{
 						Name:        authz.DashboardWebAccess,
@@ -891,16 +891,7 @@ func DefaultSeed() SeedFile {
 					string(authz.PermissionIssueTrackerComment),
 					string(authz.PermissionNotificationsRead),
 				},
-				SystemRoles: map[string][]string{
-					authz.SystemDataStatistics: {
-						authz.DataStatisticsAccess,
-						authz.SurveillanceManager,
-						authz.ReportBrowserManager,
-						authz.IssueTrackerManager,
-						authz.DocumentManager,
-					},
-					authz.SystemSettings: {authz.SettingsAccess},
-				},
+				SystemRoles: authz.DefaultManagerClientRoles(),
 			},
 		},
 	}

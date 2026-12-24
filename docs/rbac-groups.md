@@ -16,20 +16,76 @@ Effective access is resolved from:
 ## Seeded groups
 
 The seed (`backend/config/system-rbac.seed.yaml`) creates one root group,
-`/MOH`, with three access groups:
+`/MOH`, with three groups, one per access tier. The tiers build on each other:
+every person is in **Portal Users**, and a manager or an administrator is also in
+their own tier's group.
 
-| Group | Realm role | What it gives |
-| --- | --- | --- |
-| `/MOH/Platform Administrators` | `admin` | Full administration of the portal |
-| `/MOH/Platform Managers` | `manager` | Operational management across portal applications |
-| `/MOH/Portal Users` | `user` | The standard user baseline |
+| Group | Who is in it | Realm role | dashboard-web | data-statistics | settings |
+| --- | --- | --- | --- | --- | --- |
+| `/MOH/Portal Users` | Every human account | `user` | `dashboard-web_access`, `portal_user` | `data-statistics_access`, `report-scheduler_access`, `report_viewer`, `issue_tracker_viewer`, `document_viewer` | `settings_access` |
+| `/MOH/Platform Managers` | Holders of `manager` | `manager` | `portal_manager` | `report_manager`, `surveillance_manager`, `issue_tracker_manager`, `document_manager` | — |
+| `/MOH/Platform Administrators` | Holders of `admin` | `admin` (every permission) | `dashboard-web_access`, `portal_admin` | `data-statistics_access`, `report_admin`, `report_manager`, `surveillance_manager`, `issue_tracker_manager`, `document_manager` | `settings_access` |
 
-Finer access, such as a surveillance officer or a document editor, is given
-by assigning the Data & Statistics client roles to a user, or by a group an
-administrator creates in **Admin → Groups**. The seed no longer creates the
-`/MOH/Data and Statistics/*` role groups. The seed only adds rows, so
-environments that already have those groups keep them, with their members,
-until an administrator deletes them.
+Platform Managers lists only what the manager tier adds: its members get the
+baseline roles from Portal Users.
+
+One definition drives all of it. `authz.DefaultUserClientRoles`,
+`DefaultManagerClientRoles` and `DefaultAdminClientRoles` define the tiers, and
+`system_rbac.PlatformGroups` turns them into the three groups. The `user` and
+`manager` realm roles carry the same defaults. Backend tests fail if the YAML seed
+or `infra/keycloak/realm-export.json` drift from it.
+
+Finer access, such as a surveillance officer or a document editor
+(`surveillance_officer`, `document_editor`, the template roles and the other
+Data & Statistics roles), is assigned to a person directly, on top of their
+group, or through a group an administrator creates in **Admin → Groups**. The
+seed no longer creates the `/MOH/Data and Statistics/*` role groups. The seed only
+adds rows, so environments that already have those groups keep them, with their
+members, until an administrator deletes them.
+
+### Aligning an existing realm
+
+Keycloak owns group role mappings and membership, so an existing realm is
+aligned in Keycloak with `infra/scripts/reconcile-keycloak-platform-groups.py`.
+It uses the same `KEYCLOAK_*` environment and service account as the
+[user-defaults reconciliation](./standard-user-defaults.md), which also needs to
+manage groups and group membership. Run the user-defaults reconciliation first,
+so every person already holds `user`.
+
+```sh
+cd backend
+go run ./cmd/cli system-rbac platform-groups > /tmp/platform-groups.json
+cd ..
+# Dry run: prints counts only and changes nothing.
+python3 infra/scripts/reconcile-keycloak-platform-groups.py --policy /tmp/platform-groups.json
+# Apply after reviewing the dry run.
+python3 infra/scripts/reconcile-keycloak-platform-groups.py --policy /tmp/platform-groups.json \
+  --apply --backup /secure/new-platform-groups-before.json
+```
+
+The tool:
+
+1. creates any of the three groups (and `/MOH`) that is missing;
+2. sets each group's realm and client role mappings to exactly its tier's roles;
+3. adds every human account to Portal Users, holders of `manager` to Platform
+   Managers and holders of `admin` to Platform Administrators.
+
+It never removes a member and never changes a person's own role mappings. Roles
+a group should not have are removed only after the memberships are added, so
+nobody loses a baseline role in between. Service accounts are never added. A
+holder of `manager` or `admin` is someone with the role assigned directly;
+people who get it only through another group are left as they are.
+
+The backup is a new `0600` file written before the first change. It holds the
+plan, including each group's role mappings before the change, and the accounts
+added. To roll back, restore the saved `beforeRealmRoles` and `beforeClientRoles`
+on each group. Review the snapshot before removing any added memberships. After
+applying, run RBAC sync (or restart the backend with startup sync) so the
+portal's group cache matches, and have people sign in again to get the new
+roles in their tokens.
+
+Migration `000076_align_manager_tier` gives the portal database's `manager`
+defaults the same roles.
 
 ## Data ownership
 

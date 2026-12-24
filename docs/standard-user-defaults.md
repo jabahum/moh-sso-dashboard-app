@@ -96,6 +96,12 @@ to human accounts missing that role. It never rewrites client-role definitions,
 individual client-role assignments, group mappings or realm-wide default roles.
 Existing tokens/sessions need refresh or a new sign-in to receive the new claims.
 
+### Next: platform groups
+
+After this reconciliation, place people in the three platform groups with
+`reconcile-keycloak-platform-groups.py`. See
+[Aligning an existing realm](./rbac-groups.md#aligning-an-existing-realm).
+
 ## Verification
 
 Backend tests cover compiled/YAML consistency, explicit grant preservation,

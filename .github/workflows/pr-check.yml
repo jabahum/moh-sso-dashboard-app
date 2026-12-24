@@ -251,6 +251,9 @@ jobs:
       - name: Platform scope Keycloak reconciliation
         run: python3 infra/scripts/test-reconcile-platform-scopes.py
 
+      - name: Platform group Keycloak reconciliation
+        run: python3 infra/scripts/test-reconcile-platform-groups.py
+
       - name: Identity realm and client provisioning contracts
         run: |
           python3 infra/scripts/test-bootstrap-keycloak-realms.py

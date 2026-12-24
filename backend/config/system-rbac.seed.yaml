@@ -25,6 +25,8 @@ systems:
     accessRoles:
       - dashboard-web_access
       - portal_user
+      - portal_manager
+      - portal_admin
     roles:
       - name: dashboard-web_access
         displayName: Dashboard Access
@@ -366,9 +368,11 @@ realmRoles:
       - issue_tracker:comment
       - notifications:read
     systemRoles:
+      dashboard-web:
+        - portal_manager
       data-statistics:
-        - data-statistics_access
         - report_manager
+        - surveillance_manager
         - issue_tracker_manager
         - document_manager
 groups:
@@ -397,6 +401,7 @@ groups:
             - data-statistics_access
             - report_admin
             - report_manager
+            - surveillance_manager
             - issue_tracker_manager
             - document_manager
           settings:
@@ -410,21 +415,18 @@ groups:
             - "true"
       - name: Platform Managers
         displayName: Platform Managers
-        description: Operational managers across portal applications
+        description: Operational managers across portal applications; members are also in Portal Users
         type: access
         realmRoles:
           - manager
         systemRoles:
           dashboard-web:
-            - dashboard-web_access
             - portal_manager
           data-statistics:
-            - data-statistics_access
             - report_manager
+            - surveillance_manager
             - issue_tracker_manager
             - document_manager
-          settings:
-            - settings_access
         attributes:
           access_profile:
             - platform-manager

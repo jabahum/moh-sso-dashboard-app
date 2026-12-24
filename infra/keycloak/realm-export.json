@@ -224,9 +224,10 @@
         "composite": true,
         "composites": {
           "client": {
+            "dashboard-web": ["portal_manager"],
             "data-statistics": [
-              "data-statistics_access",
               "report_manager",
+              "surveillance_manager",
               "issue_tracker_manager",
               "document_manager"
             ]
@@ -818,6 +819,7 @@
               "data-statistics_access",
               "report_admin",
               "report_manager",
+              "surveillance_manager",
               "issue_tracker_manager",
               "document_manager"
             ],
@@ -832,14 +834,13 @@
           },
           "realmRoles": ["manager"],
           "clientRoles": {
-            "dashboard-web": ["dashboard-web_access", "portal_manager"],
+            "dashboard-web": ["portal_manager"],
             "data-statistics": [
-              "data-statistics_access",
               "report_manager",
+              "surveillance_manager",
               "issue_tracker_manager",
               "document_manager"
-            ],
-            "settings": ["settings_access"]
+            ]
           }
         },
         {
@@ -851,6 +852,13 @@
           "realmRoles": ["user"],
           "clientRoles": {
             "dashboard-web": ["dashboard-web_access", "portal_user"],
+            "data-statistics": [
+              "report-scheduler_access",
+              "report_viewer",
+              "data-statistics_access",
+              "issue_tracker_viewer",
+              "document_viewer"
+            ],
             "settings": ["settings_access"]
           }
         }
