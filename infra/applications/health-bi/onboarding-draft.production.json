@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "clientId": "datawarehouse-report-browser",
+  "name": "Health BI",
+  "description": "Health BI dashboards and reports from the national data warehouse. Standalone at https://dashboards.health.go.ug/report-browser/ hosted module /apps/extensions/datawarehouse-report-browser and the Report Browser page /apps/dwh/dashboards; keycloak-js signs in with PKCE.",
+  "owner": "Health BI team",
+  "supportEmail": "healthbi@health.go.ug",
+  "profile": "public-web",
+  "environment": "production",
+  "rootUrl": "https://portals.health.go.ug/apps/extensions/datawarehouse-report-browser",
+  "redirectUris": [
+    "https://portals.health.go.ug/apps/extensions/datawarehouse-report-browser",
+    "https://portals.health.go.ug/silent-check-sso.html",
+    "https://portals.health.go.ug/apps/dwh/dashboards",
+    "https://dashboards.health.go.ug/report-browser/",
+    "https://dashboards.health.go.ug/report-browser/index.html"
+  ],
+  "logoutUris": ["https://portals.health.go.ug/", "https://dashboards.health.go.ug/report-browser/"],
+  "webOrigins": ["https://portals.health.go.ug", "https://dashboards.health.go.ug"],
+  "launcher": false
+}
