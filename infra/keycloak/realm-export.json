@@ -1097,20 +1097,16 @@
         "https://dashboards.health.go.ug/report-browser/*",
         "http://localhost:3000/apps/extensions/datawarehouse-report-browser*",
         "http://localhost:3000/silent-check-sso.html",
-        "http://localhost:3000/apps/dwh/dashboards*",
-        "https://portals.health.go.ug/apps/dwh/dashboards*",
-        "https://portals.health.go.ug/apps/extensions/datawarehouse-report-browser*",
-        "https://portals.health.go.ug/silent-check-sso.html"
+        "http://localhost:3000/apps/dwh/dashboards*"
       ],
       "webOrigins": [
         "http://localhost:8080",
         "https://dashboards.health.go.ug",
-        "http://localhost:3000",
-        "https://portals.health.go.ug"
+        "http://localhost:3000"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:8080/*##https://dashboards.health.go.ug/report-browser/*##http://localhost:3000/##https://portals.health.go.ug/",
+        "post.logout.redirect.uris": "http://localhost:8080/*##https://dashboards.health.go.ug/report-browser/*##http://localhost:3000/",
         "portal.system": "false",
         "ui.displayInLauncher": "false",
         "ui.displayInSideNav": "false"
