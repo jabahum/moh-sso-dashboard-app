@@ -7,7 +7,7 @@ export const deck = {
   title: 'The Integrated Health Portal and connecting your system',
   subtitle:
     'One sign-in and one front door for the Ministry’s health systems, and how your system connects and renders inside it.',
-  asOf: 'Release 1.30.0 · December 2026',
+  asOf: 'Release 1.32.0 · December 2026',
   file: 'integrated-health-portal.pptx',
 };
 
