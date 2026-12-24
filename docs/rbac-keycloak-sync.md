@@ -392,8 +392,9 @@ verified on the replacement. Realm exports in this repository now contain only
 
 ### Retiring the Report Browser client
 
-The Report Browser remains a frontend microfrontend under Data & Statistics;
-it is no longer a standalone Keycloak/system client. Migration
+The Report Browser is no longer a standalone Keycloak/system client. (Its
+portal module has since been removed too: Health BI now runs as the hosted
+module `datawarehouse-report-browser`.) Migration
 `000032_consolidate_report_browser_system` moves its specialized report roles,
 permissions, realm-role mappings, access requests, and audit references to
 `data-statistics`. Existing Keycloak installations should move assignments to

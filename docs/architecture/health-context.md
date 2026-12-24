@@ -86,8 +86,8 @@ The selector is a working-context convenience, not a security boundary.
 
 ## External and incremental modules
 
-Modules that query another backend, such as the report browser (an embedded
-Health BI frontend at `HEALTH_BI_BASE_URL`), must propagate `X-Health-Context-ID` and enforce the same context on that
+Modules that query another backend, such as Health BI (a hosted module whose
+server is at `HEALTH_BI_BASE_URL`), must propagate `X-Health-Context-ID` and enforce the same context on that
 service. Receiving the value is not authorization: the downstream service must
 validate the caller and constrain list, detail, drill-down, aggregate, export,
 and download operations. Until a downstream service supports this contract,

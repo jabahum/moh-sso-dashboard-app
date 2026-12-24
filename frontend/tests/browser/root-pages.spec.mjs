@@ -16,7 +16,6 @@ const rootPages = [
   ["/apps/dwh/documents", "Document Management"],
   // The app root redirects to /issues, whose page header is "Registered Issues" (#338).
   ["/apps/dwh/issue-tracker", "Registered Issues"],
-  ["/apps/dwh/dashboards", "Report Browser"],
   ["/apps/dwh/report-scheduler", "Report Scheduler"],
   ["/apps/dwh/surveillance", "Surveillance Dashboard"],
   ["/apps/eservices/ihris/meeting-manager", "Meeting Manager"],
@@ -104,10 +103,6 @@ for (const width of [1440, 390]) {
         const data = fixtureData(path);
         await route.fulfill({ json: { success: true, data } });
       });
-      // The portal header is under test; the separately hosted report app is not.
-      await page.route("https://dashboards.health.go.ug/**", (route) =>
-        route.fulfill({ contentType: "text/html", body: "<p>Report browser fixture</p>" }),
-      );
 
       // Root pages must mount from the self-hosted shared dependencies, without a CDN.
       await page.route("https://esm.sh/**", (route) => route.abort("blockedbyclient"));

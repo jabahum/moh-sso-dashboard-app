@@ -27,9 +27,6 @@ export const emailLifecycles = () =>
 export const issueTrackerLifecycles = () =>
   import("@moh-sso/issue-tracker/single-spa") as Promise<MicrofrontendLifecycle>;
 
-export const reportBrowserLifecycles = () =>
-  import("@moh-sso/report-browser/single-spa") as Promise<MicrofrontendLifecycle>;
-
 export const reportSchedulerLifecycles = () =>
   import("@moh-sso/report-scheduler/single-spa") as Promise<MicrofrontendLifecycle>;
 

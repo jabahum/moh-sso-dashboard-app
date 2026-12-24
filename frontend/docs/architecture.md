@@ -18,7 +18,6 @@ frontend/
     email/
     issue-tracker/
     rbac/
-    report-browser/
     report-scheduler/
     surveillance/
     users/

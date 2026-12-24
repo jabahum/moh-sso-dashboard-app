@@ -146,7 +146,6 @@ type SeedGroupMembership struct {
 }
 
 const dataStatisticsNavigation = `[
-  {"id":"dashboards","label":"Dashboards","path":"/apps/dwh/dashboards","permission":"report_browser:read","icon":"dashboard","description":"Browse approved data and reporting dashboards.","order":10,"displayInLauncher":true},
   {"id":"data-validation","label":"Data Validation","path":"/apps/dwh/data-validation","permission":"data_quality:read","icon":"action","description":"Define and run data quality validation rules.","order":20,"displayInLauncher":true},
   {"id":"data-visualizer","label":"Data Visualizer","path":"/apps/dwh/data-visualizer","permission":"data_quality:read","icon":"chart","order":30,"displayInLauncher":false},
   {"id":"documents","label":"Document Management","path":"/apps/dwh/documents","permission":"documents:read","icon":"documents","description":"Upload and manage health data documents.","order":40,"displayInLauncher":true},

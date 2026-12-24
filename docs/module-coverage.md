@@ -58,7 +58,6 @@ The shell is built from the checkout. This table covers every publishable applic
 | @moh-sso/issue-tracker | application | published | 1.30.0 | data_quality |
 | @moh-sso/microfrontend | shared | published | 1.31.0 | frontend/shared or external integration |
 | @moh-sso/rbac | application | published | 1.30.0 | rbac, health_context |
-| @moh-sso/report-browser | application | published | 1.30.0 | frontend/shared or external integration |
 | @moh-sso/report-scheduler | application | published | 0.31.0 | report_scheduler |
 | @moh-sso/state | shared | published | 1.31.0 | frontend/shared or external integration |
 | @moh-sso/surveillance | application | published | 1.30.0 | surveillance, geojson |

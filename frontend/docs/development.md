@@ -161,7 +161,6 @@ Run app/package builds when changing shared package exports, app entrypoints, ro
 - surveillance: `4107`
 - data-visualizer: `4108`
 - issue-tracker: `4109`
-- report-browser: `4110`
 - e-services: `4111`
 - utilities: `4112`
 - rbac: `4113`

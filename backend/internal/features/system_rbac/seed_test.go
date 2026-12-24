@@ -94,12 +94,15 @@ func TestDefaultSeedIncludesDataStatisticsModuleLauncherMetadata(t *testing.T) {
 					t.Fatalf("invalid report scheduler navigation: %+v", item)
 				}
 			}
+			if item.ID == "dashboards" || item.Path == "/apps/dwh/dashboards" {
+				t.Fatalf("Dashboards is Health BI's hosted module now, not a data-statistics entry: %+v", item)
+			}
 			if item.DisplayInLauncher != nil && *item.DisplayInLauncher {
 				launcherCount++
 			}
 		}
-		if launcherCount != 6 {
-			t.Fatalf("expected six module launcher entries, got %d", launcherCount)
+		if launcherCount != 5 {
+			t.Fatalf("expected five module launcher entries, got %d", launcherCount)
 		}
 		if !schedulerFound {
 			t.Fatal("missing report scheduler module entry")
