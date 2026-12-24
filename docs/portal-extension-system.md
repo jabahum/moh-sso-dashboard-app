@@ -651,7 +651,9 @@ applications need no slot:
 - A **hosted module imported from a manifest** (route `/apps/extensions/<id>`, such
   as the Partners Portal) appears in the extension section, up to four, as soon as
   it is active and the user has its access role. A module whose only page is the
-  application itself opens without the panel.
+  application itself opens without the panel, and so does one whose side
+  navigation is off (`spec.sideNavigation: false` or **Show in the side
+  navigation** off). That module gets no `navigation` prop and keeps its own menu.
 
 **Choosing where a system goes.** Each system has a **rail placement**, set in
 Admin → Systems next to "Show in the launcher" (`railPlacement` in the systems API

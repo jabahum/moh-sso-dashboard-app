@@ -178,6 +178,8 @@ A manifest (`apiVersion: portal.moh.go.ug/v1alpha1`, `kind: Application`) is a Y
 2. The shell calls `GET /api/v1/applications/<id>/manifest`; the backend answers only for an active application the person can access.
 3. The shell imports `entryUrl` with the portal's import map, so the module uses the portal's React, Carbon, router and `@moh-sso` packages.
 4. The module's `bootstrap`, `mount` and `unmount` run with props: `domElement`, `basename`, `auth` (display only), `healthContext`, `navigation`, `config`, `apiBaseUrl`, `eventBus`.
+   - The side panel shows the module's pages (the manifest's `spec.navigation`, or what the module sets with `navigation.set`).
+   - With `spec.sideNavigation: false`, or **Show in the side navigation** off, the shell shows no panel and passes no `navigation`. The module then keeps its own menu.
 5. The module calls its own backend with a token from its own Keycloak client (silent sign-in), which its backend validates.
 
 Before go-live, `make module-check URL=<entryUrl>` checks CORS, content types, bundled React and global CSS. The starter is `examples/hosted-microfrontend/`. See [Hosted modules](../hosted-modules.md).

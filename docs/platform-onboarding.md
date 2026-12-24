@@ -284,7 +284,7 @@ uses reserved `example.org` addresses and was not submitted._
 | System type                 | `external`                               | `platform`                            | Does not select a JavaScript framework                            |
 | Launch mode                 | `new_tab` or `same_tab`                  | `internal`                            | Must agree with launch URL/type                                   |
 | Show system in launcher     | On for the pilot                         | On for the pilot                      | Visibility still depends on user access                           |
-| Show system side navigation | Off                                      | On if supplying module navigation     | External systems cannot supply portal side navigation             |
+| Show system side navigation | Off                                      | On if supplying module navigation; off to keep the module's own menu | External systems cannot supply portal side navigation             |
 | Navigation JSON             | `[]`                                     | Approved internal navigation, or `[]` | Adds links, not routes or deployed code                           |
 | Enabled                     | Initially off                            | Initially off                         | Non-active applications cannot be enabled                         |
 
@@ -461,6 +461,17 @@ folders nest up to four levels deep in a manifest. Top-level folders and the fol
 leading to the current page start open. Entries need the person's permissions to
 appear, and a folder left empty is hidden. An application whose only page is itself,
 or an external system, opens without the panel.
+
+**Keeping the application's own navigation.** To drop the portal's panel and let the
+application show its own menu, set `sideNavigation: false` under `spec` in its
+manifest, or turn off **Show in the side navigation** (Admin → Systems, or the
+application's settings on Admin → RBAC).
+- The application keeps its place in the rail, and its pages stay stored.
+- The portal shows no panel and passes a hosted module no `navigation` prop.
+- A module such as CLIMS then shows its own top bar and sidebar.
+- A manifest re-import sets the switch back to the manifest's value, so put the
+  choice in the manifest to keep it.
+- More detail: [Keep your own navigation](hosted-modules.md#keep-your-own-navigation).
 
 **Check it as a pilot user** (section 5.3): the application is in the intended rail
 section; opening it shows only its own pages; folders open and close; each page

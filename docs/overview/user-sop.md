@@ -76,7 +76,7 @@ Connected systems open without asking for your password again, because the porta
 
 1. On the home page, find the system's tile, or type its name in **Find an application**. You can also use the app rail or **More apps**.
 2. Select the tile.
-3. If the system opens inside the portal, its menu appears in the side panel; use it as you would the system on its own.
+3. If the system opens inside the portal, its menu appears either in the portal's side panel or in the system's own sidebar, as the administrator has set it. Use it as you would the system on its own.
 4. If the system opens in a new tab, keep the portal tab open. Signing out of the portal also signs you out of the system.
 5. If the system shows its own sign-in page instead, choose its **Sign in with the Ministry of Health / portal** option, not a username and password.
 
