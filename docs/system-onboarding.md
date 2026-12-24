@@ -70,6 +70,7 @@ Useful display combinations are:
 - Module cards only: system `displayInLauncher: false`; selected modules set `displayInLauncher: true`.
 - Both: enable the system card and selected module cards.
 - Side navigation only: leave module `displayInLauncher` false and `displayInSideNav` true.
+- Application's own navigation: set the system's `displayInSideNav` to false. The system keeps its rail item, but the portal shows no side panel for it. A hosted module also gets no `navigation` prop. Manifests say this with `spec.sideNavigation: false`.
 
 The shell assigns module cards stable synthetic IDs in the form `<clientId>:<moduleId>`, but activates the parent client when a module is launched. Direct routes remain protected by the route permission guards; launcher visibility is not an authorization boundary.
 
