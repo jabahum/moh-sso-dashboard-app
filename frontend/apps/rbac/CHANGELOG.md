@@ -1,5 +1,24 @@
 # @moh-sso/rbac
 
+## 1.32.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/users@1.32.0
+  - @moh-sso/framework@1.33.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.31.1`.
+
+- Remove the placeholder systems and the eServices app (`9e7afd27`)
+
 ## 1.31.1
 
 ### Patch Changes
@@ -10,6 +29,7 @@
   - @moh-sso/framework@1.32.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.31.0`.

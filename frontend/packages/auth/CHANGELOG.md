@@ -1,5 +1,25 @@
 # @moh-sso/auth
 
+## 1.33.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/api@1.33.0
+  - @moh-sso/config@1.33.0
+  - @moh-sso/state@1.33.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.31.1`.
+
+- Delete the placeholder systems' roles and remaining seed data (`fafbc738`)
+
 ## 1.32.1
 
 ### Patch Changes
@@ -11,6 +31,7 @@
   - @moh-sso/state@1.32.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.31.0`.
