@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Navigate, Route, useLocation, useParams } from "react-router-dom";
+import { Navigate, Route, useLocation } from "react-router-dom";
 
 function IssueRedirect() {
   const location = useLocation();
@@ -12,17 +12,6 @@ function IssueRedirect() {
  * Browser page at /apps/dwh/dashboards.
  */
 const HEALTH_BI_ROUTE = "/apps/extensions/datawarehouse-report-browser";
-
-/**
- * Document upload lived under Utilities (removed); documents are in Data & Statistics.
- * Old links keep the document ID: .../document-upload/<id> opens /apps/dwh/documents/<id>.
- */
-function DocumentUploadRedirect() {
-  const location = useLocation();
-  const rest = useParams()["*"] ?? "";
-  const pathname = rest ? `/apps/dwh/documents/${rest}` : "/apps/dwh/documents";
-  return <Navigate to={{ pathname, search: location.search }} replace />;
-}
 
 function HealthBiRedirect() {
   const location = useLocation();
@@ -228,20 +217,6 @@ export const userRoutes = (
 
     <Route path="issue/*" element={<IssueRedirect />} />
     <Route path="issues/*" element={<IssueRedirect />} />
-
-    {/* Removed placeholder systems (eServices, Research & Studies, Outbreak Management,
-        Reference Registers, Case Registers, Utilities): old links go to the applications page,
-        and Utilities' document upload goes to Data & Statistics' documents. */}
-    <Route path="eservices/*" element={<Navigate to="/apps" replace />} />
-    <Route path="research-studies/*" element={<Navigate to="/apps" replace />} />
-    <Route path="outbreak-management/*" element={<Navigate to="/apps" replace />} />
-    <Route path="reference-registers/*" element={<Navigate to="/apps" replace />} />
-    <Route path="case-registers/*" element={<Navigate to="/apps" replace />} />
-    <Route
-      path="utilities/self-service/eservice/document-upload/*"
-      element={<DocumentUploadRedirect />}
-    />
-    <Route path="utilities/*" element={<Navigate to="/apps" replace />} />
 
     {/* =========================
         SETTINGS

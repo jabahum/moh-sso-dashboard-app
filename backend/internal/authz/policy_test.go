@@ -45,9 +45,6 @@ func TestUserRoleGetsConfiguredPortalBaseline(t *testing.T) {
 			t.Fatalf("expected user realm role to have %s", permission)
 		}
 	}
-	if ctx.HasSystem("utilities") {
-		t.Fatal("the removed Utilities system must not be accessible")
-	}
 }
 
 func TestSpecializedRolesGetScopedPermissions(t *testing.T) {
@@ -74,18 +71,18 @@ func TestDashboardWebAccessGetsPortalPermissions(t *testing.T) {
 	}
 }
 
-func TestRemovedOutbreakManagementRolesGrantNothing(t *testing.T) {
-	// Outbreak Management was removed (migration 000075): a token that still carries its roles
-	// gets no permissions and no system from them.
+func TestUnknownClientRolesGrantNothing(t *testing.T) {
+	// Roles of a client the policy does not know grant no permissions and no system,
+	// even when a role shares its name with a known one.
 	ctx := NewContext("user-1", nil, map[string][]string{
-		"outbreak-management": {"outbreak-management_access", "super_admin", "surveillance_officer"},
+		"retired-system": {"retired-system_access", "super_admin", "surveillance_officer"},
 	})
 
 	if len(ctx.Permissions) != 0 {
-		t.Fatalf("expected no permissions from removed Outbreak Management roles, got %v", ctx.Permissions)
+		t.Fatalf("expected no permissions from unknown client roles, got %v", ctx.Permissions)
 	}
-	if ctx.HasSystem("outbreak-management") {
-		t.Fatal("did not expect the removed Outbreak Management system to be accessible")
+	if ctx.HasSystem("retired-system") {
+		t.Fatal("did not expect an unknown system to be accessible")
 	}
 }
 

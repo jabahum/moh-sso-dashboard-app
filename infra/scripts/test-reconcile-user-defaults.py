@@ -14,7 +14,7 @@ class FakeKeycloak:
     def __init__(self):
         self.writes = []
         self.members = {'already-user'}
-        self.roles = [{'id': 'old', 'name': 'utilities_access', 'clientRole': True}]
+        self.roles = [{'id': 'old', 'name': 'legacy_access', 'clientRole': True}]
         self.service_has_user = False
 
     def get(self, path):

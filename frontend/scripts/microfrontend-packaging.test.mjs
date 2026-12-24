@@ -102,7 +102,7 @@ test("published lifecycle uses the host React renderer and JSX runtime", async (
 test("embedded router basenames preserve deployment prefixes and path boundaries", (t) => {
   t.after(() => { delete globalThis.window; });
   for (const [pathname, basename, deployment, expected] of [
-    ["/portal/apps/eservices/ihris", "/apps/eservices", undefined, "/portal/apps/eservices"],
+    ["/portal/apps/partners/ihris", "/apps/partners", undefined, "/portal/apps/partners"],
     ["/proxy/portal/apps/dwh/documents/42", "/apps/dwh", undefined, "/proxy/portal/apps/dwh"],
     ["/apps/reports-archive/apps/reports/run", "/apps/reports", undefined, "/apps/reports-archive/apps/reports"],
     ["/portal/apps/reports-archive", "/apps/reports", undefined, "/apps/reports"],

@@ -4,8 +4,6 @@ The documents app handles document upload and document processing workflows.
 
 It is a standalone React microfrontend exposed as `@moh-sso/documents` and mounted by the shell at `/apps/dwh/documents` (`apps/shell/src/app/routes/user.routes.tsx`), which requires the `data-statistics` system, `systems:launch`, and `documents:read`. Uploading needs `documents:write`.
 
-The old Utilities upload address (`/apps/utilities/self-service/eservice/document-upload`) redirects here and keeps the document ID.
-
 The app also accepts the legacy `/apps/dwh/filesvr` base when it is loaded there.
 
 ## Responsibilities

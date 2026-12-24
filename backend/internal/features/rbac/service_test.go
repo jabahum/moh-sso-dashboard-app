@@ -162,8 +162,8 @@ func TestKeycloakClientURLKeepsAbsoluteLaunchURL(t *testing.T) {
 	service := NewService(nil)
 	service.SetFrontendBaseURL("http://localhost:3000")
 
-	got := service.keycloakClientURL("https://systems.health.go.ug/outbreak")
-	want := "https://systems.health.go.ug/outbreak"
+	got := service.keycloakClientURL("https://systems.health.go.ug/partners")
+	want := "https://systems.health.go.ug/partners"
 	if got != want {
 		t.Fatalf("keycloakClientURL returned %q, want %q", got, want)
 	}

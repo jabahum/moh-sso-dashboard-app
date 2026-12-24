@@ -126,7 +126,7 @@ The curated seed maps the `user` realm role to these default system roles (the s
 | Data & Statistics (`data-statistics`) | `report-scheduler_access`, `report_viewer`, `data-statistics_access`, `issue_tracker_viewer`, `document_viewer` |
 | Settings (`settings`) | `settings_access` |
 
-The mappings live in the `ihp_realm_role_system_roles` table, which migration `000030_add_realm_role_system_roles` created. Migration `000053_standard_user_client_role_defaults` replaced the earlier `user` mappings (which included `utilities_access`) with this baseline. The DB authorization resolver (`backend/internal/authz/db_resolver.go`) reads that table, so it exposes these systems to every user carrying the `user` realm role, even before a refreshed Keycloak token contains the composite client roles. See [Standard human-user role defaults](./standard-user-defaults.md) for the reconciliation procedure.
+The mappings live in the `ihp_realm_role_system_roles` table, which migration `000030_add_realm_role_system_roles` created. Migration `000053_standard_user_client_role_defaults` replaced the earlier `user` mappings with this baseline. The DB authorization resolver (`backend/internal/authz/db_resolver.go`) reads that table, so it exposes these systems to every user carrying the `user` realm role, even before a refreshed Keycloak token contains the composite client roles. See [Standard human-user role defaults](./standard-user-defaults.md) for the reconciliation procedure.
 
 When push-to-Keycloak runs (step 5 above), startup also adds those client roles as composites of the Keycloak `user` realm role. Existing users receive the composite roles on their next login or token refresh. The `user` role in `infra/keycloak/realm-export.json` currently carries only `data-statistics_access`, `document_viewer` and `settings_access` as composites, so a realm imported from that file needs push-to-Keycloak or the reconciliation tool to receive the full baseline.
 
@@ -390,14 +390,10 @@ gone from the seed, the routes, the realm exports and the permission catalog:
   for surveillance, data-quality or document access needs the matching
   Data & Statistics roles (`surveillance_viewer`, `surveillance_officer`,
   `surveillance_data_entry`, `surveillance_manager`, document roles).
-- Old addresses (`/apps/outbreak-management`, `/apps/eservices`,
-  `/apps/research-studies`, `/apps/reference-registers`,
-  `/apps/case-registers`, `/apps/utilities`) redirect to `/apps`. Document
-  upload, which the shell mounted under Utilities
-  (`/apps/utilities/self-service/eservice/document-upload[/:id]`), redirects
-  to Data & Statistics → Documents (`/apps/dwh/documents[/:id]`). Uploading
-  there needs a Data & Statistics document role with `documents:write`
-  (`document_editor` or `document_manager`), not `utilities_access`.
+- The portal has no routes for them any more. Document upload, which the
+  shell also mounted under Utilities, is in Data & Statistics → Documents
+  (`/apps/dwh/documents`) and needs a document role with `documents:write`
+  (`document_editor` or `document_manager`).
 
 On an existing realm, before deploying: list who holds `outbreak-management`
 roles, directly or through `/MOH/Outbreak Management/*`, and give them the

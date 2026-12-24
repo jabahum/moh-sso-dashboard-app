@@ -98,7 +98,7 @@ Documents owns:
 - `/apps/dwh/documents`
 - `/apps/dwh/documents/:id`
 
-The old Utilities upload addresses (`/apps/utilities/self-service/eservice/document-upload[/:id]`) redirect to `/apps/dwh/documents[/:id]`. The documents root still accepts the legacy `/apps/dwh/filesvr` basename, but the shell no longer routes that path.
+The documents root still accepts the legacy `/apps/dwh/filesvr` basename, but the shell no longer routes that path.
 
 Surveillance owns:
 

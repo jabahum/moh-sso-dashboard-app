@@ -99,7 +99,7 @@ const groupedUser = {
         {
           id: "custom-reference",
           label: "Reference Library",
-          path: "/apps/reference-registers/library",
+          path: "/apps/library/library",
           category: "documents-support",
           displayInLauncher: true,
         },
@@ -439,10 +439,10 @@ test("the application panel is a tree whose levels line up", async ({ page }) =>
             ],
           },
           {
-            id: "self-service",
-            label: "Self Service",
+            id: "staff",
+            label: "Staff",
             children: [
-              { id: "timesheet", label: "My Timesheet", path: "/apps/self-service/timesheet" },
+              { id: "timesheet", label: "My Timesheet", path: "/apps/staff/timesheet" },
               {
                 id: "requests",
                 label: "eService Requests",
@@ -450,12 +450,12 @@ test("the application panel is a tree whose levels line up", async ({ page }) =>
                   {
                     id: "service-access",
                     label: "Service Access",
-                    path: "/apps/self-service/service-access",
+                    path: "/apps/staff/service-access",
                   },
                   {
                     id: "equipment",
                     label: "Equipment Request",
-                    path: "/apps/self-service/equipment",
+                    path: "/apps/staff/equipment",
                   },
                 ],
               },
@@ -475,7 +475,7 @@ test("the application panel is a tree whose levels line up", async ({ page }) =>
   await expect(folder("eService Requests")).toHaveAttribute("aria-expanded", "false");
   await folder("eService Requests").click();
   const levels = [
-    [page_("Data Validation"), folder("Issue Tracking"), folder("Self Service")],
+    [page_("Data Validation"), folder("Issue Tracking"), folder("Staff")],
     [page_("Issue Summary"), page_("My Timesheet"), folder("eService Requests")],
     [page_("Service Access"), page_("Equipment Request")],
   ];
@@ -606,13 +606,13 @@ test("application panel lists permitted nested pages and keeps the rail beside t
               {
                 id: "reference-library",
                 label: "Reference Library",
-                path: "/apps/reference-registers/library",
+                path: "/apps/library/library",
                 permission: "documents:read",
               },
               {
                 id: "private-reference",
                 label: "Restricted Reference",
-                path: "/apps/reference-registers/private",
+                path: "/apps/library/private",
                 permission: "ungranted:read",
               },
             ],
