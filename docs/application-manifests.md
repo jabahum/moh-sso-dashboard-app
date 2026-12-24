@@ -95,6 +95,7 @@ valid YAML. The document must be 1 to 131,072 bytes (128 KiB).
 | `launch` | object | Yes | See [Launch modes](#launch-modes). |
 | `access.roles` | list of strings | Yes | 1–50 unique client role names of the `metadata.id` client. Each matches `^[a-z0-9][a-z0-9_.:-]{0,99}$`. A user needs any one of them. The list is sorted on import. |
 | `navigation` | list | No | The side panel's pages and folders: up to 200 entries in all, folders nested up to four levels deep. Not allowed with `external` launch. See [Navigation entries](#navigation-entries). |
+| `sideNavigation` | boolean | No | `false` keeps a microfrontend's own navigation: the portal shows no side panel for it and passes it no `navigation` prop. Default: the panel shows `navigation`. Not allowed with `external` launch. |
 
 ### URL rules
 
@@ -113,7 +114,7 @@ rejected.
 
 | Mode | Required fields | Must be absent | Registry result |
 | --- | --- | --- | --- |
-| `external` | `url` (URL rules) | `route`, `module`, `appName`, `entryUrl`, `config`, and `spec.navigation` | `systemType: external`, `integrationType: external`, `launchMode: new_tab`, `launchUrl` = `url`. Launcher tile only; opens in a new tab. |
+| `external` | `url` (URL rules) | `route`, `module`, `appName`, `entryUrl`, `config`, `spec.navigation` and `spec.sideNavigation` | `systemType: external`, `integrationType: external`, `launchMode: new_tab`, `launchUrl` = `url`. Launcher tile only; opens in a new tab. |
 | `internal` | `route`, `module` | `url`, `appName`, `entryUrl`, `config` | `systemType: platform`, `integrationType: hosted_module`, `launchMode: internal`, `launchUrl` = `route`. |
 | `microfrontend` | `route`, `appName`, `entryUrl` (optional `config`) | `url`, `module` | Same as `internal`, with `launchUrl` = `route`. The shell loads `entryUrl` as a single-spa application and passes `config` to it. |
 
@@ -233,7 +234,7 @@ These registry fields are not manifest fields. Import sets them as follows.
 | Registry field | Value |
 | --- | --- |
 | `displayInLauncher` | Always `true`. |
-| `displayInSideNav` | `true` when `spec.navigation` has entries, otherwise `false`. |
+| `displayInSideNav` | `true` when `spec.navigation` has entries and `spec.sideNavigation` is not `false`, otherwise `false`. |
 | `enabled` | Always written as `false`. |
 | `contractVersion` | `1`. |
 | `environment` | The deployment's `ENVIRONMENT`. |

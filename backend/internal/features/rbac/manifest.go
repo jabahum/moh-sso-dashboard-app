@@ -43,6 +43,10 @@ type ManifestSpec struct {
 	Launch      ManifestLaunch       `json:"launch" yaml:"launch"`
 	Access      ManifestAccess       `json:"access" yaml:"access"`
 	Navigation  []ManifestNavigation `json:"navigation,omitempty" yaml:"navigation,omitempty"`
+	// SideNavigation false keeps the module's own navigation: the portal shows no
+	// application panel for it and passes it no navigation prop. Omitted, the panel
+	// shows the navigation entries, if there are any.
+	SideNavigation *bool `json:"sideNavigation,omitempty" yaml:"sideNavigation,omitempty"`
 }
 
 type ManifestOwner struct {
@@ -214,14 +218,15 @@ func parseApplicationManifest(document, environment string, modules []module.Inf
 	if err := validateManifestConfig(launch.Config, environment); err != nil {
 		return invalid(err.Error())
 	}
-	launcher, sideNav, enabled := true, len(manifest.Spec.Navigation) > 0, false
+	sideNavigation := manifest.Spec.SideNavigation == nil || *manifest.Spec.SideNavigation
+	launcher, sideNav, enabled := true, len(manifest.Spec.Navigation) > 0 && sideNavigation, false
 	input := UpsertSystemInput{ClientID: manifest.Metadata.ID, DisplayName: strings.TrimSpace(manifest.Metadata.Name), Description: manifest.Metadata.Description,
 		Icon: manifest.Spec.Icon, Category: manifest.Spec.Category, OwnerTeam: manifest.Spec.Owner.Team, OwnerName: manifest.Spec.Owner.Name, OwnerEmail: manifest.Spec.Owner.Email,
 		SupportURL: manifest.Spec.SupportURL, Environment: environment, SystemType: "platform", IntegrationType: "hosted_module", ContractVersion: "1", LaunchMode: "internal",
 		DisplayInLauncher: &launcher, DisplayInSideNav: &sideNav, Enabled: &enabled, LifecycleManaged: true}
 	switch launch.Mode {
 	case "external":
-		if launch.Route != "" || launch.Module != "" || launch.EntryURL != "" || launch.AppName != "" || sideNav {
+		if launch.Route != "" || launch.Module != "" || launch.EntryURL != "" || launch.AppName != "" || len(manifest.Spec.Navigation) > 0 || manifest.Spec.SideNavigation != nil {
 			return invalid("external launch accepts a URL and no portal navigation or module fields")
 		}
 		if err := manifestURL(launch.URL, environment); err != nil {
@@ -287,7 +292,8 @@ func parseApplicationManifest(document, environment string, modules []module.Inf
 	if err != nil {
 		return manifest, UpsertSystemInput{}, err
 	}
-	if sideNav {
+	// The pages are kept with the panel off too, so turning it back on shows them.
+	if len(manifest.Spec.Navigation) > 0 {
 		raw, _ := json.Marshal(manifest.Spec.Navigation)
 		input.Navigation = string(raw)
 	}

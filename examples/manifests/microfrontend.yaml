@@ -30,7 +30,8 @@ spec:
   access:
     roles: [report_viewer]
   # The side panel's pages. An entry with children is a folder (no path);
-  # folders nest up to four levels deep.
+  # folders nest up to four levels deep. Add "sideNavigation: false" to keep the
+  # module's own navigation instead of the portal's side panel.
   navigation:
     - id: reports
       label: Example reports

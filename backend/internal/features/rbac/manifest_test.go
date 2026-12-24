@@ -250,3 +250,32 @@ func TestApplicationManifestAdminRoutes(t *testing.T) {
 		}
 	}
 }
+
+func TestApplicationManifestSideNavigation(t *testing.T) {
+	document := manifestFixture(t, "microfrontend")
+	_, input, err := parseApplicationManifest(document, "development", nil)
+	if err != nil || input.DisplayInSideNav == nil || !*input.DisplayInSideNav || input.Navigation == "" {
+		t.Fatalf("default: side navigation should follow the navigation entries: %+v %v", input, err)
+	}
+
+	own := strings.Replace(document, "  navigation:\n", "  sideNavigation: false\n  navigation:\n", 1)
+	manifest, input, err := parseApplicationManifest(own, "development", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input.DisplayInSideNav == nil || *input.DisplayInSideNav || input.Navigation == "" {
+		t.Fatalf("sideNavigation: false must leave the portal panel off and keep the pages: %+v", input)
+	}
+	if manifest.Spec.SideNavigation == nil || *manifest.Spec.SideNavigation {
+		t.Fatal("sideNavigation was not kept in the stored manifest")
+	}
+
+	external := manifestFixture(t, "external")
+	withField := strings.Replace(external, "  access:\n", "  sideNavigation: false\n  access:\n", 1)
+	if withField == external {
+		t.Fatal("external fixture has no access block")
+	}
+	if _, _, err := parseApplicationManifest(withField, "development", nil); err == nil {
+		t.Fatal("accepted sideNavigation on an external launch")
+	}
+}
