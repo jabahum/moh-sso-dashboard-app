@@ -13,6 +13,24 @@ Effective access is resolved from:
 - group realm roles mapped to portal permissions
 - group system/client roles mapped to portal permissions and app access
 
+## Seeded groups
+
+The seed (`backend/config/system-rbac.seed.yaml`) creates one root group,
+`/MOH`, with three access groups:
+
+| Group | Realm role | What it gives |
+| --- | --- | --- |
+| `/MOH/Platform Administrators` | `admin` | Full administration of the portal |
+| `/MOH/Platform Managers` | `manager` | Operational management across portal applications |
+| `/MOH/Portal Users` | `user` | The standard user baseline |
+
+Finer access, such as a surveillance officer or a document editor, is given
+by assigning the Data & Statistics client roles to a user, or by a group an
+administrator creates in **Admin → Groups**. The seed no longer creates the
+`/MOH/Data and Statistics/*` role groups. The seed only adds rows, so
+environments that already have those groups keep them, with their members,
+until an administrator deletes them.
+
 ## Data ownership
 
 Keycloak owns:

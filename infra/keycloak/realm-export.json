@@ -853,220 +853,6 @@
             "dashboard-web": ["dashboard-web_access", "portal_user"],
             "settings": ["settings_access"]
           }
-        },
-        {
-          "name": "Data and Statistics",
-          "attributes": {
-            "group_type": ["application"],
-            "system": ["data-statistics"]
-          },
-          "clientRoles": {
-            "data-statistics": ["data-statistics_access"]
-          },
-          "subGroups": [
-            {
-              "name": "Report Administrators",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["report-admin"]
-              },
-              "clientRoles": {
-                "data-statistics": ["report_admin"]
-              }
-            },
-            {
-              "name": "Report Managers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["report-manager"]
-              },
-              "clientRoles": {
-                "data-statistics": ["report_manager"]
-              }
-            },
-            {
-              "name": "Report Analysts",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["report-analyst"]
-              },
-              "clientRoles": {
-                "data-statistics": ["report_analyst"]
-              }
-            },
-            {
-              "name": "Report Viewers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["report-viewer"]
-              },
-              "clientRoles": {
-                "data-statistics": ["report_viewer"]
-              }
-            },
-            {
-              "name": "Issue Tracker Managers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["issue-tracker-manager"]
-              },
-              "clientRoles": {
-                "data-statistics": ["issue_tracker_manager"]
-              }
-            },
-            {
-              "name": "Issue Tracker Editors",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["issue-tracker-editor"]
-              },
-              "clientRoles": {
-                "data-statistics": ["issue_tracker_editor"]
-              }
-            },
-            {
-              "name": "Issue Tracker Contributors",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["issue-tracker-contributor"]
-              },
-              "clientRoles": {
-                "data-statistics": ["issue_tracker_contributor"]
-              }
-            },
-            {
-              "name": "Issue Tracker Viewers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["issue-tracker-viewer"]
-              },
-              "clientRoles": {
-                "data-statistics": ["issue_tracker_viewer"]
-              }
-            },
-            {
-              "name": "Document Managers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["document-manager"]
-              },
-              "clientRoles": {
-                "data-statistics": ["document_manager"]
-              }
-            },
-            {
-              "name": "Document Editors",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["document-editor"]
-              },
-              "clientRoles": {
-                "data-statistics": ["document_editor"]
-              }
-            },
-            {
-              "name": "Document Processors",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["document-processor"]
-              },
-              "clientRoles": {
-                "data-statistics": ["document_processor"]
-              }
-            },
-            {
-              "name": "Document Viewers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["document-viewer"]
-              },
-              "clientRoles": {
-                "data-statistics": ["document_viewer"]
-              }
-            },
-            {
-              "name": "Template Publishers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["document-template-publisher"]
-              },
-              "clientRoles": {
-                "data-statistics": ["document_template_publisher"]
-              }
-            },
-            {
-              "name": "Template Editors",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["document-template-editor"]
-              },
-              "clientRoles": {
-                "data-statistics": ["document_template_editor"]
-              }
-            },
-            {
-              "name": "Template Viewers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["document-template-viewer"]
-              },
-              "clientRoles": {
-                "data-statistics": ["document_template_viewer"]
-              }
-            },
-            {
-              "name": "Surveillance Managers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["surveillance-manager"]
-              },
-              "clientRoles": {
-                "data-statistics": [
-                  "data-statistics_access",
-                  "surveillance_manager"
-                ]
-              }
-            },
-            {
-              "name": "Surveillance Officers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["surveillance-officer"]
-              },
-              "clientRoles": {
-                "data-statistics": [
-                  "data-statistics_access",
-                  "surveillance_officer"
-                ]
-              }
-            },
-            {
-              "name": "Surveillance Data Entry",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["surveillance-data-entry"]
-              },
-              "clientRoles": {
-                "data-statistics": [
-                  "data-statistics_access",
-                  "surveillance_data_entry"
-                ]
-              }
-            },
-            {
-              "name": "Surveillance Viewers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["surveillance-viewer"]
-              },
-              "clientRoles": {
-                "data-statistics": [
-                  "data-statistics_access",
-                  "surveillance_viewer"
-                ]
-              }
-            }
-          ]
         }
       ]
     }
@@ -1139,10 +925,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Report Viewers",
-        "/MOH/Data and Statistics/Issue Tracker Viewers",
-        "/MOH/Data and Statistics/Document Viewers"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1180,11 +963,7 @@
         ]
       },
       "groups": [
-        "/MOH/Platform Managers",
-        "/MOH/Data and Statistics/Report Managers",
-        "/MOH/Data and Statistics/Issue Tracker Managers",
-        "/MOH/Data and Statistics/Document Managers",
-        "/MOH/Data and Statistics/Surveillance Managers"
+        "/MOH/Platform Managers"
       ]
     },
     {
@@ -1223,11 +1002,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Report Analysts",
-        "/MOH/Data and Statistics/Issue Tracker Editors",
-        "/MOH/Data and Statistics/Document Editors",
-        "/MOH/Data and Statistics/Surveillance Officers"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1256,8 +1031,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Document Viewers"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1286,8 +1060,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Document Editors"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1316,8 +1089,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Document Processors"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1346,8 +1118,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Platform Managers",
-        "/MOH/Data and Statistics/Document Managers"
+        "/MOH/Platform Managers"
       ]
     },
     {
@@ -1379,8 +1150,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Template Viewers"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1412,8 +1182,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Template Editors"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1445,8 +1214,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Template Publishers"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1475,8 +1243,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Issue Tracker Viewers"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1508,8 +1275,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Issue Tracker Contributors"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1538,8 +1304,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Issue Tracker Editors"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1568,8 +1333,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Platform Managers",
-        "/MOH/Data and Statistics/Issue Tracker Managers"
+        "/MOH/Platform Managers"
       ]
     },
     {
@@ -1603,10 +1367,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Document Editors",
-        "/MOH/Data and Statistics/Document Processors",
-        "/MOH/Data and Statistics/Issue Tracker Editors"
+        "/MOH/Portal Users"
       ]
     },
     {
@@ -1639,9 +1400,7 @@
         "settings": ["settings_access"]
       },
       "groups": [
-        "/MOH/Platform Managers",
-        "/MOH/Data and Statistics/Document Managers",
-        "/MOH/Data and Statistics/Issue Tracker Managers"
+        "/MOH/Platform Managers"
       ]
     },
     {

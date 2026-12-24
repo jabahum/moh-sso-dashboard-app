@@ -177,7 +177,7 @@ func TestExplainAccessAllowsInheritedGroupDescendant(t *testing.T) {
 	districtID := uuid.New()
 	facilityID := uuid.New()
 	groupID := uuid.New()
-	groupPath := "/MOH/Data and Statistics/District Team"
+	groupPath := "/MOH/Portal Users/District Team"
 	repository := &fakeRepository{
 		nodes: map[uuid.UUID]Node{
 			districtID: {ID: districtID, Code: "KLA", Name: "Kampala", ContextType: ContextDistrict, Enabled: true},
