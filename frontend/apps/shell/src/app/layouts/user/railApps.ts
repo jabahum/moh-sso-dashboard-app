@@ -43,6 +43,12 @@ export type RailApp = {
   launchMode: RailLaunchMode;
   /** Pages for the application panel, already filtered by permission. */
   navigation: SystemNavigationItem[];
+  /**
+   * Whether the portal shows the application panel for it. Off ("Show in the side
+   * navigation", or a manifest's `sideNavigation: false`), a hosted module keeps its
+   * own navigation instead.
+   */
+  panel: boolean;
   /** Shown in the rail's extension section (manifest imports, or placed there). */
   extension: boolean;
   /** The registry's rail placement for the system. */
@@ -167,6 +173,7 @@ function toRailApp(
     authenticatedLaunchUrl: system.authenticatedLaunchUrl,
     launchMode: launchModeOf(system, href),
     navigation,
+    panel: system.displayInSideNav !== false,
     extension: placement === "extensions" || (hosted && placement !== "main"),
     placement,
   };

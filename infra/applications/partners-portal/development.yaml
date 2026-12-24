@@ -36,6 +36,9 @@ spec:
       keycloakClientId: partners
   access:
     roles: [partners_portal_access]
+  # true: the portal's side panel shows the navigation below while the application
+  # is open. false: no panel, and the module keeps its own navigation.
+  sideNavigation: true
   navigation:
     - id: partners-home
       label: Partners Portal

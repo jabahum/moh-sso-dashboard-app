@@ -44,6 +44,9 @@ spec:
       # keycloakScope: identity:read
   access:
     roles: [clims_access]
+  # true: the portal's side panel shows the navigation below while the application
+  # is open. false: no panel, and the module keeps its own navigation.
+  sideNavigation: true
   # Generated from CLIMS's src/navigation/workspaces.ts at @moh-sso/clims 2.8.0:
   # workspace → section → item → page. Everyone with clims_access sees every
   # entry; CLIMS checks its own permissions on each page. Detail pages open from

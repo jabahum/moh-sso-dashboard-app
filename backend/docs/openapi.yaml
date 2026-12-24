@@ -5448,6 +5448,9 @@ components:
           type: array
         owner:
           $ref: '#/components/schemas/rbac.ManifestOwner'
+        sideNavigation:
+          nullable: true
+          type: boolean
         supportUrl:
           type: string
       type: object

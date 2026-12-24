@@ -364,6 +364,65 @@ export async function unmount(props) { props.domElement.textContent = ""; }`,
   expect(failures).toEqual([]);
 });
 
+test("with the side navigation off, a hosted module keeps its own menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const failures = [];
+  page.on("pageerror", (error) => failures.push(error.message));
+  await page.route("https://own-menu.example.org/single-spa.js", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      headers: { "access-control-allow-origin": "*" },
+      body: `export async function bootstrap() {}
+export async function mount(props) {
+  props.domElement.textContent = props.navigation ? "Portal menu" : "Own menu";
+}
+export async function unmount(props) { props.domElement.textContent = ""; }`,
+    }),
+  );
+  const ownMenu = {
+    clientId: "own-menu",
+    displayName: "Own menu",
+    roles: [],
+    displayInLauncher: true,
+    launchUrl: "/apps/extensions/own-menu",
+    systemType: "platform",
+    launchMode: "internal",
+    displayInSideNav: false,
+    navigation: JSON.stringify([
+      { id: "own-home", label: "Own home", path: "/apps/extensions/own-menu" },
+    ]),
+  };
+  await page.route("http://127.0.0.1:5417/ssobackend/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let data = [];
+    if (path.endsWith("/auth/me")) data = { user: { ...admin, accessibleSystems: [ownMenu] } };
+    else if (path.endsWith("/applications/own-menu/manifest"))
+      data = {
+        id: "own-menu",
+        name: "Own menu",
+        version: "1.0.0",
+        launch: {
+          mode: "microfrontend",
+          appName: "@moh-extensions/own-menu",
+          entryUrl: "https://own-menu.example.org/single-spa.js",
+          route: "/apps/extensions/own-menu",
+        },
+      };
+    else if (path.includes("unread")) data = { count: 0 };
+    await route.fulfill({ json: { success: true, data } });
+  });
+  await page.goto("/apps/extensions/own-menu");
+
+  // The module gets no navigation prop, so it shows its own menu; the rail keeps
+  // the application and the portal shows no application panel for it.
+  const main = page.locator("#main-content");
+  await expect(main.getByText("Own menu", { exact: true })).toBeVisible();
+  await expect(main.getByText("Portal menu", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Application navigation" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Own menu/ }).first()).toBeVisible();
+  expect(failures).toEqual([]);
+});
+
 test("portal styles leave a hosted module's common class names alone", async ({ page }) => {
   // Bootstrap's !important utilities, once loaded for every page, painted these
   // class names (shared with Tailwind and others) inside hosted modules.

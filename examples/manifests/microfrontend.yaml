@@ -29,6 +29,9 @@ spec:
       assetsBaseUrl: https://reports.example.org/assets
   access:
     roles: [report_viewer]
+  # true: the portal's side panel shows the navigation below while the application
+  # is open. false: no panel, and the module keeps its own navigation.
+  sideNavigation: true
   # The side panel's pages. An entry with children is a folder (no path);
   # folders nest up to four levels deep.
   navigation:

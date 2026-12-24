@@ -1,6 +1,7 @@
 import { InlineLoading } from "@carbon/react";
 import { useMemo } from "react";
 import { useParams } from "react-router-dom";
+import { useAuthorization } from "@moh-sso/auth";
 import { useGetApplicationManifestRuntimeQuery } from "@/app/systems/api/application-manifests.api";
 import type { MicrofrontendLifecycle } from "@moh-sso/microfrontend";
 import { ErrorState } from "@moh-sso/ui";
@@ -16,9 +17,14 @@ export function ManifestApplication() {
   const entryUrl = data?.launch?.entryUrl;
   const config = data?.launch?.config;
   const route = data?.launch?.route;
+  // With the portal's side navigation off for this application, the module gets no
+  // `navigation` and keeps its own menu, as it does in portals without that prop.
+  const { accessibleSystems } = useAuthorization();
+  const portalNavigation =
+    accessibleSystems.find((system) => system.clientId === clientId)?.displayInSideNav !== false;
   const navigation = useMemo(
-    () => (route ? moduleNavigationFor(clientId, route) : undefined),
-    [clientId, route],
+    () => (route && portalNavigation ? moduleNavigationFor(clientId, route) : undefined),
+    [clientId, route, portalNavigation],
   );
   const loader = useMemo(
     () => async (): Promise<MicrofrontendLifecycle> => {

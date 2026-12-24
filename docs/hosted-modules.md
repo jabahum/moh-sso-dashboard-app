@@ -85,6 +85,9 @@ spec:
   access:
     # Client roles on the Keycloak client "partners". A user needs any one.
     roles: [partners_viewer, partners_editor]
+  # true: the portal's side panel shows the navigation below. false: no panel, and
+  # the module keeps its own navigation.
+  sideNavigation: true
   navigation:
     # Side navigation entries; every path stays under the route.
     - id: partners-home
@@ -141,6 +144,7 @@ The microfrontend-specific ones:
 | `launch.entryUrl`        | Absolute HTTPS without credentials, query or fragment; loopback HTTP in development and test.                                                                                              |
 | `launch.config`          | Optional; at most 32 camelCase keys with one-line string values. Keys that look like secrets are rejected. See [runtime settings](application-manifests.md#runtime-settings-launchconfig). |
 | `spec.navigation[].path` | Under `launch.route`.                                                                                                                                                                      |
+| `spec.sideNavigation`    | Optional; `false` keeps the module's own navigation. See [keep your own navigation](#keep-your-own-navigation).                                                                            |
 
 ## What the shell passes to the module
 
@@ -192,6 +196,26 @@ props.navigation?.set([
 A module that sets its own pages usually hides its own sidebar and top bar inside
 the portal. Portals released before this prop pass no `navigation`: keep your own
 menu then.
+
+### Keep your own navigation
+
+To keep the module's own sidebar and menus instead of the portal's side panel, set
+`sideNavigation: false` under `spec` in the manifest:
+
+```yaml
+spec:
+  sideNavigation: false
+  navigation: # still stored, and shown again if the panel is turned back on
+    - id: partners-home
+      label: Partners
+      path: /apps/extensions/partners
+```
+
+The rail keeps the application, but the portal shows no application panel for it
+and passes no `navigation` prop, so the module shows its own menu, as it does in
+older portals. An administrator can change the same setting later with **Show in
+the side navigation** (Admin → RBAC → the application → Settings, or Admin →
+Systems). Importing the manifest again sets it back to what the manifest says.
 
 ## Build the module
 

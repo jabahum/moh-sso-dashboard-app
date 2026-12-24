@@ -47,7 +47,7 @@ export default function UserLayout() {
   // A hosted module can replace its manifest pages with a menu for the signed-in person.
   const moduleMenus = useModuleNavigation();
   const panelApp = useMemo(() => {
-    if (!active) return undefined;
+    if (!active?.panel) return undefined;
     const menu = moduleMenus.get(active.id);
     const app = menu ? { ...active, navigation: menu } : active;
     return hasPanelPages(app) ? app : undefined;

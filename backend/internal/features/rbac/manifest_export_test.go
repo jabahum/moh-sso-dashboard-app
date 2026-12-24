@@ -13,7 +13,7 @@ func systemFromManifestInput(input UpsertSystemInput, roles []string) SystemDeta
 		System: System{ClientID: input.ClientID, DisplayName: input.DisplayName, Description: input.Description, Icon: input.Icon,
 			Category: input.Category, OwnerTeam: input.OwnerTeam, OwnerName: input.OwnerName, OwnerEmail: input.OwnerEmail,
 			SupportURL: input.SupportURL, LaunchURL: input.LaunchURL, SystemType: input.SystemType, LaunchMode: input.LaunchMode,
-			IntegrationType: input.IntegrationType, Navigation: input.Navigation},
+			IntegrationType: input.IntegrationType, Navigation: input.Navigation, DisplayInSideNav: input.DisplayInSideNav != nil && *input.DisplayInSideNav},
 		AccessRoles: roles,
 	}
 }
@@ -75,5 +75,22 @@ func TestManifestExportOfHandRegisteredApplication(t *testing.T) {
 	exported = buildManifestExport(internal, nil, "development", nil)
 	if exported.Manifest.Spec.Launch.Mode != "internal" || !strings.Contains(strings.Join(exported.Warnings, "\n"), "launch.module is empty") {
 		t.Fatalf("internal draft: %+v %v", exported.Manifest.Spec.Launch, exported.Warnings)
+	}
+}
+
+// A module that keeps its own navigation exports sideNavigation: false and its pages.
+func TestManifestExportKeepsSideNavigationOff(t *testing.T) {
+	document := strings.Replace(manifestFixture(t, "microfrontend"), "sideNavigation: true", "sideNavigation: false", 1)
+	imported, input, err := parseApplicationManifest(document, "development", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exported := buildManifestExport(systemFromManifestInput(input, imported.Spec.Access.Roles), &imported, "development", nil)
+	again, _, err := parseApplicationManifest(exported.Document, "development", nil)
+	if err != nil {
+		t.Fatalf("export does not import: %v\n%s", err, exported.Document)
+	}
+	if !reflect.DeepEqual(again, imported) {
+		t.Fatalf("round trip changed the manifest:\n got %+v\nwant %+v", again, imported)
 	}
 }
