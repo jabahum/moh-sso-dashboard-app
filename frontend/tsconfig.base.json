@@ -38,7 +38,6 @@
       "@moh-sso/data-validation/single-spa": ["apps/data-validation/src/single-spa.tsx"],
       "@moh-sso/data-visualizer/single-spa": ["apps/data-visualizer/src/single-spa.tsx"],
       "@moh-sso/documents/single-spa": ["apps/documents/src/single-spa.tsx"],
-      "@moh-sso/e-services/single-spa": ["apps/e-services/src/single-spa.tsx"],
       "@moh-sso/email/single-spa": ["apps/email/src/single-spa.tsx"],
       "@moh-sso/issue-tracker/single-spa": ["apps/issue-tracker/src/single-spa.tsx"],
       "@moh-sso/report-scheduler/single-spa": ["apps/report-scheduler/src/single-spa.tsx"],

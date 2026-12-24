@@ -18,7 +18,6 @@
     "@moh-sso/data-validation": "/mf/data-validation/single-spa.js",
     "@moh-sso/data-visualizer": "/mf/data-visualizer/single-spa.js",
     "@moh-sso/documents": "/mf/documents/single-spa.js",
-    "@moh-sso/e-services": "/mf/e-services/single-spa.js",
     "@moh-sso/email": "/mf/email/single-spa.js",
     "@moh-sso/issue-tracker": "/mf/issue-tracker/single-spa.js",
     "@moh-sso/report-browser": "/mf/report-browser/single-spa.js",

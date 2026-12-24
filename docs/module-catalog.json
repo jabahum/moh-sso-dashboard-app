@@ -420,15 +420,6 @@
       ]
     },
     {
-      "package": "@moh-sso/e-services",
-      "kind": "application",
-      "stage": "published",
-      "backendFeatures": [
-        "clients",
-        "rbac"
-      ]
-    },
-    {
       "package": "@moh-sso/email",
       "kind": "application",
       "stage": "published",

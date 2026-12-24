@@ -101,6 +101,10 @@ var systemRolePermissions = map[string]map[string][]Permission{
 			PermissionSystemsLaunch,
 		},
 	},
+	// Outbreak Management was a placeholder system, retired by migration 000075 and no longer
+	// seeded or listed as an accessible system. Its roles still grant the surveillance, data
+	// quality and document permissions below, so people who hold them keep that access until an
+	// administrator gives them the matching Data & Statistics roles.
 	SystemOutbreakManagement: {
 		OutbreakManagementAccess: {
 			PermissionOutbreakAccess,
@@ -384,7 +388,7 @@ func AccessibleSystemDetailsForContext(clientRoles map[string][]string) []System
 		switch system {
 		case SystemDashboardWeb:
 			add(systemAccess(system, roles))
-		case SystemOutbreakManagement, SystemDataStatistics, SystemUtilities, SystemSettings:
+		case SystemDataStatistics, SystemUtilities, SystemSettings:
 			add(systemAccess(system, roles))
 		}
 	}
@@ -407,12 +411,6 @@ var staticSystemMetadata = map[string]systemMetadata{
 		AuthenticatedLaunchURL: "/api/v1/auth/launch?returnTo=%2Fapps%2Fnews",
 		Icon:                   "dashboard",
 		Category:               "platform",
-	},
-	SystemOutbreakManagement: {
-		DisplayName: "Outbreak Management",
-		LaunchURL:   "/apps/dwh/surveillance",
-		Icon:        "outbreak",
-		Category:    "surveillance",
 	},
 	SystemDataStatistics: {
 		DisplayName: "Data & Statistics",

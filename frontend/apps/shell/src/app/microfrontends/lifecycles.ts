@@ -18,9 +18,6 @@ export const dataValidationLifecycles = () =>
 export const documentsLifecycles = () =>
   import("@moh-sso/documents/single-spa") as Promise<MicrofrontendLifecycle>;
 
-export const eServicesLifecycles = () =>
-  import("@moh-sso/e-services/single-spa") as Promise<MicrofrontendLifecycle>;
-
 export const emailLifecycles = () =>
   import("@moh-sso/email/single-spa") as Promise<MicrofrontendLifecycle>;
 

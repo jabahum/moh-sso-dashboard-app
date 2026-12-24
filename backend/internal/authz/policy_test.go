@@ -85,8 +85,9 @@ func TestOutbreakManagementViewerGetsReadOnlyPermissions(t *testing.T) {
 	if ctx.HasPermission(PermissionSurveillanceImport) {
 		t.Fatal("did not expect Outbreak Management viewer to have surveillance import")
 	}
-	if !ctx.HasSystem(SystemOutbreakManagement) {
-		t.Fatal("expected outbreak management to be accessible")
+	// Outbreak Management is retired: its roles keep their permissions, but the system is not listed.
+	if ctx.HasSystem(SystemOutbreakManagement) {
+		t.Fatal("did not expect the retired Outbreak Management system to be accessible")
 	}
 }
 
@@ -179,10 +180,13 @@ func TestSystemClientRolesExposeEachSystemDifferently(t *testing.T) {
 		SystemDataStatistics:     {ReportBrowserAnalyst},
 	})
 
-	for _, system := range []string{SystemDashboardWeb, SystemOutbreakManagement, SystemDataStatistics} {
+	for _, system := range []string{SystemDashboardWeb, SystemDataStatistics} {
 		if !ctx.HasSystem(system) {
 			t.Fatalf("expected %s to be accessible", system)
 		}
+	}
+	if ctx.HasSystem(SystemOutbreakManagement) {
+		t.Fatal("did not expect the retired Outbreak Management system to be accessible")
 	}
 	if !ctx.HasPermission(PermissionSurveillanceImport) {
 		t.Fatal("expected surveillance officer to have surveillance import")

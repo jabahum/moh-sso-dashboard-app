@@ -195,7 +195,7 @@ export function ChangeRequestsPanel() {
             <TextInput
               id="rbac-change-system"
               labelText="System client ID (optional)"
-              placeholder="outbreak-management"
+              placeholder="data-statistics"
               value={form.systemClientId}
               onChange={(event) => update({ systemClientId: event.target.value })}
             />

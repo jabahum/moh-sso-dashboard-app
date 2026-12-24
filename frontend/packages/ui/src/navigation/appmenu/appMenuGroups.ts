@@ -32,9 +32,9 @@ const CATEGORY_ALIASES: Record<string, GroupKey> = {
 // than its purpose. Resolve their built-in routes without changing stored data.
 const BUILT_IN_ROUTES: [RegExp, GroupKey][] = [
   [/^\/apps\/dwh\/(documents|issue-tracker)(\/|$)/, "documents-support"],
-  [/^\/apps\/(dwh\/surveillance|outbreak-management)(\/|$)/, "surveillance"],
+  [/^\/apps\/(dwh\/surveillance)(\/|$)/, "surveillance"],
   [/^\/apps\/dwh(\/|$)/, "data-reporting"],
-  [/^\/apps\/(eservices|utilities|settings)(\/|$)/, "services-utilities"],
+  [/^\/apps\/(utilities|settings)(\/|$)/, "services-utilities"],
   [/^\/admin(\/|$)/, "administration"],
 ];
 

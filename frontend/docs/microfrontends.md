@@ -92,7 +92,6 @@ Examples:
 - data-validation: `/apps/dwh/data-validation`
 - report-scheduler: `/apps/dwh/report-scheduler` (`/apps/report-scheduler` redirects there)
 - issue-tracker: `/apps/dwh/issue-tracker`
-- e-services: `/apps/eservices`
 
 Documents owns:
 
@@ -183,7 +182,6 @@ All 15 application roots follow this pattern:
 | Announcements, Email Outbox, RBAC Management | Their root page component |
 | Data Visualizer, Data Validation | Application root |
 | Document Management, Issue Tracker, Report Scheduler, Surveillance | Their workspace/root page |
-| E-services | `EservicePageShell` and individual placeholder routes |
 | Utilities | Route-specific `UtilityPage` |
 
 The portal layout supplies outer page padding. Page components avoid adding a

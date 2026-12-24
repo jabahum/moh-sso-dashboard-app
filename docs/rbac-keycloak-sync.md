@@ -24,7 +24,7 @@ Keycloak can tell us that a user has:
 ```text
 realm role: admin
 client role: data-statistics:report_admin
-client role: outbreak-management:super_admin
+client role: data-statistics:surveillance_manager
 ```
 
 But Keycloak does not know that `report_admin` should mean:
@@ -368,27 +368,32 @@ If a client is removed from Keycloak:
 
 Startup synchronization never deletes a live Keycloak client, so retiring a client is a manual procedure.
 
-### Retiring the Integrated Outbreak System client
+### Retiring the placeholder systems
 
-`outbreak-management` is the canonical replacement for the retired
-`integrated-outbreak-system` client. Migration
-`000031_consolidate_outbreak_management_system` merges the legacy portal RBAC
-roles, permissions, access-role markers, realm-role mappings, access requests,
-and audit references into the replacement system.
+Outbreak Management (`outbreak-management`, which had absorbed the legacy
+`integrated-outbreak-system` in migration 000031), eServices (`eservices`),
+Research & Studies (`research-studies`) and Reference Registers
+(`reference-registers`) only ever had "Coming soon" pages. They are no longer
+seeded, routed or in the realm exports, and migration
+`000075_retire_placeholder_systems` retires the existing entries (with an
+audit event each), so they leave the rail, the launcher and access checks.
+Their old addresses redirect to `/apps`.
 
-Startup synchronization is intentionally non-destructive and will not delete a
-live Keycloak client. For an existing realm:
+The Outbreak Management roles still grant their surveillance, data-quality
+and document permissions, so nobody loses access on upgrade. To finish the
+removal on an existing realm:
 
-1. Confirm `outbreak-management` exists with the required roles.
-2. Move or recreate user, group, service-account, and realm-role composite
-   assignments on `outbreak-management`.
-3. Refresh a representative user's token and verify portal access.
-4. Delete `integrated-outbreak-system` and its legacy admin client in Keycloak.
-5. Run the RBAC drift report and confirm the retired client is absent.
-
-Do not delete the legacy Keycloak client before its assignments have been
-verified on the replacement. Realm exports in this repository now contain only
-`outbreak-management`.
+1. List who holds `outbreak-management` roles, directly or through the
+   `/MOH/Outbreak Management/*` groups, and give them the matching
+   Data & Statistics roles (`surveillance_viewer`, `surveillance_officer`,
+   `surveillance_data_entry`, `surveillance_manager`, document roles).
+2. Refresh a representative user's token and verify their access.
+3. Delete the retired systems in **Admin → Systems**, then delete the
+   `outbreak-management`, `outbreak-management-admin`, `eservices`,
+   `research-studies`, `reference-registers` and any remaining
+   `integrated-outbreak-system` clients, and the `/MOH/Outbreak Management`
+   group, in Keycloak.
+4. Run the RBAC drift report and confirm the retired clients are absent.
 
 ### Retiring the Report Browser client
 

@@ -49,7 +49,6 @@ const BY_ICON: Record<string, Icon> = {
 // Well-known systems whose registry entry has no icon of its own.
 const BY_CLIENT: Record<string, Icon> = {
   "data-statistics": ChartColumn,
-  "outbreak-management": Activity,
   partners: Partnership,
 };
 

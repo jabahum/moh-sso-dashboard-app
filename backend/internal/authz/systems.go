@@ -2,7 +2,7 @@ package authz
 
 const (
 	SystemDashboardWeb       = "dashboard-web"
-	SystemOutbreakManagement = "outbreak-management"
+	SystemOutbreakManagement = "outbreak-management" // retired; see systemRolePermissions
 	SystemDataStatistics     = "data-statistics"
 	SystemUtilities          = "utilities"
 

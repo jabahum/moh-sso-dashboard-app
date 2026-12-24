@@ -8,7 +8,6 @@
     "@moh-sso/data-validation": "1.31.1",
     "@moh-sso/data-visualizer": "1.31.1",
     "@moh-sso/documents": "1.31.1",
-    "@moh-sso/e-services": "1.31.1",
     "@moh-sso/email": "1.31.1",
     "@moh-sso/issue-tracker": "1.31.1",
     "@moh-sso/rbac": "1.31.1",

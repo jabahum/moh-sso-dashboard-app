@@ -65,11 +65,8 @@ export type RailApps = {
 // Display names written for the launcher are too long for a 5.5rem rail.
 const SHORT_LABELS: Record<string, string> = {
   "data & statistics": "Data & Stats",
-  "outbreak management": "Outbreaks",
   "health workforce portal": "Workforce",
   "partners portal": "Partners",
-  "research & studies": "Research",
-  "reference registers": "References",
   "case registers": "Cases",
 };
 

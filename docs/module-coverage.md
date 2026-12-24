@@ -51,7 +51,6 @@ The shell is built from the checkout. This table covers every publishable applic
 | @moh-sso/data-validation | application | published | 1.31.1 | data_quality |
 | @moh-sso/data-visualizer | application | published | 1.31.1 | visualiser |
 | @moh-sso/documents | application | published | 1.31.1 | documents, document_templates, storage_locations |
-| @moh-sso/e-services | application | published | 1.31.1 | clients, rbac |
 | @moh-sso/email | application | published | 1.31.1 | email |
 | @moh-sso/extensions | shared | published | 1.32.1 | frontend/shared or external integration |
 | @moh-sso/framework | shared | published | 1.32.1 | frontend/shared or external integration |

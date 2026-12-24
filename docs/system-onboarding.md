@@ -146,7 +146,7 @@ The signed-in administrator needs `rbac:read` to open the page. Write actions re
 ```sh
 go run ./cmd/cli system-rbac explain \
   --realm-role user \
-  --client-role outbreak-management:viewer
+  --client-role data-statistics:surveillance_viewer
 ```
 
 ## 7. Check for drift

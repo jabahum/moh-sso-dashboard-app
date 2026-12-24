@@ -14,7 +14,6 @@ frontend/
     data-validation/
     data-visualizer/
     documents/
-    e-services/
     email/
     issue-tracker/
     rbac/

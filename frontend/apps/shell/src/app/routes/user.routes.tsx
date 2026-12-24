@@ -29,7 +29,6 @@ import {
   dataValidationRoute,
   dataVisualizerRoute,
   documentsRoute,
-  eServicesRoute,
   issueTrackerRoute,
   reportSchedulerRoute,
   surveillanceRoute,
@@ -60,7 +59,6 @@ import {
   reportSchedulerLifecycles,
   surveillanceLifecycles,
   utilitiesLifecycles,
-  eServicesLifecycles,
 } from "@/app/microfrontends/lifecycles";
 
 type RouteAccess = {
@@ -80,11 +78,7 @@ const accessFromRoute = (route: MicrofrontendRoute): RouteAccess => ({
 
 const SYSTEMS = {
   dataStatistics: "data-statistics",
-  eServices: "eservices",
-  researchStudies: "research-studies",
   caseRegisters: "case-registers",
-  outbreakManagement: "outbreak-management",
-  referenceRegisters: "reference-registers",
   utilities: "utilities",
   settings: "settings",
 } as const;
@@ -229,55 +223,12 @@ export const userRoutes = (
     <Route path="issue/*" element={<IssueRedirect />} />
     <Route path="issues/*" element={<IssueRedirect />} />
 
-    {/* =========================
-        E-SERVICES MICROFRONTEND
-       ========================= */}
-    <Route
-      path="eservices/*"
-      element={userPage(
-        <SingleSpaApp
-          appName="@moh-sso/e-services"
-          lifecycles={eServicesLifecycles}
-          basename="/apps/eservices"
-        />,
-        withSystemAccess(SYSTEMS.eServices, accessFromRoute(eServicesRoute)),
-      )}
-    />
-
-    {/* =========================
-        RESEARCH STUDIES
-       ========================= */}
-    <Route path="research-studies">
-      <Route index element={<Navigate to="studies" replace />} />
-      <Route
-        path="studies"
-        element={userPage(
-          <ComingSoon title="Studies" />,
-          withSystemAccess(SYSTEMS.researchStudies),
-        )}
-      />
-      <Route
-        path="datasets"
-        element={userPage(
-          <ComingSoon title="Datasets" />,
-          withSystemAccess(SYSTEMS.researchStudies),
-        )}
-      />
-      <Route
-        path="ethics"
-        element={userPage(
-          <ComingSoon title="Ethics & Approvals" />,
-          withSystemAccess(SYSTEMS.researchStudies),
-        )}
-      />
-      <Route
-        path="publications"
-        element={userPage(
-          <ComingSoon title="Publications" />,
-          withSystemAccess(SYSTEMS.researchStudies),
-        )}
-      />
-    </Route>
+    {/* Removed placeholder systems (eServices, Research & Studies, Outbreak Management,
+        Reference Registers): old links go to the applications page. */}
+    <Route path="eservices/*" element={<Navigate to="/apps" replace />} />
+    <Route path="research-studies/*" element={<Navigate to="/apps" replace />} />
+    <Route path="outbreak-management/*" element={<Navigate to="/apps" replace />} />
+    <Route path="reference-registers/*" element={<Navigate to="/apps" replace />} />
 
     {/* =========================
         CASE REGISTERS
@@ -300,94 +251,6 @@ export const userRoutes = (
           withSystemAccess(SYSTEMS.caseRegisters, PERMISSIONS.documentsRead),
         )}
       />
-    </Route>
-
-    {/* =========================
-        OUTBREAK MANAGEMENT
-       ========================= */}
-    <Route path="outbreak-management">
-      <Route index element={<Navigate to="signals-alerts" replace />} />
-
-      <Route
-        path="signals-alerts"
-        element={userPage(
-          <ComingSoon title="Signals & Alerts" />,
-          withSystemAccess(SYSTEMS.outbreakManagement, {
-            anyOf: [PERMISSIONS.outbreakAccess, PERMISSIONS.surveillanceRead],
-          }),
-        )}
-      />
-
-      <Route
-        path="poe-management"
-        element={userPage(
-          <ComingSoon title="PoE Management" />,
-          withSystemAccess(SYSTEMS.outbreakManagement, {
-            anyOf: [PERMISSIONS.outbreakAccess, PERMISSIONS.surveillanceRead],
-          }),
-        )}
-      />
-
-      <Route
-        path="case-management"
-        element={userPage(
-          <ComingSoon title="Case Management" />,
-          withSystemAccess(SYSTEMS.outbreakManagement, {
-            anyOf: [PERMISSIONS.outbreakAccess, PERMISSIONS.surveillanceRead],
-          }),
-        )}
-      />
-    </Route>
-
-    {/* =========================
-        REFERENCE REGISTERS
-       ========================= */}
-    <Route path="reference-registers">
-      <Route index element={<Navigate to="facility-register" replace />} />
-
-      <Route
-        path="facility-register"
-        element={userPage(
-          <ComingSoon title="Facility Register" />,
-          withSystemAccess(SYSTEMS.referenceRegisters, PERMISSIONS.systemsRead),
-        )}
-      />
-
-      <Route path="terminology">
-        <Route index element={<Navigate to="test-menu" replace />} />
-
-        <Route
-          path="test-menu"
-          element={userPage(
-            <ComingSoon title="Test Menu" />,
-            withSystemAccess(SYSTEMS.referenceRegisters, PERMISSIONS.systemsRead),
-          )}
-        />
-
-        <Route
-          path="pharmaceuticals"
-          element={userPage(
-            <ComingSoon title="Pharmaceuticals" />,
-            withSystemAccess(SYSTEMS.referenceRegisters, PERMISSIONS.systemsRead),
-          )}
-        />
-
-        <Route
-          path="procedures"
-          element={userPage(
-            <ComingSoon title="Procedures" />,
-            withSystemAccess(SYSTEMS.referenceRegisters, PERMISSIONS.systemsRead),
-          )}
-        />
-
-        <Route
-          path="equipment"
-          element={userPage(
-            <ComingSoon title="Equipment" />,
-            withSystemAccess(SYSTEMS.referenceRegisters, PERMISSIONS.systemsRead),
-          )}
-        />
-      </Route>
     </Route>
 
     {/* =========================

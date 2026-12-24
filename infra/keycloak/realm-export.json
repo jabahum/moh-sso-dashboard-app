@@ -620,150 +620,6 @@
           }
         }
       ],
-      "outbreak-management": [
-        {
-          "name": "outbreak-management_access",
-          "description": "Base access to Outbreak Management",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch",
-              "outbreak:access",
-              "surveillance:read"
-            ]
-          }
-        },
-        {
-          "name": "super_admin",
-          "description": "Super Administrator with full system access",
-          "attributes": {
-            "portal.permissions": [
-              "outbreak:access",
-              "outbreak:manage",
-              "surveillance:read",
-              "surveillance:import",
-              "surveillance:manage_locations",
-              "surveillance:manage_alerts",
-              "data_quality:read",
-              "data_quality:write",
-              "data_quality:resolve",
-              "documents:read",
-              "documents:write",
-              "documents:process",
-              "document_templates:read",
-              "document_templates:write",
-              "document_templates:publish",
-              "storage_locations:read"
-            ]
-          }
-        },
-        {
-          "name": "admin",
-          "description": "Administrator with management access",
-          "attributes": {
-            "portal.permissions": [
-              "outbreak:access",
-              "outbreak:manage",
-              "surveillance:read",
-              "surveillance:import",
-              "surveillance:manage_locations",
-              "surveillance:manage_alerts",
-              "data_quality:read",
-              "data_quality:write",
-              "data_quality:resolve"
-            ]
-          }
-        },
-        {
-          "name": "manager",
-          "description": "Department manager with oversight access",
-          "attributes": {
-            "portal.permissions": [
-              "outbreak:access",
-              "surveillance:read",
-              "data_quality:read",
-              "data_quality:write",
-              "documents:read"
-            ]
-          }
-        },
-        {
-          "name": "viewer",
-          "description": "Read-only access to reports and data",
-          "attributes": {
-            "portal.permissions": [
-              "outbreak:access",
-              "surveillance:read",
-              "data_quality:read",
-              "documents:read"
-            ]
-          }
-        },
-        {
-          "name": "data_entry",
-          "description": "Data entry personnel",
-          "attributes": {
-            "portal.permissions": [
-              "outbreak:access",
-              "surveillance:read",
-              "surveillance:import",
-              "data_quality:read",
-              "data_quality:write"
-            ]
-          }
-        },
-        {
-          "name": "lab_technician",
-          "description": "Laboratory technician with lab-specific access",
-          "attributes": {
-            "portal.permissions": [
-              "outbreak:access",
-              "surveillance:read",
-              "data_quality:read",
-              "data_quality:write"
-            ]
-          }
-        },
-        {
-          "name": "surveillance_officer",
-          "description": "Surveillance officer with monitoring access",
-          "attributes": {
-            "portal.permissions": [
-              "outbreak:access",
-              "surveillance:read",
-              "surveillance:import",
-              "surveillance:manage_alerts"
-            ]
-          }
-        }
-      ],
-      "eservices": [
-        {
-          "name": "eservices_access",
-          "description": "Default access to eServices",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch"
-            ]
-          }
-        }
-      ],
-      "research-studies": [
-        {
-          "name": "research-studies_access",
-          "description": "Default access to Research & Studies",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch"
-            ]
-          }
-        }
-      ],
       "case-registers": [
         {
           "name": "case-registers_access",
@@ -774,19 +630,6 @@
               "systems:read",
               "systems:launch",
               "documents:read"
-            ]
-          }
-        }
-      ],
-      "reference-registers": [
-        {
-          "name": "reference-registers_access",
-          "description": "Default access to Reference Registers",
-          "attributes": {
-            "portal.permissions": [
-              "portal:access",
-              "systems:read",
-              "systems:launch"
             ]
           }
         }
@@ -802,19 +645,6 @@
       "secret": "dashboard-admin-secret",
       "publicClient": false,
       "protocol": "openid-connect",
-      "serviceAccountsEnabled": true,
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "authorizationServicesEnabled": false
-    },
-    {
-      "clientId": "outbreak-management-admin",
-      "name": "Outbreak Management Admin Client",
-      "description": "Admin client for managing Outbreak Management",
-      "enabled": true,
-      "protocol": "openid-connect",
-      "publicClient": false,
-      "secret": "ios-admin-secret",
       "serviceAccountsEnabled": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -946,91 +776,6 @@
       }
     },
     {
-      "clientId": "outbreak-management",
-      "name": "Outbreak Management",
-      "description": "Outbreak Management Backend API",
-      "rootUrl": "http://localhost:3001",
-      "baseUrl": "http://localhost:3001",
-      "enabled": true,
-      "publicClient": false,
-      "protocol": "openid-connect",
-      "secret": "ios-secret",
-      "serviceAccountsEnabled": true,
-      "authorizationServicesEnabled": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": false,
-      "redirectUris": ["http://localhost:3001/auth/callback"],
-      "webOrigins": ["http://localhost:3001"],
-      "attributes": {
-        "access.token.lifespan": "1800",
-        "ui.icon": "warning-alt",
-        "ui.home": "/apps/outbreak-management",
-        "ui.category": "surveillance",
-        "portal.system": "true",
-        "portal.accessRoles": "outbreak-management_access,viewer,data_entry,lab_technician,surveillance_officer,manager,admin,super_admin",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "false",
-        "ui.displayInSideNav": "true",
-        "ui.launchMode": "internal",
-        "ui.order": "10",
-        "ui.launchUrl": "/apps/outbreak-management",
-        "ui.navigation": "[{\"id\":\"signals-alerts\",\"label\":\"Signals & Alerts\",\"path\":\"/apps/outbreak-management/signals-alerts\"},{\"id\":\"poe-management\",\"label\":\"PoE Management\",\"path\":\"/apps/outbreak-management/poe-management\"},{\"id\":\"case-management\",\"label\":\"Case Management\",\"path\":\"/apps/outbreak-management/case-management\"}]"
-      },
-      "defaultClientScopes": ["openid", "profile", "email", "roles", "groups"]
-    },
-    {
-      "clientId": "eservices",
-      "name": "eServices",
-      "description": "Digital service requests and operational tools.",
-      "baseUrl": "/apps/eservices",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "portal.system": "true",
-        "portal.accessRoles": "eservices_access",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "false",
-        "ui.displayInSideNav": "true",
-        "ui.launchMode": "internal",
-        "ui.launchUrl": "/apps/eservices",
-        "ui.home": "/apps/eservices",
-        "ui.icon": "application",
-        "ui.category": "services",
-        "ui.order": "30",
-        "ui.navigation": "[{\"id\":\"ihris\",\"label\":\"iHRIS\",\"path\":\"/apps/eservices/ihris\"},{\"id\":\"meeting-manager\",\"label\":\"Meeting Manager\",\"path\":\"/apps/eservices/meeting-manager\"},{\"id\":\"action-tracker\",\"label\":\"Action Tracker\",\"path\":\"/apps/eservices/action-tracker\"},{\"id\":\"clinician-outputs\",\"label\":\"Clinician Outputs\",\"path\":\"/apps/eservices/clinician-outputs\"},{\"id\":\"leave-absence\",\"label\":\"Leave & Absence Management\",\"path\":\"/apps/eservices/leave-absence\"},{\"id\":\"workplans\",\"label\":\"Workplans\",\"path\":\"/apps/eservices/workplans\"},{\"id\":\"budget-tracker\",\"label\":\"Budget Tracker\",\"path\":\"/apps/eservices/budget-tracker\"},{\"id\":\"activity-reporting\",\"label\":\"Activity Reporting\",\"path\":\"/apps/eservices/activity-reporting\"},{\"id\":\"partner-management\",\"label\":\"Partner Management\",\"path\":\"/apps/eservices/partner-management\"},{\"id\":\"observatory-uploads\",\"label\":\"Observatory Uploads\",\"path\":\"/apps/eservices/observatory-uploads\"}]"
-      }
-    },
-    {
-      "clientId": "research-studies",
-      "name": "Research & Studies",
-      "description": "Research studies, datasets, ethics approvals, and publications.",
-      "baseUrl": "/apps/research-studies",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "portal.system": "true",
-        "portal.accessRoles": "research-studies_access",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "false",
-        "ui.displayInSideNav": "true",
-        "ui.launchMode": "internal",
-        "ui.launchUrl": "/apps/research-studies",
-        "ui.home": "/apps/research-studies",
-        "ui.icon": "microscope",
-        "ui.category": "research",
-        "ui.order": "40",
-        "ui.navigation": "[{\"id\":\"studies\",\"label\":\"Studies\",\"path\":\"/apps/research-studies/studies\"},{\"id\":\"datasets\",\"label\":\"Datasets\",\"path\":\"/apps/research-studies/datasets\"},{\"id\":\"ethics-approvals\",\"label\":\"Ethics & Approvals\",\"path\":\"/apps/research-studies/ethics\"},{\"id\":\"publications\",\"label\":\"Publications\",\"path\":\"/apps/research-studies/publications\"}]"
-      }
-    },
-    {
       "clientId": "case-registers",
       "name": "Case Registers",
       "description": "Case registers and referral tracking.",
@@ -1054,32 +799,6 @@
         "ui.category": "clinical",
         "ui.order": "50",
         "ui.navigation": "[{\"id\":\"external-referrals\",\"label\":\"External Referrals\",\"path\":\"/apps/case-registers/external-referrals\"},{\"id\":\"disease-registers\",\"label\":\"Disease Registers\",\"path\":\"/apps/case-registers/disease-registers\"}]"
-      }
-    },
-    {
-      "clientId": "reference-registers",
-      "name": "Reference Registers",
-      "description": "Facility, terminology, and reference data registers.",
-      "baseUrl": "/apps/reference-registers",
-      "enabled": true,
-      "publicClient": true,
-      "protocol": "openid-connect",
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": false,
-      "attributes": {
-        "portal.system": "true",
-        "portal.accessRoles": "reference-registers_access",
-        "ui.systemType": "platform",
-        "ui.displayInLauncher": "false",
-        "ui.displayInSideNav": "true",
-        "ui.launchMode": "internal",
-        "ui.launchUrl": "/apps/reference-registers",
-        "ui.home": "/apps/reference-registers",
-        "ui.icon": "catalog",
-        "ui.category": "registry",
-        "ui.order": "60",
-        "ui.navigation": "[{\"id\":\"facility-register\",\"label\":\"Facility Register\",\"path\":\"/apps/reference-registers/facility-register\"},{\"id\":\"terminology-service\",\"label\":\"Terminology Service\",\"children\":[{\"id\":\"test-menu\",\"label\":\"Test Menu\",\"path\":\"/apps/reference-registers/terminology/test-menu\"},{\"id\":\"pharmaceuticals\",\"label\":\"Pharmaceuticals\",\"path\":\"/apps/reference-registers/terminology/pharmaceuticals\"},{\"id\":\"procedures\",\"label\":\"Procedures\",\"path\":\"/apps/reference-registers/terminology/procedures\"},{\"id\":\"equipment\",\"label\":\"Equipment\",\"path\":\"/apps/reference-registers/terminology/equipment\"}]}]"
       }
     },
     {
@@ -1176,11 +895,6 @@
           "realmRoles": ["admin"],
           "clientRoles": {
             "dashboard-web": ["dashboard-web_access", "portal_admin"],
-            "outbreak-management": [
-              "outbreak-management_access",
-              "super_admin",
-              "admin"
-            ],
             "data-statistics": [
               "data-statistics_access",
               "report_admin",
@@ -1222,89 +936,6 @@
             "dashboard-web": ["dashboard-web_access", "portal_user"],
             "settings": ["settings_access"]
           }
-        },
-        {
-          "name": "Outbreak Management",
-          "attributes": {
-            "group_type": ["application"],
-            "system": ["outbreak-management"]
-          },
-          "clientRoles": {
-            "outbreak-management": ["outbreak-management_access"]
-          },
-          "subGroups": [
-            {
-              "name": "Super Administrators",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["outbreak-super-admin"],
-                "protected": ["true"]
-              },
-              "clientRoles": {
-                "outbreak-management": ["super_admin"]
-              }
-            },
-            {
-              "name": "Administrators",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["outbreak-admin"]
-              },
-              "clientRoles": {
-                "outbreak-management": ["admin"]
-              }
-            },
-            {
-              "name": "Managers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["outbreak-manager"]
-              },
-              "clientRoles": {
-                "outbreak-management": ["manager"]
-              }
-            },
-            {
-              "name": "Surveillance Officers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["surveillance-officer"]
-              },
-              "clientRoles": {
-                "outbreak-management": ["surveillance_officer"]
-              }
-            },
-            {
-              "name": "Data Entry Officers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["surveillance-data-entry"]
-              },
-              "clientRoles": {
-                "outbreak-management": ["data_entry"]
-              }
-            },
-            {
-              "name": "Laboratory Technicians",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["laboratory-technician"]
-              },
-              "clientRoles": {
-                "outbreak-management": ["lab_technician"]
-              }
-            },
-            {
-              "name": "Viewers",
-              "attributes": {
-                "group_type": ["access"],
-                "access_profile": ["outbreak-viewer"]
-              },
-              "clientRoles": {
-                "outbreak-management": ["viewer"]
-              }
-            }
-          ]
         },
         {
           "name": "Data and Statistics",
@@ -1536,7 +1167,6 @@
         "primary_system": ["dashboard-web"],
         "accessible_systems": [
           "dashboard-web",
-          "outbreak-management",
           "data-statistics"
         ]
       },
@@ -1550,11 +1180,6 @@
       "realmRoles": ["admin"],
       "clientRoles": {
         "dashboard-web": ["dashboard-web_access", "portal_admin"],
-        "outbreak-management": [
-          "outbreak-management_access",
-          "super_admin",
-          "admin"
-        ],
         "data-statistics": [
           "data-statistics_access",
           "report_admin",
@@ -1612,10 +1237,9 @@
       "email": "admin@system.local",
       "attributes": {
         "access_profile": ["operations-manager"],
-        "primary_system": ["outbreak-management"],
+        "primary_system": ["data-statistics"],
         "accessible_systems": [
           "dashboard-web",
-          "outbreak-management",
           "data-statistics"
         ]
       },
@@ -1629,11 +1253,6 @@
       "realmRoles": ["manager"],
       "clientRoles": {
         "dashboard-web": ["dashboard-web_access", "portal_manager"],
-        "outbreak-management": [
-          "outbreak-management_access",
-          "manager",
-          "surveillance_officer"
-        ],
         "data-statistics": [
           "data-statistics_access",
           "report_manager",
@@ -1645,8 +1264,6 @@
       },
       "groups": [
         "/MOH/Platform Managers",
-        "/MOH/Outbreak Management/Managers",
-        "/MOH/Outbreak Management/Surveillance Officers",
         "/MOH/Data and Statistics/Report Managers",
         "/MOH/Data and Statistics/Issue Tracker Managers",
         "/MOH/Data and Statistics/Document Managers",
@@ -1662,10 +1279,9 @@
       "email": "paul.mbaka@gmail.com",
       "attributes": {
         "access_profile": ["surveillance-data-entry"],
-        "primary_system": ["outbreak-management"],
+        "primary_system": ["data-statistics"],
         "accessible_systems": [
           "dashboard-web",
-          "outbreak-management",
           "data-statistics",
           "settings"
         ]
@@ -1680,11 +1296,6 @@
       "realmRoles": ["user"],
       "clientRoles": {
         "dashboard-web": ["dashboard-web_access", "portal_user"],
-        "outbreak-management": [
-          "outbreak-management_access",
-          "data_entry",
-          "surveillance_officer"
-        ],
         "data-statistics": [
           "data-statistics_access",
           "report_analyst",
@@ -1696,8 +1307,6 @@
       },
       "groups": [
         "/MOH/Portal Users",
-        "/MOH/Outbreak Management/Data Entry Officers",
-        "/MOH/Outbreak Management/Surveillance Officers",
         "/MOH/Data and Statistics/Report Analysts",
         "/MOH/Data and Statistics/Issue Tracker Editors",
         "/MOH/Data and Statistics/Document Editors",
@@ -1713,10 +1322,9 @@
       "email": "outbreak_viewer@example.com",
       "attributes": {
         "access_profile": ["outbreak-viewer"],
-        "primary_system": ["outbreak-management"],
+        "primary_system": ["data-statistics"],
         "accessible_systems": [
           "dashboard-web",
-          "outbreak-management",
           "data-statistics",
           "settings"
         ]
@@ -1731,7 +1339,6 @@
       "realmRoles": ["user"],
       "clientRoles": {
         "dashboard-web": ["dashboard-web_access", "portal_user"],
-        "outbreak-management": ["outbreak-management_access", "viewer"],
         "data-statistics": [
           "data-statistics_access",
           "report_viewer",
@@ -1743,7 +1350,6 @@
       },
       "groups": [
         "/MOH/Portal Users",
-        "/MOH/Outbreak Management/Viewers",
         "/MOH/Data and Statistics/Report Viewers",
         "/MOH/Data and Statistics/Issue Tracker Viewers",
         "/MOH/Data and Statistics/Document Viewers",
@@ -2176,21 +1782,6 @@
           "manage-clients",
           "view-users",
           "manage-users",
-          "view-realm"
-        ]
-      }
-    },
-    {
-      "username": "service-account-outbreak-management-admin",
-      "enabled": true,
-      "serviceAccountClientId": "outbreak-management-admin",
-      "clientRoles": {
-        "realm-management": [
-          "realm-admin",
-          "view-users",
-          "manage-users",
-          "view-clients",
-          "manage-clients",
           "view-realm"
         ]
       }

@@ -39,12 +39,6 @@ export const documentsRoute: MicrofrontendRoute = {
   requiredAnyPermissions: ["documents:read"],
 };
 
-export const eServicesRoute: MicrofrontendRoute = {
-  appName: "@moh-sso/e-services",
-  path: "/apps/eservices",
-  requiredPermissions: ["systems:launch"],
-};
-
 export const emailRoute: MicrofrontendRoute = {
   appName: "@moh-sso/email",
   path: "/admin/emails",
@@ -99,7 +93,6 @@ export const registeredMicrofrontends: MicrofrontendRoute[] = [
   dataValidationRoute,
   dataVisualizerRoute,
   documentsRoute,
-  eServicesRoute,
   emailRoute,
   issueTrackerRoute,
   reportSchedulerRoute,

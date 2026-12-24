@@ -8,7 +8,6 @@ const appScripts = {
   "data-validation": "dev:mf:data-validation",
   "data-visualizer": "dev:mf:data-visualizer",
   documents: "dev:mf:documents",
-  "e-services": "dev:mf:e-services",
   email: "dev:mf:email",
   "issue-tracker": "dev:mf:issue-tracker",
  "report-scheduler": "dev:mf:report-scheduler",
