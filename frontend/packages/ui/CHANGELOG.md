@@ -1,5 +1,23 @@
 # @moh-sso/ui
 
+## 1.32.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.32.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.30.0`.
+
+- Remove the Report Browser module; Health BI is a hosted module (`ce9da397`)
+
 ## 1.31.0
 
 ### Minor Changes
@@ -12,6 +30,7 @@
   - @moh-sso/types@1.31.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.29.1`.
