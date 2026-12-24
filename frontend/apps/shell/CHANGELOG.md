@@ -1,5 +1,46 @@
 # @moh-sso/shell
 
+## 1.31.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/announcements@1.31.0
+  - @moh-sso/audit@1.31.0
+  - @moh-sso/clients@1.31.0
+  - @moh-sso/data-validation@1.31.0
+  - @moh-sso/data-visualizer@1.31.0
+  - @moh-sso/documents@1.31.0
+  - @moh-sso/e-services@1.31.0
+  - @moh-sso/email@1.31.0
+  - @moh-sso/issue-tracker@1.31.0
+  - @moh-sso/rbac@1.31.0
+  - @moh-sso/report-scheduler@0.32.0
+  - @moh-sso/surveillance@1.31.0
+  - @moh-sso/users@1.31.0
+  - @moh-sso/utilities@1.31.0
+  - @moh-sso/api@1.32.0
+  - @moh-sso/auth@1.32.0
+  - @moh-sso/config@1.32.0
+  - @moh-sso/microfrontend@1.32.0
+  - @moh-sso/state@1.32.0
+  - @moh-sso/types@1.32.0
+  - @moh-sso/ui@1.32.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.30.0`.
+
+- Correct the comment on removed navigation pages (`5b1ccf79`)
+- Put Health BI's rail item directly above Data & Statistics (`a374b8a0`)
+- Let a hosted module keep its own navigation (`bc8409ee`)
+- Remove the Report Browser module; Health BI is a hosted module (`ce9da397`)
+
 ## 1.30.0
 
 ### Minor Changes
@@ -33,6 +74,7 @@
   - @moh-sso/ui@1.31.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.29.1`.
