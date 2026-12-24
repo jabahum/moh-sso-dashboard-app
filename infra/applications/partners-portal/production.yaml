@@ -10,7 +10,7 @@ metadata:
   id: partners
   name: Partners Portal
   # The @moh-sso/partners-portal version the entry URL points at.
-  version: 1.0.3
+  version: 1.1.1
   description: Implementing partner registration, support details and reporting
 spec:
   environment: production
@@ -33,13 +33,13 @@ spec:
     # The published package, served from jsDelivr: immutable per version, CORS
     # open, text/javascript. To self-host, copy the package's dist/ folder to a
     # server and point entryUrl and assetsBaseUrl there.
-    entryUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist/single-spa.js
+    entryUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.1.1/dist/single-spa.js
     config:
       # The partners backend, as the module calls it. Not set yet: add it when
       # the partners team confirms the URL, e.g.
       # apiBaseUrl: https://partners-api.example/api
       # Maps (data/*.geojson, data/*.csv) and Excel templates (templates/*.xlsm).
-      assetsBaseUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist
+      assetsBaseUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.1.1/dist
       # The module signs in to its backend with keycloak-js. Using the portal's
       # realm lets it reuse the portal session without a second sign-in.
       keycloakUrl: https://auth.health.go.ug

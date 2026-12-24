@@ -8,7 +8,7 @@ kind: Application
 metadata:
   id: partners
   name: Partners Portal
-  version: 1.0.3
+  version: 1.1.1
   description: Implementing partner registration, support details and reporting
 spec:
   environment: development
@@ -23,9 +23,9 @@ spec:
     mode: microfrontend
     route: /apps/extensions/partners
     appName: "@moh-extensions/partners"
-    entryUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist/single-spa.js
+    entryUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.1.1/dist/single-spa.js
     config:
-      assetsBaseUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist
+      assetsBaseUrl: https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.1.1/dist
       # The dev stack's Keycloak and realm (infra/env/dev.env.example). With a
       # moh-dev realm or local HTTPS, change these to match KEYCLOAK_EXTERNAL_URL
       # and KEYCLOAK_REALM in infra/env/dev.env.
