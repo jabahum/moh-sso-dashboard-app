@@ -16,7 +16,7 @@ func TestRequirePermissionAllowsAuthorizedContext(t *testing.T) {
 	router := gin.New()
 	router.GET("/documents", func(c *gin.Context) {
 		c.Set(authz.ContextKey, authz.NewContext("user-1", []string{authz.RoleUser}, map[string][]string{
-			authz.SystemOutbreakManagement: {authz.OutbreakManagementViewer},
+			authz.SystemDataStatistics: {authz.DocumentViewer},
 		}))
 	}, RequirePermission(authz.PermissionDocumentsRead), func(c *gin.Context) {
 		c.Status(http.StatusNoContent)
@@ -113,7 +113,7 @@ func TestRequireSystemRejectsMissingSystem(t *testing.T) {
 	router := gin.New()
 	router.GET("/surveillance", func(c *gin.Context) {
 		c.Set(authz.ContextKey, authz.NewContext("user-1", []string{authz.RoleUser}, nil))
-	}, RequireSystem(authz.SystemOutbreakManagement), func(c *gin.Context) {
+	}, RequireSystem("case-registers"), func(c *gin.Context) {
 		c.Status(http.StatusNoContent)
 	})
 

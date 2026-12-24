@@ -74,53 +74,18 @@ func TestDashboardWebAccessGetsPortalPermissions(t *testing.T) {
 	}
 }
 
-func TestOutbreakManagementViewerGetsReadOnlyPermissions(t *testing.T) {
-	ctx := NewContext("user-1", []string{RoleUser}, map[string][]string{
-		SystemOutbreakManagement: {OutbreakManagementViewer},
-	})
-
-	if !ctx.HasPermission(PermissionSurveillanceRead) {
-		t.Fatal("expected Outbreak Management viewer to have surveillance read")
-	}
-	if ctx.HasPermission(PermissionSurveillanceImport) {
-		t.Fatal("did not expect Outbreak Management viewer to have surveillance import")
-	}
-	// Outbreak Management is retired: its roles keep their permissions, but the system is not listed.
-	if ctx.HasSystem(SystemOutbreakManagement) {
-		t.Fatal("did not expect the retired Outbreak Management system to be accessible")
-	}
-}
-
-func TestOutbreakManagementSurveillanceRoleDoesNotGrantDataStatisticsSystem(t *testing.T) {
+func TestRemovedOutbreakManagementRolesGrantNothing(t *testing.T) {
+	// Outbreak Management was removed (migration 000075): a token that still carries its roles
+	// gets no permissions and no system from them.
 	ctx := NewContext("user-1", nil, map[string][]string{
-		SystemOutbreakManagement: {OutbreakManagementSurveillanceOfficer},
+		"outbreak-management": {"outbreak-management_access", "super_admin", "surveillance_officer"},
 	})
 
-	if !ctx.HasPermission(PermissionSurveillanceRead) {
-		t.Fatal("expected outbreak surveillance officer to have surveillance read")
+	if len(ctx.Permissions) != 0 {
+		t.Fatalf("expected no permissions from removed Outbreak Management roles, got %v", ctx.Permissions)
 	}
-	if !ctx.HasPermission(PermissionSurveillanceImport) {
-		t.Fatal("expected outbreak surveillance officer to have surveillance import")
-	}
-	if ctx.HasSystem(SystemDataStatistics) {
-		t.Fatal("did not expect outbreak-only role to expose Data & Statistics")
-	}
-}
-
-func TestOutbreakManagementSuperAdminGetsElevatedPermissions(t *testing.T) {
-	ctx := NewContext("user-1", []string{RoleUser}, map[string][]string{
-		SystemOutbreakManagement: {OutbreakManagementSuperAdmin},
-	})
-
-	for _, permission := range []Permission{
-		PermissionSurveillanceImport,
-		PermissionSurveillanceManageLocations,
-		PermissionDataQualityResolve,
-		PermissionDocumentsProcess,
-	} {
-		if !ctx.HasPermission(permission) {
-			t.Fatalf("expected Outbreak Management super admin to have %s", permission)
-		}
+	if ctx.HasSystem("outbreak-management") {
+		t.Fatal("did not expect the removed Outbreak Management system to be accessible")
 	}
 }
 
@@ -155,9 +120,6 @@ func TestDataStatisticsSurveillanceRolesGrantScopedSurveillanceAccess(t *testing
 	if !ctx.HasSystem(SystemDataStatistics) {
 		t.Fatal("expected Data & Statistics system access")
 	}
-	if ctx.HasSystem(SystemOutbreakManagement) {
-		t.Fatal("did not expect Data & Statistics surveillance role to expose outbreak management")
-	}
 }
 
 func TestDashboardRoleDoesNotExposeOtherSystems(t *testing.T) {
@@ -168,25 +130,18 @@ func TestDashboardRoleDoesNotExposeOtherSystems(t *testing.T) {
 	if !ctx.HasSystem(SystemDashboardWeb) {
 		t.Fatal("expected dashboard web to be accessible")
 	}
-	if ctx.HasSystem(SystemOutbreakManagement) {
-		t.Fatal("did not expect dashboard web role to expose outbreak management")
-	}
 }
 
 func TestSystemClientRolesExposeEachSystemDifferently(t *testing.T) {
 	ctx := NewContext("user-1", []string{RoleUser}, map[string][]string{
-		SystemDashboardWeb:       {DashboardWebManager},
-		SystemOutbreakManagement: {OutbreakManagementSurveillanceOfficer},
-		SystemDataStatistics:     {ReportBrowserAnalyst},
+		SystemDashboardWeb:   {DashboardWebManager},
+		SystemDataStatistics: {ReportBrowserAnalyst, SurveillanceOfficer},
 	})
 
 	for _, system := range []string{SystemDashboardWeb, SystemDataStatistics} {
 		if !ctx.HasSystem(system) {
 			t.Fatalf("expected %s to be accessible", system)
 		}
-	}
-	if ctx.HasSystem(SystemOutbreakManagement) {
-		t.Fatal("did not expect the retired Outbreak Management system to be accessible")
 	}
 	if !ctx.HasPermission(PermissionSurveillanceImport) {
 		t.Fatal("expected surveillance officer to have surveillance import")

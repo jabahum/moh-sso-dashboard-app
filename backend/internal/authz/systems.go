@@ -1,10 +1,9 @@
 package authz
 
 const (
-	SystemDashboardWeb       = "dashboard-web"
-	SystemOutbreakManagement = "outbreak-management" // retired; see systemRolePermissions
-	SystemDataStatistics     = "data-statistics"
-	SystemUtilities          = "utilities"
+	SystemDashboardWeb   = "dashboard-web"
+	SystemDataStatistics = "data-statistics"
+	SystemUtilities      = "utilities"
 
 	SystemSettings = "settings"
 )
@@ -14,15 +13,6 @@ const (
 	DashboardWebAdmin   = "portal_admin"
 	DashboardWebManager = "portal_manager"
 	DashboardWebUser    = "portal_user"
-
-	OutbreakManagementAccess              = "outbreak-management_access"
-	OutbreakManagementSuperAdmin          = "super_admin"
-	OutbreakManagementAdmin               = "admin"
-	OutbreakManagementManager             = "manager"
-	OutbreakManagementViewer              = "viewer"
-	OutbreakManagementDataEntry           = "data_entry"
-	OutbreakManagementLabTechnician       = "lab_technician"
-	OutbreakManagementSurveillanceOfficer = "surveillance_officer"
 
 	ReportBrowserAdmin   = "report_admin"
 	ReportBrowserManager = "report_manager"

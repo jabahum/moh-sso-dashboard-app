@@ -187,10 +187,6 @@
         {
           "name": "dashboard-web_access",
           "description": "Access MOH Dashboard"
-        },
-        {
-          "name": "outbreak-management_access",
-          "description": "Can open IOS from the dashboard"
         }
       ],
       "data-statistics": [
@@ -448,7 +444,6 @@
       "clientRoles": {
         "dashboard-web": [
           "dashboard-web_access",
-          "outbreak-management_access",
           "report-browser_access"
         ]
       }
@@ -471,7 +466,6 @@
       "clientRoles": {
         "dashboard-web": [
           "dashboard-web_access",
-          "outbreak-management_access",
           "report-browser_access"
         ],
         "data-statistics": ["report-scheduler_access"]
@@ -496,7 +490,7 @@
       ],
       "realmRoles": ["user"],
       "clientRoles": {
-        "dashboard-web": ["dashboard-web_access", "outbreak-management_access"]
+        "dashboard-web": ["dashboard-web_access"]
       },
       "attributes": {
         "accessible_systems": ["data-statistics"]
@@ -518,29 +512,7 @@
       ],
       "realmRoles": ["user"],
       "clientRoles": {
-        "dashboard-web": ["dashboard-web_access", "outbreak-management_access"]
-      },
-      "attributes": {
-        "accessible_systems": ["data-statistics"]
-      }
-    },
-    {
-      "username": "outbreak_viewer@example.com",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Outbreak",
-      "lastName": "Viewer",
-      "email": "outbreak_viewer@example.com",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Viewer@123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": ["user"],
-      "clientRoles": {
-        "dashboard-web": ["dashboard-web_access", "outbreak-management_access"]
+        "dashboard-web": ["dashboard-web_access"]
       },
       "attributes": {
         "accessible_systems": ["data-statistics"]

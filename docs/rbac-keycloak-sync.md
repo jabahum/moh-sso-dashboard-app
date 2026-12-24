@@ -368,32 +368,36 @@ If a client is removed from Keycloak:
 
 Startup synchronization never deletes a live Keycloak client, so retiring a client is a manual procedure.
 
-### Retiring the placeholder systems
+### Removing the placeholder systems
 
 Outbreak Management (`outbreak-management`, which had absorbed the legacy
 `integrated-outbreak-system` in migration 000031), eServices (`eservices`),
 Research & Studies (`research-studies`) and Reference Registers
-(`reference-registers`) only ever had "Coming soon" pages. They are no longer
-seeded, routed or in the realm exports, and migration
-`000075_retire_placeholder_systems` retires the existing entries (with an
-audit event each), so they leave the rail, the launcher and access checks.
-Their old addresses redirect to `/apps`.
+(`reference-registers`) only ever had "Coming soon" pages. They are gone from
+the seed, the routes, the realm exports and the permission catalog:
 
-The Outbreak Management roles still grant their surveillance, data-quality
-and document permissions, so nobody loses access on upgrade. To finish the
-removal on an existing realm:
+- Migration `000075_remove_placeholder_systems` deletes their registry
+  entries the way **Admin → Systems → Delete** does. Their roles, access
+  roles, role permissions and group and realm-role grants go with them, and
+  so do the `outbreak:access` and `outbreak:manage` permissions. Each
+  deletion is audited.
+- Synchronization ignores those client IDs (`removedClientIDs` in
+  `internal/features/rbac/sync.go`), so a Keycloak client that hasn't been
+  deleted yet cannot bring a system or its roles back.
+- Outbreak Management roles grant nothing any more. Anyone who relied on them
+  for surveillance, data-quality or document access needs the matching
+  Data & Statistics roles (`surveillance_viewer`, `surveillance_officer`,
+  `surveillance_data_entry`, `surveillance_manager`, document roles).
+- Old addresses (`/apps/outbreak-management`, `/apps/eservices`,
+  `/apps/research-studies`, `/apps/reference-registers`) redirect to `/apps`.
 
-1. List who holds `outbreak-management` roles, directly or through the
-   `/MOH/Outbreak Management/*` groups, and give them the matching
-   Data & Statistics roles (`surveillance_viewer`, `surveillance_officer`,
-   `surveillance_data_entry`, `surveillance_manager`, document roles).
-2. Refresh a representative user's token and verify their access.
-3. Delete the retired systems in **Admin → Systems**, then delete the
-   `outbreak-management`, `outbreak-management-admin`, `eservices`,
-   `research-studies`, `reference-registers` and any remaining
-   `integrated-outbreak-system` clients, and the `/MOH/Outbreak Management`
-   group, in Keycloak.
-4. Run the RBAC drift report and confirm the retired clients are absent.
+On an existing realm, before deploying: list who holds `outbreak-management`
+roles, directly or through `/MOH/Outbreak Management/*`, and give them the
+Data & Statistics roles above. After deploying, delete the
+`outbreak-management`, `outbreak-management-admin`, `eservices`,
+`research-studies`, `reference-registers` and any `integrated-outbreak-system`
+clients, the `/MOH/Outbreak Management` group and the dashboard-web role
+`outbreak-management_access` in Keycloak.
 
 ### Retiring the Report Browser client
 

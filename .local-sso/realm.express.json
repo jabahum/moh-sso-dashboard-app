@@ -1386,60 +1386,6 @@
       ]
     },
     {
-      "username": "outbreak_viewer@example.com",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Outbreak",
-      "lastName": "Viewer",
-      "email": "outbreak_viewer@example.com",
-      "attributes": {
-        "access_profile": [
-          "outbreak-viewer"
-        ],
-        "primary_system": [
-          "data-statistics"
-        ],
-        "accessible_systems": [
-          "dashboard-web",
-          "data-statistics",
-          "settings"
-        ]
-      },
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Viewer@123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "user"
-      ],
-      "clientRoles": {
-        "dashboard-web": [
-          "dashboard-web_access",
-          "portal_user"
-        ],
-        "data-statistics": [
-          "data-statistics_access",
-          "report_viewer",
-          "issue_tracker_viewer",
-          "document_viewer",
-          "surveillance_viewer"
-        ],
-        "settings": [
-          "settings_access"
-        ]
-      },
-      "groups": [
-        "/MOH/Portal Users",
-        "/MOH/Data and Statistics/Report Viewers",
-        "/MOH/Data and Statistics/Issue Tracker Viewers",
-        "/MOH/Data and Statistics/Document Viewers",
-        "/MOH/Data and Statistics/Surveillance Viewers"
-      ]
-    },
-    {
       "username": "document.viewer",
       "enabled": true,
       "emailVerified": true,

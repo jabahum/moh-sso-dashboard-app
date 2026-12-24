@@ -662,29 +662,6 @@
       }
     },
     {
-      "username": "outbreak_viewer",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Outbreak",
-      "lastName": "Viewer",
-      "email": "outbreak_viewer@example.com",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Viewer@12345678!",
-          "temporary": false
-        }
-      ],
-      "realmRoles": ["user"],
-      "clientRoles": {
-        "dashboard-web": ["dashboard-web_access", "portal_user"],
-        "data-statistics": ["report_viewer"]
-      },
-      "attributes": {
-        "accessible_systems": ["data-statistics"]
-      }
-    },
-    {
       "username": "service-account-dashboard-admin",
       "enabled": true,
       "serviceAccountClientId": "dashboard-admin",

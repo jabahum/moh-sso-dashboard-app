@@ -7,7 +7,7 @@ const applications = [
   ["documents", "Document Management", "/apps/dwh/documents", "Data & statistics"],
   ["reports", "Report Scheduler", "/apps/dwh/report-scheduler", "Reporting"],
   ["training", "Training Portal", "https://training.example.invalid/", "Learning"],
-  ["cases", "Case Management", "/apps/outbreak/case-management", "Outbreak management"],
+  ["cases", "External Referrals", "/apps/case-registers/external-referrals", "Case registers"],
   ["timesheets", "Timesheets", "/apps/utilities/self-service/timesheet", "Self service"],
   ["knowledge", "Knowledge Base", "/apps/utilities/self-service/elearning", "Learning"],
 ].map(([clientId, displayName, launchUrl, category]) => ({

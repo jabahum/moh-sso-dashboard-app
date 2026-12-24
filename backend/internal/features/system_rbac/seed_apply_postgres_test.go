@@ -136,8 +136,8 @@ func TestStartupSeedAddsServiceOnlyRolesToManifestManagedSystems(t *testing.T) {
 	}
 
 	// A system the seed owns still gets its full role set, as before.
-	if roles := systemRoles(t, db, "outbreak-management"); len(roles) == 0 {
-		t.Fatal("outbreak-management has no roles; want the seed's role set")
+	if roles := systemRoles(t, db, "settings"); len(roles) == 0 {
+		t.Fatal("settings has no roles; want the seed's role set")
 	}
 }
 

@@ -793,13 +793,6 @@ groupMemberships:
       - /MOH/Data and Statistics/Surveillance Officers
       - /MOH/Data and Statistics/Issue Tracker Editors
       - /MOH/Data and Statistics/Document Editors
-  - username: outbreak_viewer@example.com
-    groups:
-      - /MOH/Portal Users
-      - /MOH/Data and Statistics/Report Viewers
-      - /MOH/Data and Statistics/Surveillance Viewers
-      - /MOH/Data and Statistics/Issue Tracker Viewers
-      - /MOH/Data and Statistics/Document Viewers
   - username: document.viewer
     groups:
       - /MOH/Portal Users

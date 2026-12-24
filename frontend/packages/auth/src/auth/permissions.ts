@@ -39,8 +39,6 @@ export const PERMISSIONS = {
   reportSchedulerExecute: "report_scheduler:execute",
   reportSchedulerHistory: "report_scheduler:history",
   reportSchedulerManage: "report_scheduler:manage",
-  outbreakAccess: "outbreak:access",
-  outbreakManage: "outbreak:manage",
   metricsRead: "metrics:read",
   auditRead: "audit:read",
   notificationsRead: "notifications:read",
