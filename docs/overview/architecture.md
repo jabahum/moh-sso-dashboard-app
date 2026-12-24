@@ -5,7 +5,7 @@ description: How the Integrated Health Portal is built, how identity and access 
 
 # MoH Integrated Health Portal — Architecture
 
-The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.30.0 and frontend 1.30.0, with apps at 1.30.0 and shared packages at 1.31.0 (deployed 2026-12-23).
+The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.32.0 and frontend 1.32.0, with apps at 1.32.0 and shared packages at 1.33.0 (deployed 2026-12-24).
 
 This page describes the system as built on `main` at that release: components, identity and access, how other systems connect, data, deployment and security. It is for engineers, system owners and reviewers. User procedures are in the [User SOP](./user-sop.md); the [portal presentation](./presentation.md) is the short version for system owners.
 
@@ -56,11 +56,11 @@ The shell (`frontend/apps/shell`, not published) is a React 19 app with Carbon, 
 | email | `@moh-sso/email` | Email outbox |
 | issue-tracker | `@moh-sso/issue-tracker` | Data quality issues |
 | rbac | `@moh-sso/rbac` | Systems, roles, lifecycle, access governance (permissions, access and change requests, role templates, policy simulator, health contexts, audit trail, import and export) |
-| report-scheduler | `@moh-sso/report-scheduler` (0.31.0) | Scheduled Health BI reports |
+| report-scheduler | `@moh-sso/report-scheduler` (0.33.0) | Scheduled Health BI reports |
 | surveillance | `@moh-sso/surveillance` | Disease dashboards and imports |
 | users | `@moh-sso/users` | Keycloak users |
 
-Shared packages (all 1.31.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
+Shared packages (all 1.33.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
 
 **How modules reach the browser.** A tagged frontend release publishes the modules to npm. Production pins exact versions in `distribution.json`, `frontend/module-sources.json` and `frontend/module-locks/production/`. The production image stages each pinned module at `/mf/<app>/single-spa.js` and each package at `/packages/<pkg>/index.js`, bundles shared vendors (React, Carbon, single-spa) into hashed files on the same origin, and inlines the import map in `index.html`. Only externally hosted modules (CLIMS, Partners) load from another origin. `/version-manifest.json` lists what is served.
 
@@ -84,7 +84,7 @@ Separately versioned Go modules under `backend/modules/`: admin-units, announcem
 
 **Background jobs:** DQA scheduled runs, announcement scheduler, surveillance import (every 10 minutes), document worker and email outbox (every 3 seconds), notification email and SMS, report scheduler (every 30 seconds), bulk user import (queued jobs, processed in batches), notification retention (at start and every 6 hours; deletes notifications older than `NOTIFICATION_RETENTION_DAYS`, default 90). Each records a heartbeat. Admin actions that touch many records in Keycloak run in batches or as background jobs, so they finish within the backend's 15-second write timeout. These include announcement audiences, ending a client's sessions, saving system access and bulk user changes.
 
-**Contracts:** the API is described in `backend/docs/openapi.yaml`, served at `/swagger/`. The core module carries the Platform API and identity-sync contracts. The database has 73 migrations (`backend/internal/db/migrations`).
+**Contracts:** the API is described in `backend/docs/openapi.yaml`, served at `/swagger/`. The core module carries the Platform API and identity-sync contracts. The database has 76 migrations (`backend/internal/db/migrations`).
 
 ## Identity and access
 
@@ -121,6 +121,7 @@ The portal never hands tokens to the browser: after the callback it keeps them s
 | Realm roles | `admin`, `manager`, `user` |
 | Client roles | `<client>_access` opens a system (for example `clims_access`); plus portal roles such as `portal_user`, `portal_admin` |
 | Default for every person | Realm role `user`: portal access, reports viewer, scheduler, issue tracker viewer, document viewer, settings |
+| Groups | Three under `/MOH`, one per access tier, each building on the one before: **Portal Users** (every person, `user`), **Platform Managers** (`manager` plus `portal_manager`, `report_manager`, `surveillance_manager`, `issue_tracker_manager`, `document_manager`) and **Platform Administrators** (`admin`). More specific roles, such as `surveillance_officer` or `document_editor`, are assigned to a person directly. See [RBAC groups](../rbac-groups.md) |
 | Lifetimes | Access token 5 min; SSO idle 30 min; SSO maximum 10 h |
 
 ### Authorization in the portal
@@ -128,7 +129,7 @@ The portal never hands tokens to the browser: after the callback it keeps them s
 Effective access = **permission** × **system access** × **health-context scope**.
 
 - **Permissions** are `resource:action` strings (`portal:access`, `rbac:manage`, `report_scheduler:execute`…) mapped from realm and client roles in `internal/authz/policy.go`; route middleware enforces them.
-- **Systems** live in the registry (`ihp_systems`) with system roles, access roles, and Keycloak groups as a source of grants. Startup sync reads from Keycloak.
+- **Systems** live in the registry (`ihp_systems`) with system roles, access roles, and Keycloak groups as a source of grants. Startup sync reads from Keycloak. The tiers are defined once in code (`authz.DefaultUserClientRoles`, `DefaultManagerClientRoles`, `DefaultAdminClientRoles`); the seed, the realm export and the `user` and `manager` realm-role defaults follow them, and `infra/scripts/reconcile-keycloak-platform-groups.py` aligns an existing realm's groups and memberships. The placeholder systems (Outbreak Management, eServices, Research & Studies, Reference Registers, Case Registers, Utilities) were removed in 1.32.0 by migration 000075; sync ignores their client IDs.
 - **Health context** is a hierarchy (national → region → district → facility) stored with a closure table. People and groups are assigned a node alone or with its descendants; the active context travels as `X-Health-Context-ID`. Administrators manage the hierarchy and who has access to each node in RBAC → Governance → Health contexts. Its group mapping check lists Keycloak groups with no context, a disabled context, no Keycloak link or a disabled group. The first two are fixed on the same screen by picking a context, with a preview before applying; a picked context replaces a disabled one.
 - **Lifecycle:** an application moves registered → configured → validated → approved → active, can be suspended and reactivated, and can be retired from any state. Approval and activation need approval authority.
 
@@ -208,7 +209,7 @@ The portal owns one PostgreSQL database and reads several others that belong to 
 
 | Store | Owner | Holds | Reached by |
 | --- | --- | --- | --- |
-| `sso_dashboard` (PostgreSQL 15, in Compose) | Portal | Systems registry, RBAC, health contexts, lifecycle and audit events, notifications, report schedules | Backend, migrations 1–73 |
+| `sso_dashboard` (PostgreSQL 15, in Compose) | Portal | Systems registry, RBAC, health contexts, lifecycle and audit events, notifications, report schedules | Backend, migrations 1–76 |
 | Redis 7 (in Compose) | Portal | Browser sessions behind the opaque cookie, rate-limit counters | `authsession`, `ratelimit` |
 | File storage (`STORAGE_PROVIDER`: local, NFS, S3 or MinIO; production uses local at `/data/uploads`) | Portal | Uploaded documents | `documents` feature |
 | Upload-management database (`REMOTE_DB_*`) | Data platform | Document and template records | `documents`, `document_templates` |
