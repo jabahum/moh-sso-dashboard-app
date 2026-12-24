@@ -137,15 +137,25 @@ helper does not change production credentials, Helm deployments, or warehouse da
 ## Health BI as a hosted module
 
 Health BI can also run without the iframe, as a hosted single-spa module at
-`/apps/extensions/dwh` (`@moh-sso/dwh-visualization`, from the `microfrontend/` folder of
-dwh_visualization). The bootstrap sets `PORTAL_ALLOWED_ORIGINS=http://localhost:3000` in
-Health BI's `.local-docker/.env`, so the module can read the page and call the API from
-the portal. The local realm's `datawarehouse-report-browser` client allows the
-module's redirect URIs (`http://localhost:3000/apps/extensions/dwh*`,
-`http://localhost:3000/silent-check-sso.html`) and the portal's web origin. An existing
-realm picks these up with `make sso-reconcile-keycloak`. Serve the module and import
-its manifest as dwh_visualization's `microfrontend/README.md` describes. The production
-realm export is unchanged: add the production portal's URIs when the module goes live.
+`/apps/extensions/datawarehouse-report-browser` (`@moh-sso/dwh-visualization`, from the
+`microfrontend/` folder of dwh_visualization). One Keycloak client does everything:
+`datawarehouse-report-browser` is the portal entry (the manifest's `metadata.id`), holds the
+access role `report_browser_access` and signs people in. Health BI accepts tokens only from
+that client.
+
+Import the manifest only. Don't onboard the client through **Admin → Clients**: onboarding
+would turn off its full scope (Health BI reads the `data-statistics` roles from its tokens)
+and replace the wildcard redirect URIs that standalone Health BI needs.
+
+The bootstrap sets `PORTAL_ALLOWED_ORIGINS=http://localhost:3000` in Health BI's
+`.local-docker/.env`, so the module can read the page and call the API from the portal. The
+local realm's client allows the module's redirect URIs
+(`http://localhost:3000/apps/extensions/datawarehouse-report-browser*`,
+`http://localhost:3000/silent-check-sso.html`) and the portal's web origin, and declares the
+client role. An existing realm picks up the URIs with `make sso-reconcile-keycloak`; the
+manifest import creates the role if it is missing. Serve the module and import its manifest as
+dwh_visualization's `microfrontend/README.md` describes. The production realm export is
+unchanged: add the production portal's URIs and the role when the module goes live.
 
 ## Tests
 

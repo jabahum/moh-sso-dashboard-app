@@ -289,6 +289,12 @@
       }
     ],
     "client": {
+      "datawarehouse-report-browser": [
+        {
+          "name": "report_browser_access",
+          "description": "Opens Health BI in the portal (hosted module /apps/extensions/datawarehouse-report-browser)"
+        }
+      ],
       "dashboard-web": [
         {
           "name": "dashboard-web_access",
@@ -1089,7 +1095,7 @@
       "redirectUris": [
         "http://localhost:8080/*",
         "https://dashboards.health.go.ug/report-browser/*",
-        "http://localhost:3000/apps/extensions/dwh*",
+        "http://localhost:3000/apps/extensions/datawarehouse-report-browser*",
         "http://localhost:3000/silent-check-sso.html"
       ],
       "webOrigins": [
