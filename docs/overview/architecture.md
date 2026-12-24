@@ -201,7 +201,7 @@ Removing access drops the person's `<app>_access` role in Keycloak, so new sign-
 | CLIMS | Hosted module (`@moh-sso/clims` 2.8.0 via jsDelivr) | `clims_access` | Core v0.2.0; password sign-in also kept for web and mobile |
 | POES | External, `poes.health.go.ug` | `poesgo_access` | Core v0.2.0; in OIDC mode only portal sign-in is accepted |
 | Digital Timesheets | External, `timesheet.health.go.ug` | from its manifest | Core v0.2.0 sign-in and sync in review |
-| Partners Portal | Hosted module (`@moh-sso/partners-portal` 1.0.3) | `partners_portal_access` | Manifest ready |
+| Partners Portal | Hosted module (`@moh-sso/partners-portal` 1.1.1) | `partners_portal_access` | Manifest ready |
 | Health BI | Hosted module (`@moh-sso/dwh-visualization` 0.1.0 via jsDelivr), server at dashboards.health.go.ug | `report_browser_access` | Replaced the Report Browser module; `/apps/dwh/dashboards` redirects to it |
 
 ## Data and integrations

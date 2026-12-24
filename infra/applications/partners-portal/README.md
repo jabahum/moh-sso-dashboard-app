@@ -19,7 +19,7 @@ keeps that entry's id, route and single-spa name, so they can't be reused.
 
 ## What the module expects
 
-Read from version 1.0.3 of the published package:
+Read from version 1.1.1 of the published package:
 
 | Setting (`launch.config`) | Used for | Production value |
 | --- | --- | --- |
@@ -30,6 +30,11 @@ Read from version 1.0.3 of the published package:
 The module reads these as top-level props. The shell passes `launch.config` entries
 both as top-level props and under `props.config`, from the portal release that
 includes this folder. On an older shell only `apiBaseUrl` reaches the module.
+
+From 1.1.0 the module also sets its own pages in the portal's side panel with
+`props.navigation.set`, replacing the manifest's single entry, and clears them on
+sign-out. With `sideNavigation: false` the portal passes no `navigation`, and the
+module shows its own menu.
 
 The entry URL points at the published package on jsDelivr, a public CDN that mirrors
 npm. Each version's files there never change, and the CDN sends the CORS and
@@ -97,11 +102,11 @@ side: [Keycloak or portal: where each onboarding step happens](../../../docs/onb
 
    ```sh
    make module-check \
-     URL=https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.0.3/dist/single-spa.js \
+     URL=https://cdn.jsdelivr.net/npm/@moh-sso/partners-portal@1.1.1/dist/single-spa.js \
      PORTAL=https://portals.health.go.ug MOUNT=1
    ```
 
-   Version 1.0.3 loads its shared imports from the portal, mounts and unmounts.
+   Version 1.1.1 loads its shared imports from the portal, mounts and unmounts.
    The check still reports one problem and one warning, both in the package, not
    in these files:
    - **CSS that would restyle the portal.** The package's stylesheet has global
@@ -146,7 +151,7 @@ the client.
 
 ## Updating
 
-- **New module version:** change `1.0.3` in `entryUrl`, `assetsBaseUrl` and
+- **New module version:** change `1.1.1` in `entryUrl`, `assetsBaseUrl` and
   `metadata.version`, run `make module-check` on the new URL, then suspend the
   application, import the manifest and take it through review again
   (suspended → configured → validated → approved → active).
