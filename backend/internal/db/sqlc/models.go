@@ -1012,6 +1012,11 @@ type IhpIdentitySyncRun struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 }
 
+type IhpManagerDefaultsBackup struct {
+	ID      bool            `json:"id"`
+	RoleIds json.RawMessage `json:"role_ids"`
+}
+
 type IhpPermission struct {
 	ID            uuid.UUID       `json:"id"`
 	PermissionKey string          `json:"permission_key"`

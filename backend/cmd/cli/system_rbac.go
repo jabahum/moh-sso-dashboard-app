@@ -43,6 +43,16 @@ var systemRBACUserDefaultsCmd = &cobra.Command{
 	},
 }
 
+var systemRBACPlatformGroupsCmd = &cobra.Command{
+	Use:   "platform-groups",
+	Short: "Print the three platform groups (roles and membership rules) as JSON",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		encoder := json.NewEncoder(cmd.OutOrStdout())
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(map[string]any{"groups": systemrbac.PlatformGroups()})
+	},
+}
+
 var systemRBACValidateCmd = &cobra.Command{
 	Use:   "validate",
 	Short: "Validate a system RBAC seed file",
@@ -367,6 +377,7 @@ var systemRBACPromoteCmd = &cobra.Command{
 
 func init() {
 	systemRBACCmd.AddCommand(systemRBACUserDefaultsCmd)
+	systemRBACCmd.AddCommand(systemRBACPlatformGroupsCmd)
 	systemRBACCmd.AddCommand(systemRBACValidateCmd)
 	systemRBACCmd.AddCommand(systemRBACSeedCmd)
 	systemRBACCmd.AddCommand(systemRBACDoctorCmd)
