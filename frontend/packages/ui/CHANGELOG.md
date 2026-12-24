@@ -1,5 +1,24 @@
 # @moh-sso/ui
 
+## 1.33.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.33.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.31.1`.
+
+- Remove Case Registers and Utilities (`dc2af724`)
+- Remove the placeholder systems and the eServices app (`9e7afd27`)
+
 ## 1.32.1
 
 ### Patch Changes
@@ -9,6 +28,7 @@
   - @moh-sso/types@1.32.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.31.0`.
