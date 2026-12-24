@@ -202,7 +202,7 @@ Removing access drops the person's `<app>_access` role in Keycloak, so new sign-
 | POES | External, `poes.health.go.ug` | `poesgo_access` | Core v0.2.0; in OIDC mode only portal sign-in is accepted |
 | Digital Timesheets | External, `timesheet.health.go.ug` | from its manifest | Core v0.2.0 sign-in and sync in review |
 | Partners Portal | Hosted module (`@moh-sso/partners-portal` 1.1.1) | `partners_portal_access` | Manifest ready |
-| Health BI | Hosted module (`@moh-sso/dwh-visualization` 0.1.0 via jsDelivr), server at dashboards.health.go.ug | `report_browser_access` | Replaced the Report Browser module; `/apps/dwh/dashboards` redirects to it |
+| Health BI | Hosted module (`@moh-sso/dwh-visualization` 0.1.0 via jsDelivr), server at dashboards.health.go.ug | `report_browser_access` | Own rail item, directly above Data & Statistics; replaced the Report Browser module, and `/apps/dwh/dashboards` redirects to it |
 
 ## Data and integrations
 

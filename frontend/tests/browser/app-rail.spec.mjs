@@ -222,6 +222,56 @@ test("a system's rail placement decides where the rail shows it", async ({ page 
   await expect(extensions.getByRole("link", { name: "Partners" })).toHaveCount(0);
 });
 
+test("Health BI sits directly above Data & Statistics, which has no Dashboards page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const healthBi = system("datawarehouse-report-browser", "Health BI", {
+    launchUrl: "/apps/extensions/datawarehouse-report-browser",
+    systemType: "platform",
+    launchMode: "internal",
+    displayInSideNav: true,
+    icon: "dashboard",
+    navigation: JSON.stringify([
+      {
+        id: "health-bi-home",
+        label: "Health BI",
+        path: "/apps/extensions/datawarehouse-report-browser",
+      },
+    ]),
+    // A sort order after Data & Statistics, as a manifest import gives it.
+    sortOrder: 50,
+  });
+  // A registry not yet reseeded still stores the old Dashboards page.
+  const staleData = systems.map((item) =>
+    item.clientId === "data-statistics"
+      ? {
+          ...item,
+          navigation: JSON.stringify([
+            { id: "dashboards", label: "Dashboards", path: "/apps/dwh/dashboards", order: 10 },
+            ...JSON.parse(dataNavigation),
+          ]),
+        }
+      : item,
+  );
+  const accessibleSystems = [...staleData, healthBi];
+  await fixture(page, {
+    user: {
+      ...user,
+      systems: accessibleSystems.map((item) => item.clientId),
+      accessibleSystems,
+    },
+  });
+
+  // The Data & Statistics item leads to its first page, not to Health BI.
+  await page.goto("/apps/dwh");
+  await expect(page).toHaveURL(/\/apps\/dwh\/data-validation$/);
+  const labels = await rail(page).locator(".app-rail__label").allTextContents();
+  expect(labels.slice(0, 4)).toEqual(["Home", "Health BI", "Data & Stats", "Outbreaks"]);
+  await expect(panel(page).getByRole("link", { name: "Dashboards" })).toHaveCount(0);
+  await expect(panel(page).getByRole("link", { name: "Data Validation" })).toBeVisible();
+});
+
 test("a hosted extension opens from the rail's extension section with its pages", async ({
   page,
 }) => {

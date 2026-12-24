@@ -88,8 +88,16 @@ function isExternalUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
 
+/**
+ * Pages that no longer exist, dropped from navigation still stored with them: the
+ * Report Browser's Dashboards, now Health BI's own rail item. The startup seed
+ * removes it; this covers registries not yet reseeded.
+ */
+const REMOVED_PAGES = new Set(["/apps/dwh/dashboards", "/apps/dwh/reports"]);
+
 function canSee(item: SystemNavigationItem, can?: (permission: string) => boolean): boolean {
   if (item.displayInSideNav === false) return false;
+  if (REMOVED_PAGES.has(normalizePath(item.path))) return false;
   if (!can) return true;
   if (item.permission && !can(item.permission)) return false;
   if (item.requiredPermissions?.some((permission) => !can(permission))) return false;
@@ -202,6 +210,26 @@ function fillSection(apps: RailApp[], limit: number): { shown: RailApp[]; rest: 
  * this: main or extensions puts it in that section (taking a place before
  * automatic apps), more lists it only under More apps, hidden leaves it out.
  */
+/**
+ * Health BI (the hosted module datawarehouse-report-browser) holds the rail place
+ * directly above Data & Statistics, with the main applications, whatever the two
+ * systems' sort orders. A rail placement set for Health BI overrides this.
+ */
+export const HEALTH_BI_CLIENT_ID = "datawarehouse-report-browser";
+export const DATA_STATISTICS_CLIENT_ID = "data-statistics";
+
+function placeHealthBi(apps: RailApp[]): RailApp[] {
+  const healthBi = apps.find((app) => app.id === HEALTH_BI_CLIENT_ID && app.placement === "auto");
+  const dataStatistics = apps.find((app) => app.id === DATA_STATISTICS_CLIENT_ID);
+  if (!healthBi || !dataStatistics) return apps;
+  const rest = apps.filter((app) => app !== healthBi);
+  rest.splice(rest.indexOf(dataStatistics), 0, {
+    ...healthBi,
+    extension: dataStatistics.extension,
+  });
+  return rest;
+}
+
 export function buildRailApps(
   systems: SystemAccess[],
   can?: (permission: string) => boolean,
@@ -218,7 +246,7 @@ export function buildRailApps(
     all.push(toRailApp(system, navigation, placement));
   }
 
-  const listed = all.filter((app) => app.placement !== "more");
+  const listed = placeHealthBi(all).filter((app) => app.placement !== "more");
   const main = fillSection(
     listed.filter((app) => !app.extension),
     MAX_RAIL_APPS,
