@@ -209,12 +209,6 @@
       }
     ],
     "client": {
-      "datawarehouse-report-browser": [
-        {
-          "name": "report_browser_access",
-          "description": "Opens Health BI in the portal (hosted module /apps/extensions/datawarehouse-report-browser)"
-        }
-      ],
       "dashboard-web": [
         {
           "name": "dashboard-web_access",
@@ -713,16 +707,11 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": [
-        "https://dashboards.health.go.ug/report-browser/*",
-        "https://portals.health.go.ug/apps/dwh/dashboards*",
-        "https://portals.health.go.ug/apps/extensions/datawarehouse-report-browser*",
-        "https://portals.health.go.ug/silent-check-sso.html"
-      ],
-      "webOrigins": ["https://dashboards.health.go.ug", "https://portals.health.go.ug"],
+      "redirectUris": ["https://dashboards.health.go.ug/report-browser/*"],
+      "webOrigins": ["https://dashboards.health.go.ug"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://dashboards.health.go.ug/report-browser/*##https://portals.health.go.ug/",
+        "post.logout.redirect.uris": "https://dashboards.health.go.ug/report-browser/*",
         "portal.system": "false",
         "ui.displayInLauncher": "false",
         "ui.displayInSideNav": "false"

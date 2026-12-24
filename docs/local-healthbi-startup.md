@@ -154,11 +154,8 @@ local realm's client allows the module's redirect URIs
 `http://localhost:3000/silent-check-sso.html`) and the portal's web origin, and declares the
 client role. An existing realm picks up the URIs with `make sso-reconcile-keycloak`; the
 manifest import creates the role if it is missing. Serve the module and import its manifest as
-dwh_visualization's `microfrontend/README.md` describes. The production realm export
-(`realm-export-prod.json`) has the same changes for `https://portals.health.go.ug`: the
-redirect URIs `/apps/dwh/dashboards*`, `/apps/extensions/datawarehouse-report-browser*` and
-`/silent-check-sso.html`, the web origin, the post-logout URI and the role. A realm that
-already exists does not re-import the export: add them to the live client in Keycloak.
+dwh_visualization's `microfrontend/README.md` describes. The production realm export is
+unchanged: add the production portal's URIs and the role when the module goes live.
 
 ## Tests
 
