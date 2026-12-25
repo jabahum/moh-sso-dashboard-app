@@ -1903,3 +1903,50 @@
   border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
   border-radius: var(--moh-radius-sm, 0.25rem);
 }
+
+.rbac-launch-manifest {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--cds-border-subtle, #e0e0e0);
+}
+
+.rbac-launch-manifest__header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  h4 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}
+
+.rbac-launch-manifest__subtitle {
+  margin-top: 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.rbac-launch-manifest__list {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+
+  > div {
+    display: flex;
+    gap: 1rem;
+  }
+
+  dt {
+    flex: 0 0 11rem;
+    color: var(--cds-text-secondary, #525252);
+    font-size: 0.875rem;
+  }
+
+  dd {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+}

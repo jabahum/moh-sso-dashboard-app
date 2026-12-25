@@ -174,6 +174,12 @@ can point at different hosts.
 Changing `config` is a manifest change like any other: suspend an active
 application, import the new manifest and take it back through review.
 
+To see an imported application's launch details and runtime settings, open it in
+Admin → RBAC, then Settings → Launch & visibility. The section "From
+the application manifest" lists the launch mode, route, app name, entry URL and
+each `launch.config` entry. It is read-only, because these values change only
+through a manifest import.
+
 ### Navigation entries
 
 `spec.navigation` declares what the side panel shows while the application is open,
