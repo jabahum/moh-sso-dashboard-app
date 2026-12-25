@@ -141,6 +141,7 @@ const api = new Proxy(
 );
 const ui = {
   ...load("../packages/ui/src/layout/PageShell/PageShell.tsx", { "./page-shell.scss": {} }),
+  ...load("../packages/ui/src/data-display/StatTile.tsx", { "./StatTile.scss": {} }),
   useHeaderPanel: () => ({ openPanel: () => {}, closePanel: () => {} }),
   useToast: () => ({ error: () => {}, success: () => {} }),
 };
