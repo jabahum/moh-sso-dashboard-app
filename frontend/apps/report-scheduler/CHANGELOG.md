@@ -1,5 +1,24 @@
 # @moh-sso/report-scheduler
 
+## 0.35.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/framework@1.35.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.33.0`.
+
+- Give the scheduler unit test the shared stat tiles (`c45c5094`)
+- Give the Report Scheduler the admin console's stat tiles (`b68320b4`)
+
 ## 0.34.0
 
 ### Minor Changes
@@ -12,6 +31,7 @@
   - @moh-sso/framework@1.34.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.32.0`.
