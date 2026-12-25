@@ -1,9 +1,9 @@
-# Backend 1.33.0
+# Backend 1.34.0
 
 <!-- scoped-source-changes -->
 ### Source changes
 
-Changes since `backend/v1.32.0`.
+Changes since `backend/v1.33.0`.
 
-- Make Notification deliveries the one log for every channel (`c9030e97`)
-- Record whether an API call succeeded in its audit event (`60700b75`)
+- Name the token's client on auth.get\_me events (`3a9ac087`)
+- Record the calling client on audit events (`3d7abc9e`)
