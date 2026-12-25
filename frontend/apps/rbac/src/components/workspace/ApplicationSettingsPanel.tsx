@@ -18,6 +18,7 @@ import { PermissionGuard, PERMISSIONS, useToast } from "@moh-sso/framework";
 import { useRegisterRbacSystemMutation, useUpdateRbacSystemMutation } from "../../api";
 import type { RbacSystemDetail } from "../../types";
 import { ActionError, useUnsavedChanges } from "./feedback";
+import { LaunchManifestDetails } from "./LaunchManifestDetails";
 import {
   getApiErrorMessage,
   parseNavigationPreview,
@@ -444,6 +445,7 @@ export function ApplicationSettingsPanel({
               The launcher tile appears when the application is active, “Show in the launcher” is
               on, and the signed-in user holds one of its access roles.
             </p>
+            {system && tab === "launch" && <LaunchManifestDetails clientId={system.clientId} />}
           </TabPanel>
           <TabPanel className="rbac-subtab-panel">
             <div className="rbac-form-grid">

@@ -309,6 +309,80 @@ test("An application's manifest is shown with what to fix and can be downloaded"
   expect(errors).toEqual([]);
 });
 
+test("An imported application's launch settings and launch.config are shown read-only", async ({
+  page,
+}) => {
+  const manifestRequests = [];
+  const { errors, main } = await rbacPage(page, ({ path }) => {
+    if (path === "/admin/rbac/systems/alerts/manifest") {
+      manifestRequests.push(path);
+      return {
+        data: {
+          fileName: "alerts.application.yaml",
+          document: "kind: Application\n",
+          fromImport: true,
+          valid: true,
+          warnings: [],
+          manifest: {
+            spec: {
+              launch: {
+                mode: "microfrontend",
+                route: "/apps/extensions/alerts",
+                appName: "@moh-extensions/alerts",
+                entryUrl: "https://alerts.example.org/single-spa.js",
+                config: {
+                  keycloakRealm: "moh-realm",
+                  apiBaseUrl: "https://alerts.example.org/api",
+                },
+              },
+            },
+          },
+        },
+      };
+    }
+    return undefined;
+  });
+
+  await main.getByRole("tab", { name: "Settings", exact: true }).click();
+  // The manifest is fetched only when the launch tab is opened.
+  expect(manifestRequests).toEqual([]);
+  await main.getByRole("tab", { name: "Launch & visibility" }).click();
+
+  const section = main.getByRole("region", { name: "From the application manifest" });
+  await expect(section.getByText("Read-only")).toBeVisible();
+  await expect(section).toContainText("Microfrontend");
+  await expect(section).toContainText("https://alerts.example.org/single-spa.js");
+  const settings = section.getByLabel("Runtime settings");
+  await expect(settings.locator("dt")).toHaveText(["apiBaseUrl", "keycloakRealm"]);
+  await expect(settings).toContainText("https://alerts.example.org/api");
+  await expect(section.getByRole("textbox")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("An application not imported from a manifest shows no manifest launch section", async ({
+  page,
+}) => {
+  const { errors, main } = await rbacPage(page, ({ path }) => {
+    if (path === "/admin/rbac/systems/alerts/manifest")
+      return {
+        data: {
+          fileName: "alerts.application.yaml",
+          document: "",
+          fromImport: false,
+          valid: false,
+          warnings: [],
+        },
+      };
+    return undefined;
+  });
+
+  await main.getByRole("tab", { name: "Settings", exact: true }).click();
+  await main.getByRole("tab", { name: "Launch & visibility" }).click();
+  await expect(main.getByLabel("Launch URL", { exact: true })).toBeVisible();
+  await expect(main.getByRole("region", { name: "From the application manifest" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("A group is duplicated with its grants and opened", async ({ page }) => {
   const dhos = {
     id: "g-1",

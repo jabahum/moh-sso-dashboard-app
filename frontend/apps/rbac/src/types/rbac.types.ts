@@ -550,10 +550,24 @@ export type RbacKeycloakRoleStatus = {
   error?: string;
 };
 
+/** `spec.launch` of an application manifest. */
+export type RbacManifestLaunch = {
+  mode: "external" | "internal" | "microfrontend";
+  url?: string;
+  route?: string;
+  module?: string;
+  appName?: string;
+  entryUrl?: string;
+  /** Public runtime settings passed to a microfrontend as props.config. */
+  config?: Record<string, string>;
+};
+
 export type RbacExportedManifest = {
   fileName: string;
   /** The manifest as YAML, ready to save and import. */
   document: string;
+  /** The same manifest as data. */
+  manifest?: { spec?: { launch?: RbacManifestLaunch } };
   /** True when the application was imported from a manifest. */
   fromImport: boolean;
   /** What to fill in or check before importing it. */
