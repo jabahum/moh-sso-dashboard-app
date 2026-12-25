@@ -12,6 +12,7 @@ import (
 	"github.com/moh-sso-dashboard/internal/config"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
 	"github.com/moh-sso-dashboard/internal/model"
+	"github.com/moh-sso-dashboard/internal/observability"
 	"github.com/moh-sso-dashboard/internal/utils"
 	"github.com/mohuganda/moh-sso-dashboard/backend/core"
 	"github.com/sqlc-dev/pqtype"
@@ -87,6 +88,7 @@ func (a *AuditService) write(
 	}
 
 	safeID := a.safeUserID(ctx, userID)
+	metadata = withRequestClientID(ctx, metadata)
 
 	if err := a.store.CreateAuditLog(ctx, db.CreateAuditLogParams{
 		UserID: safeID,
@@ -527,6 +529,25 @@ func (a *AuditService) adminDashboardURL() string {
 //
 
 // Generic logger (fallback)
+// withRequestClientID names the client whose token made the request, unless
+// the event already names one (sign-in events record the client signed in to).
+// It copies the map rather than changing the caller's.
+func withRequestClientID(ctx context.Context, metadata map[string]interface{}) map[string]interface{} {
+	clientID := observability.ClientIDFromContext(ctx)
+	if clientID == "" {
+		return metadata
+	}
+	if existing, ok := metadata["client_id"].(string); ok && strings.TrimSpace(existing) != "" {
+		return metadata
+	}
+	out := make(map[string]interface{}, len(metadata)+1)
+	for key, value := range metadata {
+		out[key] = value
+	}
+	out["client_id"] = clientID
+	return out
+}
+
 func (a *AuditService) Log(
 	ctx context.Context,
 	userID uuid.NullUUID,

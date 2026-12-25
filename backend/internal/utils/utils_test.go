@@ -183,3 +183,13 @@ func TestValidateRedirectURIsLoopbackHTTP(t *testing.T) {
 		}
 	}
 }
+
+func TestTokenClientIDReadsTheAuthorizedParty(t *testing.T) {
+	token := makeJWT(t, map[string]interface{}{"azp": "ihp-portal"})
+	if got := TokenClientID(token); got != "ihp-portal" {
+		t.Fatalf("TokenClientID = %q, want ihp-portal", got)
+	}
+	if got := TokenClientID("not-a-token"); got != "" {
+		t.Fatalf("TokenClientID(malformed) = %q, want empty", got)
+	}
+}

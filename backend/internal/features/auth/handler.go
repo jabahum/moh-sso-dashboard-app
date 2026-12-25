@@ -208,15 +208,16 @@ func (h *Handler) HandleAuthGetMe(c *gin.Context) {
 		}
 	}
 
-	_ = h.auditService.Log(
-		c.Request.Context(),
-		utils.ToNullUUID(userID),
-		"auth.get_me",
-		map[string]interface{}{
-			"ip":         c.ClientIP(),
-			"user_agent": c.Request.UserAgent(),
-		},
-	)
+	meMetadata := map[string]interface{}{
+		"ip":         c.ClientIP(),
+		"user_agent": c.Request.UserAgent(),
+	}
+	// This route checks the token itself rather than through the auth
+	// middleware, so it names the token's client here.
+	if clientID := utils.TokenClientID(accessToken); clientID != "" {
+		meMetadata["client_id"] = clientID
+	}
+	_ = h.auditService.Log(c.Request.Context(), utils.ToNullUUID(userID), "auth.get_me", meMetadata)
 
 	if h.isLocalDevEnvironment() {
 		h.setCookie(c, cookieAccessToken, accessToken, int(defaultSessionTTL.Seconds()), true)
