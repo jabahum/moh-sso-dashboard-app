@@ -12,7 +12,7 @@ import {
 } from "@carbon/react";
 import { useEffect, useMemo, useState } from "react";
 
-import { AuditLogPanel } from "../components/AuditLogDrawer";
+import { AuditLogPanel, type AuditPanelFilter } from "../components/AuditLogDrawer";
 import { AuditLogFilters } from "../components/AuditLogFilters";
 import { AuditMetricsPanel } from "../components/AuditMetricsPanel";
 
@@ -308,10 +308,19 @@ export default function AuditLogs() {
     setSuccess(undefined);
   }
 
+  /** Narrows the list to the person, event type or IP picked in the event panel. */
+  function applyPanelFilter(filter: AuditPanelFilter) {
+    clearFilters();
+    if (filter.userId) setUserId(filter.userId);
+    if (filter.action) setAction(filter.action);
+    if (filter.ip) setIp(filter.ip);
+    closePanel();
+  }
+
   function handleView(log: AuditLog) {
     openPanel({
-      title: "Audit Log",
-      content: <AuditLogPanel log={log} onClose={closePanel} />,
+      title: "Audit event",
+      content: <AuditLogPanel log={log} onFilter={applyPanelFilter} />,
       size: "md",
     });
   }
