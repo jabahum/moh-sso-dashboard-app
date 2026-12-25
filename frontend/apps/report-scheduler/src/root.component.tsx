@@ -1,5 +1,12 @@
 import { useRef, useState } from "react";
-import { PageLoading, PageShell, useHeaderPanel, useToast } from "@moh-sso/framework";
+import {
+  PageLoading,
+  PageShell,
+  StatTile,
+  StatTileGroup,
+  useHeaderPanel,
+  useToast,
+} from "@moh-sso/framework";
 import type { MicrofrontendRuntimeProps } from "@moh-sso/framework";
 import {
   Button,
@@ -14,8 +21,8 @@ import {
   Tabs,
   Tag,
   TextInput,
-  Tile,
 } from "@carbon/react";
+import { Add, Renew } from "@carbon/react/icons";
 import {
   useDeleteReportScheduleMutation,
   useDuplicateReportScheduleMutation,
@@ -38,6 +45,7 @@ import {
   ExecutionsTable,
   SchedulesTable,
   formatReportDate,
+  readableLabel,
   type ScheduleAction,
 } from "./components/SchedulerTables";
 import { useSchedulerQueryToasts } from "./hooks/useSchedulerQueryToasts";
@@ -178,6 +186,91 @@ function ReportSchedulerWorkspace(props: MicrofrontendRuntimeProps) {
     }
   };
 
+  const overview = overviewQuery.data;
+  const healthLabel = !overview
+    ? overviewQuery.isError
+      ? "Unavailable"
+      : undefined
+    : overview.workerHealthy
+      ? "Healthy"
+      : "Needs attention";
+  const unfilteredSchedules = !scheduleSearch.trim() && scheduleEnabled === "all";
+  const pausedCount =
+    unfilteredSchedules && schedulesQuery.data
+      ? schedulesQuery.data.filter((schedule) => !schedule.enabled).length
+      : undefined;
+
+  const showExecutions = (status: string) => {
+    setExecutionSearch("");
+    setExecutionStatus(status);
+    setSelectedExecutionId(undefined);
+    setSelectedTab("executions");
+  };
+
+  const clearScheduleFilters = () => {
+    setScheduleSearch("");
+    setScheduleEnabled("all");
+  };
+
+  const openHealthPanel = () => {
+    const states = (items?: { status: string; count: number }[]) =>
+      items?.length ? (
+        <dl className="report-scheduler__health-list">
+          {items.map((item) => (
+            <div key={item.status}>
+              <dt>{readableLabel(item.status)}</dt>
+              <dd>{item.count.toLocaleString()}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="report-scheduler__muted">None recorded.</p>
+      );
+    openPanel({
+      title: "Scheduler health",
+      size: "sm",
+      content: (
+        <div className="report-scheduler__health-panel">
+          <section>
+            <h3>Worker</h3>
+            <dl className="report-scheduler__health-list">
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <Tag
+                    type={overview?.workerHealthy ? "green" : overview ? "red" : "gray"}
+                    size="sm"
+                  >
+                    {healthLabel ?? "Unavailable"}
+                  </Tag>
+                </dd>
+              </div>
+              <div>
+                <dt>Last heartbeat</dt>
+                <dd>
+                  {overview?.workerLastHeartbeatAt
+                    ? formatReportDate(overview.workerLastHeartbeatAt)
+                    : "Not recorded"}
+                </dd>
+              </div>
+            </dl>
+            {overview?.workerLastCycleError && (
+              <p className="report-scheduler__error">{overview.workerLastCycleError}</p>
+            )}
+          </section>
+          <section>
+            <h3>Runs by status</h3>
+            {states(overview?.executionStatuses)}
+          </section>
+          <section>
+            <h3>Deliveries by status</h3>
+            {states(overview?.deliveryStatuses)}
+          </section>
+        </div>
+      ),
+    });
+  };
+
   useSchedulerQueryToasts([
     {
       id: "module",
@@ -253,118 +346,110 @@ function ReportSchedulerWorkspace(props: MicrofrontendRuntimeProps) {
       <PageShell
         title="Report Scheduler"
         subtitle="Schedule Health BI reports and deliver them by email or through the portal."
+        actions={
+          access.create && (
+            <Button
+              renderIcon={Add}
+              disabled={!!pendingSchedule || !moduleQuery.data?.healthBiEnabled}
+              onClick={() => openSchedulePanel()}
+            >
+              Create schedule
+            </Button>
+          )
+        }
       >
-      {access.history && (
-        <>
-          <section className="report-scheduler__health" aria-label="Scheduler health">
-            <div className="report-scheduler__health-bar">
-              <div className="report-scheduler__health-title">
-                <h2>Scheduler health</h2>
-                <Tag
-                  type={
-                    !overviewQuery.data
-                      ? "gray"
-                      : overviewQuery.data.workerHealthy
-                        ? "green"
-                        : "red"
-                  }
-                  size="sm"
-                >
-                  {!overviewQuery.data
-                    ? "Unavailable"
-                    : overviewQuery.data.workerHealthy
-                      ? "Healthy"
-                      : "Attention required"}
-                </Tag>
-              </div>
-              <span className="report-scheduler__health-heartbeat">
-                Last heartbeat:{" "}
-                {overviewQuery.data?.workerLastHeartbeatAt
-                  ? formatReportDate(overviewQuery.data.workerLastHeartbeatAt)
-                  : "Not recorded"}
-              </span>
-            </div>
-            <details className="report-scheduler__health-details">
-              <summary>View health details</summary>
-              <div className="report-scheduler__status-grid">
-                <div>
-                  <strong>Execution states</strong>
-                  <p>
-                    {(overviewQuery.data?.executionStatuses ?? [])
-                      .map((item) => `${item.status}: ${item.count}`)
-                      .join(" · ") || "No executions"}
-                  </p>
-                </div>
-                <div>
-                  <strong>Delivery states</strong>
-                  <p>
-                    {(overviewQuery.data?.deliveryStatuses ?? [])
-                      .map((item) => `${item.status}: ${item.count}`)
-                      .join(" · ") || "No deliveries"}
-                  </p>
-                </div>
-              </div>
-            </details>
-          </section>
-
-          <div className="report-scheduler__summary">
-            <Tile>
-              <strong>{overviewQuery.data?.enabledSchedules ?? "—"}</strong>
-              <span>Enabled schedules</span>
-            </Tile>
-            <Tile>
-              <strong>{overviewQuery.data?.executions24h ?? "—"}</strong>
-              <span>Executions · 24h</span>
-              <small>
-                {overviewQuery.data?.failed24h ?? "—"} failed ·{" "}
-                {overviewQuery.data?.retryingNow ?? "—"} retrying now
-              </small>
-            </Tile>
-            <Tile>
-              <strong>
-                {overviewQuery.data ? `${Math.round(overviewQuery.data.successRate24h)}%` : "—"}
-              </strong>
-              <span>Success rate · 24h</span>
-              <small>
-                {overviewQuery.data?.deliveryFailures24h ?? "—"} delivery failures · 24h
-              </small>
-            </Tile>
-          </div>
-        </>
-      )}
-
-      <section className="report-scheduler__workspace" aria-label="Report scheduler views">
-        <Tabs
-          selectedIndex={visibleTabs.indexOf(selectedTab)}
-          onChange={({ selectedIndex }) => {
-            setSelectedTab(visibleTabs[selectedIndex]);
-            if (visibleTabs[selectedIndex] === "inbox") void portalReportsQuery.refetch();
-          }}
-        >
-          <TabList aria-label="Report scheduler views" contained>
-            {[
-              <Tab key="schedules">Scheduled reports</Tab>,
-              ...(access.history ? [<Tab key="executions">Execution history</Tab>] : []),
-              <Tab key="inbox">Delivered to me</Tab>,
-            ]}
-          </TabList>
-          <TabPanels>
-            {[
-              <TabPanel key="schedules" className="report-scheduler__tab-panel">
-                <Tile>
-                  <div className="report-scheduler__heading-row">
-                    <h2>Scheduled reports</h2>
-                    {access.create && (
+        {access.history && (
+          <StatTileGroup label="Scheduler summary">
+            <StatTile
+              label="Scheduler"
+              loading={overviewQuery.isLoading}
+              value={healthLabel}
+              helperText={
+                <>
+                  <span>
+                    Last heartbeat{" "}
+                    {overview?.workerLastHeartbeatAt
+                      ? formatReportDate(overview.workerLastHeartbeatAt)
+                      : "not recorded"}
+                  </span>
+                  <Button
+                    kind="ghost"
+                    size="sm"
+                    className="report-scheduler__tile-action"
+                    onClick={openHealthPanel}
+                  >
+                    View health details
+                  </Button>
+                </>
+              }
+            />
+            <StatTile
+              label="Enabled schedules"
+              loading={overviewQuery.isLoading}
+              value={overview?.enabledSchedules}
+              helperText={pausedCount !== undefined ? `${pausedCount} paused` : undefined}
+            />
+            <StatTile
+              label="Runs · last 24 hours"
+              loading={overviewQuery.isLoading}
+              value={overview?.executions24h}
+              helperText={
+                overview && (
+                  <>
+                    <span>
+                      {overview.failed24h} failed · {overview.retryingNow} retrying now
+                    </span>
+                    {overview.failed24h > 0 && (
                       <Button
+                        kind="ghost"
                         size="sm"
-                        disabled={!!pendingSchedule || !moduleQuery.data?.healthBiEnabled}
-                        onClick={() => openSchedulePanel()}
+                        className="report-scheduler__tile-action"
+                        onClick={() => showExecutions("failed")}
                       >
-                        Create schedule
+                        View failed runs
                       </Button>
                     )}
-                  </div>
-                  <div className="report-scheduler__filters">
+                  </>
+                )
+              }
+            />
+            <StatTile
+              label="Success rate · last 24 hours"
+              loading={overviewQuery.isLoading}
+              value={
+                overview && overview.executions24h > 0
+                  ? `${Math.round(overview.successRate24h)}%`
+                  : undefined
+              }
+              helperText={
+                overview &&
+                (overview.executions24h > 0
+                  ? `${overview.deliveryFailures24h} delivery ${overview.deliveryFailures24h === 1 ? "failure" : "failures"}`
+                  : "No runs in the last 24 hours")
+              }
+            />
+          </StatTileGroup>
+        )}
+
+        <section className="report-scheduler__workspace" aria-label="Report scheduler views">
+          <Tabs
+            selectedIndex={visibleTabs.indexOf(selectedTab)}
+            onChange={({ selectedIndex }) => {
+              setSelectedTab(visibleTabs[selectedIndex]);
+              if (visibleTabs[selectedIndex] === "inbox") void portalReportsQuery.refetch();
+            }}
+          >
+            <TabList aria-label="Report scheduler views">
+              {[
+                <Tab key="schedules">Scheduled reports</Tab>,
+                ...(access.history ? [<Tab key="executions">Execution history</Tab>] : []),
+                <Tab key="inbox">Delivered to me</Tab>,
+              ]}
+            </TabList>
+            <TabPanels>
+              {[
+                <TabPanel key="schedules" className="report-scheduler__tab-panel">
+                  <div className="report-scheduler__toolbar">
                     <TextInput
                       id="report-schedule-search"
                       labelText="Search schedules"
@@ -382,30 +467,24 @@ function ReportSchedulerWorkspace(props: MicrofrontendRuntimeProps) {
                       <SelectItem value="enabled" text="Enabled" />
                       <SelectItem value="paused" text="Paused" />
                     </Select>
-                  </div>
-                  <div className="report-scheduler__table-tools">
-                    <span>Manage report timing and delivery.</span>
-                    <div>
-                      {(scheduleSearch.trim() || scheduleEnabled !== "all") && (
-                        <Button
-                          kind="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setScheduleSearch("");
-                            setScheduleEnabled("all");
-                          }}
-                        >
+                    <div className="report-scheduler__toolbar-actions">
+                      {!unfilteredSchedules && (
+                        <Button kind="ghost" size="md" onClick={clearScheduleFilters}>
                           Clear filters
                         </Button>
                       )}
                       <Button
                         kind="ghost"
-                        size="sm"
+                        size="md"
+                        hasIconOnly
+                        renderIcon={Renew}
+                        iconDescription={
+                          schedulesQuery.isFetching ? "Refreshing…" : "Refresh schedules"
+                        }
+                        tooltipPosition="left"
                         disabled={schedulesQuery.isFetching}
                         onClick={() => void schedulesQuery.refetch()}
-                      >
-                        {schedulesQuery.isFetching ? "Refreshing…" : "Refresh schedules"}
-                      </Button>
+                      />
                     </div>
                   </div>
                   {schedulesQuery.isLoading && <InlineLoading description="Loading schedules…" />}
@@ -427,29 +506,41 @@ function ReportSchedulerWorkspace(props: MicrofrontendRuntimeProps) {
                         empty={
                           <>
                             <strong>
-                              {scheduleSearch.trim() || scheduleEnabled !== "all"
-                                ? "No matching schedules"
-                                : "No schedules yet"}
+                              {!unfilteredSchedules ? "No matching schedules" : "No schedules yet"}
                             </strong>
                             <p>
-                              {scheduleSearch.trim() || scheduleEnabled !== "all"
+                              {!unfilteredSchedules
                                 ? "Try another search or clear your filters."
                                 : access.create
                                   ? "Create a schedule to start delivering reports automatically."
                                   : "No report schedules are available for your account."}
                             </p>
+                            {!unfilteredSchedules ? (
+                              <Button kind="tertiary" size="sm" onClick={clearScheduleFilters}>
+                                Clear filters
+                              </Button>
+                            ) : (
+                              access.create &&
+                              moduleQuery.data?.healthBiEnabled && (
+                                <Button
+                                  kind="tertiary"
+                                  size="sm"
+                                  renderIcon={Add}
+                                  onClick={() => openSchedulePanel()}
+                                >
+                                  Create schedule
+                                </Button>
+                              )
+                            )}
                           </>
                         }
                       />
                     )}
-                </Tile>
-              </TabPanel>,
-              ...(access.history
-                ? [
-                    <TabPanel key="executions" className="report-scheduler__tab-panel">
-                      <Tile>
-                        <h2>Execution history</h2>
-                        <div className="report-scheduler__filters">
+                </TabPanel>,
+                ...(access.history
+                  ? [
+                      <TabPanel key="executions" className="report-scheduler__tab-panel">
+                        <div className="report-scheduler__toolbar">
                           <TextInput
                             id="report-execution-search"
                             labelText="Search executions"
@@ -479,33 +570,29 @@ function ReportSchedulerWorkspace(props: MicrofrontendRuntimeProps) {
                             <SelectItem value="failed" text="Failed" />
                             <SelectItem value="cancelled" text="Cancelled" />
                           </Select>
-                        </div>
-                        <div className="report-scheduler__table-tools">
-                          <span>Updates automatically every 30 seconds.</span>
-                          <div>
+                          <div className="report-scheduler__toolbar-actions">
                             {(executionSearch.trim() || executionStatus !== "all") && (
-                              <Button
-                                kind="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setExecutionSearch("");
-                                  setExecutionStatus("all");
-                                  setSelectedExecutionId(undefined);
-                                }}
-                              >
+                              <Button kind="ghost" size="md" onClick={() => showExecutions("all")}>
                                 Clear filters
                               </Button>
                             )}
                             <Button
                               kind="ghost"
-                              size="sm"
+                              size="md"
+                              hasIconOnly
+                              renderIcon={Renew}
+                              iconDescription={
+                                executionsQuery.isFetching ? "Refreshing…" : "Refresh history"
+                              }
+                              tooltipPosition="left"
                               disabled={executionsQuery.isFetching}
                               onClick={() => void executionsQuery.refetch()}
-                            >
-                              {executionsQuery.isFetching ? "Refreshing…" : "Refresh history"}
-                            </Button>
+                            />
                           </div>
                         </div>
+                        <p className="report-scheduler__muted">
+                          Updates automatically every 30 seconds.
+                        </p>
                         {executionsQuery.isLoading && (
                           <InlineLoading description="Loading executions…" />
                         )}
@@ -658,26 +745,41 @@ function ReportSchedulerWorkspace(props: MicrofrontendRuntimeProps) {
                                       ? "Try another search or clear your filters."
                                       : "Run a schedule to see its progress and delivery results here."}
                                   </p>
+                                  {(executionSearch.trim() || executionStatus !== "all") && (
+                                    <Button
+                                      kind="tertiary"
+                                      size="sm"
+                                      onClick={() => showExecutions("all")}
+                                    >
+                                      Clear filters
+                                    </Button>
+                                  )}
                                 </>
                               }
                             />
                           )}
-                      </Tile>
-                    </TabPanel>,
-                  ]
-                : []),
-              <TabPanel key="inbox" className="report-scheduler__tab-panel">
-                <Tile>
-                  <div className="report-scheduler__heading-row">
-                    <h2>Delivered to me</h2>
-                    <Button
-                      kind="ghost"
-                      size="sm"
-                      disabled={portalReportsQuery.isFetching}
-                      onClick={() => void portalReportsQuery.refetch()}
-                    >
-                      Refresh inbox
-                    </Button>
+                      </TabPanel>,
+                    ]
+                  : []),
+                <TabPanel key="inbox" className="report-scheduler__tab-panel">
+                  <div className="report-scheduler__toolbar report-scheduler__toolbar--end">
+                    <p className="report-scheduler__muted">
+                      Reports sent to your portal inbox by a schedule.
+                    </p>
+                    <div className="report-scheduler__toolbar-actions">
+                      <Button
+                        kind="ghost"
+                        size="md"
+                        hasIconOnly
+                        renderIcon={Renew}
+                        iconDescription={
+                          portalReportsQuery.isFetching ? "Refreshing…" : "Refresh inbox"
+                        }
+                        tooltipPosition="left"
+                        disabled={portalReportsQuery.isFetching}
+                        onClick={() => void portalReportsQuery.refetch()}
+                      />
+                    </div>
                   </div>
                   {portalReportsQuery.isLoading && (
                     <InlineLoading description="Loading delivered reports…" />
@@ -703,33 +805,32 @@ function ReportSchedulerWorkspace(props: MicrofrontendRuntimeProps) {
                         }
                       />
                     )}
-                </Tile>
-              </TabPanel>,
-            ]}
-          </TabPanels>
-        </Tabs>
-      </section>
-      <Modal
-        open={access.delete && !!deleteTarget}
-        danger
-        size="sm"
-        modalHeading="Delete schedule?"
-        primaryButtonText={pendingSchedule?.action === "delete" ? "Deleting…" : "Delete schedule"}
-        secondaryButtonText="Cancel"
-        primaryButtonDisabled={!!pendingSchedule}
-        onRequestClose={() => {
-          if (!pendingSchedule) setDeleteTarget(undefined);
-        }}
-        onRequestSubmit={async () => {
-          if (!access.delete || !deleteTarget) return;
-          if (await mutateSchedule("delete", deleteTarget)) setDeleteTarget(undefined);
-        }}
-      >
-        <p>
-          Delete <strong>{deleteTarget?.reportName}</strong>? Future runs will stop. Existing
-          execution history and delivered reports will remain available.
-        </p>
-      </Modal>
+                </TabPanel>,
+              ]}
+            </TabPanels>
+          </Tabs>
+        </section>
+        <Modal
+          open={access.delete && !!deleteTarget}
+          danger
+          size="sm"
+          modalHeading="Delete schedule?"
+          primaryButtonText={pendingSchedule?.action === "delete" ? "Deleting…" : "Delete schedule"}
+          secondaryButtonText="Cancel"
+          primaryButtonDisabled={!!pendingSchedule}
+          onRequestClose={() => {
+            if (!pendingSchedule) setDeleteTarget(undefined);
+          }}
+          onRequestSubmit={async () => {
+            if (!access.delete || !deleteTarget) return;
+            if (await mutateSchedule("delete", deleteTarget)) setDeleteTarget(undefined);
+          }}
+        >
+          <p>
+            Delete <strong>{deleteTarget?.reportName}</strong>? Future runs will stop. Existing
+            execution history and delivered reports will remain available.
+          </p>
+        </Modal>
       </PageShell>
     </div>
   );
