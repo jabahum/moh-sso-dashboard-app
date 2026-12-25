@@ -361,7 +361,7 @@ function ReportSchedulerWorkspace(props: MicrofrontendRuntimeProps) {
         {access.history && (
           <StatTileGroup label="Scheduler summary">
             <StatTile
-              label="Scheduler"
+              label="Scheduler health"
               loading={overviewQuery.isLoading}
               value={healthLabel}
               helperText={
