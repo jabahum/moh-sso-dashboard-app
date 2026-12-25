@@ -39,7 +39,7 @@ import {
 } from "@moh-sso/framework";
 
 import EmailPanelComponent from "../components/email-outbox-panel/email-outbox-panel.component";
-import { EmailDetailsContent } from "../components/email-outbox-detail/email-outbox-details-modal.component";
+import { EmailDetailsContent } from "../components/email-outbox-detail/email-outbox-details.component";
 import { EmailOutboxActionsMenu } from "../components/email-outbox-actions-menu.component";
 
 import "./email-outbox.scss";
@@ -74,7 +74,6 @@ const headers = [
   { key: "actions", header: "" },
   { key: "raw", header: "" }, // hidden
 ];
-
 
 function getStatusTagType(status?: string) {
   switch (status) {
@@ -275,14 +274,26 @@ export default function EmailOutbox() {
   };
 
   const handleView = (item: EmailOutboxItem) => {
-    openModal({
+    const canRetry = item.status === "FAILED";
+
+    openPanel({
       title: "Email details",
-      onClose: closeModal,
       content: <EmailDetailsContent email={item} />,
-      size: "lg",
-      secondaryAction: {
-        label: "Close",
-        onClick: closeModal,
+      size: "md",
+      maximizable: true,
+      ...(canRetry
+        ? {
+            primaryActionLabel: "Retry sending",
+            onPrimaryAction: () => {
+              closePanel();
+              void handleRetry(item);
+            },
+          }
+        : {}),
+      secondaryActionLabel: "Delete record",
+      onSecondaryAction: () => {
+        closePanel();
+        handleDelete(item);
       },
     });
   };
@@ -361,191 +372,213 @@ export default function EmailOutbox() {
           actions={
             <>
               {isFetching && !isLoading && <InlineLoading description="Refreshing emails…" />}
-              <Button renderIcon={Add} onClick={handleOpenSendEmailPanel} disabled={isLoading || isError}>
+              <Button
+                renderIcon={Add}
+                onClick={handleOpenSendEmailPanel}
+                disabled={isLoading || isError}
+              >
                 Send email
               </Button>
             </>
           }
         >
-        {isLoading ? <InlineLoading description="Loading emails…" /> : isError ? (
-        <ErrorState title="Failed to load emails" description={(error as any)?.data?.message ?? "Failed to load emails"}
-          primaryAction={{ label: "Retry", onClick: refetchEmails }} />
-      ) : <>
-      {/* Filters */}
-        <Tile className="email-outbox-page__filter-tile">
-          <EmailOutboxFilters
-            search={search}
-            status={statusFilter}
-            statusOptions={STATUS_OPTIONS}
-            onSearchChange={setSearch}
-            onStatusChange={setStatusFilter}
-            onReset={() => {
-              setSearch("");
-              setStatusFilter("all");
-            }}
-          />
-        </Tile>
+          {isLoading ? (
+            <InlineLoading description="Loading emails…" />
+          ) : isError ? (
+            <ErrorState
+              title="Failed to load emails"
+              description={(error as any)?.data?.message ?? "Failed to load emails"}
+              primaryAction={{ label: "Retry", onClick: refetchEmails }}
+            />
+          ) : (
+            <>
+              {/* Filters */}
+              <Tile className="email-outbox-page__filter-tile">
+                <EmailOutboxFilters
+                  search={search}
+                  status={statusFilter}
+                  statusOptions={STATUS_OPTIONS}
+                  onSearchChange={setSearch}
+                  onStatusChange={setStatusFilter}
+                  onReset={() => {
+                    setSearch("");
+                    setStatusFilter("all");
+                  }}
+                />
+              </Tile>
 
-        {/* Table */}
-        <Tile className="email-outbox-page__table-tile moh-table">
-          <DataTable rows={rows} headers={headers}>
-            {({
-              rows,
-              headers,
-              getHeaderProps,
-              getRowProps,
-              getSelectionProps,
-              getBatchActionProps,
-              selectedRows,
-            }) => {
-              const selectedEmails = selectedRows.map(
-                (row) =>
-                  row.cells.find((cell) => cell.info.header === "raw")?.value as EmailOutboxItem,
-              );
+              {/* Table */}
+              <Tile className="email-outbox-page__table-tile moh-table">
+                <DataTable rows={rows} headers={headers}>
+                  {({
+                    rows,
+                    headers,
+                    getHeaderProps,
+                    getRowProps,
+                    getSelectionProps,
+                    getBatchActionProps,
+                    selectedRows,
+                  }) => {
+                    const selectedEmails = selectedRows.map(
+                      (row) =>
+                        row.cells.find((cell) => cell.info.header === "raw")
+                          ?.value as EmailOutboxItem,
+                    );
 
-              return (
-                <>
-                  <EmailOutboxBulkActions
-                    onCancel={getBatchActionProps().onCancel}
-                    emails={selectedEmails}
-                    loadingAction={bulkAction}
-                    onRetry={async () => {
-                      // Only failed emails can be retried; others are skipped.
-                      const failed = selectedEmails.filter((email) => email.status === "FAILED");
-                      const skipped = selectedEmails.length - failed.length;
-                      if (failed.length === 0) {
-                        toast.error({
-                          title: "Nothing to retry",
-                          subtitle: "Only failed emails can be retried.",
-                        });
-                        return;
-                      }
-                      try {
-                        setBulkAction("retry");
+                    return (
+                      <>
+                        <EmailOutboxBulkActions
+                          onCancel={getBatchActionProps().onCancel}
+                          emails={selectedEmails}
+                          loadingAction={bulkAction}
+                          onRetry={async () => {
+                            // Only failed emails can be retried; others are skipped.
+                            const failed = selectedEmails.filter(
+                              (email) => email.status === "FAILED",
+                            );
+                            const skipped = selectedEmails.length - failed.length;
+                            if (failed.length === 0) {
+                              toast.error({
+                                title: "Nothing to retry",
+                                subtitle: "Only failed emails can be retried.",
+                              });
+                              return;
+                            }
+                            try {
+                              setBulkAction("retry");
 
-                        await Promise.all(failed.map((email) => retryEmail(email.id).unwrap()));
+                              await Promise.all(
+                                failed.map((email) => retryEmail(email.id).unwrap()),
+                              );
 
-                        toast.success({
-                          title: "Emails re-queued",
-                          subtitle:
-                            skipped > 0
-                              ? `${failed.length} failed email(s) re-queued; ${skipped} not failed, skipped.`
-                              : `${failed.length} email(s) re-queued.`,
-                        });
-                      } catch {
-                        toast.error({
-                          title: "Retry failed",
-                          subtitle: "Some emails could not be re-queued.",
-                        });
-                      } finally {
-                        setBulkAction(null);
-                      }
-                    }}
-                    onDelete={async () => {
-                      handleBulkDelete(selectedEmails);
-                    }}
-                  />
+                              toast.success({
+                                title: "Emails re-queued",
+                                subtitle:
+                                  skipped > 0
+                                    ? `${failed.length} failed email(s) re-queued; ${skipped} not failed, skipped.`
+                                    : `${failed.length} email(s) re-queued.`,
+                              });
+                            } catch {
+                              toast.error({
+                                title: "Retry failed",
+                                subtitle: "Some emails could not be re-queued.",
+                              });
+                            } finally {
+                              setBulkAction(null);
+                            }
+                          }}
+                          onDelete={async () => {
+                            handleBulkDelete(selectedEmails);
+                          }}
+                        />
 
-                  <Table>
-                    <TableHead>
-                      <TableRow>
-                        <TableSelectAll {...getSelectionProps()} />
+                        <Table>
+                          <TableHead>
+                            <TableRow>
+                              <TableSelectAll {...getSelectionProps()} />
 
-                        {headers
-                          .filter((header) => header.key !== "raw")
-                          .map((header) => (
-                            <TableHeader {...getHeaderProps({ header })}>
-                              {header.header}
-                            </TableHeader>
-                          ))}
-                      </TableRow>
-                    </TableHead>
-
-                    <TableBody>
-                      {rows.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={headers.length}>
-                            <div className="email-outbox-page__empty-table">No emails found.</div>
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        rows.map((row) => {
-                          const email = row.cells.find((cell) => cell.info.header === "raw")
-                            ?.value as EmailOutboxItem;
-
-                          return (
-                            <TableRow {...getRowProps({ row })}>
-                              <TableSelectRow {...getSelectionProps({ row })} />
-
-                              {row.cells.map((cell) => {
-                                if (cell.info.header === "raw") return null;
-
-                                if (cell.info.header === "subject") {
-                                  return (
-                                    <TableCell key={cell.id}>
-                                      <div className="email-outbox-page__table-title">
-                                        <strong>{getSubject(email)}</strong>
-
-                                        <span className="email-outbox-page__recipient-preview">
-                                          {getRecipients(email)}
-                                        </span>
-                                      </div>
-                                    </TableCell>
-                                  );
-                                }
-
-                                if (cell.info.header === "status") {
-                                  return (
-                                    <TableCell key={cell.id}>
-                                      <Tag type={getStatusTagType(String(cell.value))}>
-                                        {formatCodeLabel(String(cell.value))}
-                                      </Tag>
-                                    </TableCell>
-                                  );
-                                }
-
-                                if (cell.info.header === "actions") {
-                                  return (
-                                    <TableCell key={cell.id}>
-                                      {row.isSelected && (
-                                        <EmailOutboxActionsMenu
-                                          email={email}
-                                          isMutating={Boolean(bulkAction)}
-                                          onView={() => handleView(email)}
-                                          onRetry={() => handleRetry(email)}
-                                          onDelete={() => handleDelete(email)}
-                                        />
-                                      )}
-                                    </TableCell>
-                                  );
-                                }
-
-                                return <TableCell key={cell.id}>{cell.value || "—"}</TableCell>;
-                              })}
+                              {headers
+                                .filter((header) => header.key !== "raw")
+                                .map((header) => (
+                                  <TableHeader {...getHeaderProps({ header })}>
+                                    {header.header}
+                                  </TableHeader>
+                                ))}
                             </TableRow>
-                          );
-                        })
-                      )}
-                    </TableBody>
-                  </Table>
-                </>
-              );
-            }}
-          </DataTable>
+                          </TableHead>
 
-          <Pagination
-            page={page}
-            pageSize={pageSize}
-            pageSizes={[10, 20, 50, 100]}
-            totalItems={emails.length < pageSize ? offset + emails.length : offset + pageSize + 1}
-            onChange={({ page, pageSize }) => {
-              setPage(page);
-              setPageSize(pageSize);
-            }}
-          />
-        </Tile>
-      </>}
-      </PageShell>
+                          <TableBody>
+                            {rows.length === 0 ? (
+                              <TableRow>
+                                <TableCell colSpan={headers.length}>
+                                  <div className="email-outbox-page__empty-table">
+                                    No emails found.
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ) : (
+                              rows.map((row) => {
+                                const email = row.cells.find((cell) => cell.info.header === "raw")
+                                  ?.value as EmailOutboxItem;
+
+                                return (
+                                  <TableRow {...getRowProps({ row })}>
+                                    <TableSelectRow {...getSelectionProps({ row })} />
+
+                                    {row.cells.map((cell) => {
+                                      if (cell.info.header === "raw") return null;
+
+                                      if (cell.info.header === "subject") {
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            <div className="email-outbox-page__table-title">
+                                              <strong>{getSubject(email)}</strong>
+
+                                              <span className="email-outbox-page__recipient-preview">
+                                                {getRecipients(email)}
+                                              </span>
+                                            </div>
+                                          </TableCell>
+                                        );
+                                      }
+
+                                      if (cell.info.header === "status") {
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            <Tag type={getStatusTagType(String(cell.value))}>
+                                              {formatCodeLabel(String(cell.value))}
+                                            </Tag>
+                                          </TableCell>
+                                        );
+                                      }
+
+                                      if (cell.info.header === "actions") {
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            {row.isSelected && (
+                                              <EmailOutboxActionsMenu
+                                                email={email}
+                                                isMutating={Boolean(bulkAction)}
+                                                onView={() => handleView(email)}
+                                                onRetry={() => handleRetry(email)}
+                                                onDelete={() => handleDelete(email)}
+                                              />
+                                            )}
+                                          </TableCell>
+                                        );
+                                      }
+
+                                      return (
+                                        <TableCell key={cell.id}>{cell.value || "—"}</TableCell>
+                                      );
+                                    })}
+                                  </TableRow>
+                                );
+                              })
+                            )}
+                          </TableBody>
+                        </Table>
+                      </>
+                    );
+                  }}
+                </DataTable>
+
+                <Pagination
+                  page={page}
+                  pageSize={pageSize}
+                  pageSizes={[10, 20, 50, 100]}
+                  totalItems={
+                    emails.length < pageSize ? offset + emails.length : offset + pageSize + 1
+                  }
+                  onChange={({ page, pageSize }) => {
+                    setPage(page);
+                    setPageSize(pageSize);
+                  }}
+                />
+              </Tile>
+            </>
+          )}
+        </PageShell>
       </div>
     </>
   );
