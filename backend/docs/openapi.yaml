@@ -4162,6 +4162,23 @@ components:
         status:
           type: string
       type: object
+    notifications.DeliveryEmailResponse:
+      properties:
+        attempts:
+          format: int64
+          type: integer
+        last_error:
+          type: string
+        max_attempts:
+          format: int64
+          type: integer
+        outbox_id:
+          type: string
+        sent_at:
+          type: string
+        status:
+          type: string
+      type: object
     notifications.DeliveryRetryResponse:
       properties:
         id:
@@ -4245,6 +4262,10 @@ components:
           type: string
         created_at:
           type: string
+        email:
+          allOf:
+            - $ref: '#/components/schemas/notifications.DeliveryEmailResponse'
+          nullable: true
         first_read_at:
           type: string
         id:
@@ -4257,6 +4278,8 @@ components:
           format: int64
           type: integer
         notification_id:
+          type: string
+        outcome:
           type: string
         payload:
           additionalProperties: {}

@@ -1,4 +1,5 @@
-import { Stack, Tag } from "@carbon/react";
+import { Button, Stack, Tag } from "@carbon/react";
+import { ArrowRight } from "@carbon/react/icons";
 import { formatCodeLabel, formatDateTime } from "@moh-sso/framework";
 
 import type { EmailOutboxItem } from "../../types";
@@ -6,6 +7,8 @@ import "./email-outbox-details.scss";
 
 type Props = {
   email: EmailOutboxItem;
+  /** Opens the notification this email was sent for, in Notification deliveries. */
+  onOpenNotification?: (notificationId: string) => void;
 };
 
 function formatJson(value?: Record<string, unknown> | null) {
@@ -47,7 +50,9 @@ function DetailItem({ label, children }: { label: string; children: React.ReactN
   );
 }
 
-export function EmailDetailsContent({ email }: Props) {
+export function EmailDetailsContent({ email, onOpenNotification }: Props) {
+  const notificationId = email.message?.metadata?.notification_id;
+
   return (
     <Stack gap={5}>
       <dl className="email-details">
@@ -62,6 +67,10 @@ export function EmailDetailsContent({ email }: Props) {
         {email.message?.bcc?.length ? (
           <DetailItem label="BCC">{getBccRecipients(email)}</DetailItem>
         ) : null}
+
+        <DetailItem label="Sent by">
+          {notificationId ? "A notification" : "Send email or a portal process"}
+        </DetailItem>
 
         <DetailItem label="Status">
           <Tag type={getStatusTagType(email.status)}>{formatCodeLabel(email.status)}</Tag>
@@ -87,6 +96,28 @@ export function EmailDetailsContent({ email }: Props) {
           </DetailItem>
         ) : null}
       </dl>
+
+      {notificationId ? (
+        <section className="email-details__section" aria-label="Notification">
+          <h4 className="email-details__section-title">Notification</h4>
+          <p className="email-details__note">
+            This email is the email channel of a notification. Its in-app, SMS and other deliveries
+            are listed with it in Notification deliveries.
+          </p>
+          {onOpenNotification ? (
+            <div>
+              <Button
+                kind="tertiary"
+                size="sm"
+                renderIcon={ArrowRight}
+                onClick={() => onOpenNotification(notificationId)}
+              >
+                View the notification's deliveries
+              </Button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {email.message?.template_data ? (
         <section className="email-details__section">

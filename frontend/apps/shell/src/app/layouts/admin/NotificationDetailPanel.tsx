@@ -1,5 +1,5 @@
 import { Button, InlineLoading, InlineNotification, Tag } from "@carbon/react";
-import { ArrowLeft, Checkmark, Renew } from "@carbon/react/icons";
+import { ArrowLeft, ArrowRight, Checkmark, Renew } from "@carbon/react/icons";
 import { useEffect, useRef, useState } from "react";
 import {
   useGetNotificationQuery,
@@ -9,6 +9,13 @@ import {
 } from "../../api";
 import type { Notification, NotificationDelivery } from "@moh-sso/types";
 import { getSeverityTagType, getSeverityLabel } from "@moh-sso/ui";
+import { Link } from "react-router-dom";
+
+import {
+  deliveryEmail,
+  deliveryOutcome,
+  outboxEmailPath,
+} from "../../notifications/delivery-outcome";
 
 /** In-app deliveries carry who has read the notification (not yet in @moh-sso/types). */
 type InAppReads = { read_count?: number; first_read_at?: string };
@@ -170,8 +177,8 @@ export function NotificationDetailPanel({
                         {delivery.attempts} of {delivery.max_attempts} attempts
                       </span>
                     </div>
-                    <Tag size="sm" type={statusTag(delivery.status)}>
-                      {label(delivery.status)}
+                    <Tag size="sm" type={statusTag(deliveryOutcome(delivery))}>
+                      {label(deliveryOutcome(delivery))}
                     </Tag>
                   </div>
                   <dl className="notification-detail-panel__meta">
@@ -202,8 +209,18 @@ export function NotificationDetailPanel({
                       </>
                     )}
                   </dl>
-                  {delivery.last_error && (
-                    <p className="notification-detail-panel__error">{delivery.last_error}</p>
+                  {(deliveryEmail(delivery)?.last_error || delivery.last_error) && (
+                    <p className="notification-detail-panel__error">
+                      {deliveryEmail(delivery)?.last_error || delivery.last_error}
+                    </p>
+                  )}
+                  {deliveryEmail(delivery) && (
+                    <Link
+                      className="notification-detail-panel__email-link"
+                      to={outboxEmailPath(deliveryEmail(delivery)!.outbox_id)}
+                    >
+                      View email in the outbox <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
                   )}
                   {canRetryDelivery &&
                     ["FAILED", "RETRY", "CANCELLED"].includes(delivery.status.toUpperCase()) && (

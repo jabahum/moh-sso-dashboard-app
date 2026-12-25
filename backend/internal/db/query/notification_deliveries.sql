@@ -127,7 +127,7 @@ WHERE
   )
   AND (
     sqlc.narg('filter_status')::text IS NULL
-    OR nd.status = sqlc.narg('filter_status')::text
+    OR notification_delivery_outcome(nd.id, nd.channel, nd.status) = sqlc.narg('filter_status')::text
   )
   AND (
     sqlc.narg('filter_search')::text IS NULL
@@ -150,7 +150,7 @@ WHERE
   )
   AND (
     sqlc.narg('filter_status')::text IS NULL
-    OR nd.status = sqlc.narg('filter_status')::text
+    OR notification_delivery_outcome(nd.id, nd.channel, nd.status) = sqlc.narg('filter_status')::text
   )
   AND (
     sqlc.narg('filter_search')::text IS NULL
@@ -162,21 +162,46 @@ WHERE
 
 
 -- name: ListNotificationDeliveryMetrics :many
+-- Counts each delivery by the outcome it reached (see notification_delivery_outcome).
 SELECT
-  nd.channel,
-  COALESCE(nd.provider, '')::text AS provider,
+  d.channel,
+  COALESCE(d.provider, '')::text AS provider,
   COUNT(*)::bigint AS total,
-  COUNT(*) FILTER (WHERE nd.status = 'PENDING')::bigint AS pending,
-  COUNT(*) FILTER (WHERE nd.status = 'PROCESSING')::bigint AS processing,
-  COUNT(*) FILTER (WHERE nd.status = 'SENT')::bigint AS sent,
-  COUNT(*) FILTER (WHERE nd.status = 'FAILED')::bigint AS failed,
-  COUNT(*) FILTER (WHERE nd.status = 'RETRY')::bigint AS retry,
-  COUNT(*) FILTER (WHERE nd.status = 'CANCELLED')::bigint AS cancelled,
+  COUNT(*) FILTER (WHERE d.outcome = 'PENDING')::bigint AS pending,
+  COUNT(*) FILTER (WHERE d.outcome = 'PROCESSING')::bigint AS processing,
+  COUNT(*) FILTER (WHERE d.outcome = 'SENT')::bigint AS sent,
+  COUNT(*) FILTER (WHERE d.outcome = 'FAILED')::bigint AS failed,
+  COUNT(*) FILTER (WHERE d.outcome = 'RETRY')::bigint AS retry,
+  COUNT(*) FILTER (WHERE d.outcome = 'CANCELLED')::bigint AS cancelled,
   COALESCE(
-    AVG(EXTRACT(EPOCH FROM (nd.sent_at - nd.created_at)))
-      FILTER (WHERE nd.sent_at IS NOT NULL),
+    AVG(EXTRACT(EPOCH FROM (d.sent_at - d.created_at)))
+      FILTER (WHERE d.sent_at IS NOT NULL),
     0
   )::double precision AS avg_processing_seconds
-FROM notification_deliveries nd
-GROUP BY nd.channel, COALESCE(nd.provider, '')
-ORDER BY nd.channel ASC, provider ASC;
+FROM (
+  SELECT
+    nd.channel,
+    nd.provider,
+    nd.sent_at,
+    nd.created_at,
+    notification_delivery_outcome(nd.id, nd.channel, nd.status)::text AS outcome
+  FROM notification_deliveries nd
+) d
+GROUP BY d.channel, COALESCE(d.provider, '')
+ORDER BY d.channel ASC, provider ASC;
+
+
+-- name: ListEmailOutboxForDeliveries :many
+-- The newest outbox email for each of the given email deliveries.
+SELECT DISTINCT ON (e.metadata->>'delivery_id')
+  (e.metadata->>'delivery_id')::text AS delivery_id,
+  e.id,
+  e.status,
+  e.attempts,
+  e.max_attempts,
+  e.last_error,
+  e.sent_at
+FROM email_outbox e
+WHERE e.metadata ? 'delivery_id'
+  AND e.metadata->>'delivery_id' = ANY(sqlc.arg(delivery_ids)::text[])
+ORDER BY e.metadata->>'delivery_id', e.created_at DESC;

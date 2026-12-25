@@ -87,6 +87,32 @@ delivery list (`GET /api/v1/notifications/:id/deliveries`), the in-app delivery 
 `read_count` (people who have read it) and `first_read_at`, and Delivery history shows them as
 "Read by" and "First read".
 
+### Outcome: what happened to an email
+
+A `SENT` email delivery only means the email was handed to the email outbox. Every delivery
+response therefore also carries `outcome`, the status the delivery actually reached. For an email
+delivery handed to the outbox, `outcome` is the outbox email's status (`PENDING` reads as
+`PROCESSING`, `RETRYING` as `RETRY`), so an email that could not be sent reads `FAILED`. For every
+other delivery, `outcome` equals `status`. Email deliveries also carry `email`: the outbox email's
+`outbox_id`, `status`, `attempts`, `max_attempts`, `last_error` and `sent_at`.
+
+The `status` filter of the delivery list and the delivery metrics count by `outcome`, using the
+database function `notification_delivery_outcome` (migration 77). The outbox email is found by the
+`delivery_id` the delivery worker stores in its metadata.
+
+### One log for every channel
+
+Admin → Notifications → Deliveries is the one log for all channels: each channel is a filter, not
+a page. Its channel, status and search filters are kept in the address (for example
+`/admin/notifications/deliveries?channel=email&status=FAILED`), and each summary tile links to its
+channel. An email delivery's details show its outbox email, with a link that opens it in the Email
+outbox.
+
+The Email outbox (Admin → Emails) lists every email the portal sends, including emails from Send
+email that belong to no notification. Emails are retried and deleted there, not from Deliveries.
+`/admin/emails?status=failed` opens it filtered, and `/admin/emails?email=<outbox id>` opens that
+email's details. An email sent for a notification links back to that notification's deliveries.
+
 ### Quiet hours
 
 People set quiet hours in Settings → Notifications ("HH:MM" start and end, read in

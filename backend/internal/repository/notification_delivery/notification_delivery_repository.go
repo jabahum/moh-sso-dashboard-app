@@ -35,4 +35,7 @@ type NotificationDeliveryRepository interface {
 	List(ctx context.Context, arg db.ListNotificationDeliveriesParams) ([]db.NotificationDelivery, error)
 	Count(ctx context.Context, arg db.CountNotificationDeliveriesParams) (int64, error)
 	ListMetrics(ctx context.Context) ([]db.ListNotificationDeliveryMetricsRow, error)
+	// EmailOutboxForDeliveries returns the newest outbox email of each given
+	// email delivery that has one.
+	EmailOutboxForDeliveries(ctx context.Context, deliveryIDs []uuid.UUID) ([]db.ListEmailOutboxForDeliveriesRow, error)
 }

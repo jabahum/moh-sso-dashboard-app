@@ -200,6 +200,8 @@ type Querier interface {
 	ListEmailOutboxByRecipient(ctx context.Context, arg ListEmailOutboxByRecipientParams) ([]EmailOutbox, error)
 	ListEmailOutboxByStatus(ctx context.Context, arg ListEmailOutboxByStatusParams) ([]EmailOutbox, error)
 	ListEmailOutboxFailures(ctx context.Context, arg ListEmailOutboxFailuresParams) ([]EmailOutbox, error)
+	// The newest outbox email for each of the given email deliveries.
+	ListEmailOutboxForDeliveries(ctx context.Context, deliveryIds []string) ([]ListEmailOutboxForDeliveriesRow, error)
 	ListEmailOutboxPendingDue(ctx context.Context, limit int32) ([]EmailOutbox, error)
 	ListEnabledClients(ctx context.Context) ([]Client, error)
 	ListEnabledIHPSystems(ctx context.Context) ([]IhpSystem, error)
@@ -234,6 +236,7 @@ type Querier interface {
 	ListNationalWeeklySubjectsByWeek(ctx context.Context, epiWeekID uuid.UUID) ([]ListNationalWeeklySubjectsByWeekRow, error)
 	ListNotificationDeliveries(ctx context.Context, arg ListNotificationDeliveriesParams) ([]NotificationDelivery, error)
 	ListNotificationDeliveriesByNotificationID(ctx context.Context, notificationID uuid.UUID) ([]NotificationDelivery, error)
+	// Counts each delivery by the outcome it reached (see notification_delivery_outcome).
 	ListNotificationDeliveryMetrics(ctx context.Context) ([]ListNotificationDeliveryMetricsRow, error)
 	ListNotificationPreferencesForSMS(ctx context.Context, arg ListNotificationPreferencesForSMSParams) ([]NotificationPreference, error)
 	ListProcesses(ctx context.Context, arg ListProcessesParams) ([]Process, error)

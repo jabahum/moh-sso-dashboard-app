@@ -156,6 +156,7 @@ func (h *Handler) ListNotificationDeliveries(c *gin.Context) {
 
 	items := toNotificationDeliveryResponses(deliveries)
 	h.attachInAppReads(c.Request.Context(), notificationID, items)
+	h.attachOutboxEmails(c.Request.Context(), items)
 	response.OK(c, http.StatusOK, items)
 }
 
@@ -186,6 +187,47 @@ func (h *Handler) attachInAppReads(ctx context.Context, notificationID uuid.UUID
 		if firstReadAt != nil {
 			items[i].FirstReadAt = firstReadAt.UTC().Format(time.RFC3339)
 		}
+	}
+}
+
+// attachOutboxEmails adds, to each email delivery handed to the email outbox,
+// that outbox email and the outcome it reached. A failed lookup leaves the
+// deliveries as they are.
+func (h *Handler) attachOutboxEmails(ctx context.Context, items []NotificationDeliveryResponse) {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, item := range items {
+		if item.Channel != string(model.NotificationChannelEmail) {
+			continue
+		}
+		if id, err := uuid.Parse(item.ID); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	rows, err := h.NotificationsSvc.EmailOutboxForDeliveries(ctx, ids)
+	if err != nil {
+		return
+	}
+	byDelivery := make(map[string]*DeliveryEmailResponse, len(rows))
+	for _, row := range rows {
+		byDelivery[row.DeliveryID] = &DeliveryEmailResponse{
+			OutboxID:    row.ID.String(),
+			Status:      row.Status,
+			Attempts:    row.Attempts,
+			MaxAttempts: row.MaxAttempts,
+			LastError:   nullStringValue(row.LastError),
+			SentAt:      nullTimeValue(row.SentAt),
+		}
+	}
+	for i := range items {
+		email := byDelivery[items[i].ID]
+		if email == nil {
+			continue
+		}
+		items[i].Email = email
+		items[i].Outcome = deliveryOutcome(items[i].Channel, items[i].Status, email)
 	}
 }
 
@@ -224,8 +266,10 @@ func (h *Handler) ListAllNotificationDeliveries(c *gin.Context) {
 		return
 	}
 
+	items := toNotificationDeliveryResponses(deliveries)
+	h.attachOutboxEmails(c.Request.Context(), items)
 	response.OK(c, http.StatusOK, NotificationDeliveryListResponse{
-		Items:  toNotificationDeliveryResponses(deliveries),
+		Items:  items,
 		Total:  total,
 		Limit:  limit,
 		Offset: offset,
@@ -272,7 +316,9 @@ func (h *Handler) GetNotificationDelivery(c *gin.Context) {
 		return
 	}
 
-	response.OK(c, http.StatusOK, toNotificationDeliveryResponse(delivery))
+	items := []NotificationDeliveryResponse{toNotificationDeliveryResponse(delivery)}
+	h.attachOutboxEmails(c.Request.Context(), items)
+	response.OK(c, http.StatusOK, items[0])
 }
 
 func (h *Handler) RetryNotificationDelivery(c *gin.Context) {

@@ -45,6 +45,11 @@
   white-space: pre-wrap;
 }
 
+.notification-delivery-panel__note {
+  margin: 0 0 0.75rem;
+  color: var(--cds-text-secondary);
+}
+
 .notification-delivery-panel__error {
   color: var(--cds-text-error);
   overflow-wrap: anywhere;

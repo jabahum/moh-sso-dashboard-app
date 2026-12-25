@@ -96,6 +96,22 @@ type NotificationDeliveryResponse struct {
 	// the first did.
 	ReadCount   *int   `json:"read_count,omitempty"`
 	FirstReadAt string `json:"first_read_at,omitempty"`
+	// Outcome is the status the delivery reached. It equals Status, except
+	// for an email handed to the email outbox (Status SENT): then it follows
+	// that email, so an email that failed to send reads FAILED.
+	Outcome string `json:"outcome"`
+	// Email is the outbox email an email delivery was handed to, if any.
+	Email *DeliveryEmailResponse `json:"email,omitempty"`
+}
+
+// DeliveryEmailResponse is the outbox email behind an email delivery.
+type DeliveryEmailResponse struct {
+	OutboxID    string `json:"outbox_id"`
+	Status      string `json:"status"`
+	Attempts    int32  `json:"attempts"`
+	MaxAttempts int32  `json:"max_attempts"`
+	LastError   string `json:"last_error,omitempty"`
+	SentAt      string `json:"sent_at,omitempty"`
 }
 
 type NotificationResponse struct {

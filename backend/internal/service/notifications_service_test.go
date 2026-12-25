@@ -87,6 +87,10 @@ func (f *fakeNotificationDeliveryRepo) List(context.Context, db.ListNotification
 func (f *fakeNotificationDeliveryRepo) Count(context.Context, db.CountNotificationDeliveriesParams) (int64, error) {
 	return 0, nil
 }
+func (f *fakeNotificationDeliveryRepo) EmailOutboxForDeliveries(context.Context, []uuid.UUID) ([]db.ListEmailOutboxForDeliveriesRow, error) {
+	return nil, nil
+}
+
 func (f *fakeNotificationDeliveryRepo) ListMetrics(context.Context) ([]db.ListNotificationDeliveryMetricsRow, error) {
 	return nil, nil
 }

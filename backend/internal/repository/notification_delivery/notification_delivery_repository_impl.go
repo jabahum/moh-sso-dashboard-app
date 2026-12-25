@@ -221,3 +221,21 @@ func (r *notificationDeliveryRepository) ListMetrics(
 
 	return metrics, nil
 }
+
+func (r *notificationDeliveryRepository) EmailOutboxForDeliveries(
+	ctx context.Context,
+	deliveryIDs []uuid.UUID,
+) ([]db.ListEmailOutboxForDeliveriesRow, error) {
+	if len(deliveryIDs) == 0 {
+		return []db.ListEmailOutboxForDeliveriesRow{}, nil
+	}
+	ids := make([]string, len(deliveryIDs))
+	for i, id := range deliveryIDs {
+		ids[i] = id.String()
+	}
+	rows, err := r.store.ListEmailOutboxForDeliveries(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list outbox emails for deliveries: %w", err)
+	}
+	return rows, nil
+}
