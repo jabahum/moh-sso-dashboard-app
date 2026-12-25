@@ -1,4 +1,4 @@
-import { InlineLoading, InlineNotification, Tag } from "@carbon/react";
+import { CopyButton, InlineLoading, InlineNotification, Tag } from "@carbon/react";
 
 import { useExportRbacSystemManifestQuery } from "../../api";
 import type { RbacManifestLaunch } from "../../types";
@@ -9,6 +9,29 @@ const modeLabels: Record<RbacManifestLaunch["mode"], string> = {
   internal: "Portal module",
   external: "External site",
 };
+
+type Row = { label: string; value: string; code?: boolean };
+
+function DetailRows({ rows, label }: { rows: Row[]; label: string }) {
+  return (
+    <dl className="rbac-launch-manifest__rows" aria-label={label}>
+      {rows.map((row) => (
+        <div key={row.label} className="rbac-launch-manifest__row">
+          <dt className={row.code ? "rbac-launch-manifest__key--code" : undefined}>{row.label}</dt>
+          <dd>
+            <span className="rbac-launch-manifest__value">{row.value}</span>
+            <CopyButton
+              className="rbac-launch-manifest__copy"
+              iconDescription={`Copy ${row.label}`}
+              feedback="Copied"
+              onClick={() => void navigator.clipboard?.writeText(row.value)}
+            />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 type LaunchManifestDetailsProps = {
   clientId: string;
@@ -25,76 +48,89 @@ export function LaunchManifestDetails({ clientId }: LaunchManifestDetailsProps) 
   });
 
   if (isFetching && !currentData) {
-    return <InlineLoading description="Loading the manifest launch settings..." />;
+    return (
+      <div className="rbac-launch-manifest">
+        <InlineLoading description="Loading the manifest launch settings..." />
+      </div>
+    );
   }
   if (error) {
     return (
-      <InlineNotification
-        kind="warning"
-        lowContrast
-        hideCloseButton
-        title="Manifest launch settings not loaded"
-        subtitle={getApiErrorMessage(error, "Try again later.")}
-      />
+      <div className="rbac-launch-manifest">
+        <InlineNotification
+          kind="warning"
+          lowContrast
+          hideCloseButton
+          title="Manifest launch settings not loaded"
+          subtitle={getApiErrorMessage(error, "Try again later.")}
+        />
+      </div>
     );
   }
 
   const launch = currentData?.fromImport ? currentData.manifest?.spec?.launch : undefined;
   if (!launch) return null;
 
-  const entries = Object.entries(launch.config ?? {}).sort(([a], [b]) => a.localeCompare(b));
-  const details = [
-    ["Mode", modeLabels[launch.mode] ?? launch.mode],
-    ["Route", launch.route],
-    ["App name", launch.appName],
-    ["Entry URL", launch.entryUrl],
-    ["Backend module", launch.module],
-    ["URL", launch.url],
-  ].filter((detail): detail is [string, string] => Boolean(detail[1]));
+  const loading: Row[] = [
+    { label: "Route", value: launch.route ?? "" },
+    { label: "App name", value: launch.appName ?? "" },
+    { label: "Entry URL", value: launch.entryUrl ?? "" },
+    { label: "Backend module", value: launch.module ?? "" },
+    { label: "URL", value: launch.url ?? "" },
+  ].filter((row) => row.value);
+  const settings: Row[] = Object.entries(launch.config ?? {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => ({ label: key, value, code: true }));
+  const microfrontend = launch.mode === "microfrontend";
 
   return (
     <section className="rbac-launch-manifest" aria-labelledby="rbac-launch-manifest-title">
-      <div className="rbac-launch-manifest__header">
-        <h4 id="rbac-launch-manifest-title">From the application manifest</h4>
-        <Tag size="sm" type="cool-gray">
-          Read-only
-        </Tag>
-      </div>
-      <p className="rbac-hint">
-        Set by the manifest this application was imported from. To change them, export the manifest,
-        edit it and import it again; an active application goes back through review.
-      </p>
-      <dl className="rbac-launch-manifest__list">
-        {details.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
+      <header className="rbac-launch-manifest__header">
+        <div className="rbac-launch-manifest__title">
+          <h4 id="rbac-launch-manifest-title">From the application manifest</h4>
+          <Tag size="sm" type="cool-gray">
+            Read-only
+          </Tag>
+        </div>
+        <p>
+          Set by the manifest this application was imported from. To change them, use Export
+          manifest in the application actions, edit the file and import it again. An active
+          application goes back through review.
+        </p>
+      </header>
+
+      <div className="rbac-launch-manifest__columns">
+        <div className="rbac-launch-manifest__group">
+          <div className="rbac-launch-manifest__group-header">
+            <h5>How the portal loads it</h5>
+            <Tag size="sm" type={microfrontend ? "purple" : "gray"}>
+              {modeLabels[launch.mode] ?? launch.mode}
+            </Tag>
           </div>
-        ))}
-      </dl>
-      {launch.mode === "microfrontend" && (
-        <>
-          <h5 className="rbac-launch-manifest__subtitle">Runtime settings (launch.config)</h5>
-          {entries.length ? (
-            <dl className="rbac-launch-manifest__list" aria-label="Runtime settings">
-              {entries.map(([key, value]) => (
-                <div key={key}>
-                  <dt>
-                    <code>{key}</code>
-                  </dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="rbac-hint">No runtime settings.</p>
-          )}
-          <p className="rbac-hint">
-            The portal passes these to the module as props.config. Every user who can open the
-            application can read them, so they never hold secrets.
-          </p>
-        </>
-      )}
+          <DetailRows rows={loading} label="How the portal loads it" />
+        </div>
+
+        {microfrontend && (
+          <div className="rbac-launch-manifest__group">
+            <div className="rbac-launch-manifest__group-header">
+              <h5>Runtime settings</h5>
+              <code className="rbac-launch-manifest__source">launch.config</code>
+              <Tag size="sm" type="gray">
+                {settings.length}
+              </Tag>
+            </div>
+            <p className="rbac-launch-manifest__note">
+              Passed to the module as props.config. Every user who can open the application can read
+              them, so they never hold secrets.
+            </p>
+            {settings.length ? (
+              <DetailRows rows={settings} label="Runtime settings" />
+            ) : (
+              <p className="rbac-launch-manifest__empty">No runtime settings.</p>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
