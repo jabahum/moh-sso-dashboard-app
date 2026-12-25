@@ -62,6 +62,9 @@ type NotificationsService interface {
 	ListAllNotificationDeliveries(ctx context.Context, filter NotificationDeliveryListFilter) ([]db.NotificationDelivery, int64, error)
 	ListNotificationDeliveryMetrics(ctx context.Context) ([]db.ListNotificationDeliveryMetricsRow, error)
 	GetNotificationDelivery(ctx context.Context, deliveryID uuid.UUID) (db.NotificationDelivery, error)
+	// EmailOutboxForDeliveries returns the newest outbox email of each given
+	// email delivery that has one.
+	EmailOutboxForDeliveries(ctx context.Context, deliveryIDs []uuid.UUID) ([]db.ListEmailOutboxForDeliveriesRow, error)
 	RetryNotificationDelivery(ctx context.Context, deliveryID uuid.UUID) error
 	CancelNotificationDelivery(ctx context.Context, deliveryID uuid.UUID) error
 	QueueTestSMS(ctx context.Context, to string, message string) (uuid.UUID, error)
@@ -1172,4 +1175,14 @@ func nullStringToString(value sql.NullString) string {
 	}
 
 	return value.String
+}
+
+func (s *notificationsService) EmailOutboxForDeliveries(
+	ctx context.Context,
+	deliveryIDs []uuid.UUID,
+) ([]db.ListEmailOutboxForDeliveriesRow, error) {
+	if s == nil || s.notificationDeliveryRepo == nil {
+		return nil, errors.New("notification delivery repository is nil")
+	}
+	return s.notificationDeliveryRepo.EmailOutboxForDeliveries(ctx, deliveryIDs)
 }

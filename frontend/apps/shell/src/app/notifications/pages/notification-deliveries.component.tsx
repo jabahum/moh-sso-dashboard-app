@@ -21,8 +21,9 @@ import {
   TextArea,
   TextInput,
 } from "@carbon/react";
-import { Close, Renew, Send } from "@carbon/react/icons";
-import { useMemo, useState } from "react";
+import { ArrowRight, Close, Email, Renew, Send } from "@carbon/react/icons";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   useCancelNotificationDeliveryMutation,
@@ -46,6 +47,13 @@ import {
   useHeaderPanel,
   useToast,
 } from "@moh-sso/ui";
+
+import {
+  deliveryEmail,
+  deliveryOutcome,
+  EMAIL_OUTBOX_PATH,
+  outboxEmailPath,
+} from "../delivery-outcome";
 
 import "./notification-deliveries.scss";
 
@@ -98,7 +106,14 @@ function jsonPreview(value?: Record<string, unknown>) {
   return JSON.stringify(value, null, 2);
 }
 
-function DeliveryDetailPanel({ delivery }: { delivery: NotificationDelivery }) {
+function DeliveryDetailPanel({
+  delivery,
+  onOpenEmail,
+}: {
+  delivery: NotificationDelivery;
+  onOpenEmail: (outboxId: string) => void;
+}) {
+  const email = deliveryEmail(delivery);
   return (
     <div className="notification-delivery-panel">
       <Stack gap={5}>
@@ -117,7 +132,7 @@ function DeliveryDetailPanel({ delivery }: { delivery: NotificationDelivery }) {
           </div>
           <div>
             <span>Status</span>
-            <strong>{formatCodeLabel(delivery.status)}</strong>
+            <strong>{formatCodeLabel(deliveryOutcome(delivery))}</strong>
           </div>
           <div>
             <span>Provider</span>
@@ -128,6 +143,43 @@ function DeliveryDetailPanel({ delivery }: { delivery: NotificationDelivery }) {
             <strong>{delivery.provider_message_id || "—"}</strong>
           </div>
         </section>
+
+        {email && (
+          <section aria-label="Email">
+            <h5>Email</h5>
+            <p className="notification-delivery-panel__note">
+              Handed to the email outbox, which sends it and retries it.{" "}
+              {email.status === "SENT"
+                ? "The email was sent."
+                : email.status === "FAILED"
+                  ? "The email could not be sent."
+                  : "The email has not been sent yet."}
+            </p>
+            <section className="notification-delivery-panel__grid">
+              <div>
+                <span>Email status</span>
+                <strong>{formatCodeLabel(email.status)}</strong>
+              </div>
+              <div>
+                <span>Email attempts</span>
+                <strong>
+                  {email.attempts}/{email.max_attempts}
+                </strong>
+              </div>
+            </section>
+            {email.last_error && (
+              <p className="notification-delivery-panel__error">{email.last_error}</p>
+            )}
+            <Button
+              kind="tertiary"
+              size="sm"
+              renderIcon={ArrowRight}
+              onClick={() => onOpenEmail(email.outbox_id)}
+            >
+              Open in email outbox
+            </Button>
+          </section>
+        )}
 
         {delivery.last_error && (
           <section>
@@ -201,10 +253,28 @@ export function TestSMSPanel({ onSent }: { onSent: () => void }) {
 export default function NotificationDeliveriesPage() {
   const toast = useToast();
   const { openPanel, closePanel } = useHeaderPanel();
-  const [channel, setChannel] = useState("");
-  const [status, setStatus] = useState("");
-  const [search, setSearch] = useState("");
+  const navigate = useNavigate();
+  // Filters live in the address, so a filtered view can be bookmarked or
+  // shared, and the summary tiles and other pages can link to one.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const channel = searchParams.get("channel") ?? "";
+  const status = (searchParams.get("status") ?? "").toUpperCase();
+  const search = searchParams.get("search") ?? "";
+  const setFilter = (name: string, value: string) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true },
+    );
   const [page, setPage] = useState(1);
+  // A tile or another page can change the filters through the address too.
+  useEffect(() => {
+    setPage(1);
+  }, [channel, status, search]);
   const [pageSize, setPageSize] = useState(20);
 
   const query = {
@@ -228,7 +298,7 @@ export default function NotificationDeliveriesPage() {
         id: delivery.id,
         channel: delivery.channel,
         recipient: displayRecipient(delivery),
-        status: delivery.status,
+        status: deliveryOutcome(delivery),
         provider: formatCodeLabel(delivery.provider),
         attempts: `${delivery.attempts}/${delivery.max_attempts}`,
         scheduled: formatDateTime(delivery.scheduled_at),
@@ -243,10 +313,15 @@ export default function NotificationDeliveriesPage() {
   const metrics = metricsData?.items ?? [];
   const total = data?.total ?? 0;
 
+  const openEmail = (outboxId: string) => {
+    closePanel();
+    navigate(outboxEmailPath(outboxId));
+  };
+
   const openDelivery = (delivery: NotificationDelivery) => {
     openPanel({
       title: `Delivery: ${formatCodeLabel(delivery.channel)}`,
-      content: <DeliveryDetailPanel delivery={delivery} />,
+      content: <DeliveryDetailPanel delivery={delivery} onOpenEmail={openEmail} />,
     });
   };
 
@@ -289,7 +364,7 @@ export default function NotificationDeliveriesPage() {
   return (
     <DataTableShell
       title="Notification Deliveries"
-      description="Inspect notification delivery attempts across in-app, email, SMS, and webhook channels."
+      description="One log of every notification delivery, across in-app, email, SMS and webhook. An email delivery shows whether the email was actually sent; retry or delete emails in the Email outbox."
       rows={rows}
       headers={headers}
       getRowId={(row) => row.id}
@@ -307,17 +382,22 @@ export default function NotificationDeliveriesPage() {
         ) : undefined
       }
       toolbarActions={
-        <Button
-          renderIcon={Send}
-          onClick={() =>
-            openPanel({
-              title: "Send test SMS",
-              content: <TestSMSPanel onSent={closePanel} />,
-            })
-          }
-        >
-          Send test SMS
-        </Button>
+        <>
+          <Button kind="tertiary" renderIcon={Email} onClick={() => navigate(EMAIL_OUTBOX_PATH)}>
+            Email outbox
+          </Button>
+          <Button
+            renderIcon={Send}
+            onClick={() =>
+              openPanel({
+                title: "Send test SMS",
+                content: <TestSMSPanel onSent={closePanel} />,
+              })
+            }
+          >
+            Send test SMS
+          </Button>
+        </>
       }
       topContent={
         isLoadingMetrics ? (
@@ -330,6 +410,7 @@ export default function NotificationDeliveriesPage() {
               metrics.map((metric) => (
                 <StatTile
                   key={`${metric.channel}-${metric.provider || "default"}`}
+                  href={`?channel=${encodeURIComponent(metric.channel)}`}
                   label={`${formatCodeLabel(metric.channel)}${
                     metric.provider ? ` · ${formatCodeLabel(metric.provider)}` : ""
                   }`}
@@ -349,7 +430,7 @@ export default function NotificationDeliveriesPage() {
             placeholder="Search by recipient, notification ID, delivery ID, provider message ID..."
             value={search}
             onChange={(event) => {
-              setSearch(event.target.value);
+              setFilter("search", event.target.value);
               setPage(1);
             }}
           />
@@ -358,7 +439,7 @@ export default function NotificationDeliveriesPage() {
             labelText="Channel"
             value={channel}
             onChange={(event) => {
-              setChannel(event.target.value);
+              setFilter("channel", event.target.value);
               setPage(1);
             }}
           >
@@ -375,7 +456,7 @@ export default function NotificationDeliveriesPage() {
             labelText="Status"
             value={status}
             onChange={(event) => {
-              setStatus(event.target.value);
+              setFilter("status", event.target.value);
               setPage(1);
             }}
           >
@@ -493,6 +574,14 @@ export default function NotificationDeliveriesPage() {
                                         itemText="View details"
                                         onClick={() => openDelivery(delivery)}
                                       />
+                                      {deliveryEmail(delivery) && (
+                                        <OverflowMenuItem
+                                          itemText="View email"
+                                          onClick={() =>
+                                            openEmail(deliveryEmail(delivery)!.outbox_id)
+                                          }
+                                        />
+                                      )}
                                       <OverflowMenuItem
                                         itemText="Retry delivery"
                                         disabled={!canRetry(delivery)}

@@ -15,9 +15,11 @@ import {
   Button,
 } from "@carbon/react";
 import { Add } from "@carbon/react/icons";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { navigateToUrl } from "single-spa";
 
 import {
+  useGetEmailByIdQuery,
   useListEmailsQuery,
   useListEmailsByStatusQuery,
   useRetryEmailMutation,
@@ -59,6 +61,23 @@ const STATUS_OPTIONS = [
   { id: "failed", label: "Failed" },
   { id: "retrying", label: "Retrying" },
 ] as const;
+
+/** Notification deliveries, where every channel of a notification is logged. */
+const DELIVERIES_PATH = "/admin/notifications/deliveries";
+
+/** The ?status= filter from a link such as /admin/emails?status=failed. */
+function statusFromUrl(): StatusFilter {
+  const value = new URLSearchParams(window.location.search).get("status")?.toLowerCase();
+  return STATUS_OPTIONS.some((option) => option.id === value) ? (value as StatusFilter) : "all";
+}
+
+/** Writes or clears one query parameter without reloading the page. */
+function replaceUrlParam(name: string, value: string | null) {
+  const url = new URL(window.location.href);
+  if (value) url.searchParams.set(name, value);
+  else url.searchParams.delete(name);
+  if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+}
 
 /* -----------------------------
  * Table headers
@@ -115,7 +134,11 @@ export default function EmailOutbox() {
   /* -----------------------------
    * Filters
    * ----------------------------- */
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(statusFromUrl);
+  // ?email=<id> opens that email's details, e.g. from a notification delivery.
+  const [linkedEmailId] = useState(() => new URLSearchParams(window.location.search).get("email"));
+  const linkedEmail = useGetEmailByIdQuery(linkedEmailId ?? "", { skip: !linkedEmailId });
+  const openedLinkedEmail = useRef(false);
   const [search, setSearch] = useState("");
 
   /* -----------------------------
@@ -175,6 +198,11 @@ export default function EmailOutbox() {
   useEffect(() => {
     setPage(1);
   }, [statusFilter, search]);
+
+  // Keep the status filter in the address, so a filtered view can be shared.
+  useEffect(() => {
+    replaceUrlParam("status", statusFilter === "all" ? null : statusFilter);
+  }, [statusFilter]);
 
   /* -----------------------------
    * Client-side search within current page
@@ -273,12 +301,18 @@ export default function EmailOutbox() {
     }
   };
 
+  /** Shows the notification an email came from in Notification deliveries. */
+  const openNotification = (notificationId: string) => {
+    closePanel();
+    navigateToUrl(`${DELIVERIES_PATH}?search=${encodeURIComponent(notificationId)}`);
+  };
+
   const handleView = (item: EmailOutboxItem) => {
     const canRetry = item.status === "FAILED";
 
     openPanel({
       title: "Email details",
-      content: <EmailDetailsContent email={item} />,
+      content: <EmailDetailsContent email={item} onOpenNotification={openNotification} />,
       size: "md",
       maximizable: true,
       ...(canRetry
@@ -318,6 +352,28 @@ export default function EmailOutbox() {
       },
     });
   };
+
+  // Open the email named in ?email= once, then drop it from the address.
+  const handleViewRef = useRef(handleView);
+  useEffect(() => {
+    handleViewRef.current = handleView;
+  });
+
+  useEffect(() => {
+    if (openedLinkedEmail.current) return;
+    if (linkedEmail.data) {
+      openedLinkedEmail.current = true;
+      replaceUrlParam("email", null);
+      handleViewRef.current(linkedEmail.data);
+    } else if (linkedEmail.isError) {
+      openedLinkedEmail.current = true;
+      replaceUrlParam("email", null);
+      toast.warning({
+        title: "Email record not found",
+        subtitle: "It may have been deleted from the outbox.",
+      });
+    }
+  }, [linkedEmail.data, linkedEmail.isError, toast]);
 
   const deleteSelectedEmails = async (selectedEmails: EmailOutboxItem[]) => {
     try {
@@ -368,7 +424,7 @@ export default function EmailOutbox() {
       <div className="email-outbox-page__content">
         <PageShell
           title="Email Outbox"
-          subtitle="View, filter, retry, and delete queued email records."
+          subtitle="Every email the portal sends, from notifications and from Send email. Retry or delete emails here; see each notification across all its channels in Notification deliveries."
           actions={
             <>
               {isFetching && !isLoading && <InlineLoading description="Refreshing emails…" />}

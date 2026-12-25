@@ -84,7 +84,7 @@ Separately versioned Go modules under `backend/modules/`: admin-units, announcem
 
 **Background jobs:** DQA scheduled runs, announcement scheduler, surveillance import (every 10 minutes), document worker and email outbox (every 3 seconds), notification email and SMS, report scheduler (every 30 seconds), bulk user import (queued jobs, processed in batches), notification retention (at start and every 6 hours; deletes notifications older than `NOTIFICATION_RETENTION_DAYS`, default 90). Each records a heartbeat. Admin actions that touch many records in Keycloak run in batches or as background jobs, so they finish within the backend's 15-second write timeout. These include announcement audiences, ending a client's sessions, saving system access and bulk user changes.
 
-**Contracts:** the API is described in `backend/docs/openapi.yaml`, served at `/swagger/`. The core module carries the Platform API and identity-sync contracts. The database has 76 migrations (`backend/internal/db/migrations`).
+**Contracts:** the API is described in `backend/docs/openapi.yaml`, served at `/swagger/`. The core module carries the Platform API and identity-sync contracts. The database has 77 migrations (`backend/internal/db/migrations`).
 
 ## Identity and access
 
@@ -209,7 +209,7 @@ The portal owns one PostgreSQL database and reads several others that belong to 
 
 | Store | Owner | Holds | Reached by |
 | --- | --- | --- | --- |
-| `sso_dashboard` (PostgreSQL 15, in Compose) | Portal | Systems registry, RBAC, health contexts, lifecycle and audit events, notifications, report schedules | Backend, migrations 1–76 |
+| `sso_dashboard` (PostgreSQL 15, in Compose) | Portal | Systems registry, RBAC, health contexts, lifecycle and audit events, notifications, report schedules | Backend, migrations 1–77 |
 | Redis 7 (in Compose) | Portal | Browser sessions behind the opaque cookie, rate-limit counters | `authsession`, `ratelimit` |
 | File storage (`STORAGE_PROVIDER`: local, NFS, S3 or MinIO; production uses local at `/data/uploads`) | Portal | Uploaded documents | `documents` feature |
 | Upload-management database (`REMOTE_DB_*`) | Data platform | Document and template records | `documents`, `document_templates` |
@@ -218,7 +218,7 @@ The portal owns one PostgreSQL database and reads several others that belong to 
 
 **Reports:** the Report Browser embeds Health BI at dashboards.health.go.ug/report-browser. The report scheduler runs reports with the `report-scheduler-worker` service client and delivers them to recipients.
 
-**Messaging:** email goes through SMTP (or Gmail SMTP when configured); SMS supports Africa's Talking and Twilio and is off by default. Each notification has one record plus a delivery record per channel (in-app, email, SMS). Since 1.29.0 each notification has an audience: one person (`user:<id>`), a realm role or a permission, matched when a person's feed is read, and each person has their own read state. Feature notifications go to the people holding the permission that acts on them; access request decisions go to the requester. Emails wait out the person's quiet hours (Africa/Kampala time), except critical alerts. Which notification types email admins is set in Admin → Notifications → Rules (stored in `notification_rules`). See [Notifications](../notifications.md).
+**Messaging:** email goes through SMTP (or Gmail SMTP when configured); SMS supports Africa's Talking and Twilio and is off by default. Each notification has one record plus a delivery record per channel (in-app, email, SMS). Since 1.29.0 each notification has an audience: one person (`user:<id>`), a realm role or a permission, matched when a person's feed is read, and each person has their own read state. Feature notifications go to the people holding the permission that acts on them; access request decisions go to the requester. Emails wait out the person's quiet hours (Africa/Kampala time), except critical alerts. Which notification types email admins is set in Admin → Notifications → Rules (stored in `notification_rules`). Admin → Notifications → Deliveries is one log for every channel; an email delivery shows whether its email was sent, taken from the email outbox, and links to it. See [Notifications](../notifications.md).
 
 **Platform API:** machine clients call `/platform/*` with Keycloak tokens checked by introspection against audience `moh-platform-api`; the Go client is `backend/core/platform/client`.
 

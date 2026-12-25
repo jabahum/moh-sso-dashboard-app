@@ -53,6 +53,7 @@ func toNotificationDeliveryResponse(delivery db.NotificationDelivery) Notificati
 		NotificationID: delivery.NotificationID.String(),
 		Channel:        delivery.Channel,
 		Status:         delivery.Status,
+		Outcome:        delivery.Status,
 		Recipient:      toNullRawMessageMap(delivery.Recipient),
 		TemplateName:   nullStringValue(delivery.TemplateName),
 		TemplateData:   toNullRawMessageMap(delivery.TemplateData),
@@ -156,4 +157,21 @@ func timeValue(value time.Time) string {
 	}
 
 	return value.UTC().Format(time.RFC3339)
+}
+
+// deliveryOutcome mirrors the notification_delivery_outcome database
+// function: an email delivery handed to the outbox (SENT) reached whatever
+// its outbox email reached.
+func deliveryOutcome(channel, status string, email *DeliveryEmailResponse) string {
+	if channel != "email" || status != "SENT" || email == nil {
+		return status
+	}
+	switch email.Status {
+	case "PENDING":
+		return "PROCESSING"
+	case "RETRYING":
+		return "RETRY"
+	default:
+		return email.Status
+	}
 }

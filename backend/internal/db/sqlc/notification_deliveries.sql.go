@@ -10,6 +10,7 @@ import (
 	"database/sql"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/sqlc-dev/pqtype"
 )
 
@@ -108,7 +109,7 @@ WHERE
   )
   AND (
     $2::text IS NULL
-    OR nd.status = $2::text
+    OR notification_delivery_outcome(nd.id, nd.channel, nd.status) = $2::text
   )
   AND (
     $3::text IS NULL
@@ -264,6 +265,63 @@ func (q *Queries) GetNotificationDeliveryByID(ctx context.Context, id uuid.UUID)
 	return i, err
 }
 
+const listEmailOutboxForDeliveries = `-- name: ListEmailOutboxForDeliveries :many
+SELECT DISTINCT ON (e.metadata->>'delivery_id')
+  (e.metadata->>'delivery_id')::text AS delivery_id,
+  e.id,
+  e.status,
+  e.attempts,
+  e.max_attempts,
+  e.last_error,
+  e.sent_at
+FROM email_outbox e
+WHERE e.metadata ? 'delivery_id'
+  AND e.metadata->>'delivery_id' = ANY($1::text[])
+ORDER BY e.metadata->>'delivery_id', e.created_at DESC
+`
+
+type ListEmailOutboxForDeliveriesRow struct {
+	DeliveryID  string         `json:"delivery_id"`
+	ID          uuid.UUID      `json:"id"`
+	Status      string         `json:"status"`
+	Attempts    int32          `json:"attempts"`
+	MaxAttempts int32          `json:"max_attempts"`
+	LastError   sql.NullString `json:"last_error"`
+	SentAt      sql.NullTime   `json:"sent_at"`
+}
+
+// The newest outbox email for each of the given email deliveries.
+func (q *Queries) ListEmailOutboxForDeliveries(ctx context.Context, deliveryIds []string) ([]ListEmailOutboxForDeliveriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEmailOutboxForDeliveries, pq.Array(deliveryIds))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEmailOutboxForDeliveriesRow{}
+	for rows.Next() {
+		var i ListEmailOutboxForDeliveriesRow
+		if err := rows.Scan(
+			&i.DeliveryID,
+			&i.ID,
+			&i.Status,
+			&i.Attempts,
+			&i.MaxAttempts,
+			&i.LastError,
+			&i.SentAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNotificationDeliveries = `-- name: ListNotificationDeliveries :many
 SELECT nd.id, nd.notification_id, nd.channel, nd.status, nd.recipient, nd.template_name, nd.template_data, nd.payload, nd.scheduled_at, nd.locked_at, nd.sent_at, nd.attempts, nd.max_attempts, nd.last_error, nd.created_at, nd.updated_at, nd.provider, nd.provider_message_id, nd.provider_status, nd.provider_response
 FROM notification_deliveries nd
@@ -274,7 +332,7 @@ WHERE
   )
   AND (
     $4::text IS NULL
-    OR nd.status = $4::text
+    OR notification_delivery_outcome(nd.id, nd.channel, nd.status) = $4::text
   )
   AND (
     $5::text IS NULL
@@ -398,23 +456,31 @@ func (q *Queries) ListNotificationDeliveriesByNotificationID(ctx context.Context
 
 const listNotificationDeliveryMetrics = `-- name: ListNotificationDeliveryMetrics :many
 SELECT
-  nd.channel,
-  COALESCE(nd.provider, '')::text AS provider,
+  d.channel,
+  COALESCE(d.provider, '')::text AS provider,
   COUNT(*)::bigint AS total,
-  COUNT(*) FILTER (WHERE nd.status = 'PENDING')::bigint AS pending,
-  COUNT(*) FILTER (WHERE nd.status = 'PROCESSING')::bigint AS processing,
-  COUNT(*) FILTER (WHERE nd.status = 'SENT')::bigint AS sent,
-  COUNT(*) FILTER (WHERE nd.status = 'FAILED')::bigint AS failed,
-  COUNT(*) FILTER (WHERE nd.status = 'RETRY')::bigint AS retry,
-  COUNT(*) FILTER (WHERE nd.status = 'CANCELLED')::bigint AS cancelled,
+  COUNT(*) FILTER (WHERE d.outcome = 'PENDING')::bigint AS pending,
+  COUNT(*) FILTER (WHERE d.outcome = 'PROCESSING')::bigint AS processing,
+  COUNT(*) FILTER (WHERE d.outcome = 'SENT')::bigint AS sent,
+  COUNT(*) FILTER (WHERE d.outcome = 'FAILED')::bigint AS failed,
+  COUNT(*) FILTER (WHERE d.outcome = 'RETRY')::bigint AS retry,
+  COUNT(*) FILTER (WHERE d.outcome = 'CANCELLED')::bigint AS cancelled,
   COALESCE(
-    AVG(EXTRACT(EPOCH FROM (nd.sent_at - nd.created_at)))
-      FILTER (WHERE nd.sent_at IS NOT NULL),
+    AVG(EXTRACT(EPOCH FROM (d.sent_at - d.created_at)))
+      FILTER (WHERE d.sent_at IS NOT NULL),
     0
   )::double precision AS avg_processing_seconds
-FROM notification_deliveries nd
-GROUP BY nd.channel, COALESCE(nd.provider, '')
-ORDER BY nd.channel ASC, provider ASC
+FROM (
+  SELECT
+    nd.channel,
+    nd.provider,
+    nd.sent_at,
+    nd.created_at,
+    notification_delivery_outcome(nd.id, nd.channel, nd.status)::text AS outcome
+  FROM notification_deliveries nd
+) d
+GROUP BY d.channel, COALESCE(d.provider, '')
+ORDER BY d.channel ASC, provider ASC
 `
 
 type ListNotificationDeliveryMetricsRow struct {
@@ -430,6 +496,7 @@ type ListNotificationDeliveryMetricsRow struct {
 	AvgProcessingSeconds float64 `json:"avg_processing_seconds"`
 }
 
+// Counts each delivery by the outcome it reached (see notification_delivery_outcome).
 func (q *Queries) ListNotificationDeliveryMetrics(ctx context.Context) ([]ListNotificationDeliveryMetricsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listNotificationDeliveryMetrics)
 	if err != nil {
