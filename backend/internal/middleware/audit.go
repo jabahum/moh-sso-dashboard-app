@@ -25,20 +25,8 @@ func AuditMiddleware(audit *service.AuditService) gin.HandlerFunc {
 		// Process request first
 		c.Next()
 
-		duration := time.Since(start)
-
 		userID := c.GetString("user_id")
-
-		// Build metadata
-		meta := map[string]interface{}{
-			"request_id":     observability.RequestIDFromContext(c.Request.Context()),
-			"correlation_id": observability.CorrelationIDFromContext(c.Request.Context()),
-			"method":         c.Request.Method,
-			"status":         c.Writer.Status(),
-			"ip":             c.ClientIP(),
-			"user_agent":     c.Request.UserAgent(),
-			"latency_ms":     duration.Milliseconds(),
-		}
+		meta := apiCallMetadata(c, time.Since(start))
 
 		err := audit.Log(
 			c.Request.Context(),
@@ -54,5 +42,22 @@ func AuditMiddleware(audit *service.AuditService) gin.HandlerFunc {
 				Str("request_id", observability.RequestIDFromContext(c.Request.Context())).
 				Msg("failed to record audit log")
 		}
+	}
+}
+
+// apiCallMetadata describes a finished request for its API_CALL audit event.
+// success follows the response status, so a 4xx or 5xx counts as a failure in
+// the audit list's Outcome filter and its failure totals.
+func apiCallMetadata(c *gin.Context, duration time.Duration) map[string]interface{} {
+	status := c.Writer.Status()
+	return map[string]interface{}{
+		"request_id":     observability.RequestIDFromContext(c.Request.Context()),
+		"correlation_id": observability.CorrelationIDFromContext(c.Request.Context()),
+		"method":         c.Request.Method,
+		"status":         status,
+		"success":        status < 400,
+		"ip":             c.ClientIP(),
+		"user_agent":     c.Request.UserAgent(),
+		"latency_ms":     duration.Milliseconds(),
 	}
 }
