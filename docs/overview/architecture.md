@@ -264,7 +264,7 @@ These are the controls in place. Open security findings are tracked privately by
 | Headers | `X-Frame-Options: SAMEORIGIN`, `nosniff`, `strict-origin-when-cross-origin`, request IDs; HSTS at the host server | `infra/docker/frontend/nginx.conf` |
 | Uploaded files | Shown in the browser only as PDF, PNG, JPEG, GIF, WebP or plain text; everything else, including HTML and SVG, downloads. Every file carries a `Content-Security-Policy` that blocks scripts | `features/documents/file_response.go` |
 | Secrets | Docker secrets through `*_FILE` variables; private env files ignored by git; dev auth bypass refused outside development | `infra/docker/backend/entrypoint.sh` |
-| Audit | Every protected API call logged with request ID, IP, status, latency and whether it succeeded (status below 400); lifecycle and admin events recorded | `internal/middleware/audit.go`, `backend/modules/audit` |
+| Audit | Every protected API call logged with request ID, IP, status, latency, the client its token was issued to, and whether it succeeded (status below 400); lifecycle and admin events recorded | `internal/middleware/audit.go`, `backend/modules/audit` |
 | Logs | Web server access logs omit query strings, cookies and auth headers | `infra/nginx/host/http-common.conf` |
 
 ## Known gaps and roadmap

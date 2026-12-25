@@ -13,6 +13,8 @@ import (
 	"github.com/moh-sso-dashboard/internal/features/authsession"
 	"github.com/moh-sso-dashboard/internal/http/response"
 	"github.com/moh-sso-dashboard/internal/keycloak"
+	"github.com/moh-sso-dashboard/internal/observability"
+	"github.com/moh-sso-dashboard/internal/utils"
 )
 
 func ExtractAuthContext(
@@ -42,6 +44,13 @@ func ExtractAuthContext(
 
 		authContext := authz.NewContextForIdentity(c.Request.Context(), resolver,
 			core.Identity{Subject: user.ID, RealmRoles: user.RealmRoles, ClientRoles: user.ClientRoles})
+
+		// Keycloak accepted the token above, so its azp claim can name the
+		// calling application in audit events.
+		if clientID := utils.TokenClientID(accessToken); clientID != "" {
+			c.Set("client_id", clientID)
+			c.Request = c.Request.WithContext(observability.WithClientID(c.Request.Context(), clientID))
+		}
 
 		c.Set("access_token", accessToken)
 		c.Set(authz.ContextKey, authContext)
