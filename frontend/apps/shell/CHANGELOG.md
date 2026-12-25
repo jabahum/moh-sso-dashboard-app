@@ -1,5 +1,41 @@
 # @moh-sso/shell
 
+## 1.33.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/announcements@1.33.0
+  - @moh-sso/audit@1.33.0
+  - @moh-sso/clients@1.33.0
+  - @moh-sso/data-validation@1.33.0
+  - @moh-sso/data-visualizer@1.33.0
+  - @moh-sso/documents@1.33.0
+  - @moh-sso/email@1.33.0
+  - @moh-sso/issue-tracker@1.33.0
+  - @moh-sso/rbac@1.33.0
+  - @moh-sso/report-scheduler@0.34.0
+  - @moh-sso/surveillance@1.33.0
+  - @moh-sso/users@1.33.0
+  - @moh-sso/api@1.34.0
+  - @moh-sso/auth@1.34.0
+  - @moh-sso/config@1.34.0
+  - @moh-sso/microfrontend@1.34.0
+  - @moh-sso/state@1.34.0
+  - @moh-sso/types@1.34.0
+  - @moh-sso/ui@1.34.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.32.0`.
+
+- Make Notification deliveries the one log for every channel (`c9030e97`)
+
 ## 1.32.0
 
 ### Minor Changes
@@ -30,6 +66,7 @@
   - @moh-sso/ui@1.33.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.31.1`.
