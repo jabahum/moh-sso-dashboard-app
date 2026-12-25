@@ -1,5 +1,25 @@
 # @moh-sso/email
 
+## 1.33.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/rbac@1.33.0
+  - @moh-sso/framework@1.34.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.32.0`.
+
+- Make Notification deliveries the one log for every channel (`c9030e97`)
+- Open email details in the side panel (`f86d21f0`)
+
 ## 1.32.0
 
 ### Minor Changes
@@ -13,6 +33,7 @@
   - @moh-sso/framework@1.33.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.31.1`.
