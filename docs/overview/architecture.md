@@ -5,7 +5,7 @@ description: How the Integrated Health Portal is built, how identity and access 
 
 # MoH Integrated Health Portal — Architecture
 
-The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.32.0 and frontend 1.32.0, with apps at 1.32.0 and shared packages at 1.33.0 (deployed 2026-12-24).
+The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.33.0 and frontend 1.33.0, with apps at 1.33.0 and shared packages at 1.34.0 (deployed 2026-12-25).
 
 This page describes the system as built on `main` at that release: components, identity and access, how other systems connect, data, deployment and security. It is for engineers, system owners and reviewers. User procedures are in the [User SOP](./user-sop.md); the [portal presentation](./presentation.md) is the short version for system owners.
 
@@ -56,11 +56,11 @@ The shell (`frontend/apps/shell`, not published) is a React 19 app with Carbon, 
 | email | `@moh-sso/email` | Email outbox |
 | issue-tracker | `@moh-sso/issue-tracker` | Data quality issues |
 | rbac | `@moh-sso/rbac` | Systems, roles, lifecycle, access governance (permissions, access and change requests, role templates, policy simulator, health contexts, audit trail, import and export) |
-| report-scheduler | `@moh-sso/report-scheduler` (0.33.0) | Scheduled Health BI reports |
+| report-scheduler | `@moh-sso/report-scheduler` (0.34.0) | Scheduled Health BI reports |
 | surveillance | `@moh-sso/surveillance` | Disease dashboards and imports |
 | users | `@moh-sso/users` | Keycloak users |
 
-Shared packages (all 1.33.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
+Shared packages (all 1.34.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
 
 **How modules reach the browser.** A tagged frontend release publishes the modules to npm. Production pins exact versions in `distribution.json`, `frontend/module-sources.json` and `frontend/module-locks/production/`. The production image stages each pinned module at `/mf/<app>/single-spa.js` and each package at `/packages/<pkg>/index.js`, bundles shared vendors (React, Carbon, single-spa) into hashed files on the same origin, and inlines the import map in `index.html`. Only externally hosted modules (CLIMS, Partners) load from another origin. `/version-manifest.json` lists what is served.
 
@@ -163,7 +163,7 @@ flowchart TB
 
 ### Manifest
 
-A manifest (`apiVersion: portal.moh.go.ug/v1alpha1`, `kind: Application`) is a YAML file per environment, imported in **Admin → Systems → Import manifest**. `metadata.id` equals the Keycloak client ID; `spec.access.roles` lists the client roles that open it (any one is enough); `spec.navigation` gives side-panel pages. Import creates the registry entry and its access roles, then the application goes through the lifecycle review before it is active. See [Application manifests](../application-manifests.md).
+A manifest (`apiVersion: portal.moh.go.ug/v1alpha1`, `kind: Application`) is a YAML file per environment, imported in **Admin → Systems → Import manifest**. `metadata.id` equals the Keycloak client ID; `spec.access.roles` lists the client roles that open it (any one is enough); `spec.navigation` gives side-panel pages. Import creates the registry entry and its access roles, then the application goes through the lifecycle review before it is active. An imported application's launch details and runtime settings (`launch.config`) are shown read-only in **Admin → RBAC → Settings → Launch & visibility**. See [Application manifests](../application-manifests.md).
 
 | `launch.mode` | Becomes | Required fields |
 | --- | --- | --- |
@@ -264,7 +264,7 @@ These are the controls in place. Open security findings are tracked privately by
 | Headers | `X-Frame-Options: SAMEORIGIN`, `nosniff`, `strict-origin-when-cross-origin`, request IDs; HSTS at the host server | `infra/docker/frontend/nginx.conf` |
 | Uploaded files | Shown in the browser only as PDF, PNG, JPEG, GIF, WebP or plain text; everything else, including HTML and SVG, downloads. Every file carries a `Content-Security-Policy` that blocks scripts | `features/documents/file_response.go` |
 | Secrets | Docker secrets through `*_FILE` variables; private env files ignored by git; dev auth bypass refused outside development | `infra/docker/backend/entrypoint.sh` |
-| Audit | Every protected API call logged with request ID, IP, status and latency; lifecycle and admin events recorded | `internal/middleware/audit.go`, `backend/modules/audit` |
+| Audit | Every protected API call logged with request ID, IP, status, latency and whether it succeeded (status below 400); lifecycle and admin events recorded | `internal/middleware/audit.go`, `backend/modules/audit` |
 | Logs | Web server access logs omit query strings, cookies and auth headers | `infra/nginx/host/http-common.conf` |
 
 ## Known gaps and roadmap
