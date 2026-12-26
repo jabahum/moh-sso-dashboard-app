@@ -241,11 +241,10 @@ join callbacks run.
 Copy `infra/env/prod.env.example` to `infra/env/prod.env`, apply its "core-only
 profile" section (`PLATFORM_PROFILE=core`, an immutable `DISTRIBUTION_TAG`, your
 realm and RBAC sync values), configure your real Keycloak and separately hosted
-frontend URLs, and create the five files under
+frontend URLs, and create the four files under
 `infra/secrets` referenced by `infra/compose/docker-compose.core.yml`:
-`db_password.txt`, `keycloak_admin_secret.txt`, `keycloak_web_secret.txt`,
-`redis_password.txt` and `token_symmetric_key.txt`. Use a 32-character token
-key. Environment variables ending in `_SECRET_FILE` in the Compose model allow
+`db_password.txt`, `keycloak_admin_secret.txt`, `keycloak_web_secret.txt` and
+`redis_password.txt`. Environment variables ending in `_SECRET_FILE` in the Compose model allow
 operator-selected paths. Operator env/secret files are ignored by Git.
 
 ```sh

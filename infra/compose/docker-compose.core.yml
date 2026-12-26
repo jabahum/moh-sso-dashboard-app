@@ -54,8 +54,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD_FILE: /run/secrets/redis_password
-      TOKEN_SYMMETRIC_KEY_FILE: /run/secrets/token_symmetric_key
-    secrets: [db_password, keycloak_admin_secret, keycloak_web_secret, redis_password, token_symmetric_key]
+    secrets: [db_password, keycloak_admin_secret, keycloak_web_secret, redis_password]
     depends_on:
       backend-db: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -79,5 +78,3 @@ secrets:
     file: ${KEYCLOAK_WEB_SECRET_FILE:-../secrets/keycloak_web_secret.txt}
   redis_password:
     file: ${REDIS_PASSWORD_SECRET_FILE:-../secrets/redis_password.txt}
-  token_symmetric_key:
-    file: ${TOKEN_SYMMETRIC_KEY_SECRET_FILE:-../secrets/token_symmetric_key.txt}

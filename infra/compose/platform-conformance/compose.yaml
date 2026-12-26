@@ -112,7 +112,6 @@ services:
       ENVIRONMENT: test
       GIN_MODE: release
       SERVER_PORT: "9000"
-      ENABLE_TLS: "false"
       DEV_AUTH_BYPASS: "false"
       ALLOW_INSECURE_HTTP: "true"
       DB_DRIVER: postgres
@@ -137,10 +136,8 @@ services:
       FRONTEND_BASE_URL: http://127.0.0.1:19000/
       FRONTEND_REDIRECT_URI: http://127.0.0.1:19000/
       APP_BASE_URL: http://127.0.0.1:19000
-      LOGIN_URL: http://127.0.0.1:19000/api/v1/auth/login
       AUTH_RETURN_URL_ALLOWED_ORIGINS: http://127.0.0.1:19000
       COOKIE_DOMAIN: ""
-      TOKEN_SYMMETRIC_KEY: ci-fake-token-key-0123456789abcdef
       PLATFORM_AUTH_CLIENT_ID: platform-introspector
       PLATFORM_AUTH_CLIENT_SECRET: ci-fake-introspector-secret
       PLATFORM_AUTH_AUDIENCE: moh-platform-api

@@ -556,7 +556,6 @@ class EnvironmentUpgrades(unittest.TestCase):
         self.assertIn('HEALTH_BI_KEYCLOAK_CLIENT_SECRET=private-worker\n', text)
         self.assertIn('HEALTH_BI_KEYCLOAK_CLIENT_ID=report-scheduler-worker\n', text)
         self.assertIn('REPORT_SCHEDULER_WORKER_INTERVAL=30s\n', text)
-        self.assertIn('HEALTH_BI_KEYCLOAK_CLIENT_SECRET_FILE=\n', text)
 
     def test_missing_contract_or_pending_recovery_does_not_modify_private_environment(self):
         original = self.env.read_bytes()

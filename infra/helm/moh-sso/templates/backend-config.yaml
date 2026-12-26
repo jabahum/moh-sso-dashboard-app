@@ -11,7 +11,6 @@ data:
 
   FRONTEND_BASE_URL: {{ include "moh-sso.frontend.baseUrl" . | quote }}
   AUTH_RETURN_URL_ALLOWED_ORIGINS: {{ .Values.backend.env.AUTH_RETURN_URL_ALLOWED_ORIGINS | quote }}
-  LOGIN_URL: {{ include "moh-sso.keycloak.loginRedirectUri" . | quote }}
 
 
   # --------------------------------------------------
@@ -51,14 +50,6 @@ data:
   REDIS_HOST: {{ printf "%s-redis" .Release.Name | quote }}
   REDIS_PORT: "6379"
 
-  # --------------------------------------------------
-  # Token Settings
-  # --------------------------------------------------
-  ACCESS_TOKEN_DURATION: "15m"
-  REFRESH_TOKEN_DURATION: "720h"
-
-  ENABLE_TLS: "false"
-
   HEALTH_BI_BASE_URL: {{ .Values.backend.healthBI.baseUrl | quote }}
   HEALTH_BI_KEYCLOAK_CLIENT_ID: {{ .Values.backend.healthBI.keycloakClientId | quote }}
   HEALTH_BI_TIMEOUT: {{ .Values.backend.healthBI.timeout | quote }}
@@ -94,8 +85,6 @@ data:
     FRONTEND_BASE_URL={{ include "moh-sso.frontend.baseUrl" . }}
     AUTH_RETURN_URL_ALLOWED_ORIGINS={{ .Values.backend.env.AUTH_RETURN_URL_ALLOWED_ORIGINS }}
 
-    LOGIN_URL={{ include "moh-sso.keycloak.loginRedirectUri" . }}
-
 
     KEYCLOAK_EXTERNAL_URL={{ include "moh-sso.keycloakPublicURL" . }}
     KEYCLOAK_BASE_URL={{ include "moh-sso.keycloak.baseUrl" . }}
@@ -118,11 +107,6 @@ data:
 
     REDIS_HOST={{ printf "%s-redis" .Release.Name }}
     REDIS_PORT=6379
-
-    ACCESS_TOKEN_DURATION=15m
-    REFRESH_TOKEN_DURATION=720h
-
-    ENABLE_TLS=false
 
     HEALTH_BI_BASE_URL={{ .Values.backend.healthBI.baseUrl }}
     HEALTH_BI_KEYCLOAK_CLIENT_ID={{ .Values.backend.healthBI.keycloakClientId }}

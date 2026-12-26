@@ -11,7 +11,6 @@ func privateHTTPConfig() *Config {
 		Environment:                 "production",
 		FrontendBaseURL:             "http://localhost:8080",
 		FrontendRedirectURI:         "http://localhost:8080",
-		LoginURL:                    "http://localhost:8080/ssobackend/api/v1/auth/login",
 		AuthReturnURLAllowedOrigins: "http://localhost:8080",
 		KeycloakExternalURL:         "https://auth.example.org",
 		KeycloakBaseURL:             "https://auth.example.org",

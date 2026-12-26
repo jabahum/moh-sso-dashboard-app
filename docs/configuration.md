@@ -32,14 +32,12 @@ Groups follow the section headings in `infra/env/dev.env.example`.
 | Group | Main variables | More detail |
 | --- | --- | --- |
 | Application runtime | `ENVIRONMENT`, `GIN_MODE`, `SERVER_PORT`, `APP_BASE_URL`, `PLATFORM_PROFILE`, `DISABLED_MODULES`, `DEV_AUTH_BYPASS`, `ALLOW_INSECURE_HTTP` | [Startup profiles](platform-core.md#startup-profiles), [module operations](module-operations.md), [portal hardening](operations/portal-hardening.md) |
-| Frontend and browser authentication | `FRONTEND_BASE_URL`, `FRONTEND_REDIRECT_URI`, `AUTH_RETURN_URL_ALLOWED_ORIGINS`, `API_BASE_URL`, `LOGIN_URL`, `COOKIE_DOMAIN`, `DOCS_URL` | [Cookie domain](#cookie-domain-in-local-development), [cross-application SSO](cross-application-sso.md) |
+| Frontend and browser authentication | `FRONTEND_BASE_URL`, `FRONTEND_REDIRECT_URI`, `AUTH_RETURN_URL_ALLOWED_ORIGINS`, `API_BASE_URL`, `COOKIE_DOMAIN`, `DOCS_URL` | [Cookie domain](#cookie-domain-in-local-development), [cross-application SSO](cross-application-sso.md) |
 | Keycloak infrastructure | `KEYCLOAK_VERSION`, `KEYCLOAK_DB*`, `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_HOSTNAME` | [Deployment](deployment.md) |
 | Keycloak application clients | `KEYCLOAK_EXTERNAL_URL`, `KEYCLOAK_BASE_URL`, `KEYCLOAK_INTERNAL_URL`, `KEYCLOAK_REALM`, `IDENTITY_ENVIRONMENT_REALM`, `KEYCLOAK_ADMIN_CLIENT_*`, `KEYCLOAK_WEB_CLIENT_*`, `KEYCLOAK_REDIRECT_URI`, `KEYCLOAK_INVITE_LINK_HOURS` (how long the emailed link to set a password lasts; default 72, password resets stay 12) | [Identity environments](identity-environments.md), [identity contract](platform-identity.md) |
 | RBAC startup synchronization | `RBAC_STARTUP_SYNC_ENABLED`, `RBAC_STARTUP_SEED_*`, `RBAC_STARTUP_SYNC_*` | [RBAC and Keycloak sync](rbac-keycloak-sync.md#startup-sync) |
 | Backend database | `DB_DRIVER`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ENABLE_SSL` | |
 | Redis | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | |
-| Application tokens | `TOKEN_SYMMETRIC_KEY`, `ACCESS_TOKEN_DURATION`, `REFRESH_TOKEN_DURATION` | |
-| TLS | `ENABLE_TLS`, `TLS_CERT`, `TLS_KEY`, `TLS_KEYCLOAK_CA_CERT_PATH` | |
 | Upload management database | `REMOTE_DB_HOST`, `REMOTE_DB_PORT`, `REMOTE_DB_USER`, `REMOTE_DB_PASSWORD`, `REMOTE_DB_NAME` | |
 | Data warehouse / visualizer | `DWH_HOST`, `DWH_PORT`, `DWH_USERNAME`, `DWH_PASSWORD`, `DWH_DB`, `DQA_DB_USERNAME`, `DQA_DB_PASSWORD` | Blank values use the Compose defaults (the upload database); `DQA_DB_*` falls back to the DWH credentials. |
 | File storage | `STORAGE_PROVIDER` (`local`, `nfs`, `s3` or `minio`), `LOCAL_BASE_PATH`, `NFS_BASE_PATH`, `S3_*`, `MINIO_*` | [Storage provider](#storage-provider) |
@@ -49,8 +47,8 @@ Groups follow the section headings in `infra/env/dev.env.example`.
 | Notification retention | `NOTIFICATION_RETENTION_DAYS` | Deletes notifications, with their deliveries and read state, this many days after they were created. Runs at startup and every 6 hours. Default `90`; `0` keeps them. |
 | Notification timezone | `NOTIFICATION_TIMEZONE` | IANA zone that people's quiet hours are read in. Default `Africa/Kampala`. |
 | Announcement attachment limits | `ANNOUNCEMENT_MAX_ATTACHMENTS`, `ANNOUNCEMENT_MAX_ATTACHMENT_BYTES`, `ANNOUNCEMENT_ALLOWED_ATTACHMENT_TYPES` | [Attachment limits](#attachment-limits) |
-| SMS delivery and providers | `SMS_ENABLED`, `SMS_PROVIDER`, `SMS_*`, `AFRICASTALKING_*`, `TWILIO_*` | [SMS delivery](sms-delivery.md) |
-| Notification delivery worker and retries | `NOTIFICATION_DELIVERY_WORKER_ENABLED`, `NOTIFICATION_DELIVERY_WORKER_INTERVAL`, `NOTIFICATION_DELIVERY_BATCH_SIZE`, `RETRY_MAX_ATTEMPTS`, `RETRY_BASE_DELAY` | [Notification delivery runbook](operations/notification-delivery-runbook.md) |
+| SMS delivery and providers | `SMS_ENABLED`, `SMS_PROVIDER`, `SMS_*`, `AFRICASTALKING_*` (Twilio is not implemented yet) | [SMS delivery](sms-delivery.md) |
+| Notification delivery worker | `NOTIFICATION_DELIVERY_WORKER_ENABLED`, `NOTIFICATION_DELIVERY_WORKER_INTERVAL`, `NOTIFICATION_DELIVERY_BATCH_SIZE` | [Notification delivery runbook](operations/notification-delivery-runbook.md) |
 | Platform and administrator contact | `PLATFORM_NAME`, `SYSTEM_ADMIN_NAME`, `SYSTEM_ADMIN_EMAIL`, `ADMIN_DASHBOARD_URL` | |
 | Report Scheduler / Health BI | `HEALTH_BI_BASE_URL`, `HEALTH_BI_KEYCLOAK_CLIENT_*`, `HEALTH_BI_TIMEOUT`, `REPORT_SCHEDULER_*` | [Scheduler configuration](scheduler-configuration.md) |
 | Gmail SMTP (optional) | `SMTP_*_GM` | Same fields as the primary SMTP group. When `SMTP_HOST_GM` is set, all platform email (the outbox, notifications, the admin send endpoint and issue-tracker mail) goes through this account, sent from `SMTP_FROM_EMAIL_GM` (or `SMTP_USERNAME_GM`). Unset port and timeouts fall back to 587 and the primary timeouts. `go run ./cmd/cli doctor` (in `backend`) shows which account is in use. |

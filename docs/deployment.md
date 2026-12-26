@@ -175,7 +175,6 @@ For SSH-tunnel access to gateway mode:
    FRONTEND_BASE_URL=http://localhost:8080/
    FRONTEND_REDIRECT_URI=http://localhost:8080/
    AUTH_RETURN_URL_ALLOWED_ORIGINS=http://localhost:8080
-   LOGIN_URL=http://localhost:8080/api/v1/auth/login
    KEYCLOAK_REDIRECT_URI=http://localhost:8080/api/v1/auth/callback
    APP_BASE_URL=http://localhost:8080
    API_BASE_URL=/api
@@ -506,7 +505,6 @@ aligned, for example:
 ```env
 FRONTEND_BASE_URL=https://portals.health.go.ug/
 AUTH_RETURN_URL_ALLOWED_ORIGINS=https://portals.health.go.ug
-LOGIN_URL=https://portals.health.go.ug/api/v1/auth/login
 KEYCLOAK_REDIRECT_URI=https://portals.health.go.ug/api/v1/auth/callback
 API_BASE_URL=/api
 ```
@@ -523,10 +521,10 @@ the backend from `dashboards.health.go.ug/ssobackend` to unprefixed routes on
    TLS certificate.
 2. In the private production env file, move every portal origin to the new host:
    `FRONTEND_BASE_URL` and `FRONTEND_REDIRECT_URI` (`https://portals.health.go.ug/`),
-   `AUTH_RETURN_URL_ALLOWED_ORIGINS`, `LOGIN_URL`, `KEYCLOAK_REDIRECT_URI`,
+   `AUTH_RETURN_URL_ALLOWED_ORIGINS`, `KEYCLOAK_REDIRECT_URI`,
    `APP_BASE_URL` (the bare origin), `ADMIN_DASHBOARD_URL` (`/admin/home`, no
    `/portal`), `DOCS_URL` and `COOKIE_DOMAIN=portals.health.go.ug`. Set
-   `API_BASE_URL=/api`, and drop `/ssobackend` from `LOGIN_URL` and
+   `API_BASE_URL=/api`, and drop `/ssobackend` from
    `KEYCLOAK_REDIRECT_URI`. Keep `HEALTH_BI_BASE_URL` on
    `dashboards.health.go.ug/report-browser`. Set `public_base_url` in
    `/etc/moh-sso/deploy.json` to `https://portals.health.go.ug`.

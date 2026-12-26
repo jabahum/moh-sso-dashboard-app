@@ -41,8 +41,8 @@ from the server's private env file is appended with its default, after a backup
 of the file; a value already on the server is never changed. The scheduler
 defaults are the production Health BI URL, the `report-scheduler-worker` client
 ID, a `30s` timeout and worker interval, and a `24h` delivery-link lifetime.
-`HEALTH_BI_KEYCLOAK_CLIENT_SECRET` (or `HEALTH_BI_KEYCLOAK_CLIENT_SECRET_FILE`)
-has no default: set it on the server, then redeploy or restart the backend.
+`HEALTH_BI_KEYCLOAK_CLIENT_SECRET` has no default: set it on the server, then
+redeploy or restart the backend.
 It is optional for the deploy, so a server without Health BI still deploys; the
 integration stays off until the secret is set. Health BI's settings are never
 deployed from here: install them on the Health BI server.
@@ -116,7 +116,7 @@ or supply a reachable service/IP URL. Health BI must run separately.
 | --- | --- |
 | `HEALTH_BI_BASE_URL` | Required for integration. Health BI application base; production example uses `https://dashboards.health.go.ug/report-browser`. |
 | `HEALTH_BI_KEYCLOAK_CLIENT_ID` | Dedicated worker client; default `report-scheduler-worker`. |
-| `HEALTH_BI_KEYCLOAK_CLIENT_SECRET` | Required Keycloak-issued worker credential, or set `HEALTH_BI_KEYCLOAK_CLIENT_SECRET_FILE` (read by the backend container entrypoint, `infra/docker/backend/entrypoint.sh`). It cannot be made valid just by generating a random local string. |
+| `HEALTH_BI_KEYCLOAK_CLIENT_SECRET` | Required Keycloak-issued worker credential. It cannot be made valid just by generating a random local string. |
 | `HEALTH_BI_TIMEOUT` | HTTP timeout; default `30s`. |
 | `REPORT_SCHEDULER_WORKER_INTERVAL` | Due-work polling interval; default `30s`. |
 | `REPORT_SCHEDULER_DELIVERY_LINK_TTL` | Lifetime of portal delivery links; default `24h`. |

@@ -189,7 +189,7 @@ changes are silently applied during an application rollout.
 ### Keycloak callback and connectivity
 
 Set Keycloak's exact web-client callback to the environment's
-`https://PUBLIC_DOMAIN/api/v1/auth/callback`; match `LOGIN_URL`,
+`https://PUBLIC_DOMAIN/api/v1/auth/callback`; match `KEYCLOAK_REDIRECT_URI`,
 `FRONTEND_BASE_URL`, allowed return origins and cookie domain in the server env.
 Backend-to-Keycloak and database URLs must be reachable from the application host.
 Test TLS/DNS and direct private upstream connectivity before the first rollout.

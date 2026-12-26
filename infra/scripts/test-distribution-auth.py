@@ -156,7 +156,6 @@ def main():
             'KEYCLOAK_REDIRECT_URI': 'https://portal.fixture.example.org/ssobackend/api/v1/auth/callback',
             'FRONTEND_BASE_URL': 'https://portal.fixture.example.org/',
             'FRONTEND_REDIRECT_URI': 'https://portal.fixture.example.org/',
-            'TOKEN_SYMMETRIC_KEY': '01234567890123456789012345678901',
             'DB_HOST': 'backend-db', 'DB_PORT': '5432', 'DB_USER': 'postgres', 'DB_NAME': 'sso_dashboard',
             'REMOTE_DB_HOST': 'backend-db', 'REMOTE_DB_PORT': '5432', 'REMOTE_DB_USER': 'postgres',
             'REMOTE_DB_NAME': 'sso_dashboard', 'REMOTE_DB_PASSWORD': SECRET,
