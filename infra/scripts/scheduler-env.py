@@ -141,8 +141,12 @@ def main():
     parser.add_argument('--client-secret-file', default=os.environ.get('SCHEDULER_CLIENT_SECRET_FILE') or None)
     args = parser.parse_args()
     profile = 'prod' if args.mode in ('prod', 'gateway', 'remote') else args.mode
-    name = 'external-dev' if profile == 'external' else profile
-    portal = Path(args.env_file) if args.env_file else ROOT / f'infra/env/{name}.env'
+    # Two templates: external mode is development against production Keycloak.
+    # A private external-dev.env from before that layout is still updated.
+    name = 'dev' if profile == 'external' else profile
+    legacy = ROOT / 'infra/env/external-dev.env'
+    default_portal = legacy if profile == 'external' and legacy.exists() else ROOT / f'infra/env/{name}.env'
+    portal = Path(args.env_file) if args.env_file else default_portal
     healthbi = Path(args.healthbi_env_file) if args.healthbi_env_file else ROOT / f'infra/env/scheduler-healthbi.{profile}.env'
     if not portal.is_absolute():
         portal = ROOT / portal

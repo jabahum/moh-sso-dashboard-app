@@ -46,10 +46,12 @@ class ComposeTests(unittest.TestCase):
             for mode in ('prod', 'remote', 'gateway', 'distribution'):
                 configuration = root / 'deploy.json'
                 trust = ROOT / 'infra/nginx/trusted-proxies.conf'
+                remote_env = root / 'remote.env'
+                remote_env.write_text('APP_BIND_ADDRESS=10.0.0.20\n')
                 configuration.write_text(json.dumps({
                     'schema_version': 1, 'deploy_root': str(root), 'mode': mode,
                     'env_file': str(ROOT / 'infra/env/prod.env.example'),
-                    'remote_env_file': str(ROOT / 'infra/env/remote-proxy.env.example'),
+                    'remote_env_file': str(remote_env),
                     'gateway_trusted_proxies_file': str(trust),
                     'secret_files': {}, 'verify_public_edge': False}))
                 server = Server(configuration)
@@ -93,6 +95,27 @@ class ComposeTests(unittest.TestCase):
                     self.assertEqual(call['args'].count('--env-file'), 2)
                 self.assertEqual(call['dev' if mode in ('dev', 'external') else 'app'], str(private_env))
             self.assertFalse(marker.exists(), 'Environment files must never execute as shell code')
+
+    def test_remote_mode_reads_the_bind_address_from_the_production_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            fake = tmp / 'docker'
+            fake.write_text('#!/usr/bin/env python3\nimport json,sys\nprint(json.dumps(sys.argv[1:]))\n')
+            fake.chmod(0o755)
+            settings = tmp / 'prod.env'
+            env = {**os.environ, 'PATH': str(tmp) + os.pathsep + os.environ['PATH'], 'ENV_FILE': str(settings)}
+            env.pop('REMOTE_ENV_FILE', None)
+            run = lambda: subprocess.run(['sh', str(ROOT / 'infra/scripts/compose.sh'), 'remote', 'config', '--quiet'],
+                                         cwd=tmp, env=env, text=True, capture_output=True)
+            for loopback in ('APP_BIND_ADDRESS=127.0.0.1\n', 'OTHER=1\n'):
+                settings.write_text(loopback)
+                result = run()
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("private IP", result.stderr)
+            settings.write_text('APP_BIND_ADDRESS=10.0.0.20\n')
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout).count('--env-file'), 1)
 
     def test_local_https_switch_adds_the_override_only_in_dev(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -311,8 +334,8 @@ class ComposeTests(unittest.TestCase):
             self.assertEqual(env['KEYCLOAK_REALM'], 'moh-dev')
 
     def test_external_keycloak_mode_has_no_local_idp_dependency(self):
-        model = config('infra/compose/docker-compose-without-keycloak.yml', 'infra/env/external-dev.env.example',
-                       DEV_ENV_FILE=str(ROOT / 'infra/env/external-dev.env.example'),
+        model = config('infra/compose/docker-compose-without-keycloak.yml', 'infra/env/dev.env.example',
+                       DEV_ENV_FILE=str(ROOT / 'infra/env/dev.env.example'),
                        KEYCLOAK_INTERNAL_URL='https://identity.example.org',
                        KEYCLOAK_BASE_URL='https://identity.example.org',
                        KEYCLOAK_EXTERNAL_URL='https://identity.example.org', KEYCLOAK_REALM='external',

@@ -238,8 +238,10 @@ join callbacks run.
 
 ### Running the minimal backend
 
-Copy `infra/env/core.env.example` to `infra/env/core.env`, configure your real
-Keycloak and separately hosted frontend URLs, and create the five files under
+Copy `infra/env/prod.env.example` to `infra/env/prod.env`, apply its "core-only
+profile" section (`PLATFORM_PROFILE=core`, an immutable `DISTRIBUTION_TAG`, your
+realm and RBAC sync values), configure your real Keycloak and separately hosted
+frontend URLs, and create the five files under
 `infra/secrets` referenced by `infra/compose/docker-compose.core.yml`:
 `db_password.txt`, `keycloak_admin_secret.txt`, `keycloak_web_secret.txt`,
 `redis_password.txt` and `token_symmetric_key.txt`. Use a 32-character token
@@ -247,8 +249,8 @@ key. Environment variables ending in `_SECRET_FILE` in the Compose model allow
 operator-selected paths. Operator env/secret files are ignored by Git.
 
 ```sh
-docker compose --env-file infra/env/core.env -f infra/compose/docker-compose.core.yml config --quiet
-docker compose --env-file infra/env/core.env -f infra/compose/docker-compose.core.yml up -d --build
+docker compose --env-file infra/env/prod.env -f infra/compose/docker-compose.core.yml config --quiet
+docker compose --env-file infra/env/prod.env -f infra/compose/docker-compose.core.yml up -d --build
 ```
 
 This entry point starts only primary Postgres, Redis and the backend. The

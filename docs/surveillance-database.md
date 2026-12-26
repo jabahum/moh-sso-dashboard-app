@@ -52,9 +52,10 @@ There is no fallback to the primary database. An exact primary host/port/databas
 target is rejected; configure distinct database destinations even when host aliases
 are used. Previous `SURVEILLANCE_DB_*`
 settings are no longer read: migrate private environment and password-file keys
-before restarting an existing installation with this version. The local host-process
-example is `infra/env/observatory.env.example`; Compose sets its internal hostname
-and port explicitly.
+before restarting an existing installation with this version. For a backend running
+outside Docker, set the `OBSERVATORY_DB_*` values in `infra/env/dev.env.example` to
+`127.0.0.1` and `OBSERVATORY_DB_LOCAL_PORT` (default `55434`); Compose sets its
+internal hostname and port explicitly.
 
 The standalone `cmd/surveillance-db` initializer uses the same Observatory settings.
 Its command and the `internal/db/surveillance_migrations` directory retain their

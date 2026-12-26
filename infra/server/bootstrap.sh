@@ -14,7 +14,7 @@ usermod -aG docker "$DEPLOY_USER"
 for directory in "$DEPLOY_ROOT" "$DEPLOY_ROOT/incoming" "$DEPLOY_ROOT/releases" "$DEPLOY_ROOT/state" /etc/moh-sso /etc/moh-sso/secrets /var/backups/moh-sso; do
   install -d -m 0750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$directory"
 done
-for pair in 'infra/server/deploy.json.example:deploy.json' 'infra/env/prod.env.example:prod.env' 'infra/env/remote-proxy.env.example:remote-proxy.env' 'infra/nginx/trusted-proxies.conf:trusted-proxies.conf'; do
+for pair in 'infra/server/deploy.json.example:deploy.json' 'infra/env/prod.env.example:prod.env' 'infra/nginx/trusted-proxies.conf:trusted-proxies.conf'; do
   source=${pair%%:*}; destination=/etc/moh-sso/${pair#*:}
   if [[ ! -e $destination ]]; then
     install -m 0600 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$ROOT/$source" "$destination"

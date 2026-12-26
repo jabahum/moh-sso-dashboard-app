@@ -3,7 +3,6 @@
   "mode": "remote",
   "deploy_root": "/opt/moh-sso",
   "env_file": "/etc/moh-sso/prod.env",
-  "remote_env_file": "/etc/moh-sso/remote-proxy.env",
   "secret_files": {
     "DB_PASSWORD_SECRET_FILE": "/etc/moh-sso/secrets/db_password.txt",
     "KEYCLOAK_ADMIN_SECRET_FILE": "/etc/moh-sso/secrets/keycloak_admin_client_secret.txt",

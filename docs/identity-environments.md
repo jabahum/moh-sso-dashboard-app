@@ -74,7 +74,8 @@ and replace the example application URLs with those you will use. Each entry has
 is allowed; `production` and arbitrary realm names are rejected. These URLs configure
 the portal clients; this command does not deploy those application environments.
 
-Copy `infra/env/identity-shared.env.example` to a private file outside source control
+Copy the "existing Keycloak" lines of the operator-only Keycloak bootstrap section
+at the end of `infra/env/prod.env.example` into a private file outside source control
 and load/export it using your normal operator secret-management process. Set
 `KEYCLOAK_BASE_URL` to the existing HTTPS identity URL, for example
 `https://auth.health.go.ug`. Choose **one** authentication mode:
@@ -163,7 +164,9 @@ old browser URLs removed until configured for this environment.
 
 ### Start the stack
 
-Copy `infra/env/identity.env.example` to a private file outside the repository. Set a
+Copy the "separate Keycloak instance stack" lines of the operator-only Keycloak
+bootstrap section at the end of `infra/env/prod.env.example` into a private file
+outside the repository. Uncomment them there, never in the portal's env file. Set a
 unique project, identity hostname, loopback port, generated import file path and
 private database/bootstrap passwords. Then:
 

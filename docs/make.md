@@ -29,8 +29,8 @@ root Makefile; use `make -C backend help` for the backend's own commands.
 | `prod` | Application containers; Nginx runs outside Compose | `infra/env/prod.env` |
 | `dev` | Source builds with local Keycloak, databases, Redis and MailHog | `infra/env/dev.env`, falling back to `infra/env/dev.env.example` |
 | `gateway` | Production plus container Nginx; app ports remain unpublished | `infra/env/prod.env` |
-| `remote` | Production reachable from Nginx on another machine | `infra/env/prod.env` plus `infra/env/remote-proxy.env` |
-| `external` | Development with external Keycloak | `infra/env/external-dev.env` |
+| `remote` | Production reachable from Nginx on another machine | `infra/env/prod.env`, with `APP_BIND_ADDRESS` set to the private IP |
+| `external` | Development with external Keycloak | `infra/env/dev.env`, with the external Keycloak section applied |
 | `distribution` | Pinned-module distribution stack (`infra/compose/docker-compose.distribution.yml`); see [modular distribution](../infra/distribution.md). Not listed by `make help`. | `infra/env/prod.env` |
 
 Prepare private files from the corresponding examples and edit them before use:
@@ -38,10 +38,10 @@ Prepare private files from the corresponding examples and edit them before use:
 ```bash
 cp infra/env/dev.env.example infra/env/dev.env
 cp infra/env/prod.env.example infra/env/prod.env
-cp infra/env/remote-proxy.env.example infra/env/remote-proxy.env
-# For external Keycloak:
-cp infra/env/external-dev.env.example infra/env/external-dev.env
 ```
+
+`remote` and `external` use these same two files; their sections at the end of
+each template say which values to change.
 
 These are alternatives; only create the files for the mode you use. Production
 also needs release tags, reachable data services and real files in `infra/secrets/`.

@@ -40,7 +40,7 @@ services:
     init: true
     stop_grace_period: 60s
     security_opt: [no-new-privileges:true]
-    env_file: ${APP_ENV_FILE:-../env/core.env}
+    env_file: ${APP_ENV_FILE:-../env/prod.env}
     environment:
       PLATFORM_PROFILE: core
       DB_HOST: backend-db

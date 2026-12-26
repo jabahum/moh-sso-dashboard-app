@@ -58,7 +58,7 @@ class SchedulerEnvTests(unittest.TestCase):
         self.assertEqual(env.values(self.healthbi)['SCHEDULER_ARTIFACT_SIGNING_KEY'], key)
 
     def test_bootstraps_complete_private_env_from_each_mode_template(self):
-        for mode, name in [('prod', 'prod'), ('dev', 'dev'), ('external', 'external-dev')]:
+        for mode, name in [('prod', 'prod'), ('dev', 'dev'), ('external', 'dev')]:
             with self.subTest(mode=mode):
                 portal = self.portal.parent / f'{mode}.env'
                 peer = self.portal.parent / f'healthbi-{mode}.env'

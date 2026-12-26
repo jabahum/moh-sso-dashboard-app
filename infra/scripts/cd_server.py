@@ -99,7 +99,7 @@ class Server:
             file = 'docker-compose.distribution.release.yml'
         default_project = 'moh-sso-distribution' if record['mode'] == 'distribution' else 'moh-sso-dashboard'
         command = ['docker', 'compose', '--project-name', record.get('project_name', default_project), '--env-file', record['env_file']]
-        if record['mode'] == 'remote':
+        if record['mode'] == 'remote' and record.get('remote_env_file'):
             command += ['--env-file', record['remote_env_file']]
         command += ['-f', str(Path(record['release_dir']) / 'infra/compose' / file),
                     '-f', record['override_file'], *args]
@@ -183,7 +183,7 @@ class Server:
         record = {'release_dir': str(release), 'manifest': manifest, 'mode': self.config['mode'],
                   'project_name': self.project,
                   'env_file': str(env_file), 'override_file': str(snapshot / 'images.json')}
-        if record['mode'] == 'remote':
+        if record['mode'] == 'remote' and self.config.get('remote_env_file'):
             remote = snapshot / 'remote.env'
             shutil.copyfile(self.config['remote_env_file'], remote)
             remote.chmod(0o600)
@@ -208,7 +208,19 @@ class Server:
             raise ValueError('All production secret paths for the selected topology must be configured')
         required = [self.config['env_file'], *self.config['secret_files'].values()]
         if self.config['mode'] == 'remote':
-            required.append(self.config.get('remote_env_file', ''))
+            # Nginx is on another machine, so the application binds to this
+            # server's private IP: from a separate remote env file when one is
+            # configured (older setups), otherwise APP_BIND_ADDRESS in env_file.
+            if 'remote_env_file' in self.config:
+                required.append(self.config['remote_env_file'])
+            elif Path(self.config['env_file']).is_file():
+                bind = ''
+                for line in Path(self.config['env_file']).read_text().splitlines():
+                    match = re.match(r"^\s*APP_BIND_ADDRESS\s*=\s*(.*)$", line)
+                    if match:
+                        bind = match[1].strip().strip('"\'')
+                if not bind or bind.startswith('127.') or bind in ('localhost', '0.0.0.0'):
+                    raise ValueError("Remote mode needs APP_BIND_ADDRESS in the env file set to this server's private IP")
         if self.config['mode'] in ('gateway', 'distribution'):
             required.append(self.config.get('gateway_trusted_proxies_file', ''))
         for value in required:

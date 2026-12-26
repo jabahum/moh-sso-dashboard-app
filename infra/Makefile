@@ -64,7 +64,7 @@ infra-help:
 	@echo '  make scheduler-env-check                    Test env generation and credential preservation'
 	@echo ''
 	@echo 'ENV_FILE overrides the main env file; REMOTE_ENV_FILE selects the remote overlay.'
-	@echo 'Defaults: infra/env/{prod,dev,external-dev,remote-proxy}.env; dev has an example fallback.'
+	@echo 'Defaults: infra/env/prod.env (prod, remote, gateway, distribution) and infra/env/dev.env (dev, external); dev has an example fallback.'
 	@echo 'Override paths are relative to the repo root or absolute. Env files are never sourced.'
 	@echo 'Guide: docs/make.md (prerequisites, examples, generated files and command effects).'
 	@echo 'CD: make cd-check; server commands cd-preflight, cd-status, cd-verify, cd-rollback [DEPLOY_CONFIG=...]'

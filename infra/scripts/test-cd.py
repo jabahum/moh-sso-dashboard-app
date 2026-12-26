@@ -504,6 +504,30 @@ class EnvironmentUpgrades(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bundle.build_environment_contract(name+'=\n', {'schema_version': 1, 'defaults': {name: default}})
 
+    def test_remote_mode_without_a_separate_file_needs_a_private_bind_address(self):
+        secrets = {}
+        for key in ('DB_PASSWORD_SECRET_FILE', 'KEYCLOAK_ADMIN_SECRET_FILE', 'KEYCLOAK_WEB_SECRET_FILE'):
+            secret = self.root / (key.lower() + '.txt')
+            secret.write_text('private\n')
+            secrets[key] = str(secret)
+        config = self.root / 'remote.json'
+        config.write_text(json.dumps({'schema_version': 1, 'deploy_root': str(self.root), 'mode': 'remote',
+                                      'env_file': str(self.env), 'secret_files': secrets,
+                                      'verify_public_edge': False}))
+        calls = []
+        runner = lambda args, **_: calls.append(args) or ('2.29.0' if 'version' in args else '27.0.0')
+        server = Server(config, runner=runner)
+        for value in ('127.0.0.1', '', 'localhost'):
+            self.env.write_text('APP_BIND_ADDRESS=' + value + '\n')
+            with self.assertRaisesRegex(ValueError, 'private IP'):
+                server.preflight()
+        self.env.write_text('APP_BIND_ADDRESS=10.0.0.20\n')
+        server.preflight()
+        record = server.candidate(self.release)
+        self.assertNotIn('remote_env_file', record)
+        server.compose(record, 'config')
+        self.assertEqual(calls[-1].count('--env-file'), 1)
+
     def test_release_contract_adds_scheduler_settings_without_changing_existing_values(self):
         root = Path(__file__).resolve().parents[2]
         contract = bundle.build_environment_contract((root / 'infra/env/prod.env.example').read_text(),

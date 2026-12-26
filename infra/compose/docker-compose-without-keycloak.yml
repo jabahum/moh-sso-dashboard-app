@@ -1,5 +1,6 @@
 # Development with an external Keycloak; no local IdP dependency is started.
-# Requires infra/env/external-dev.env with the external URLs/client secrets.
+# Requires infra/env/dev.env with the external Keycloak values from the
+# "production Keycloak (external mode)" section of dev.env.example.
 name: moh-sso-dashboard-dev
 include:
   - path:

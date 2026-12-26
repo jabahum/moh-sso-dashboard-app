@@ -179,4 +179,4 @@ The first three are fallbacks: the shell reads `singleSpaOrchestration`, `microf
 - `FRONTEND_RUNTIME_CONFIG_PREPARED`: when `true`, `npm run dev` / `dev:shell` leaves `public/config.js` untouched.
 - `FRONTEND_MODULE_SOURCE`: `workspace` or `npm`; overrides the `source` in `module-sources.json`.
 
-For local-only visualizer proxying, copy `infra/env/frontend.env.example` to `frontend/.env.local` and set the cookie there if needed.
+For local-only visualizer proxying, copy the `VITE_VISUALIZER_*` lines from the "frontend dev server" section of `infra/env/dev.env.example` into `frontend/.env.local` and set the cookie there if needed.

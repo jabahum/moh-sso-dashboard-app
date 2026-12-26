@@ -8,12 +8,17 @@ Health BI; the runtime contract is in [the scheduler backend contract](scheduler
 
 ## Which file holds what
 
-| Template | Read by | Holds |
+Both environments' settings live in the two templates:
+
+| Template | Section | Read by |
 | --- | --- | --- |
-| `infra/env/prod.env.example` | Portal backend, **production** | `HEALTH_BI_*` and `REPORT_SCHEDULER_*` |
-| `infra/env/dev.env.example` | Portal backend, **development** with local Keycloak | the same names, local values |
-| `infra/env/external-dev.env.example` | Portal backend, **development** against `auth.health.go.ug` | the same names |
-| `infra/env/scheduler-healthbi.env.example` | **Health BI**, never the portal | `SCHEDULER_*`, `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `BASE_PATH` |
+| `infra/env/prod.env.example` | "Report Scheduler: portal side (PRODUCTION)": `HEALTH_BI_*`, `REPORT_SCHEDULER_*` | Portal backend, **production** |
+| `infra/env/prod.env.example` | "Report Scheduler: Health BI side (PRODUCTION)", commented: `SCHEDULER_*`, `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `BASE_PATH` | **Health BI**, never the portal |
+| `infra/env/dev.env.example` | "Report Scheduler: portal side (DEVELOPMENT)" | Portal backend, **development** (local or external Keycloak) |
+| `infra/env/dev.env.example` | "Report Scheduler: Health BI side (DEVELOPMENT)", commented | a local **Health BI** |
+
+The Health BI sections stay commented because the portal loads its whole env file;
+`make scheduler-env` writes Health BI's values to a separate private file.
 
 `HEALTH_BI_*` names belong to the portal; `SCHEDULER_*` names belong to Health BI.
 
@@ -50,7 +55,8 @@ For local application services using external Keycloak:
 make scheduler-env COMPOSE_ENV=external
 ```
 
-This updates scheduler fields in `infra/env/external-dev.env` and generates
+This updates scheduler fields in `infra/env/dev.env` (or an existing
+`infra/env/external-dev.env` from the older layout) and generates
 `infra/env/scheduler-healthbi.external.env` for the Health BI operator. Both files
 are private, ignored by Git/Docker builds and written with mode 0600. Unrelated
 application settings and existing worker credentials are retained. Reruns retain

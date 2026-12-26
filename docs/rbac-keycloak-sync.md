@@ -61,7 +61,7 @@ RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=true
 RBAC_STARTUP_SYNC_FAIL_ON_ERROR=false
 ```
 
-The shipped environment templates override several of these. `infra/env/dev.env.example`, `infra/env/prod.env.example`, `infra/env/core.env.example` and `infra/env/external-dev.env.example` all set `RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=false`. `prod.env.example` also sets `RBAC_STARTUP_SYNC_REALM_EXPORT=false`, and `core.env.example` turns off realm-export, live Keycloak and user sync. Push-to-Keycloak is therefore on only when the variable is left unset.
+The shipped environment templates override several of these. `infra/env/dev.env.example` and `infra/env/prod.env.example` both set `RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=false`. `prod.env.example` also sets `RBAC_STARTUP_SYNC_REALM_EXPORT=false`, and its core-only profile section turns off live Keycloak and user sync. Push-to-Keycloak is therefore on only when the variable is left unset.
 
 Startup order (`backend/internal/bootstrap/rbac_sync.go`):
 

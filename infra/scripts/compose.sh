@@ -10,7 +10,10 @@ case "$mode" in
   gateway) file=infra/compose/docker-compose-nginx.yml; default_env=infra/env/prod.env ;;
   distribution) file=infra/compose/docker-compose.distribution.yml; default_env=infra/env/prod.env ;;
   dev) file=infra/compose/docker-compose.dev.yml; default_env=infra/env/dev.env ;;
-  external) file=infra/compose/docker-compose-without-keycloak.yml; default_env=infra/env/external-dev.env ;;
+  external)
+    file=infra/compose/docker-compose-without-keycloak.yml; default_env=infra/env/dev.env
+    # A private external-dev.env from before the two-template layout still works.
+    if [ -f infra/env/external-dev.env ]; then default_env=infra/env/external-dev.env; fi ;;
   *) echo "Usage: $0 prod|dev|gateway|remote|external|distribution <compose arguments>" >&2; exit 2 ;;
 esac
 env_file=${ENV_FILE:-$default_env}
@@ -37,12 +40,24 @@ if [ "$mode" = distribution ]; then
   export FRONTEND_TAG=${FRONTEND_TAG:-distribution-build}
 fi
 if [ "$mode" = remote ]; then
+  # Nginx runs on another machine, so the application must bind to this
+  # server's private IP. Set APP_BIND_ADDRESS in the production env file; a
+  # separate remote-proxy.env from older setups is still honoured.
   remote_env=${REMOTE_ENV_FILE:-infra/env/remote-proxy.env}
-  if [ ! -f "$remote_env" ]; then
-    echo "Missing remote settings: $remote_env. Copy infra/env/remote-proxy.env.example first." >&2
+  if [ -f "$remote_env" ]; then
+    exec docker compose --env-file "$env_file" --env-file "$remote_env" -f "$file" "$@"
+  fi
+  if [ -n "${REMOTE_ENV_FILE:-}" ]; then
+    echo "Missing remote settings: $remote_env." >&2
     exit 2
   fi
-  exec docker compose --env-file "$env_file" --env-file "$remote_env" -f "$file" "$@"
+  bind=$(sed -n 's/^[[:space:]]*APP_BIND_ADDRESS[[:space:]]*=[[:space:]]*//p' "$env_file" | tail -n 1 | tr -d "\"' ")
+  case "$bind" in
+    ''|127.*|localhost|0.0.0.0)
+      echo "Remote mode needs APP_BIND_ADDRESS in $env_file set to this server's private IP (not ${bind:-empty})." >&2
+      exit 2 ;;
+  esac
+  exec docker compose --env-file "$env_file" -f "$file" "$@"
 fi
 if [ "${LOCAL_HTTPS:-0}" != 0 ]; then
   # Opt-in local HTTPS for the dev stack (infra/compose/local-https/README.md):

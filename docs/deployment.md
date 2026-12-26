@@ -38,8 +38,8 @@ with Node 22; local frontend development uses the version in `frontend/.nvmrc`
 | `prod` | `docker-compose.prod.yml` (includes `docker-compose.yml`) | `infra/env/prod.env` |
 | `dev` | `docker-compose.dev.yml` | `infra/env/dev.env`, with checked-in fallback |
 | `gateway` | `docker-compose-nginx.yml` | `infra/env/prod.env` |
-| `remote` | `docker-compose.prod.yml` | production file plus `infra/env/remote-proxy.env` |
-| `external` | `docker-compose-without-keycloak.yml` | `infra/env/external-dev.env` |
+| `remote` | `docker-compose.prod.yml` | `infra/env/prod.env` with `APP_BIND_ADDRESS` set to the private IP (an older `infra/env/remote-proxy.env` is still read) |
+| `external` | `docker-compose-without-keycloak.yml` | `infra/env/dev.env` with the external Keycloak section applied (an older `infra/env/external-dev.env` is still read) |
 | `distribution` | `docker-compose.distribution.yml` | `infra/env/prod.env`; see [modular distribution](../infra/distribution.md) |
 
 Use `make compose-config COMPOSE_ENV=dev`, for example, to validate one mode.
@@ -232,9 +232,10 @@ module servers; the default runs the shell with local modules.
 
 ### External Keycloak
 
-1. Copy `infra/env/external-dev.env.example` to `infra/env/external-dev.env`. It
-   uses the production Keycloak URL `https://auth.health.go.ug` while application
-   URLs stay on localhost.
+1. Copy `infra/env/dev.env.example` to `infra/env/dev.env` and replace its Keycloak
+   values with the "production Keycloak (external mode)" section at the end of the
+   file. It uses `https://auth.health.go.ug` while application URLs stay on
+   localhost.
 2. Set the realm/client IDs to match that server and fill both client secrets
    privately.
 3. Run `make compose-external-up`.
@@ -343,14 +344,14 @@ Browser --HTTPS--> Nginx machine 10.0.0.10
 Both IPs are examples. On the application machine:
 
 ```bash
-cp infra/env/remote-proxy.env.example infra/env/remote-proxy.env
-# Edit APP_BIND_ADDRESS to the application's real private/VPN IPv4.
+# In infra/env/prod.env, set APP_BIND_ADDRESS to the application's real
+# private/VPN IPv4 (not 127.0.0.1); remote mode refuses a loopback address.
 make compose-config COMPOSE_ENV=remote
 make compose-remote-up
 ```
 
-The remote overlay contains network settings only; release tags and credentials
-stay in the production env file. Use `COMPOSE_ENV=remote` for subsequent pull,
+Release tags, credentials and the binding address all live in the production env
+file. Use `COMPOSE_ENV=remote` for subsequent pull,
 restart and rollback commands. The application host must own the binding IP.
 
 On the Nginx machine install the host snippets, then replace only its upstream file:

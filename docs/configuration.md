@@ -11,16 +11,17 @@ edit the examples with real values.
 
 ## Which environment file to use
 
+There are two templates, one per environment:
+
 | File (copy from `*.example`) | Use it for |
 | --- | --- |
-| `infra/env/dev.env` | Local development with `make compose-dev-up` or `make dev`. Copy to `backend/app.env` instead when running Go outside Docker, and point DB/Redis hosts at `localhost` and the published ports. |
-| `infra/env/external-dev.env` | Local services signing in through the production Keycloak server. Other defaults come from `dev.env.example`. |
-| `infra/env/prod.env` | Production Compose. The database password and Keycloak admin/web client secrets are read from files (`infra/secrets/*.txt` by default, or the `*_SECRET_FILE` paths); other credentials stay in this file. See [deployment](deployment.md#production-and-development-environments). |
-| `infra/env/remote-proxy.env` | Nginx on a separate machine; holds the application's private IP. See [Nginx on a separate machine](deployment.md#nginx-on-a-separate-machine). |
-| `infra/env/core.env` | The core-only distribution profile. See [platform core](platform-core.md). |
-| `infra/env/observatory.env` | A local Observatory PostgreSQL for surveillance. See [surveillance database](surveillance-database.md). |
-| `infra/env/identity.env`, `infra/env/identity-shared.env` | Operator-only Keycloak realm bootstrap. Keep the populated copies outside the repository. See [identity environments](identity-environments.md). |
-| `infra/env/frontend.env` | Vite dev-server proxy settings for the visualizer (`VITE_*`). |
+| `infra/env/dev.env` | **Development.** Local development with `make compose-dev-up` or `make dev`; copy to `backend/app.env` instead when running Go outside Docker, and point DB/Redis hosts at `localhost` and the published ports. Its closing sections cover development against the production Keycloak (`external` mode), the local Observatory database port, the frontend dev server's `VITE_*` proxy settings (which go in `frontend/.env.local`) and Health BI's development scheduler settings. |
+| `infra/env/prod.env` | **Production**, for every server mode (`prod`, `remote`, `gateway`, `distribution`). The database password and Keycloak admin/web client secrets are read from files (`infra/secrets/*.txt` by default, or the `*_SECRET_FILE` paths); other credentials stay in this file. Its closing sections cover Nginx on a separate machine (`APP_BIND_ADDRESS`), the core-only profile, Health BI's production scheduler settings and the operator-only Keycloak bootstrap settings. See [deployment](deployment.md#production-and-development-environments). |
+
+Commented sections hold settings that another program reads: Health BI's own
+scheduler settings and the Keycloak bootstrap credentials. Keep them commented in
+the portal's file, because the backend loads the whole file into its container;
+copy the block you need into that program's private file.
 
 Never commit populated copies of these files.
 
