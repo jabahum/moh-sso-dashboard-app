@@ -25,6 +25,11 @@ copy the block you need into that program's private file.
 
 Never commit populated copies of these files.
 
+In production the backend refuses to start when a password, client secret or API
+key is a value published in this repository (the development template, the local
+Keycloak realm import, common defaults such as `postgres`) or is still a
+`replace-with-…` placeholder. The error names the setting, never its value.
+
 ## Backend settings by group
 
 Groups follow the section headings in `infra/env/dev.env.example`.

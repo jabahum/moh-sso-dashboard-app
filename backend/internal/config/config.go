@@ -977,6 +977,9 @@ func validateConfig(c *Config) error {
 	if err := validateDatabaseConfig(c); err != nil {
 		return err
 	}
+	if err := validateProductionSecrets(c); err != nil {
+		return err
+	}
 	if c.CoreOnly() {
 		return nil
 	}

@@ -35,3 +35,8 @@ infra/portal/portal-config.json
 
 # Throwaway Keycloak for app testing (infra/scripts/app-auth-lab.py)
 .app-auth-lab/
+
+# Local TLS material; generate it per machine, never commit keys.
+infra/certs/
+*.p12
+*-key.pem
