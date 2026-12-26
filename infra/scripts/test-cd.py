@@ -504,6 +504,36 @@ class EnvironmentUpgrades(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bundle.build_environment_contract(name+'=\n', {'schema_version': 1, 'defaults': {name: default}})
 
+    def test_release_contract_adds_scheduler_settings_without_changing_existing_values(self):
+        root = Path(__file__).resolve().parents[2]
+        contract = bundle.build_environment_contract((root / 'infra/env/prod.env.example').read_text(),
+                                                     json.loads((root / 'infra/env/deployment-policy.json').read_text()))
+        settings = {item['name']: item for item in contract['settings']}
+        self.assertEqual(settings['HEALTH_BI_BASE_URL']['default'], 'https://dashboards.health.go.ug/report-browser')
+        self.assertEqual(settings['HEALTH_BI_KEYCLOAK_CLIENT_ID']['default'], 'report-scheduler-worker')
+        self.assertEqual(settings['REPORT_SCHEDULER_DELIVERY_LINK_TTL']['default'], '24h')
+        # The worker secret comes from Keycloak, never from a default, and stays optional.
+        self.assertEqual(settings['HEALTH_BI_KEYCLOAK_CLIENT_SECRET']['default'], '')
+        self.assertFalse(settings['HEALTH_BI_KEYCLOAK_CLIENT_SECRET']['required'])
+        # Health BI's own settings are not portal settings.
+        self.assertFalse(any(name.startswith('SCHEDULER_') for name in settings))
+
+        self.env.write_text('HEALTH_BI_BASE_URL=https://operator.example.org/bi\nHEALTH_BI_KEYCLOAK_CLIENT_SECRET=private-worker\n')
+        (self.release / 'environment-contract.json').write_text(json.dumps(contract))
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                self.server.prepare_environment(self.release)
+            except ValueError as error:
+                # Unrelated required production settings are empty in this test env.
+                self.assertIn('Required production environment settings', str(error))
+        text = self.env.read_text()
+        self.assertIn('HEALTH_BI_BASE_URL=https://operator.example.org/bi\n', text)
+        self.assertEqual(text.count('HEALTH_BI_BASE_URL='), 1)
+        self.assertIn('HEALTH_BI_KEYCLOAK_CLIENT_SECRET=private-worker\n', text)
+        self.assertIn('HEALTH_BI_KEYCLOAK_CLIENT_ID=report-scheduler-worker\n', text)
+        self.assertIn('REPORT_SCHEDULER_WORKER_INTERVAL=30s\n', text)
+        self.assertIn('HEALTH_BI_KEYCLOAK_CLIENT_SECRET_FILE=\n', text)
+
     def test_missing_contract_or_pending_recovery_does_not_modify_private_environment(self):
         original = self.env.read_bytes()
         with self.assertRaisesRegex(ValueError, 'contract is missing'):

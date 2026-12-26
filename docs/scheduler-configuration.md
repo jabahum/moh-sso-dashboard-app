@@ -6,6 +6,42 @@ only on the portal backend. The artifact signing key belongs only on Health BI.
 This page is for operators preparing Report Scheduler settings for the portal and
 Health BI; the runtime contract is in [the scheduler backend contract](scheduler-backend.md).
 
+## Which file holds what
+
+| Template | Read by | Holds |
+| --- | --- | --- |
+| `infra/env/prod.env.example` | Portal backend, **production** | `HEALTH_BI_*` and `REPORT_SCHEDULER_*` |
+| `infra/env/dev.env.example` | Portal backend, **development** with local Keycloak | the same names, local values |
+| `infra/env/external-dev.env.example` | Portal backend, **development** against `auth.health.go.ug` | the same names |
+| `infra/env/scheduler-healthbi.env.example` | **Health BI**, never the portal | `SCHEDULER_*`, `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `BASE_PATH` |
+
+`HEALTH_BI_*` names belong to the portal; `SCHEDULER_*` names belong to Health BI.
+
+### Production and development values
+
+| Setting | Production | Development (local Keycloak) |
+| --- | --- | --- |
+| Portal `HEALTH_BI_BASE_URL` | `https://dashboards.health.go.ug/report-browser` | `http://host.docker.internal:8080` |
+| Portal `HEALTH_BI_KEYCLOAK_CLIENT_ID` | `report-scheduler-worker` | `report-scheduler-worker` |
+| Portal `HEALTH_BI_KEYCLOAK_CLIENT_SECRET` | from Keycloak realm `MoH`, set on the server | filled by `make sso-up` from the local realm import |
+| Health BI `KEYCLOAK_URL`, `KEYCLOAK_REALM` | `https://auth.health.go.ug`, `MoH` | `http://localhost:8081`, `moh-realm` |
+| Health BI `SCHEDULER_PUBLIC_BASE_URL`, `BASE_PATH` | `https://dashboards.health.go.ug/report-browser`, `/report-browser` | `http://localhost:8080`, empty |
+| Health BI `SCHEDULER_KEYCLOAK_AUDIENCE`, `SCHEDULER_KEYCLOAK_ROLE` | `data-statistics`, `report_scheduler_service` | the same |
+
+### How deploys apply portal settings
+
+Each release bundle carries the setting names in `prod.env.example` with the
+defaults in `infra/env/deployment-policy.json`. During a deploy, any name missing
+from the server's private env file is appended with its default, after a backup
+of the file; a value already on the server is never changed. The scheduler
+defaults are the production Health BI URL, the `report-scheduler-worker` client
+ID, a `30s` timeout and worker interval, and a `24h` delivery-link lifetime.
+`HEALTH_BI_KEYCLOAK_CLIENT_SECRET` (or `HEALTH_BI_KEYCLOAK_CLIENT_SECRET_FILE`)
+has no default: set it on the server, then redeploy or restart the backend.
+It is optional for the deploy, so a server without Health BI still deploys; the
+integration stays off until the secret is set. Health BI's settings are never
+deployed from here: install them on the Health BI server.
+
 ## Generate private files
 
 For local application services using external Keycloak:
