@@ -9,7 +9,7 @@ description: Slides introducing the Integrated Health Portal and how a system co
 
 One sign-in and one front door for the Ministry’s health systems, and how your system connects and renders inside it.
 
-**[Download the PowerPoint (.pptx)](pathname:///files/integrated-health-portal.pptx)** · Release 1.33.0 · December 2026 · 14 slides with speaker notes
+**[Download the PowerPoint (.pptx)](pathname:///files/integrated-health-portal.pptx)** · Release 1.34.0 · December 2026 · 14 slides with speaker notes
 
 The slides are the short version of the [architecture](./architecture.md) for system owners and developers. Health workers should read the [User SOP](./user-sop.md).
 
@@ -19,7 +19,7 @@ The slides are the short version of the [architecture](./architecture.md) for sy
 
 One sign-in and one front door for the Ministry’s health systems, and how your system connects and renders inside it.
 
-portals.health.go.ug · Release 1.33.0 · December 2026
+portals.health.go.ug · Release 1.34.0 · December 2026
 
 > **Speaker notes:** Introduce the portal as the single front door to MoH systems. The second half of the talk is for system owners and developers: how to connect a system so it opens, or renders, inside the portal.
 

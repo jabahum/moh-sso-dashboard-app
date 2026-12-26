@@ -5,7 +5,7 @@ description: How the Integrated Health Portal is built, how identity and access 
 
 # MoH Integrated Health Portal — Architecture
 
-The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.33.0 and frontend 1.33.0, with apps at 1.33.0 and shared packages at 1.34.0 (deployed 2026-12-25).
+The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.34.0 and frontend 1.34.0, with apps at 1.34.0 and shared packages at 1.35.0 (deployed 2026-12-25).
 
 This page describes the system as built on `main` at that release: components, identity and access, how other systems connect, data, deployment and security. It is for engineers, system owners and reviewers. User procedures are in the [User SOP](./user-sop.md); the [portal presentation](./presentation.md) is the short version for system owners.
 
@@ -13,7 +13,7 @@ This page describes the system as built on `main` at that release: components, i
 | --- | --- |
 | Repository | `mohuganda/moh-sso-dashboard` (monorepo: `backend/`, `frontend/`, `infra/`, `docs/`) |
 | Portal domain | portals.health.go.ug (frontend and `/api`) |
-| Identity | Keycloak at auth.health.go.ug, realm `moh-realm` |
+| Identity | Keycloak at auth.health.go.ug, realm `MoH` |
 | Backend | Go 1.25, Gin, PostgreSQL 15, Redis 7 |
 | Frontend | React 19, Carbon, single-spa 6, Vite 7 |
 | Connected systems | CLIMS, POES, Digital Timesheets, Partners Portal, Health BI |
@@ -27,7 +27,7 @@ flowchart LR
   B["Browsers of health workers and staff"] --> H["Host web server<br/>TLS, routes / and /api"]
   H -->|"/"| F["Portal frontend<br/>React shell, Carbon<br/>single-spa modules from npm<br/>nginx container"]
   H -->|"/api"| A["Go API<br/>sessions, RBAC, health context<br/>documents, jobs, notifications<br/>Platform API, identity sync"]
-  B -. "signs in once" .-> K["Keycloak<br/>auth.health.go.ug<br/>realm moh-realm<br/>one account per person"]
+  B -. "signs in once" .-> K["Keycloak<br/>auth.health.go.ug<br/>realm MoH<br/>one account per person"]
   A --> K
   A --> D["Data<br/>PostgreSQL 15: portal data<br/>Redis 7: sessions, limits<br/>file storage: uploads"]
   A --> X["External databases<br/>data warehouse, DQA,<br/>Observatory, upload DB"]
@@ -56,11 +56,11 @@ The shell (`frontend/apps/shell`, not published) is a React 19 app with Carbon, 
 | email | `@moh-sso/email` | Email outbox |
 | issue-tracker | `@moh-sso/issue-tracker` | Data quality issues |
 | rbac | `@moh-sso/rbac` | Systems, roles, lifecycle, access governance (permissions, access and change requests, role templates, policy simulator, health contexts, audit trail, import and export) |
-| report-scheduler | `@moh-sso/report-scheduler` (0.34.0) | Scheduled Health BI reports |
+| report-scheduler | `@moh-sso/report-scheduler` (0.35.0) | Scheduled Health BI reports |
 | surveillance | `@moh-sso/surveillance` | Disease dashboards and imports |
 | users | `@moh-sso/users` | Keycloak users |
 
-Shared packages (all 1.34.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
+Shared packages (all 1.35.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
 
 **How modules reach the browser.** A tagged frontend release publishes the modules to npm. Production pins exact versions in `distribution.json`, `frontend/module-sources.json` and `frontend/module-locks/production/`. The production image stages each pinned module at `/mf/<app>/single-spa.js` and each package at `/packages/<pkg>/index.js`, bundles shared vendors (React, Carbon, single-spa) into hashed files on the same origin, and inlines the import map in `index.html`. Only externally hosted modules (CLIMS, Partners) load from another origin. `/version-manifest.json` lists what is served.
 
@@ -116,7 +116,7 @@ The portal never hands tokens to the browser: after the callback it keeps them s
 
 | Item | Production |
 | --- | --- |
-| Realm | `moh-realm` (environments: `moh-dev`, `moh-test`, `moh-staging`) |
+| Realm | `MoH` (local development uses `moh-realm`; other environments: `moh-dev`, `moh-test`, `moh-staging`) |
 | Portal clients | `dashboard-web` (browser sign-in), `dashboard-admin` (admin API service account), `report-scheduler-worker` |
 | Realm roles | `admin`, `manager`, `user` |
 | Client roles | `<client>_access` opens a system (for example `clims_access`); plus portal roles such as `portal_user`, `portal_admin` |
@@ -247,6 +247,8 @@ The host web server (`infra/nginx/host/`) ends TLS and routes `/` to the fronten
 4. When the pin PR merges, Build & Push Images makes the deployment bundle, and `deploy-to-server.yaml` deploys production automatically if the commit differs from the tags only in pins and docs.
 5. A failed rollout rolls back images and the environment snapshot automatically (`infra/scripts/cd_server.py`). Database migrations are not reverted.
 
+**Settings:** every setting is in one of two templates, `infra/env/prod.env.example` and `infra/env/dev.env.example`, with a comment saying what it does. On each deploy the server adds any setting missing from `/etc/moh-sso/prod.env`, using the defaults in `infra/env/deployment-policy.json`. It never changes a value already set, and it stops if a required setting is empty. See [Configuration](../configuration.md).
+
 Other workflows: PR Quality Checks (also runs in the merge queue), module releases for `backend/modules`, distribution, platform conformance, OpenAPI regeneration, documentation and Helm lint. Backups of the portal database run from an optional pre-deploy hook to `/var/backups/moh-sso`; the external databases need their own backups. See [Releasing](../releasing.md).
 
 ## Security
@@ -263,9 +265,9 @@ These are the controls in place. Open security findings are tracked privately by
 | Rate limits | Per user 300/min; login 20/min by IP and username; public account request form 60/min (form) and 5/min (send) per IP; tighter limits on sensitive routes. Counted in Redis; if Redis cannot be reached, each backend process counts on its own, so limits stay in force | `internal/ratelimit` |
 | Headers | `X-Frame-Options: SAMEORIGIN`, `nosniff`, `strict-origin-when-cross-origin`, request IDs; HSTS at the host server | `infra/docker/frontend/nginx.conf` |
 | Uploaded files | Shown in the browser only as PDF, PNG, JPEG, GIF, WebP or plain text; everything else, including HTML and SVG, downloads. Every file carries a `Content-Security-Policy` that blocks scripts | `features/documents/file_response.go` |
-| Secrets | Docker secrets through `*_FILE` variables; private env files ignored by git; dev auth bypass refused outside development | `infra/docker/backend/entrypoint.sh` |
+| Secrets | Database and Keycloak client secrets mounted as Docker secrets (`*_FILE`); private env files ignored by git; production refuses to start with a credential published in the repository or a template placeholder; dev auth bypass refused outside development | `infra/docker/backend/entrypoint.sh`, `internal/config/production_secrets.go` |
 | Audit | Every protected API call logged with request ID, IP, status, latency, the client its token was issued to, and whether it succeeded (status below 400); lifecycle and admin events recorded | `internal/middleware/audit.go`, `backend/modules/audit` |
-| Logs | Web server access logs omit query strings, cookies and auth headers | `infra/nginx/host/http-common.conf` |
+| Logs | Web server and backend request logs omit query strings, cookies and auth headers; startup logs print no credentials; deploy errors never print the rendered configuration | `infra/nginx/host/http-common.conf`, `internal/middleware/request_context.go`, `infra/scripts/cd_server.py` |
 
 ## Known gaps and roadmap
 
@@ -278,7 +280,6 @@ The largest gaps are in user onboarding: getting a person from a new Keycloak ac
 | New access shows late | A new tile appears only after a fresh sign-in | Refresh claims without sign-out |
 | Mobile apps | CLIMS and POES mobile apps use local passwords | Native OIDC sign-in |
 | Back-channel logout | Handler exists in the core module; not configured on clients | Configure per client |
-| Realm naming | Hosted-module manifests use `keycloakRealm: MoH`; production realm is `moh-realm` | Confirm and align |
 | Distribution | Installable modules and a Go gateway designed, paused 2026-12-06 | Resume when decisions are made |
 
 ## References

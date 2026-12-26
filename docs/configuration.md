@@ -32,33 +32,36 @@ Keycloak realm import, common defaults such as `postgres`) or is still a
 
 ## Backend settings by group
 
-Groups follow the section headings in `infra/env/dev.env.example`.
+Groups follow the section headings of both templates, in the same order. Each
+setting in the templates has a comment saying what it does.
 
 | Group | Main variables | More detail |
 | --- | --- | --- |
 | Application runtime | `ENVIRONMENT`, `GIN_MODE`, `SERVER_PORT`, `APP_BASE_URL`, `PLATFORM_PROFILE`, `DISABLED_MODULES`, `DEV_AUTH_BYPASS`, `ALLOW_INSECURE_HTTP` | [Startup profiles](platform-core.md#startup-profiles), [module operations](module-operations.md), [portal hardening](operations/portal-hardening.md) |
-| Frontend and browser authentication | `FRONTEND_BASE_URL`, `FRONTEND_REDIRECT_URI`, `AUTH_RETURN_URL_ALLOWED_ORIGINS`, `API_BASE_URL`, `COOKIE_DOMAIN`, `DOCS_URL` | [Cookie domain](#cookie-domain-in-local-development), [cross-application SSO](cross-application-sso.md) |
-| Keycloak infrastructure | `KEYCLOAK_VERSION`, `KEYCLOAK_DB*`, `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_HOSTNAME` | [Deployment](deployment.md) |
-| Keycloak application clients | `KEYCLOAK_EXTERNAL_URL`, `KEYCLOAK_BASE_URL`, `KEYCLOAK_INTERNAL_URL`, `KEYCLOAK_REALM`, `IDENTITY_ENVIRONMENT_REALM`, `KEYCLOAK_ADMIN_CLIENT_*`, `KEYCLOAK_WEB_CLIENT_*`, `KEYCLOAK_REDIRECT_URI`, `KEYCLOAK_INVITE_LINK_HOURS` (how long the emailed link to set a password lasts; default 72, password resets stay 12) | [Identity environments](identity-environments.md), [identity contract](platform-identity.md) |
-| RBAC startup synchronization | `RBAC_STARTUP_SYNC_ENABLED`, `RBAC_STARTUP_SEED_*`, `RBAC_STARTUP_SYNC_*` | [RBAC and Keycloak sync](rbac-keycloak-sync.md#startup-sync) |
-| Backend database | `DB_DRIVER`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ENABLE_SSL` | |
-| Redis | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | |
-| Upload management database | `REMOTE_DB_HOST`, `REMOTE_DB_PORT`, `REMOTE_DB_USER`, `REMOTE_DB_PASSWORD`, `REMOTE_DB_NAME` | |
-| Data warehouse / visualizer | `DWH_HOST`, `DWH_PORT`, `DWH_USERNAME`, `DWH_PASSWORD`, `DWH_DB`, `DQA_DB_USERNAME`, `DQA_DB_PASSWORD` | Blank values use the Compose defaults (the upload database); `DQA_DB_*` falls back to the DWH credentials. |
+| Portal addresses and browser sign-in | `FRONTEND_BASE_URL`, `FRONTEND_REDIRECT_URI`, `AUTH_RETURN_URL_ALLOWED_ORIGINS`, `API_BASE_URL`, `COOKIE_DOMAIN`, `DOCS_URL` | [Cookie domain](#cookie-domain-in-local-development), [cross-application SSO](cross-application-sso.md) |
+| Local Keycloak container (development only) | `KEYCLOAK_VERSION`, `KEYCLOAK_DB*`, `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_HOSTNAME` | [Deployment](deployment.md) |
+| Keycloak: sign-in and the portal's two clients | `KEYCLOAK_EXTERNAL_URL`, `KEYCLOAK_BASE_URL`, `KEYCLOAK_INTERNAL_URL`, `KEYCLOAK_REALM`, `IDENTITY_ENVIRONMENT_REALM`, `KEYCLOAK_ADMIN_CLIENT_*`, `KEYCLOAK_WEB_CLIENT_*`, `KEYCLOAK_REDIRECT_URI`, `KEYCLOAK_INVITE_LINK_HOURS` (how long the emailed link to set a password lasts; default 72, password resets stay 12) | [Identity environments](identity-environments.md), [identity contract](platform-identity.md) |
+| Roles and permissions synced at startup | `RBAC_STARTUP_SYNC_ENABLED`, `RBAC_STARTUP_SEED_*`, `RBAC_STARTUP_SYNC_*` | [RBAC and Keycloak sync](rbac-keycloak-sync.md#startup-sync) |
+| Portal database | `DB_DRIVER`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ENABLE_SSL` | |
+| Redis (sign-in sessions, shared caches) | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | |
+| Upload database (uploaded documents, template data) | `REMOTE_DB_HOST`, `REMOTE_DB_PORT`, `REMOTE_DB_USER`, `REMOTE_DB_PASSWORD`, `REMOTE_DB_NAME` | |
+| Data warehouse (visualizer, admin units, data quality, report recipients) | `DWH_HOST`, `DWH_PORT`, `DWH_USERNAME`, `DWH_PASSWORD`, `DWH_DB`, `DQA_DB_USERNAME`, `DQA_DB_PASSWORD` | Blank values use the Compose defaults (the upload database); `DQA_DB_*` falls back to the DWH credentials. |
 | File storage | `STORAGE_PROVIDER` (`local`, `nfs`, `s3` or `minio`), `LOCAL_BASE_PATH`, `NFS_BASE_PATH`, `S3_*`, `MINIO_*` | [Storage provider](#storage-provider) |
-| Primary SMTP | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_CONNECT_TIMEOUT`, `SMTP_SEND_TIMEOUT` | Used for platform email unless `SMTP_HOST_GM` is set. Each SMTP step waits up to `SMTP_CONNECT_TIMEOUT`, and a whole send up to `SMTP_CONNECT_TIMEOUT` + `SMTP_SEND_TIMEOUT`. `SMTP_FROM_NAME` is the display name in either case. |
+| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`, `SMTP_CONNECT_TIMEOUT`, `SMTP_SEND_TIMEOUT` | Used for platform email unless `SMTP_HOST_GM` is set. Each SMTP step waits up to `SMTP_CONNECT_TIMEOUT`, and a whole send up to `SMTP_CONNECT_TIMEOUT` + `SMTP_SEND_TIMEOUT`. `SMTP_FROM_NAME` is the display name in either case. |
+| Email: optional second account | `SMTP_*_GM` | Same fields as the primary SMTP group. When `SMTP_HOST_GM` is set, all platform email (the outbox, notifications, the admin send endpoint and issue-tracker mail) goes through this account, sent from `SMTP_FROM_EMAIL_GM` (or `SMTP_USERNAME_GM`). Unset port and timeouts fall back to 587 and the primary timeouts. `go run ./cmd/cli doctor` (in `backend`) shows which account is in use. Empty `SMTP_HOST_GM` (the production template default) uses the primary account. |
 | Email attachment limits | `EMAIL_MAX_ATTACHMENTS`, `EMAIL_MAX_ATTACHMENT_BYTES`, `EMAIL_ALLOWED_ATTACHMENT_TYPES`, `EMAIL_ATTACHMENT_BASE_DIR` | [Attachment limits](#attachment-limits) |
 | Email outbox retention | `EMAIL_OUTBOX_SENT_RETENTION_DAYS` | Deletes sent emails this many days after sending. `0` (the default) keeps them. Deleted emails show as `EXPIRED` in the platform notification status API. |
-| Notification retention | `NOTIFICATION_RETENTION_DAYS` | Deletes notifications, with their deliveries and read state, this many days after they were created. Runs at startup and every 6 hours. Default `90`; `0` keeps them. |
-| Notification timezone | `NOTIFICATION_TIMEZONE` | IANA zone that people's quiet hours are read in. Default `Africa/Kampala`. |
 | Announcement attachment limits | `ANNOUNCEMENT_MAX_ATTACHMENTS`, `ANNOUNCEMENT_MAX_ATTACHMENT_BYTES`, `ANNOUNCEMENT_ALLOWED_ATTACHMENT_TYPES` | [Attachment limits](#attachment-limits) |
-| SMS delivery and providers | `SMS_ENABLED`, `SMS_PROVIDER`, `SMS_*`, `AFRICASTALKING_*` | [SMS delivery](sms-delivery.md) |
-| Notification delivery worker | `NOTIFICATION_DELIVERY_WORKER_ENABLED`, `NOTIFICATION_DELIVERY_WORKER_INTERVAL`, `NOTIFICATION_DELIVERY_BATCH_SIZE` | [Notification delivery runbook](operations/notification-delivery-runbook.md) |
-| Platform and administrator contact | `PLATFORM_NAME`, `SYSTEM_ADMIN_NAME`, `SYSTEM_ADMIN_EMAIL`, `ADMIN_DASHBOARD_URL` | |
-| Report Scheduler / Health BI | `HEALTH_BI_BASE_URL`, `HEALTH_BI_KEYCLOAK_CLIENT_*`, `HEALTH_BI_TIMEOUT`, `REPORT_SCHEDULER_*` | [Scheduler configuration](scheduler-configuration.md) |
-| Gmail SMTP (optional) | `SMTP_*_GM` | Same fields as the primary SMTP group. When `SMTP_HOST_GM` is set, all platform email (the outbox, notifications, the admin send endpoint and issue-tracker mail) goes through this account, sent from `SMTP_FROM_EMAIL_GM` (or `SMTP_USERNAME_GM`). Unset port and timeouts fall back to 587 and the primary timeouts. `go run ./cmd/cli doctor` (in `backend`) shows which account is in use. |
-| Platform service API (optional) | `PLATFORM_AUTH_CLIENT_ID`, `PLATFORM_AUTH_CLIENT_SECRET`, `PLATFORM_AUTH_AUDIENCE` | [Identity contract](platform-identity.md) |
-| Observatory database (surveillance) | `OBSERVATORY_DB_*` | [Surveillance database](surveillance-database.md) |
+| SMS notifications | `SMS_ENABLED`, `SMS_PROVIDER`, `SMS_*`, `AFRICASTALKING_*` | [SMS delivery](sms-delivery.md) |
+| Notifications: delivery worker | `NOTIFICATION_DELIVERY_WORKER_ENABLED`, `NOTIFICATION_DELIVERY_WORKER_INTERVAL`, `NOTIFICATION_DELIVERY_BATCH_SIZE` | [Notification delivery runbook](operations/notification-delivery-runbook.md) |
+| Notification timezone | `NOTIFICATION_TIMEZONE` | IANA zone that people's quiet hours are read in. Default `Africa/Kampala`. |
+| Notification retention | `NOTIFICATION_RETENTION_DAYS` | Deletes notifications, with their deliveries and read state, this many days after they were created. Runs at startup and every 6 hours. Default `90`; `0` keeps them. |
+| Names and contacts in emails and announcements | `PLATFORM_NAME`, `SYSTEM_ADMIN_NAME`, `SYSTEM_ADMIN_EMAIL`, `ADMIN_DASHBOARD_URL` | |
+| Report Scheduler: portal side | `HEALTH_BI_BASE_URL`, `HEALTH_BI_KEYCLOAK_CLIENT_*`, `HEALTH_BI_TIMEOUT`, `REPORT_SCHEDULER_*` | [Scheduler configuration](scheduler-configuration.md) |
+| Connected applications: platform API (optional) | `PLATFORM_AUTH_CLIENT_ID`, `PLATFORM_AUTH_CLIENT_SECRET`, `PLATFORM_AUTH_AUDIENCE` | [Identity contract](platform-identity.md) |
+| Connected applications: identity sync | `IDENTITY_SYNC_ALLOWED_PRIVATE_HOSTS`, `IDENTITY_SYNC_AUTO_LINK_APPS` | [Connected applications](integrations/connected-applications.md) |
+| Surveillance: Observatory database (required) | `OBSERVATORY_DB_*` | [Surveillance database](surveillance-database.md) |
+| Server and Compose (production template only) | `APP_ENV_FILE`, `APP_BIND_ADDRESS`, `BACKEND_TAG`, `FRONTEND_TAG`, `NGINX_*`, `DISTRIBUTION_*` | Read by Docker Compose, not the backend. [Deployment](deployment.md) |
 
 ### Cookie domain in local development
 
