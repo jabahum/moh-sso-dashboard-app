@@ -71,9 +71,6 @@ data:
   AFRICASTALKING_USERNAME: {{ .Values.backend.sms.africasTalkingUsername | quote }}
   AFRICASTALKING_API_KEY: {{ .Values.backend.sms.africasTalkingApiKey | quote }}
   AFRICASTALKING_SENDER_ID: {{ .Values.backend.sms.africasTalkingSenderId | quote }}
-  TWILIO_ACCOUNT_SID: {{ .Values.backend.sms.twilioAccountSid | quote }}
-  TWILIO_AUTH_TOKEN: {{ .Values.backend.sms.twilioAuthToken | quote }}
-  TWILIO_FROM_NUMBER: {{ .Values.backend.sms.twilioFromNumber | quote }}
 
   # --------------------------------------------------
   # app.env (Flat file format)
@@ -126,9 +123,6 @@ data:
     AFRICASTALKING_USERNAME={{ .Values.backend.sms.africasTalkingUsername }}
     AFRICASTALKING_API_KEY={{ .Values.backend.sms.africasTalkingApiKey }}
     AFRICASTALKING_SENDER_ID={{ .Values.backend.sms.africasTalkingSenderId }}
-    TWILIO_ACCOUNT_SID={{ .Values.backend.sms.twilioAccountSid }}
-    TWILIO_AUTH_TOKEN={{ .Values.backend.sms.twilioAuthToken }}
-    TWILIO_FROM_NUMBER={{ .Values.backend.sms.twilioFromNumber }}
 ---
 apiVersion: v1
 kind: Secret

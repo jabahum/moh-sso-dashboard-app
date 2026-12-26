@@ -93,9 +93,6 @@ backend:
     africasTalkingUsername: ""
     africasTalkingApiKey: ""
     africasTalkingSenderId: ""
-    twilioAccountSid: ""
-    twilioAuthToken: ""
-    twilioFromNumber: ""
 
   notificationDelivery:
     workerEnabled: true

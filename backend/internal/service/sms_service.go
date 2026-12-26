@@ -63,9 +63,6 @@ func NewSMSService(cfg *config.Config, log *logger.Logger) (SMSService, error) {
 		provider = noopSMSProvider{}
 	case "africastalking":
 		provider = newAfricasTalkingSMSProvider(cfg.SMS)
-	case "twilio":
-		// Twilio can be added as a provider adapter without changing callers or the worker.
-		provider = &mockSMSProvider{logger: log, provider: cfg.SMS.Provider}
 	default:
 		return nil, fmt.Errorf("unsupported SMS provider: %s", cfg.SMS.Provider)
 	}
@@ -161,26 +158,21 @@ func NormalizePhoneNumber(phone string, defaultCountryCode string) (string, erro
 }
 
 type mockSMSProvider struct {
-	logger   *logger.Logger
-	provider string
+	logger *logger.Logger
 }
 
 func (p *mockSMSProvider) Send(_ context.Context, message SMSMessage) (SMSResult, error) {
-	provider := p.provider
-	if provider == "" {
-		provider = "mock"
-	}
 	if p.logger != nil {
 		p.logger.Info(
 			"mock sms sent",
-			"provider", provider,
+			"provider", "mock",
 			"to", message.To,
 			"body_length", len([]rune(message.Body)),
 		)
 	}
 
 	return SMSResult{
-		Provider:  provider,
+		Provider:  "mock",
 		MessageID: fmt.Sprintf("mock-%d", time.Now().UnixNano()),
 		Status:    "SENT",
 	}, nil

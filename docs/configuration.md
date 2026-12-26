@@ -47,7 +47,7 @@ Groups follow the section headings in `infra/env/dev.env.example`.
 | Notification retention | `NOTIFICATION_RETENTION_DAYS` | Deletes notifications, with their deliveries and read state, this many days after they were created. Runs at startup and every 6 hours. Default `90`; `0` keeps them. |
 | Notification timezone | `NOTIFICATION_TIMEZONE` | IANA zone that people's quiet hours are read in. Default `Africa/Kampala`. |
 | Announcement attachment limits | `ANNOUNCEMENT_MAX_ATTACHMENTS`, `ANNOUNCEMENT_MAX_ATTACHMENT_BYTES`, `ANNOUNCEMENT_ALLOWED_ATTACHMENT_TYPES` | [Attachment limits](#attachment-limits) |
-| SMS delivery and providers | `SMS_ENABLED`, `SMS_PROVIDER`, `SMS_*`, `AFRICASTALKING_*` (Twilio is not implemented yet) | [SMS delivery](sms-delivery.md) |
+| SMS delivery and providers | `SMS_ENABLED`, `SMS_PROVIDER`, `SMS_*`, `AFRICASTALKING_*` | [SMS delivery](sms-delivery.md) |
 | Notification delivery worker | `NOTIFICATION_DELIVERY_WORKER_ENABLED`, `NOTIFICATION_DELIVERY_WORKER_INTERVAL`, `NOTIFICATION_DELIVERY_BATCH_SIZE` | [Notification delivery runbook](operations/notification-delivery-runbook.md) |
 | Platform and administrator contact | `PLATFORM_NAME`, `SYSTEM_ADMIN_NAME`, `SYSTEM_ADMIN_EMAIL`, `ADMIN_DASHBOARD_URL` | |
 | Report Scheduler / Health BI | `HEALTH_BI_BASE_URL`, `HEALTH_BI_KEYCLOAK_CLIENT_*`, `HEALTH_BI_TIMEOUT`, `REPORT_SCHEDULER_*` | [Scheduler configuration](scheduler-configuration.md) |

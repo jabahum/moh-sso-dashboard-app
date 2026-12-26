@@ -257,10 +257,6 @@ type SMSConfig struct {
 	AfricasTalkingUsername string `mapstructure:"AFRICASTALKING_USERNAME"`
 	AfricasTalkingAPIKey   string `mapstructure:"AFRICASTALKING_API_KEY"`
 	AfricasTalkingSenderID string `mapstructure:"AFRICASTALKING_SENDER_ID"`
-
-	TwilioAccountSID string `mapstructure:"TWILIO_ACCOUNT_SID"`
-	TwilioAuthToken  string `mapstructure:"TWILIO_AUTH_TOKEN"`
-	TwilioFromNumber string `mapstructure:"TWILIO_FROM_NUMBER"`
 }
 
 func LoadConfig(path string) (*Config, error) {
@@ -541,9 +537,6 @@ func envBindings() map[string]string {
 		"AFRICASTALKING_USERNAME":               "AFRICASTALKING_USERNAME",
 		"AFRICASTALKING_API_KEY":                "AFRICASTALKING_API_KEY",
 		"AFRICASTALKING_SENDER_ID":              "AFRICASTALKING_SENDER_ID",
-		"TWILIO_ACCOUNT_SID":                    "TWILIO_ACCOUNT_SID",
-		"TWILIO_AUTH_TOKEN":                     "TWILIO_AUTH_TOKEN",
-		"TWILIO_FROM_NUMBER":                    "TWILIO_FROM_NUMBER",
 	}
 }
 
@@ -739,9 +732,6 @@ func normalizeConfig(c *Config) {
 	c.SMS.AfricasTalkingUsername = strings.TrimSpace(c.SMS.AfricasTalkingUsername)
 	c.SMS.AfricasTalkingAPIKey = strings.TrimSpace(c.SMS.AfricasTalkingAPIKey)
 	c.SMS.AfricasTalkingSenderID = strings.TrimSpace(c.SMS.AfricasTalkingSenderID)
-	c.SMS.TwilioAccountSID = strings.TrimSpace(c.SMS.TwilioAccountSID)
-	c.SMS.TwilioAuthToken = strings.TrimSpace(c.SMS.TwilioAuthToken)
-	c.SMS.TwilioFromNumber = strings.TrimSpace(c.SMS.TwilioFromNumber)
 }
 
 // ==================================================
@@ -1253,16 +1243,6 @@ func validateSMSConfig(c *Config) error {
 		}
 		if strings.TrimSpace(c.SMS.AfricasTalkingAPIKey) == "" {
 			return errors.New("AFRICASTALKING_API_KEY is required when SMS_PROVIDER=africastalking")
-		}
-	case "twilio":
-		if strings.TrimSpace(c.SMS.TwilioAccountSID) == "" {
-			return errors.New("TWILIO_ACCOUNT_SID is required when SMS_PROVIDER=twilio")
-		}
-		if strings.TrimSpace(c.SMS.TwilioAuthToken) == "" {
-			return errors.New("TWILIO_AUTH_TOKEN is required when SMS_PROVIDER=twilio")
-		}
-		if strings.TrimSpace(c.SMS.TwilioFromNumber) == "" {
-			return errors.New("TWILIO_FROM_NUMBER is required when SMS_PROVIDER=twilio")
 		}
 	default:
 		return fmt.Errorf("unsupported SMS_PROVIDER: %s", c.SMS.Provider)

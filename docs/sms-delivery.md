@@ -63,22 +63,6 @@ AFRICASTALKING_SENDER_ID=...
 provider; startup validation fails without them. The sender ID is optional: when it is empty no
 `from` value is sent, so the account's default sender is used.
 
-### Twilio
-
-Twilio configuration is reserved in the runtime config:
-
-```env
-SMS_PROVIDER=twilio
-TWILIO_ACCOUNT_SID=...
-TWILIO_AUTH_TOKEN=...
-TWILIO_FROM_NUMBER=...
-```
-
-All three values are required by startup validation when SMS is enabled with this provider, but
-no Twilio adapter exists: `SMS_PROVIDER=twilio` uses the mock provider, which only logs the message
-and marks the delivery `SENT` with provider `twilio` (`backend/internal/service/sms_service.go`).
-Do not enable Twilio in production until a Twilio provider adapter is completed and verified.
-
 ## Environment variables
 
 ```env
@@ -92,10 +76,6 @@ SMS_SEND_TIMEOUT=10s
 AFRICASTALKING_USERNAME=
 AFRICASTALKING_API_KEY=
 AFRICASTALKING_SENDER_ID=
-
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_FROM_NUMBER=
 ```
 
 These are the defaults in `backend/internal/config/config.go` and in `infra/env/dev.env.example`
