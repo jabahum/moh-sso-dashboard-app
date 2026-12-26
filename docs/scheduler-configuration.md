@@ -55,8 +55,7 @@ For local application services using external Keycloak:
 make scheduler-env COMPOSE_ENV=external
 ```
 
-This updates scheduler fields in `infra/env/dev.env` (or an existing
-`infra/env/external-dev.env` from the older layout) and generates
+This updates scheduler fields in `infra/env/dev.env` and generates
 `infra/env/scheduler-healthbi.external.env` for the Health BI operator. Both files
 are private, ignored by Git/Docker builds and written with mode 0600. Unrelated
 application settings and existing worker credentials are retained. Reruns retain

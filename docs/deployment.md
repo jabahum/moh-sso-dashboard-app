@@ -39,7 +39,7 @@ with Node 22; local frontend development uses the version in `frontend/.nvmrc`
 | `dev` | `docker-compose.dev.yml` | `infra/env/dev.env`, with checked-in fallback |
 | `gateway` | `docker-compose-nginx.yml` | `infra/env/prod.env` |
 | `remote` | `docker-compose.prod.yml` | `infra/env/prod.env` with `APP_BIND_ADDRESS` set to the private IP (an older `infra/env/remote-proxy.env` is still read) |
-| `external` | `docker-compose-without-keycloak.yml` | `infra/env/dev.env` with the external Keycloak section applied (an older `infra/env/external-dev.env` is still read) |
+| `external` | `docker-compose-without-keycloak.yml` | `infra/env/dev.env` with the external Keycloak section applied |
 | `distribution` | `docker-compose.distribution.yml` | `infra/env/prod.env`; see [modular distribution](../infra/distribution.md) |
 
 Use `make compose-config COMPOSE_ENV=dev`, for example, to validate one mode.

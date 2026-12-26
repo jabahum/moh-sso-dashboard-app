@@ -12,7 +12,6 @@ frontend/test-results
 .vscode
 **/app.env*
 **/app.dev.env
-**/app.external-dev.env
 **/.env
 **/.env.local
 **/.env.*.local

@@ -142,11 +142,8 @@ def main():
     args = parser.parse_args()
     profile = 'prod' if args.mode in ('prod', 'gateway', 'remote') else args.mode
     # Two templates: external mode is development against production Keycloak.
-    # A private external-dev.env from before that layout is still updated.
     name = 'dev' if profile == 'external' else profile
-    legacy = ROOT / 'infra/env/external-dev.env'
-    default_portal = legacy if profile == 'external' and legacy.exists() else ROOT / f'infra/env/{name}.env'
-    portal = Path(args.env_file) if args.env_file else default_portal
+    portal = Path(args.env_file) if args.env_file else ROOT / f'infra/env/{name}.env'
     healthbi = Path(args.healthbi_env_file) if args.healthbi_env_file else ROOT / f'infra/env/scheduler-healthbi.{profile}.env'
     if not portal.is_absolute():
         portal = ROOT / portal
