@@ -345,6 +345,32 @@ class Transactions(unittest.TestCase):
         self.assertFalse((self.root / 'state/pending.json').exists())
         self.assertIn('automatic-rollback', (self.root / 'state/history.jsonl').read_text())
 
+    def test_failed_candidate_keeps_why_in_a_private_server_file_only(self):
+        self.server.deploy(self.release('1'), 'tester')
+        candidate = manifest('2')['release_id']
+        def run_command(args, **kwargs):
+            self.commands.append((args, kwargs))
+            if 'logs' in args and candidate in ' '.join(args):
+                return 'backend | DB_PASSWORD uses a development or default value\n'
+            if 'up' in args and candidate in ' '.join(args):
+                error = RuntimeError('docker compose failed (exit 1)')
+                error.stderr = 'container moh-sso-dashboard-backend-1 exited (1)\n'
+                raise error
+            return ''
+        self.server.runner = run_command
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors), self.assertRaisesRegex(RuntimeError, 'docker compose failed'):
+            self.server.deploy(self.release('2'), 'tester')
+        log = self.root / 'state' / f'failed-{candidate}.log'
+        self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+        text = log.read_text()
+        self.assertIn('exited (1)', text)
+        self.assertIn('DB_PASSWORD uses a development or default value', text)
+        self.assertNotIn('private-value', text)
+        self.assertIn(str(log), errors.getvalue())
+        self.assertNotIn('DB_PASSWORD', errors.getvalue())
+        self.assertIn('automatic-rollback', (self.root / 'state/history.jsonl').read_text())
+
     def test_failed_rollback_retains_pending_state_and_blocks_new_deployment(self):
         self.server.deploy(self.release('1'), 'tester')
         self.server.verify = lambda record: (_ for _ in ()).throw(ValueError('failure'))
