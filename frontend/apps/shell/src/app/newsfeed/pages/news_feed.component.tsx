@@ -601,10 +601,10 @@ export default function NewsFeedPage() {
 
   return (
     <div className="page-container news-page">
-      <header className="page-header news-page__header">
+      <header className="news-page__header">
         <div>
-          <h3 className="page-title">News & Updates</h3>
-          <p className="page-subtitle">Latest system updates, announcements, and notices.</p>
+          <h3 className="news-page__title">News & Updates</h3>
+          <p className="news-page__subtitle">Latest system updates, announcements, and notices.</p>
         </div>
 
         {shouldShowRefreshing && (
@@ -614,7 +614,7 @@ export default function NewsFeedPage() {
         )}
       </header>
 
-      <section className="page-content news-page__content">
+      <section className="news-page__content">
         <main className="news-feed">
           {!isAuthenticated && <SignInIntro />}
 

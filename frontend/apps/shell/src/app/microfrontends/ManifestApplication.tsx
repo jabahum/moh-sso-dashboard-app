@@ -1,11 +1,12 @@
 import { InlineLoading } from "@carbon/react";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { useAuthorization } from "@moh-sso/auth";
 import { useGetApplicationManifestRuntimeQuery } from "@/app/systems/api/application-manifests.api";
 import type { MicrofrontendLifecycle } from "@moh-sso/microfrontend";
 import { ErrorState } from "@moh-sso/ui";
 import { moduleNavigationFor } from "./moduleNavigation";
+import { moduleStylesheetFolders, setModuleStylesheetsEnabled } from "./moduleStylesheets";
 import { SingleSpaApp } from "./SingleSpaApp";
 
 export function ManifestApplication() {
@@ -26,6 +27,17 @@ export function ManifestApplication() {
     () => (route && portalNavigation ? moduleNavigationFor(clientId, route) : undefined),
     [clientId, route, portalNavigation],
   );
+  // The module's stylesheets apply only while it is open; see moduleStylesheets.ts.
+  // A layout effect, so they are back on before the module mounts again.
+  const assetsBaseUrl = config?.assetsBaseUrl;
+  const stylesheetFolders = useMemo(
+    () => moduleStylesheetFolders(entryUrl, assetsBaseUrl, window.location.href),
+    [entryUrl, assetsBaseUrl],
+  );
+  useLayoutEffect(() => {
+    setModuleStylesheetsEnabled(stylesheetFolders, true);
+    return () => setModuleStylesheetsEnabled(stylesheetFolders, false);
+  }, [stylesheetFolders]);
   const loader = useMemo(
     () => async (): Promise<MicrofrontendLifecycle> => {
       if (!entryUrl) throw new Error("The application entry URL is unavailable.");
