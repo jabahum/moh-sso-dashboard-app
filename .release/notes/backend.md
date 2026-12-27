@@ -1,9 +1,10 @@
-# Backend 1.34.0
+# Backend 1.35.0
 
 <!-- scoped-source-changes -->
 ### Source changes
 
-Changes since `backend/v1.33.0`.
+Changes since `backend/v1.34.0`.
 
-- Name the token's client on auth.get\_me events (`3a9ac087`)
-- Record the calling client on audit events (`3d7abc9e`)
+- Refuse published credentials in production and drop committed test keys (`37fa6421`)
+- Remove the Twilio SMS option (`f29e2853`)
+- Keep only settings the portal uses, each with its purpose (`9c028ee7`)
