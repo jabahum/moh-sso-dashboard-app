@@ -70,8 +70,30 @@ class Server:
         result = subprocess.run(args, env=env, input=input, text=True, capture_output=True)
         if result.returncode:
             # Do not publish container logs or expanded Compose configuration.
-            raise RuntimeError(f'{args[0]} {args[1] if len(args) > 1 else ""} failed (exit {result.returncode})')
+            error = RuntimeError(f'{args[0]} {args[1] if len(args) > 1 else ""} failed (exit {result.returncode})')
+            error.stderr = result.stderr  # for the private failure log only, never printed
+            raise error
         return result.stdout
+
+    def save_failure_log(self, record, failure):
+        """Keep why a candidate failed in a private file on the server.
+
+        CI output is public, so it shows only the file's path. The file holds the
+        command's error output, the containers' state and the backend's last log
+        lines, which name settings but never print credentials."""
+        try:
+            path = self.state / ('failed-' + record['manifest']['release_id'] + '.log')
+            parts = [f'== {failure.__class__.__name__}: {failure}', getattr(failure, 'stderr', '') or '']
+            for args in (('ps', '-a'), ('logs', '--no-color', '--timestamps', '--tail', '200', 'backend')):
+                try:
+                    parts += ['== docker compose ' + ' '.join(args), self.compose(record, *args)]
+                except Exception as error:
+                    parts += ['== docker compose ' + ' '.join(args), f'{error}\n{getattr(error, "stderr", "") or ""}']
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as stream:
+                stream.write('\n'.join(parts) + '\n')
+            print(f'Why the release failed is saved on the server: {path}', file=sys.stderr)
+        except Exception as error:
+            print(f'Could not save the failure log: {error.__class__.__name__}', file=sys.stderr)
 
     @contextlib.contextmanager
     def lock(self):
@@ -358,8 +380,9 @@ class Server:
                 atomic_json(self.state / 'deployment.json', {'current': record, 'previous': previous})
                 self.audit('deployed', record, actor)
                 pending.unlink()
-            except Exception:
+            except Exception as failure:
                 self.audit('deployment-failed', record, actor)
+                self.save_failure_log(record, failure)
                 if previous:
                     try:
                         self.up(previous)
