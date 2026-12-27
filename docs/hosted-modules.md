@@ -281,9 +281,13 @@ next to it.
 
 - **Stay in your container.** Scope CSS under a root class, keep routes under
   `basename`, and remove timers, listeners and DOM in `unmount`.
-- **Ship no CSS that restyles the portal.** A module's stylesheet stays on the
-  page after the user leaves it, so a rule such as `.cds--btn { ... }` or
-  `body { ... }` changes every page. Start each rule with your own class
+- **Ship no CSS that restyles the portal.** While the module is open, its
+  stylesheet applies to the whole page, so a rule such as `.cds--btn { ... }`,
+  `.page-header { ... }` or `body { ... }` changes the portal around it. When
+  the user leaves, the portal turns off the stylesheets loaded from the entry's
+  folder and from `assetsBaseUrl`, and turns them back on when the module opens
+  again. Styles the module adds another way (a `<style>` element, a stylesheet
+  from elsewhere) stay on. Start each rule with your own class
   (`.reports-app .cds--btn`), and don't bundle Carbon's stylesheet or IBM Plex
   fonts: the portal loads them. The CSS guard in `hostedModuleConfig`
   (`@moh-sso/framework/vite`) fails the build on such rules, and
