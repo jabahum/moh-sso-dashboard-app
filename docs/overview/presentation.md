@@ -74,7 +74,7 @@ Data: PostgreSQL (portal data), Redis (sessions and rate limits), file storage f
 
 - **1 · Launcher tile · Opens in a new tab**: Your web app keeps its own pages; the portal shows a tile and your app signs people in through Keycloak. *(Manifest mode: external · e.g. POES, Digital Timesheets)*
 - **2 · Hosted module · Renders inside the portal**: Your team builds and hosts a frontend that the portal loads into its own page, menu and header. *(Manifest mode: microfrontend · e.g. CLIMS, Partners)*
-- **3 · Behind the scenes · Identity sync and APIs**: Link local accounts to Keycloak, end sessions when access is removed, and call the Platform API. *(Contract 1.1 · core Go module v0.2.0)*
+- **3 · Behind the scenes · Identity sync and APIs**: Link local accounts to Keycloak, end sessions when access is removed, and call the Platform API: notify people, give them tasks, ask for roles, read work areas and names, report status, receive portal events. *(Platform contract 1.5 · core Go module v0.2.0)*
 
 None of these need a change or release of the portal itself: an administrator imports your manifest.
 

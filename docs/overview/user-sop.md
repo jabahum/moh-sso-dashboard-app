@@ -86,7 +86,7 @@ Your account in each system is linked to your portal account by an administrator
 
 ## Procedure 4: Get access to a system you cannot see
 
-Ask for access from **Settings → Access requests**. An administrator reviews the request; when they approve it, the role is given to your account at once. You get a notification and an email with the decision, and it also shows on the same page.
+Ask for access from **Settings → Access requests**. An administrator reviews the request; when they approve it, the role is given to your account at once. You get a notification and an email with the decision, and it also shows on the same page. Some connected systems also let you ask from inside the system when you reach a page you cannot use; that request lands in the same place, marked with the system it came from, and is decided the same way.
 
 1. Select your name at the top right, then **Settings → Access requests**.
 2. Under **Request access**, choose the **Application**, then the **Role**. Only roles you do not already have, and have not already asked for, are listed.
