@@ -7,13 +7,15 @@ import (
 )
 
 type ListAuditLogsInput struct {
-	StartTime       time.Time
-	EndTime         time.Time
-	Action          string
-	UserID          *uuid.UUID
-	ClientID        string
-	IP              string
-	Success         string
+	StartTime time.Time
+	EndTime   time.Time
+	Action    string
+	UserID    *uuid.UUID
+	ClientID  string
+	IP        string
+	Success   string
+	// Source is SourcePortal, SourceApplication or "" for both.
+	Source          string
 	CursorCreatedAt *time.Time
 	CursorID        *uuid.UUID
 	Limit           int32
@@ -38,7 +40,17 @@ type ExportAuditLogsInput struct {
 	ClientID  string
 	IP        string
 	Success   string
+	Source    string
 }
+
+// Event sources for the source filter.
+const (
+	// SourcePortal is the portal's own events.
+	SourcePortal = "portal"
+	// SourceApplication is events connected applications sent through the
+	// platform API (metadata source "application").
+	SourceApplication = "application"
+)
 
 type AuditLogResponse struct {
 	ID        string         `json:"id"`
@@ -54,6 +66,18 @@ type AuditLogResponse struct {
 
 type AuditActionsResponse struct {
 	Actions []string `json:"actions"`
+}
+
+// AuditSystem is a system (client ID) seen in recent events. Connected is
+// true when it sent its own audit events.
+type AuditSystem struct {
+	ID        string `json:"id"`
+	Connected bool   `json:"connected"`
+}
+
+// AuditSystemsResponse lists the systems in a window of events.
+type AuditSystemsResponse struct {
+	Systems []AuditSystem `json:"systems"`
 }
 
 type AuditCursor struct {

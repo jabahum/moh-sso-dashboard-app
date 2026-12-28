@@ -136,3 +136,20 @@ that external consumer.
 Hosts import the published module directly and connect shared verified admin,
 permission, rate-limit, request-ID and stream-error capabilities. Disabling the
 read module must omit its routes while core event recording continues.
+
+## v0.3.0: systems and event source
+
+Release tag: `backend/modules/audit/v0.3.0`.
+
+- `GET <base>/systems?from&to` lists the systems (the `client_id` in event
+  metadata) seen in the window, each with `connected: true` when it sent its
+  own audit events through the platform API (metadata `source` is
+  `application`). The Audit app uses it for its System filter.
+- The list and export take an optional `source` filter: `portal` (the portal's
+  own events, including those without metadata) or `application`. Any other
+  value is a 400.
+- An event whose actor has no portal account shows the `username` from its
+  metadata instead of `System`, so events from connected applications and
+  failed sign-ins name the person.
+- `Repository` gains `ListAuditSystems(ctx, AuditWindowInput)`. Hosts with their
+  own repository implement it. This is a breaking change, allowed below 1.0.

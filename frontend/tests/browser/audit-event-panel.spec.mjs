@@ -97,8 +97,8 @@ test("an API call reads as its method and route with its outcome", async ({ page
 
   const who = panel.getByRole("region", { name: "Who" });
   await expect(who.getByText("Chrome 158 on macOS")).toBeVisible();
-  // No client or location was recorded, so neither takes a row.
-  await expect(who.getByText("Client", { exact: true })).toHaveCount(0);
+  // No system or location was recorded, so neither takes a row.
+  await expect(who.getByText("System", { exact: true })).toHaveCount(0);
   await expect(who.getByText("Location", { exact: true })).toHaveCount(0);
 
   // The panel has a single close button: the side panel's own.

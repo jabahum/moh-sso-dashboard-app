@@ -13,12 +13,26 @@ export type AuditActionsResponse = {
   actions: string[];
 };
 
+/** A system seen in the audit window; connected systems send their own events. */
+export type AuditSystem = {
+  id: string;
+  connected: boolean;
+};
+
+export type AuditSystemsResponse = {
+  systems: AuditSystem[];
+};
+
+/** portal: the portal's own events; application: events connected systems sent. */
+export type AuditSource = "portal" | "application";
+
 export interface AuditFilters {
   from: string;
   to: string;
   action?: string;
   user_id?: string;
   client_id?: string;
+  source?: AuditSource;
   ip?: string;
   success?: "true" | "false";
   limit?: number;

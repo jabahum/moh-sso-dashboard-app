@@ -646,13 +646,14 @@ Mounted under `/api/v1/admin/audit-logs`. Requires `audit:read`.
 | --- | --- | --- |
 | `GET` | `/` | List logs with filters. |
 | `GET` | `/actions` | List known audit actions. |
+| `GET` | `/systems` | Systems (`client_id`) in the `from`/`to` window, each with `connected: true` when it sent its own audit events through the platform API. |
 | `GET` | `/metrics/overview` | Audit overview metrics. |
 | `GET` | `/metrics/failed-logins-by-day` | Failed login trend. |
 | `GET` | `/metrics/top-failure-ips` | Top failed-login IPs. |
 | `GET` | `/export` | Export audit logs. Rate limited to 10 requests per minute per user. |
 | `GET` | `/:id` | Get audit log detail. |
 
-Filters include date range, action, user, client/system, IP, outcome, and frontend actor/module refinement.
+Filters include date range, action, user, client/system, source (`portal` or `application`: events connected systems sent), IP, outcome, and frontend actor/module refinement. An event whose actor has no portal account shows the username from its metadata.
 
 RBAC-specific audit events are at `GET /api/v1/admin/rbac/audit` (see [RBAC governance](#rbac-governance)).
 

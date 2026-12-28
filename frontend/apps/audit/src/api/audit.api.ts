@@ -1,5 +1,10 @@
 import { API, baseApi } from "@moh-sso/framework";
-import type { AuditActionsResponse, AuditFilters, AuditListResponse } from "../types";
+import type {
+  AuditActionsResponse,
+  AuditFilters,
+  AuditListResponse,
+  AuditSystemsResponse,
+} from "../types";
 
 type ApiEnvelope<T> = {
   success: boolean;
@@ -20,6 +25,7 @@ export function buildAuditLogParams(filters: AuditFilters, extra?: Record<string
   append("action", filters.action);
   append("user_id", filters.user_id);
   append("client_id", filters.client_id);
+  append("source", filters.source);
   append("ip", filters.ip);
   append("success", filters.success);
   append("limit", filters.limit);
@@ -63,7 +69,19 @@ export const auditApi = baseApi.injectEndpoints({
 
       providesTags: ["Audit"],
     }),
+    listAuditSystems: builder.query<AuditSystemsResponse, { from: string; to: string }>({
+      query: ({ from, to }) => ({
+        url: `${API.admin.audit.base}/systems`,
+        params: { from, to },
+        credentials: "include",
+      }),
+
+      transformResponse: (response: ApiEnvelope<AuditSystemsResponse>) => response.data,
+
+      providesTags: ["Audit"],
+    }),
   }),
 });
 
-export const { useListAuditActionsQuery, useListAuditLogsQuery } = auditApi;
+export const { useListAuditActionsQuery, useListAuditLogsQuery, useListAuditSystemsQuery } =
+  auditApi;
