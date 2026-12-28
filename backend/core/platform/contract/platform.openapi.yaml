@@ -70,6 +70,17 @@ components:
         userId:
           type: string
       type: object
+    platform.ApplicationStatus:
+      properties:
+        applicationId:
+          type: string
+        message:
+          type: string
+        reportedAt:
+          type: string
+        status:
+          type: string
+      type: object
     platform.AuditEventActor:
       properties:
         ip:
@@ -140,6 +151,59 @@ components:
           format: int64
           type: integer
       type: object
+    platform.BroadcastAudience:
+      properties:
+        roles:
+          items:
+            type: string
+          type: array
+        userIds:
+          items:
+            type: string
+          type: array
+      type: object
+    platform.BroadcastInput:
+      properties:
+        audience:
+          $ref: '#/components/schemas/platform.BroadcastAudience'
+        channels:
+          items:
+            type: string
+          type: array
+        message:
+          type: string
+        title:
+          type: string
+      required:
+        - title
+        - message
+        - audience
+        - channels
+      type: object
+    platform.BroadcastResult:
+      properties:
+        createdAt:
+          type: string
+        email:
+          format: int64
+          type: integer
+        id:
+          type: string
+        inApp:
+          format: int64
+          type: integer
+        recipients:
+          format: int64
+          type: integer
+        replayed:
+          type: boolean
+        skipped:
+          format: int64
+          type: integer
+        sms:
+          format: int64
+          type: integer
+      type: object
     platform.ContextAlias:
       properties:
         externalId:
@@ -171,6 +235,31 @@ components:
         name:
           type: string
         type:
+          type: string
+      type: object
+    platform.EventDeliveriesResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/platform.EventDelivery'
+          type: array
+      type: object
+    platform.EventDelivery:
+      properties:
+        attempts:
+          format: int64
+          type: integer
+        createdAt:
+          type: string
+        deliveredAt:
+          type: string
+        event:
+          type: string
+        id:
+          type: string
+        lastError:
+          type: string
+        status:
           type: string
       type: object
     platform.HealthContext:
@@ -237,6 +326,30 @@ components:
         status:
           type: string
       type: object
+    platform.PeopleResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/platform.Person'
+          type: array
+      type: object
+    platform.Person:
+      properties:
+        displayName:
+          type: string
+        email:
+          type: string
+        enabled:
+          type: boolean
+        firstName:
+          type: string
+        id:
+          type: string
+        lastName:
+          type: string
+        username:
+          type: string
+      type: object
     platform.Principal:
       properties:
         applicationId:
@@ -258,6 +371,46 @@ components:
           items:
             $ref: '#/components/schemas/platform.WorkerHealth'
           type: array
+      type: object
+    platform.StatusInput:
+      properties:
+        message:
+          type: string
+        status:
+          type: string
+      required:
+        - status
+      type: object
+    platform.Subscription:
+      properties:
+        created:
+          type: boolean
+        createdAt:
+          type: string
+        events:
+          items:
+            type: string
+          type: array
+        secret:
+          type: string
+        updatedAt:
+          type: string
+        url:
+          type: string
+      type: object
+    platform.SubscriptionInput:
+      properties:
+        events:
+          items:
+            type: string
+          type: array
+        rotateSecret:
+          type: boolean
+        url:
+          type: string
+      required:
+        - url
+        - events
       type: object
     platform.TaskAssigneeInput:
       properties:
@@ -367,7 +520,7 @@ info:
     This file is generated from the portal's full API description and checked in
     CI, so it always matches the deployed routes.
   title: MoH Integrated Health Portal platform API
-  version: 1.4.0
+  version: 1.5.0
 openapi: 3.0.3
 paths:
   /api/v1/platform/access-requests/{id}:
@@ -805,6 +958,266 @@ paths:
       summary: Record the application's audit events
       tags:
         - platform
+  /api/v1/platform/events/deliveries:
+    get:
+      description: 'Lists the calling application''s 50 latest event deliveries: event type, status (pending, delivered, or failed after 10 attempts), attempts and the last error. Requires events:subscribe. Delivered and failed events are kept for 30 days.'
+      operationId: get_api_v1_platform_events_deliveries
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.EventDeliveriesResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Recent portal event deliveries to the application
+      tags:
+        - platform
+  /api/v1/platform/events/subscription:
+    delete:
+      description: Removes the calling application's subscription; events not yet delivered are dropped. Requires events:subscribe. 404 SUBSCRIPTION_NOT_FOUND when there is none.
+      operationId: delete_api_v1_platform_events_subscription
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Stop portal events
+      tags:
+        - platform
+    get:
+      description: Returns the calling application's subscription, without its secret. Requires events:subscribe. 404 SUBSCRIPTION_NOT_FOUND when there is none.
+      operationId: get_api_v1_platform_events_subscription
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.Subscription'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: The application's portal event subscription
+      tags:
+        - platform
+    put:
+      description: 'Sets where portal events go (url) and which (events: user.disabled, user.enabled, user.deleted, user.access_changed). Requires events:subscribe. url must be an HTTPS link on the application''s registered launch address that resolves to a public address. Each event is POSTed as JSON {id, type, occurredAt, data} with X-Portal-Event-Id, X-Portal-Event-Type and X-Portal-Signature (t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the secret>) headers; answer 2xx, otherwise delivery is retried with backoff for up to 10 attempts. Events go only to applications the person uses: account events to every application the person can open, user.access_changed to the application whose roles changed (data has addedRoles and removedRoles). The secret is returned only when the subscription is created or rotateSecret is true; store it then. 201 when created; 200 when changed; 400 CALLBACK_URL_NOT_ALLOWED.'
+      operationId: put_api_v1_platform_events_subscription
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/platform.SubscriptionInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.Subscription'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "201":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.Subscription'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Subscribe the application to portal events
+      tags:
+        - platform
   /api/v1/platform/identity:
     get:
       description: Returns the application, service client, subject and effective scopes (token scopes that the registry binding also grants) for the caller. Requires identity:read. Use it to check an integration end to end.
@@ -1045,6 +1458,110 @@ paths:
       summary: Notification delivery status
       tags:
         - platform
+  /api/v1/platform/notifications/broadcast:
+    post:
+      description: 'Notifies holders of the application''s own roles (audience.roles) and listed people (audience.userIds), only among those who have access to the application and whose accounts are enabled. Requires notifications:broadcast and an Idempotency-Key header (as for single notifications). channels: in_app (the portal bell), email (skipped for people who turned email off) and sms (only people who turned SMS on and gave a phone number in their notification settings; 400 CHANNEL_UNAVAILABLE when this portal sends no SMS). title is at most 200 characters, message at most 2000; SMS carries the title and message cut to 459 characters. At most 20 roles, 500 listed users and 500 people reached. The answer counts who was reached on each channel; skipped counts listed people without access or with a disabled account. Sending the same key with the same body returns the first result (replayed true); with a different body, 409 IDEMPOTENCY_CONFLICT. 202 when queued; 200 when replayed; 400 UNKNOWN_ROLE for a role that isn''t the application''s, AUDIENCE_TOO_LARGE above 500 people; 429 above 20 broadcasts per application per hour (see Retry-After).'
+      operationId: post_api_v1_platform_notifications_broadcast
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/platform.BroadcastInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.BroadcastResult'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.BroadcastResult'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Notify many people who use the application
+      tags:
+        - platform
   /api/v1/platform/readiness:
     get:
       description: 200 with ready true when the portal core and every enabled background worker are healthy; 503 with the same body and ready false otherwise. Requires identity:read.
@@ -1117,6 +1634,77 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Error response; error.code identifies the failure.
       summary: Portal readiness
+      tags:
+        - platform
+  /api/v1/platform/status:
+    put:
+      description: 'Records the calling application''s status: operational, degraded or down, with an optional message (at most 280 characters) shown to people on its tile in the portal. Requires status:write. Report at least every five minutes: a report older than 15 minutes is shown as unknown, so an application that stops reporting is not shown as working.'
+      operationId: put_api_v1_platform_status
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/platform.StatusInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.ApplicationStatus'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Report the application's own status
       tags:
         - platform
   /api/v1/platform/tasks/{id}:
@@ -1215,6 +1803,159 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Error response; error.code identifies the failure.
       summary: Create, update or close a task for a person
+      tags:
+        - platform
+  /api/v1/platform/users:
+    get:
+      description: Searches by username, name or email (search, 2-100 characters) among the people who can open the calling application. Requires users:read. limit is 1-50 (default 20). Matches are read from the first 100 accounts the directory finds for the text, so make the search specific.
+      operationId: get_api_v1_platform_users
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: search
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.PeopleResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Search the people who have access to the application
+      tags:
+        - platform
+  /api/v1/platform/users/{id}:
+    get:
+      description: Returns a person's username, name, display name, email and whether their account is enabled, by Keycloak user ID. Requires users:read. Only people who can open the calling application (through its access roles, directly or through portal groups) are returned; anyone else answers 404 USER_NOT_FOUND, as if they did not exist. Use it to show consistent names without keeping copies.
+      operationId: get_api_v1_platform_users_id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.Person'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: One person who has access to the application
       tags:
         - platform
 security:

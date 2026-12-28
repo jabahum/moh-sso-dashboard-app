@@ -30,6 +30,9 @@ func buildCoreServices(deps serviceDependencies) services {
 		rbac.SetKeycloakClientRoles(deps.AdminKeycloak)
 	}
 	rbac.SetFrontendBaseURL(deps.Config.FrontendBaseURL)
+	if hook := newPlatformAccountEvents(rbac, deps.AdminKeycloak, deps.Databases.Primary); hook != nil {
+		users.SetAccountEventHook(hook)
+	}
 	return services{
 		Notifications: notifications, Audit: audit,
 		Auth:  service.NewAuthService(deps.Repositories.Auth, deps.CacheClient),
@@ -56,14 +59,16 @@ func buildCoreHandlers(deps handlerDependencies) handlers {
 			RBAC:           rbacfeature.NewHandler(deps.Services.RBAC),
 			HealthContexts: healthcontextfeature.NewHandler(deps.Services.HealthContexts, deps.Services.Audit),
 			Platform: &platformfeature.Handler{
-				Repository:      &platformfeature.PostgresRepository{DB: deps.Databases.Primary},
-				IdentitySync:    platformfeature.NewIdentitySyncRegistry(deps.Databases.Primary, deps.Config.KeycloakTokenBaseURL(), deps.Config.KeycloakRealm, deps.AdminKeycloak),
-				IdentitySyncOps: identitySyncOperationsHandler(deps.Config, deps.Databases.Primary, deps.AdminKeycloak),
-				ServiceAccounts: serviceAccountResolver(deps.AdminKeycloak),
-				RecipientUsers:  recipientUserResolver(deps.AdminKeycloak),
-				AccessRequests:  platformAccessRequestService(deps.Services.RBAC),
-				HealthContexts:  platformHealthContextResolver(deps.Services.HealthContexts),
-				CoreReady:       health.CheckCore, RequiredWorkers: []string{}, DeliveryEnabled: &delivery,
+				Repository:        &platformfeature.PostgresRepository{DB: deps.Databases.Primary},
+				IdentitySync:      platformfeature.NewIdentitySyncRegistry(deps.Databases.Primary, deps.Config.KeycloakTokenBaseURL(), deps.Config.KeycloakRealm, deps.AdminKeycloak),
+				IdentitySyncOps:   identitySyncOperationsHandler(deps.Config, deps.Databases.Primary, deps.AdminKeycloak),
+				ServiceAccounts:   serviceAccountResolver(deps.AdminKeycloak),
+				RecipientUsers:    recipientUserResolver(deps.AdminKeycloak),
+				AccessRequests:    platformAccessRequestService(deps.Services.RBAC),
+				HealthContexts:    platformHealthContextResolver(deps.Services.HealthContexts),
+				People:            platformPeopleService(deps.Services.RBAC, deps.AdminKeycloak),
+				CallbackHostCheck: callbackHostCheck(),
+				CoreReady:         health.CheckCore, RequiredWorkers: []string{}, DeliveryEnabled: &delivery,
 				Verifier: &platformfeature.Introspector{
 					Endpoint: strings.TrimRight(deps.Config.KeycloakTokenBaseURL(), "/") + "/realms/" + deps.Config.KeycloakRealm + "/protocol/openid-connect/token/introspect",
 					Issuer:   strings.TrimRight(deps.Config.KeycloakExternalURL, "/") + "/realms/" + deps.Config.KeycloakRealm,

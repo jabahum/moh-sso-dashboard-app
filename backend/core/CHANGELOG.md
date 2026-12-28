@@ -32,6 +32,13 @@ stable within a minor version.
   `HealthContext.Alias(namespace)`. `CheckContext` asks whether the user may
   work with one context, by ID or outside ID; the portal resolves the
   hierarchy. Platform API contract 1.4.0.
+- `platform/client`: `Broadcast` notifies holders of the application's roles
+  or listed people who use it, in the portal bell, by email and by SMS.
+  `Person` and `SearchPeople` read names and emails of people with access to
+  the application. `ReportStatus` reports operational, degraded or down for
+  the portal tile. `Subscribe`, `Subscription`, `Unsubscribe` and
+  `EventDeliveries` manage portal events, and `VerifyEvent` checks a
+  delivery's signature and age. Platform API contract 1.5.0.
 
 ## v0.2.0 (2026-12-16)
 

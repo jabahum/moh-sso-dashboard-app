@@ -75,7 +75,7 @@ If the change fails, the portal says *Context change failed* and keeps your prev
 Connected systems open without asking for your password again, because the portal has already signed you in. Some open inside the portal; others open in a new browser tab, and their tile says **New tab**.
 
 1. On the home page, find the system's tile, or type its name in **Find an application**. You can also use the app rail or **More apps**.
-2. Select the tile.
+2. Select the tile. If it shows **Degraded** or **Down**, the system itself has reported a problem, usually with a short message under the name. You can still open it, but expect it to be slow or unavailable; try again later rather than reporting it.
 3. If the system opens inside the portal, its menu appears either in the portal's side panel or in the system's own sidebar, as the administrator has set it. Use it as you would the system on its own.
 4. If the system opens in a new tab, keep the portal tab open. Signing out of the portal also signs you out of the system.
 5. If the system shows its own sign-in page instead, choose its **Sign in with the Ministry of Health / portal** option, not a username and password.
@@ -86,7 +86,7 @@ Your account in each system is linked to your portal account by an administrator
 
 ## Procedure 4: Get access to a system you cannot see
 
-Ask for access from **Settings → Access requests**. An administrator reviews the request; when they approve it, the role is given to your account at once. You get a notification and an email with the decision, and it also shows on the same page.
+Ask for access from **Settings → Access requests**. An administrator reviews the request; when they approve it, the role is given to your account at once. You get a notification and an email with the decision, and it also shows on the same page. Some connected systems also let you ask from inside the system when you reach a page you cannot use; that request lands in the same place, marked with the system it came from, and is decided the same way.
 
 1. Select your name at the top right, then **Settings → Access requests**.
 2. Under **Request access**, choose the **Application**, then the **Role**. Only roles you do not already have, and have not already asked for, are listed.

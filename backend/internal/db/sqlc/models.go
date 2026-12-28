@@ -940,6 +940,44 @@ type IhpApplicationAuditEvent struct {
 	CreatedAt           time.Time     `json:"created_at"`
 }
 
+type IhpApplicationBroadcast struct {
+	ID                  uuid.UUID `json:"id"`
+	ApplicationClientID string    `json:"application_client_id"`
+	IdempotencyKey      string    `json:"idempotency_key"`
+	RequestHash         string    `json:"request_hash"`
+	Recipients          int32     `json:"recipients"`
+	InApp               int32     `json:"in_app"`
+	Email               int32     `json:"email"`
+	Sms                 int32     `json:"sms"`
+	Skipped             int32     `json:"skipped"`
+	CreatedBy           string    `json:"created_by"`
+	CreatedAt           time.Time `json:"created_at"`
+}
+
+type IhpApplicationEventDelivery struct {
+	ID                  uuid.UUID       `json:"id"`
+	ApplicationClientID string          `json:"application_client_id"`
+	EventType           string          `json:"event_type"`
+	Payload             json.RawMessage `json:"payload"`
+	Status              string          `json:"status"`
+	Attempts            int32           `json:"attempts"`
+	NextAttemptAt       time.Time       `json:"next_attempt_at"`
+	LockedUntil         sql.NullTime    `json:"locked_until"`
+	LastError           string          `json:"last_error"`
+	CreatedAt           time.Time       `json:"created_at"`
+	DeliveredAt         sql.NullTime    `json:"delivered_at"`
+}
+
+type IhpApplicationEventSubscription struct {
+	ApplicationClientID string    `json:"application_client_id"`
+	Url                 string    `json:"url"`
+	Events              []string  `json:"events"`
+	Secret              string    `json:"secret"`
+	CreatedBy           string    `json:"created_by"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
 type IhpApplicationIdentity struct {
 	OauthClientID       string    `json:"oauth_client_id"`
 	ApplicationClientID string    `json:"application_client_id"`
@@ -960,6 +998,14 @@ type IhpApplicationNotification struct {
 	RequestID           string        `json:"request_id"`
 	CorrelationID       string        `json:"correlation_id"`
 	CreatedAt           time.Time     `json:"created_at"`
+}
+
+type IhpApplicationStatus struct {
+	ApplicationClientID string    `json:"application_client_id"`
+	Status              string    `json:"status"`
+	Message             string    `json:"message"`
+	ReportedBy          string    `json:"reported_by"`
+	ReportedAt          time.Time `json:"reported_at"`
 }
 
 type IhpApplicationTask struct {

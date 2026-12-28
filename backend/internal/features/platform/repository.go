@@ -19,4 +19,12 @@ type Repository interface {
 	RemoveIdentity(context.Context, string, string, string, string) error
 	ListIdentities(context.Context, string) ([]Identity, error)
 	UserAccess(context.Context, string, Token) (UserAccess, error)
+	FindBroadcast(ctx context.Context, application, key, hash string) (BroadcastResult, error)
+	Broadcast(ctx context.Context, p Principal, key string, input BroadcastInput, recipients []BroadcastRecipient, skipped int) (BroadcastResult, error)
+	ReportStatus(context.Context, Principal, StatusInput) (ApplicationStatus, error)
+	ListApplicationStatuses(context.Context) ([]ApplicationStatus, error)
+	PutSubscription(ctx context.Context, p Principal, input SubscriptionInput, secret string) (Subscription, error)
+	GetSubscription(ctx context.Context, application string) (Subscription, error)
+	DeleteSubscription(context.Context, Principal) error
+	ListEventDeliveries(ctx context.Context, application string) ([]EventDelivery, error)
 }

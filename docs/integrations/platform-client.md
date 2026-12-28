@@ -399,6 +399,90 @@ case errors.As(err, &apiErr) && apiErr.Code == "ROLE_ALREADY_HELD":
 `RoleRequest(ctx, id)` reads what was decided. Details in
 [the platform API guide](platform-api.md#58-put-platformaccess-requestsid-and-get-platformaccess-requestsid).
 
+### Notify everyone who holds a role
+
+With `notifications:broadcast`, tell many people at once. Only people who use
+your application are reached.
+
+```go
+result, err := i.Portal.Broadcast(ctx, "lab-closure-"+day, platform.Broadcast{
+    Title:    "Lab closed",
+    Message:  "Send samples to the regional lab until Monday.",
+    Channels: []string{platform.ChannelInApp, platform.ChannelEmail, platform.ChannelSMS},
+    Audience: platform.BroadcastAudience{Roles: []string{"clims_lab"}},
+})
+// result.Recipients, result.Email, result.SMS count who was reached.
+```
+
+Use a key that names the occasion, so a retry doesn't notify people twice.
+
+### Show people's names
+
+With `users:read`, read a person's name and email by Keycloak ID instead of
+keeping your own copy. People without access to your application are
+`ErrNotFound`.
+
+```go
+person, err := i.Portal.Person(ctx, record.CreatedBy)
+if err == nil {
+    label = person.DisplayName
+}
+matches, err := i.Portal.SearchPeople(ctx, "nakato", 10)
+```
+
+### Report your status
+
+With `status:write`, report from a job that checks your real dependencies, at
+least every five minutes. `degraded` and `down` show on your portal tile.
+
+```go
+status := platform.StatusOperational
+message := ""
+if err := db.PingContext(ctx); err != nil {
+    status, message = platform.StatusDown, "The database is unreachable"
+}
+_, _ = i.Portal.ReportStatus(ctx, status, message)
+```
+
+### Receive portal events
+
+With `events:subscribe`, the portal tells you when someone you serve is
+disabled, enabled or deleted, or their roles in your application change.
+Subscribe once (for example from a setup command) and store the secret:
+
+```go
+sub, err := i.Portal.Subscribe(ctx, "https://clims.health.go.ug/portal/events",
+    []string{platform.EventUserDisabled, platform.EventUserDeleted, platform.EventAccessChanged}, false)
+// Store sub.Secret; it is shown only now.
+```
+
+Verify each delivery before acting on it:
+
+```go
+func (h *Handler) PortalEvents(w http.ResponseWriter, r *http.Request) {
+    body, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+    event, err := platform.VerifyEvent(h.EventSecret, r.Header, body, time.Now())
+    if err != nil {
+        http.Error(w, "invalid signature", http.StatusUnauthorized)
+        return
+    }
+    if h.Seen(event.ID) {
+        w.WriteHeader(http.StatusNoContent)
+        return
+    }
+    switch event.Type {
+    case platform.EventUserDisabled, platform.EventUserDeleted:
+        h.EndSessions(r.Context(), event.Data.UserID)
+    case platform.EventAccessChanged:
+        h.ForgetCachedAccess(r.Context(), event.Data.UserID)
+    }
+    w.WriteHeader(http.StatusNoContent)
+}
+```
+
+Deliveries are retried, so handle each event ID once. Details in
+[the platform API guide](platform-api.md#512-portal-events-platformeventssubscription).
+
 ## 7. Handle failures without widening access
 
 Use `errors.Is` to classify client errors and `errors.As` to extract

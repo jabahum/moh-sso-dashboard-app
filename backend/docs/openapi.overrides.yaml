@@ -65,6 +65,57 @@ paths:
       description: >-
         Send the user's own access token, as for the access decision; the user must have access to the application. Name the context by contextId, or by namespace and externalId (for example namespace=dhis2 and a DHIS2 org unit ID). allowed is true when one of the user's work areas covers it, directly or because it lies within an area assigned with NODE_AND_DESCENDANTS; grantedBy names that area. 400 when neither or both ways of naming are given; 404 CONTEXT_NOT_FOUND when no context has that ID.
       x-error-responses: ["400", "404", "503"]
+  /api/v1/platform/notifications/broadcast:
+    post:
+      summary: Notify many people who use the application
+      description: >-
+        Notifies holders of the application's own roles (audience.roles) and listed people (audience.userIds), only among those who have access to the application and whose accounts are enabled. Requires notifications:broadcast and an Idempotency-Key header (as for single notifications). channels: in_app (the portal bell), email (skipped for people who turned email off) and sms (only people who turned SMS on and gave a phone number in their notification settings; 400 CHANNEL_UNAVAILABLE when this portal sends no SMS). title is at most 200 characters, message at most 2000; SMS carries the title and message cut to 459 characters. At most 20 roles, 500 listed users and 500 people reached. The answer counts who was reached on each channel; skipped counts listed people without access or with a disabled account. Sending the same key with the same body returns the first result (replayed true); with a different body, 409 IDEMPOTENCY_CONFLICT. 202 when queued; 200 when replayed; 400 UNKNOWN_ROLE for a role that isn't the application's, AUDIENCE_TOO_LARGE above 500 people; 429 above 20 broadcasts per application per hour (see Retry-After).
+      x-error-responses: ["400", "409", "429", "503"]
+  /api/v1/platform/users/{id}:
+    get:
+      summary: One person who has access to the application
+      description: >-
+        Returns a person's username, name, display name, email and whether their account is enabled, by Keycloak user ID. Requires users:read. Only people who can open the calling application (through its access roles, directly or through portal groups) are returned; anyone else answers 404 USER_NOT_FOUND, as if they did not exist. Use it to show consistent names without keeping copies.
+      x-error-responses: ["400", "404", "503"]
+  /api/v1/platform/users:
+    get:
+      summary: Search the people who have access to the application
+      description: >-
+        Searches by username, name or email (search, 2-100 characters) among the people who can open the calling application. Requires users:read. limit is 1-50 (default 20). Matches are read from the first 100 accounts the directory finds for the text, so make the search specific.
+      x-error-responses: ["400", "503"]
+  /api/v1/platform/status:
+    put:
+      summary: Report the application's own status
+      description: >-
+        Records the calling application's status: operational, degraded or down, with an optional message (at most 280 characters) shown to people on its tile in the portal. Requires status:write. Report at least every five minutes: a report older than 15 minutes is shown as unknown, so an application that stops reporting is not shown as working.
+      x-error-responses: ["400", "503"]
+  /api/v1/platform/events/subscription:
+    put:
+      summary: Subscribe the application to portal events
+      description: >-
+        Sets where portal events go (url) and which (events: user.disabled, user.enabled, user.deleted, user.access_changed). Requires events:subscribe. url must be an HTTPS link on the application's registered launch address that resolves to a public address. Each event is POSTed as JSON {id, type, occurredAt, data} with X-Portal-Event-Id, X-Portal-Event-Type and X-Portal-Signature (t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the secret>) headers; answer 2xx, otherwise delivery is retried with backoff for up to 10 attempts. Events go only to applications the person uses: account events to every application the person can open, user.access_changed to the application whose roles changed (data has addedRoles and removedRoles). The secret is returned only when the subscription is created or rotateSecret is true; store it then. 201 when created; 200 when changed; 400 CALLBACK_URL_NOT_ALLOWED.
+      x-error-responses: ["400", "503"]
+    get:
+      summary: The application's portal event subscription
+      description: >-
+        Returns the calling application's subscription, without its secret. Requires events:subscribe. 404 SUBSCRIPTION_NOT_FOUND when there is none.
+      x-error-responses: ["404", "503"]
+    delete:
+      summary: Stop portal events
+      description: >-
+        Removes the calling application's subscription; events not yet delivered are dropped. Requires events:subscribe. 404 SUBSCRIPTION_NOT_FOUND when there is none.
+      x-error-responses: ["404", "503"]
+  /api/v1/platform/events/deliveries:
+    get:
+      summary: Recent portal event deliveries to the application
+      description: >-
+        Lists the calling application's 50 latest event deliveries: event type, status (pending, delivered, or failed after 10 attempts), attempts and the last error. Requires events:subscribe. Delivered and failed events are kept for 30 days.
+      x-error-responses: ["503"]
+  /api/v1/application-statuses:
+    get:
+      summary: Statuses connected applications reported
+      description: >-
+        For the signed-in person's app tiles: the latest status each active, enabled application reported about itself (operational, degraded or down, with its message), or unknown when its last report is older than 15 minutes. Applications that never reported are left out.
   /api/v1/tasks/me:
     get:
       summary: The signed-in person's tasks from connected applications

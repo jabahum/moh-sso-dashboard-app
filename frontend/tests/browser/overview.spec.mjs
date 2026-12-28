@@ -139,6 +139,50 @@ test("Overview respects permissions, empty access and unavailable identity metad
   expect(errors).toEqual([]);
 });
 
+test("Application tiles show problems connected applications report", async ({ page }) => {
+  const errors = await fixture(page);
+  await page.route("http://127.0.0.1:5417/ssobackend/**/application-statuses", (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          items: [
+            {
+              applicationId: "timesheets",
+              status: "down",
+              message: "Maintenance until 14:00",
+              reportedAt: "2026-12-28T11:59:00Z",
+            },
+            { applicationId: "issues", status: "degraded", reportedAt: "2026-12-28T11:59:00Z" },
+            {
+              applicationId: "training",
+              status: "operational",
+              reportedAt: "2026-12-28T11:59:00Z",
+            },
+            { applicationId: "reports", status: "unknown", reportedAt: "2026-12-28T09:00:00Z" },
+          ],
+        },
+      },
+    }),
+  );
+  await page.goto("/admin/home");
+  const main = page.locator("#main-content");
+  const tile = (name) => main.getByRole("article", { name, exact: true });
+  await expect(tile("Timesheets").getByText("Down", { exact: true })).toBeVisible();
+  await expect(tile("Timesheets").getByRole("status")).toHaveText("Maintenance until 14:00");
+  await expect(tile("Issue Tracker").getByText("Degraded", { exact: true })).toBeVisible();
+  await expect(tile("Issue Tracker").getByRole("status")).toHaveCount(0);
+  // Working and stale reports, and applications that don't report, look as before.
+  for (const name of ["Training Portal", "Report Scheduler", "Data Validation"]) {
+    await expect(tile(name).locator(".cds--tag")).toHaveCount(0);
+  }
+  // A reported problem warns but does not block opening the application.
+  await expect(
+    tile("Timesheets").getByRole("button", { name: "Open Timesheets in a new tab" }),
+  ).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
 test("External application launch announces and opens a new tab", async ({ page }) => {
   const errors = await fixture(page);
   await page.goto("/admin/home");

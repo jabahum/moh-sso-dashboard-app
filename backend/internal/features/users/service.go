@@ -65,6 +65,7 @@ type Service struct {
 	cfg              *config.Config
 	serviceOnlyRoles ServiceOnlyRoleChecker
 	accessRemoval    AccessRoleRemovalHook
+	accountEvents    AccountEventHook
 
 	accountRequests     AccountRequestStore
 	accountApplications AccountApplicationCatalog
@@ -100,6 +101,7 @@ type warningCoder interface {
 }
 
 func (s *Service) clientRolesRemoved(ctx context.Context, userID, clientID string, roles []string, adminID uuid.UUID) {
+	s.clientAccessChanged(ctx, userID, clientID, nil, roles)
 	if s == nil || s.accessRemoval == nil || len(roles) == 0 {
 		return
 	}
@@ -136,6 +138,7 @@ func (s *Service) clientRolesRemoved(ctx context.Context, userID, clientID strin
 }
 
 func (s *Service) clientRolesAdded(ctx context.Context, userID, clientID string, roles []string, adminID uuid.UUID) {
+	s.clientAccessChanged(ctx, userID, clientID, roles, nil)
 	if s == nil || s.accessRemoval == nil || len(roles) == 0 {
 		return
 	}
@@ -501,6 +504,11 @@ func (s *Service) SetUserEnabledAndInvite(
 	if err := s.repo.ToggleUserEnabled(ctx, userID.String(), enabled); err != nil {
 		return "", fmt.Errorf("toggle user enabled: %w", err)
 	}
+	event := AccountEventDisabled
+	if enabled {
+		event = AccountEventEnabled
+	}
+	s.accountChanged(ctx, event, userID.String(), s.eventApplications(ctx, userID.String()))
 	invite := ""
 	if enabled {
 		invite = s.inviteOnEnable(ctx, &before)
@@ -597,9 +605,12 @@ func (s *Service) DeleteUser(
 		return fmt.Errorf("get user before delete: %w", err)
 	}
 
+	// Who to tell is read before the account, and its roles, are gone.
+	applications := s.eventApplications(ctx, id.String())
 	if err := s.repo.DeleteUser(id.String()); err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}
+	s.accountChanged(ctx, AccountEventDeleted, id.String(), applications)
 
 	nt := models.UserDeleted
 	notification := models.Notification{

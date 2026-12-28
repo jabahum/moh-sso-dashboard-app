@@ -40,6 +40,14 @@ type Handler struct {
 	// AccessRequests files applications' access requests for people; nil
 	// answers 503.
 	AccessRequests AccessRequestService
+	// People finds who has access to an application, for user lookup and
+	// notifications to an audience; nil answers 503.
+	People ApplicationPeople
+	// SMSEnabled allows the sms channel in notifications to an audience.
+	SMSEnabled bool
+	// CallbackHostCheck refuses event callbacks on a non-public host; nil
+	// skips the check (tests).
+	CallbackHostCheck func(ctx context.Context, host string) error
 	// HealthContexts adds people's work areas to access decisions; nil leaves
 	// them empty and the context check answers 503.
 	HealthContexts HealthContextResolver
@@ -188,6 +196,19 @@ func fail(c *gin.Context, err error) {
 	case errors.Is(err, ErrAccessRequestQuota):
 		status, code, message = http.StatusTooManyRequests, "APPLICATION_QUOTA_EXCEEDED", "application access request quota exceeded"
 		c.Header("Retry-After", "60")
+	case errors.Is(err, ErrUnknownRole):
+		status, code, message = http.StatusBadRequest, "UNKNOWN_ROLE", "an audience role is not one of the application's roles"
+	case errors.Is(err, ErrAudienceTooLarge):
+		status, code, message = http.StatusBadRequest, "AUDIENCE_TOO_LARGE", "the audience is larger than one notification may reach"
+	case errors.Is(err, ErrChannelUnavailable):
+		status, code, message = http.StatusBadRequest, "CHANNEL_UNAVAILABLE", "a requested channel is not available in this portal"
+	case errors.Is(err, ErrBroadcastQuota):
+		status, code, message = http.StatusTooManyRequests, "APPLICATION_QUOTA_EXCEEDED", "application broadcast quota exceeded"
+		c.Header("Retry-After", "300")
+	case errors.Is(err, ErrCallbackURL):
+		status, code, message = http.StatusBadRequest, "CALLBACK_URL_NOT_ALLOWED", "the callback must be an HTTPS link on the application's registered public address"
+	case errors.Is(err, ErrNoSubscription):
+		status, code, message = http.StatusNotFound, "SUBSCRIPTION_NOT_FOUND", "the application has no event subscription"
 	case errors.Is(err, ErrTaskURL):
 		status, code, message = http.StatusBadRequest, "TASK_URL_NOT_ALLOWED", "the task link must point to the application's registered address"
 	case errors.Is(err, ErrTaskQuota):

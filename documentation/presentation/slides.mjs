@@ -153,8 +153,8 @@ export const slides = [
       {
         tag: '3 · Behind the scenes',
         title: 'Identity sync and APIs',
-        body: 'Link local accounts to Keycloak, end sessions when access is removed, and call the Platform API.',
-        note: 'Contract 1.1 · core Go module v0.2.0',
+        body: 'Link local accounts to Keycloak, end sessions when access is removed, and call the Platform API: notify people, give them tasks, ask for roles, read work areas and names, report status, receive portal events.',
+        note: 'Platform contract 1.5 · core Go module v0.2.0',
       },
     ],
     footer:

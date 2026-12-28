@@ -435,6 +435,9 @@ func decodes(body []byte) bool {
 }
 
 func decodeData(body []byte, out any) error {
+	if out == nil && len(bytes.TrimSpace(body)) == 0 {
+		return nil // 204 No Content
+	}
 	var env envelope
 	if err := json.Unmarshal(body, &env); err != nil {
 		return fmt.Errorf("malformed response: %v", err)

@@ -152,3 +152,29 @@ func (c *KeyAdminClient) GetEffectiveUserClientRoles(ctx context.Context, userID
 	}
 	return roles, nil
 }
+
+// SearchUsersByText lists users whose username, name or email contains text
+// (Keycloak's "search"), at most max (1-100), with names.
+func (c *KeyAdminClient) SearchUsersByText(ctx context.Context, text string, max int) ([]KeycloakUser, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil, errors.New("keycloak user search needs text")
+	}
+	if max <= 0 || max > 100 {
+		max = 100
+	}
+	query := url.Values{"search": {text}, "briefRepresentation": {"true"}, "max": {strconv.Itoa(max)}}
+	res, err := c.GetWithContext(ctx, "users?"+query.Encode())
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("keycloak user search failed: status=%d", res.StatusCode)
+	}
+	var out []KeycloakUser
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
