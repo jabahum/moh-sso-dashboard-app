@@ -21,6 +21,7 @@ var ErrInvalid = errors.New("invalid platform request")
 const IdentityRead = "identity:read"
 const NotificationsWrite = "notifications:write"
 const NotificationsRead = "notifications:read"
+const AuditWrite = "audit:write"
 
 type Token struct {
 	TokenType       string           `json:"token_type"`

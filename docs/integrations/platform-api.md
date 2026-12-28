@@ -16,7 +16,8 @@ The portal also calls *your* backend through small contracts it defines, such as
 ## 1. The rules
 
 1. **Hub and spoke.** Call the portal's platform API for shared needs: who is calling,
-   whether a user still has access to your application, sending notifications. Don't
+   whether a user still has access to your application, sending notifications, recording
+   audit events. Don't
    route calls to another application through the portal; if you need another
    application's data, call that application's own API with the same token model.
 2. **One authentication model.** Every call carries a Bearer access token from the
@@ -40,6 +41,7 @@ All paths are under `https://<portal>/api/v1` (production:
 | `POST /platform/notifications` | Machine client | `notifications:write` | Send an email notification to one recipient |
 | `GET /platform/notifications/{id}` | Machine client | `notifications:read` | Delivery status of a notification you sent |
 | `GET /platform/applications/{clientId}/access` | A user's token, forwarded | `identity:read` in the user's token | The user's current roles and permissions for your application |
+| `POST /platform/audit-events` | Machine client | `audit:write` | Record your application's audit events in the portal's audit log |
 
 The notification routes exist only when the portal's delivery feature is enabled.
 
@@ -89,6 +91,7 @@ portal serves it at `GET /api/v1/admin/platform/scopes` (`rbac:read`). Today:
 | `identity:read` | Read the calling client's own identity and effective scopes, and the portal's readiness. In a signed-in user's token, it lets the application ask for that user's current access | Machine and user tokens |
 | `notifications:write` | Queue email notifications to individual recipients on behalf of the application, within its quota | Machine tokens |
 | `notifications:read` | Read the delivery status of notifications the application sent | Machine tokens |
+| `audit:write` | Record the application's own audit events in the portal's audit log, within its quota | Machine tokens |
 
 Binding a client with a scope that isn't in the catalogue fails with
 `400 UNKNOWN_SCOPE`, naming the scope and listing the known ones.
@@ -319,6 +322,60 @@ application's access roles.
 Treat this as an authorization check, not a login or token exchange, and never
 expose it through your own API as an unauthenticated proxy.
 
+### 5.6 `POST /platform/audit-events`
+
+Records your application's audit events in the portal's audit log, so
+administrators see what happened in every connected system in one place: the
+portal's **Audit** app, next to the portal's own events. Send security and
+business actions (sign-ins, approvals, role or permission changes, exports,
+deletions), not page views.
+
+Send 1–100 events per request. The portal records every event under your
+application, taken from your token: an event can't claim to come from another
+system. It stores the action as `<application>.<action>`, so `requisition.approved`
+from CLIMS appears as `clims.requisition.approved`.
+
+```bash
+curl -s -X POST https://portals.health.go.ug/api/v1/platform/audit-events \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"events":[{"id":"req-42:approved","action":"requisition.approved","occurredAt":"2026-12-28T09:30:00Z","outcome":"success",
+       "actor":{"userId":"6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60","username":"jdoe","ip":"196.43.0.10"},
+       "resource":{"type":"requisition","id":"REQ-42"},"metadata":{"facility":"Gulu RRH"}}]}'
+```
+
+| Field | Rules |
+| --- | --- |
+| `id` | Required. Your own unique ID for the event: 1–128 characters, starting with a letter or digit, then letters, digits, `.`, `_`, `:` or `-` |
+| `action` | Required. Two to six dot-separated lowercase words (letters, digits, `_`), at most 120 characters, for example `user.role_granted` |
+| `occurredAt` | Required. RFC 3339 time, at most 7 days ago and at most 5 minutes ahead. The Audit app shows the event at this time |
+| `outcome` | Required. `success` or `failure` (the Audit app's Outcome filter) |
+| `actor.userId` | Optional. The person's Keycloak user ID (the `sub` claim). Links the event to their portal account when they have one |
+| `actor.username` | Optional, at most 100 characters. Shown when the person has no portal account. An `actor` needs `userId` or `username`; leave `actor` out for actions your application took by itself |
+| `actor.ip` | Optional. The address the person used |
+| `resource.type` / `resource.id` | Optional. What the action was done to: a lowercase type (`a-z`, digits, `_ . -`, at most 64) and an ID of at most 200 characters |
+| `metadata` | Optional. A JSON object of at most 4 KB, shown as the event's details |
+
+The request body may be at most 1 MiB. Never put passwords, tokens or
+patient-identifiable data in an event.
+
+Resending is safe. An event the portal already has with the same `id` and
+content is reported `replayed` and not stored again, so retry a failed batch
+unchanged. The batch is stored whole or not at all.
+
+Responses:
+
+| Status | Meaning |
+| --- | --- |
+| `202` | At least one event was recorded. `data.events` lists each event as `recorded` or `replayed` |
+| `200` | Every event was already recorded with the same content |
+| `400 INVALID_REQUEST` | An event is invalid or appears twice; nothing was stored |
+| `409 IDEMPOTENCY_CONFLICT` | An `id` was used before with different content; nothing was stored |
+| `429 APPLICATION_QUOTA_EXCEEDED` | More than 600 new events from your application in the last minute. Wait for `Retry-After` (seconds) |
+
+Send events in the background, from a queue or outbox, and never make a user's
+action wait for the portal or fail because it is unreachable.
+
 ## 6. Errors
 
 | Status | Code | Meaning | What to do |
@@ -327,8 +384,8 @@ expose it through your own API as an unauthenticated proxy.
 | `401` | `INVALID_IDENTITY` | Missing, expired or inactive token; wrong issuer or audience | Get a new token once; if it persists, check the client's audience mapper and issuer |
 | `403` | `APPLICATION_ACCESS_DENIED` | Not bound, binding disabled, scope not effective, application not active and enabled, or the user has no access | Don't retry; check the binding and scopes with `GET /platform/identity`, or treat the user as denied |
 | `404` | `NOT_FOUND` | Unknown resource, or one that belongs to another application | Don't retry |
-| `409` | `IDEMPOTENCY_CONFLICT` | Key reused with a different body | Use a new key for a new notification |
-| `429` | `APPLICATION_QUOTA_EXCEEDED` | Notification quota exceeded | Wait for `Retry-After` |
+| `409` | `IDEMPOTENCY_CONFLICT` | Key or audit event ID reused with a different body | Use a new key or ID for a new notification or event |
+| `429` | `APPLICATION_QUOTA_EXCEEDED` | Notification or audit event quota exceeded | Wait for `Retry-After` |
 | `503` | `PLATFORM_UNAVAILABLE` | Introspection or a portal dependency unavailable, or platform auth not configured | Retry with backoff for reads and idempotent writes; fail closed for authorization |
 | `500` | `PLATFORM_ERROR` | Unexpected portal error | Retry with backoff a few times; report the `requestId` |
 
@@ -340,7 +397,8 @@ tokens cached and avoid tight polling loops.
 - **Timeouts:** set a connect and total timeout on every call (for example 2 s and
   10 s). Never wait indefinitely.
 - **Retries:** retry only `503`, `500` and network errors, and only for `GET` or for
-  `POST /platform/notifications` with the same `Idempotency-Key`. Use exponential
+  `POST /platform/notifications` with the same `Idempotency-Key`, or
+  `POST /platform/audit-events` with the same events. Use exponential
   backoff with jitter, a few attempts at most.
 - **Fail closed:** if an access decision can't be obtained, refuse the operation.
 - **Don't follow redirects** to other hosts with your token.
@@ -392,6 +450,7 @@ A new capability is a routine, reviewed change in one pull request:
 - [ ] `GET /platform/identity` returns your application, client and expected scopes
 - [ ] For access decisions: your interactive client's tokens carry the platform audience, `identity:read`, `sub` and roles
 - [ ] For notifications: idempotency keys are unique per notification and content is not sensitive
+- [ ] For audit events: an agreed list of actions, unique event IDs, sent in the background, no sensitive data
 - [ ] `moh-sso platform conformance` passes against the target portal with your client
 - [ ] Secrets stored in your secret mechanism and rotation agreed
 
@@ -420,6 +479,10 @@ portal, err := platform.New(platform.Config{
 id, err := portal.Identity(ctx)                                   // check the setup at startup
 status, err := portal.Notify(ctx, "alert-2026-0042:dho", platform.Notification{…})
 access, err := portal.Access(ctx, userAccessToken, "alerts")      // fail closed on error
+result, err := portal.RecordAudit(ctx, platform.AuditEvent{       // needs audit:write
+	ID: "alert-2026-0042:closed", Action: "alert.closed", OccurredAt: time.Now(),
+	Outcome: platform.AuditSuccess, Actor: &platform.AuditActor{UserID: userID},
+})
 ```
 
 What it does for you:
@@ -428,8 +491,8 @@ What it does for you:
 | --- | --- |
 | Tokens | Client-credentials tokens cached until 30 seconds before expiry; concurrent callers share one request; a token the portal rejects is replaced once. `Access` sends the user's token and never the machine token |
 | Timeouts | Every attempt is bounded (`Config.Timeout`, default 10 s) |
-| Retries | Only GETs and `Notify` (same idempotency key) are retried, on network errors, 5xx and 429 with `Retry-After` of 10 s or less; exponential backoff with jitter; `Config.MaxAttempts` (default 3) |
-| Safety | HTTPS only (HTTP to loopback for tests); redirects are not followed; responses over 1 MiB are refused; notifications are validated before sending |
+| Retries | Only GETs, `Notify` (same idempotency key) and `RecordAudit` (same events) are retried, on network errors, 5xx and 429 with `Retry-After` of 10 s or less; exponential backoff with jitter; `Config.MaxAttempts` (default 3) |
+| Safety | HTTPS only (HTTP to loopback for tests); redirects are not followed; responses over 1 MiB are refused; notifications and audit events are validated before sending |
 | Errors | `*Error` with `Status`, `Code`, `Message`, `RequestID` and `RetryAfter`, matching `ErrInvalid`, `ErrUnauthorized`, `ErrForbidden`, `ErrNotFound`, `ErrConflict`, `ErrRateLimited`, `ErrUnavailable`, `ErrUnexpected` or `ErrToken` with `errors.Is` |
 
 `Readiness` returns `Ready: false` without an error when the portal answers 503 with a

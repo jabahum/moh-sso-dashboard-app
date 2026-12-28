@@ -165,6 +165,9 @@ func fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrIdempotencyConflict):
 		status, code, message = http.StatusConflict, "IDEMPOTENCY_CONFLICT", "idempotency key already used with a different request"
+	case errors.Is(err, ErrAuditQuota):
+		status, code, message = http.StatusTooManyRequests, "APPLICATION_QUOTA_EXCEEDED", "application audit event quota exceeded"
+		c.Header("Retry-After", "60")
 	case errors.Is(err, ErrQuota):
 		status, code, message = http.StatusTooManyRequests, "APPLICATION_QUOTA_EXCEEDED", "application notification quota exceeded"
 		c.Header("Retry-After", "60")

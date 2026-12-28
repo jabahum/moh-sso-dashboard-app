@@ -179,6 +179,7 @@ policy `platform-auth`).
 | `GET` | `/identity` | Service identity with `identity:read` scope | Return the calling application's registered service identity. |
 | `GET` | `/readiness` | Service identity with `identity:read` scope | Report integration readiness for the calling application. |
 | `POST` | `/notifications` | Service identity with `notifications:write` scope | Submit a notification for delivery. Registered only when platform delivery is enabled. |
+| `POST` | `/audit-events` | Service identity with `audit:write` scope | Record 1–100 of the calling application's audit events in the audit log, as `<application>.<action>`. Idempotent per event `id`; 600 new events per application per minute. |
 | `GET` | `/notifications/:id` | Service identity with `notifications:read` scope | Get a submitted notification. Registered only when platform delivery is enabled. |
 
 Portal-session routes related to integrated applications:
