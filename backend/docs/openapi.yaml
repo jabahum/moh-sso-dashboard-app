@@ -4786,6 +4786,62 @@ components:
         subject:
           type: string
       type: object
+    platform.TaskApplication:
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      type: object
+    platform.TaskAssigneeInput:
+      properties:
+        userId:
+          type: string
+      required:
+        - userId
+      type: object
+    platform.TaskInput:
+      properties:
+        assignee:
+          $ref: '#/components/schemas/platform.TaskAssigneeInput'
+        description:
+          type: string
+        dueAt:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+        url:
+          type: string
+      required:
+        - assignee
+        - title
+        - url
+        - status
+        - updatedAt
+      type: object
+    platform.TaskStatus:
+      properties:
+        applicationId:
+          type: string
+        assigneeUserId:
+          type: string
+        created:
+          type: boolean
+        id:
+          type: string
+        stale:
+          type: boolean
+        status:
+          type: string
+        updatedAt:
+          type: string
+      type: object
     platform.UserAccess:
       properties:
         applicationId:
@@ -4800,6 +4856,34 @@ components:
           type: array
         subject:
           type: string
+      type: object
+    platform.UserTask:
+      properties:
+        application:
+          $ref: '#/components/schemas/platform.TaskApplication'
+        description:
+          type: string
+        dueAt:
+          type: string
+        id:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+        url:
+          type: string
+      type: object
+    platform.UserTasksResponse:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/platform.UserTask'
+          type: array
       type: object
     platform.WorkerHealth:
       properties:
@@ -40611,6 +40695,105 @@ paths:
       tags:
         - platform
       x-go-handler: github.com/moh-sso-dashboard/internal/features/platform.(*Handler).GetReadiness
+  /api/v1/platform/tasks/{id}:
+    put:
+      description: 'Creates or updates one of the calling application''s tasks: work waiting for one person, shown on their portal Home. Requires tasks:write. id is the application''s own task ID (1-128 characters, letters, digits and . _ : -); the portal records the task under the calling application. assignee.userId is the person''s Keycloak user ID. url must be an HTTPS link on the application''s registered launch address. status is open, done or cancelled; priority is normal or high. updatedAt (RFC 3339, at most 5 minutes ahead) is when the application last changed the task: an older update than the one stored is ignored and answers stale true, so late retries can''t reopen a closed task. 201 when created; 200 when updated or stale; 400 TASK_URL_NOT_ALLOWED for a link elsewhere; 429 above 600 task writes per application per minute (see Retry-After).'
+      operationId: put_api_v1_platform_tasks_id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/platform.TaskInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.TaskStatus'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "201":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.TaskStatus'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Create, update or close a task for a person
+      tags:
+        - platform
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/platform.(*Handler).PutTask
   /api/v1/report-scheduler:
     get:
       description: 'Explicit route permission: report_scheduler:read. Additional group/system access checks may apply.'
@@ -45120,6 +45303,67 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/surveillance.(*Handler).ListEpiWeeksByYear
       x-route-permissions:
         - surveillance:read
+  /api/v1/tasks/me:
+    get:
+      description: Lists tasks connected applications assigned to the signed-in person, from active and enabled applications only, at most 200. status=open (default) returns open tasks, high priority first, then by due date; status=done returns tasks completed in the last 30 days, newest first.
+      operationId: get_api_v1_tasks_me
+      parameters:
+        - in: query
+          name: status
+          required: false
+          schema:
+            default: open
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.UserTasksResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: The signed-in person's tasks from connected applications
+      tags:
+        - platform
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/platform.(*Handler).ListMyTasks
   /api/v1/users:
     get:
       description: 'Explicit route permission: users:read. Additional group/system access checks may apply.'

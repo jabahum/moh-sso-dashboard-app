@@ -17,7 +17,7 @@ The portal also calls *your* backend through small contracts it defines, such as
 
 1. **Hub and spoke.** Call the portal's platform API for shared needs: who is calling,
    whether a user still has access to your application, sending notifications, recording
-   audit events. Don't
+   audit events, giving people tasks. Don't
    route calls to another application through the portal; if you need another
    application's data, call that application's own API with the same token model.
 2. **One authentication model.** Every call carries a Bearer access token from the
@@ -42,6 +42,7 @@ All paths are under `https://<portal>/api/v1` (production:
 | `GET /platform/notifications/{id}` | Machine client | `notifications:read` | Delivery status of a notification you sent |
 | `GET /platform/applications/{clientId}/access` | A user's token, forwarded | `identity:read` in the user's token | The user's current roles and permissions for your application |
 | `POST /platform/audit-events` | Machine client | `audit:write` | Record your application's audit events in the portal's audit log |
+| `PUT /platform/tasks/{id}` | Machine client | `tasks:write` | Create, update or close a task waiting for a person, shown on their portal Home |
 
 The notification routes exist only when the portal's delivery feature is enabled.
 
@@ -92,6 +93,7 @@ portal serves it at `GET /api/v1/admin/platform/scopes` (`rbac:read`). Today:
 | `notifications:write` | Queue email notifications to individual recipients on behalf of the application, within its quota | Machine tokens |
 | `notifications:read` | Read the delivery status of notifications the application sent | Machine tokens |
 | `audit:write` | Record the application's own audit events in the portal's audit log, within its quota | Machine tokens |
+| `tasks:write` | Create, update and close the application's tasks for people, shown on their portal Home, within its quota | Machine tokens |
 
 Binding a client with a scope that isn't in the catalogue fails with
 `400 UNKNOWN_SCOPE`, naming the scope and listing the known ones.
@@ -376,6 +378,57 @@ Responses:
 Send events in the background, from a queue or outbox, and never make a user's
 action wait for the portal or fail because it is unreachable.
 
+### 5.7 `PUT /platform/tasks/{id}`
+
+Puts work waiting for a person on their portal Home: "Approve requisition
+REQ-42", "Review the March DQA flags". People then see what every system is
+waiting for in one place, and open the task in your application from there.
+
+`{id}` is your own task ID (1–128 characters, starting with a letter or digit,
+then letters, digits, `.`, `_`, `:` or `-`). Send the same ID again to change the
+task, and set `status` to `done` or `cancelled` to take it off the person's list.
+The portal records the task under your application, taken from your token.
+
+```bash
+curl -s -X PUT https://portals.health.go.ug/api/v1/platform/tasks/req-42:approve \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"assignee":{"userId":"6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60"},"title":"Approve requisition REQ-42",
+       "url":"https://clims.health.go.ug/requisitions/42","priority":"high","status":"open",
+       "dueAt":"2026-12-30T17:00:00Z","updatedAt":"2026-12-28T09:30:00Z"}'
+```
+
+| Field | Rules |
+| --- | --- |
+| `assignee.userId` | Required. The person's Keycloak user ID (the `sub` claim). One person per task; send the task again with another ID to reassign it |
+| `title` | Required, at most 200 characters, no line breaks |
+| `description` | Optional, at most 1,000 characters |
+| `url` | Required. An HTTPS link that opens the task in your application. It must be on your application's registered launch address (same scheme and host), or the request fails with `400 TASK_URL_NOT_ALLOWED` |
+| `priority` | `normal` (default) or `high`. High-priority tasks are listed first |
+| `status` | Required. `open`, `done` or `cancelled` |
+| `dueAt` | Optional RFC 3339 deadline. Open tasks are listed by it after priority |
+| `updatedAt` | Required. When your application last changed the task (RFC 3339, at most 5 minutes ahead) |
+
+The request body may be at most 16 KiB. Don't put patient-identifiable data in
+a task: the title and description are shown on the portal.
+
+Updates can arrive out of order when you retry. The portal keeps the update with
+the latest `updatedAt` and ignores an older one, answering `"stale": true`, so a
+late retry can't reopen a task that was already done.
+
+Responses:
+
+| Status | Meaning |
+| --- | --- |
+| `201` | The task was created |
+| `200` | The task was updated, or the update was older than the stored one (`"stale": true`) |
+| `400 TASK_URL_NOT_ALLOWED` | The link isn't on your application's registered address |
+| `429 APPLICATION_QUOTA_EXCEEDED` | More than 600 task writes from your application in the last minute. Wait for `Retry-After` (seconds) |
+
+People see their open tasks, and those done in the last 30 days, through
+`GET /api/v1/tasks/me` in the portal. A task from an application that is
+suspended or disabled leaves their list until it is active again.
+
 ## 6. Errors
 
 | Status | Code | Meaning | What to do |
@@ -385,7 +438,7 @@ action wait for the portal or fail because it is unreachable.
 | `403` | `APPLICATION_ACCESS_DENIED` | Not bound, binding disabled, scope not effective, application not active and enabled, or the user has no access | Don't retry; check the binding and scopes with `GET /platform/identity`, or treat the user as denied |
 | `404` | `NOT_FOUND` | Unknown resource, or one that belongs to another application | Don't retry |
 | `409` | `IDEMPOTENCY_CONFLICT` | Key or audit event ID reused with a different body | Use a new key or ID for a new notification or event |
-| `429` | `APPLICATION_QUOTA_EXCEEDED` | Notification or audit event quota exceeded | Wait for `Retry-After` |
+| `429` | `APPLICATION_QUOTA_EXCEEDED` | Notification, audit event or task quota exceeded | Wait for `Retry-After` |
 | `503` | `PLATFORM_UNAVAILABLE` | Introspection or a portal dependency unavailable, or platform auth not configured | Retry with backoff for reads and idempotent writes; fail closed for authorization |
 | `500` | `PLATFORM_ERROR` | Unexpected portal error | Retry with backoff a few times; report the `requestId` |
 
@@ -398,7 +451,8 @@ tokens cached and avoid tight polling loops.
   10 s). Never wait indefinitely.
 - **Retries:** retry only `503`, `500` and network errors, and only for `GET` or for
   `POST /platform/notifications` with the same `Idempotency-Key`, or
-  `POST /platform/audit-events` with the same events. Use exponential
+  `POST /platform/audit-events` with the same events, or
+  `PUT /platform/tasks/{id}`. Use exponential
   backoff with jitter, a few attempts at most.
 - **Fail closed:** if an access decision can't be obtained, refuse the operation.
 - **Don't follow redirects** to other hosts with your token.
@@ -451,6 +505,7 @@ A new capability is a routine, reviewed change in one pull request:
 - [ ] For access decisions: your interactive client's tokens carry the platform audience, `identity:read`, `sub` and roles
 - [ ] For notifications: idempotency keys are unique per notification and content is not sensitive
 - [ ] For audit events: an agreed list of actions, unique event IDs, sent in the background, no sensitive data
+- [ ] For tasks: task links on the registered launch address, closed when the work is done, no sensitive data
 - [ ] `moh-sso platform conformance` passes against the target portal with your client
 - [ ] Secrets stored in your secret mechanism and rotation agreed
 
@@ -483,6 +538,10 @@ result, err := portal.RecordAudit(ctx, platform.AuditEvent{       // needs audit
 	ID: "alert-2026-0042:closed", Action: "alert.closed", OccurredAt: time.Now(),
 	Outcome: platform.AuditSuccess, Actor: &platform.AuditActor{UserID: userID},
 })
+task, err := portal.PutTask(ctx, platform.Task{                    // needs tasks:write
+	ID: "req-42:approve", AssigneeUserID: userID, Title: "Approve requisition REQ-42",
+	URL: "https://clims.health.go.ug/requisitions/42", Status: platform.TaskOpen, UpdatedAt: changedAt,
+})
 ```
 
 What it does for you:
@@ -491,7 +550,7 @@ What it does for you:
 | --- | --- |
 | Tokens | Client-credentials tokens cached until 30 seconds before expiry; concurrent callers share one request; a token the portal rejects is replaced once. `Access` sends the user's token and never the machine token |
 | Timeouts | Every attempt is bounded (`Config.Timeout`, default 10 s) |
-| Retries | Only GETs, `Notify` (same idempotency key) and `RecordAudit` (same events) are retried, on network errors, 5xx and 429 with `Retry-After` of 10 s or less; exponential backoff with jitter; `Config.MaxAttempts` (default 3) |
+| Retries | Only GETs, `Notify` (same idempotency key) and `RecordAudit` (same events) and `PutTask` are retried, on network errors, 5xx and 429 with `Retry-After` of 10 s or less; exponential backoff with jitter; `Config.MaxAttempts` (default 3) |
 | Safety | HTTPS only (HTTP to loopback for tests); redirects are not followed; responses over 1 MiB are refused; notifications and audit events are validated before sending |
 | Errors | `*Error` with `Status`, `Code`, `Message`, `RequestID` and `RetryAfter`, matching `ErrInvalid`, `ErrUnauthorized`, `ErrForbidden`, `ErrNotFound`, `ErrConflict`, `ErrRateLimited`, `ErrUnavailable`, `ErrUnexpected` or `ErrToken` with `errors.Is` |
 
