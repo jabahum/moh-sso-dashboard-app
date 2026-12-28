@@ -101,6 +101,13 @@ Protected routes accept any of:
 When more than one is present, the bearer header wins, then the `sso_session` cookie, then the
 legacy cookie (`extractAccessToken` in `backend/internal/middleware/auth.go`).
 
+Whichever it is, the token must have been issued to the portal's web client
+(`azp` equal to `KEYCLOAK_WEB_CLIENT_ID`). A token a person holds for another
+application, such as CLIMS or a hosted module's own client, is refused with
+`401 TOKEN_NOT_FOR_PORTAL`. Applications call their own APIs with their own
+tokens, and the portal's [platform integration API](#platform-integration-api)
+with theirs.
+
 Admin routes are mounted under:
 
 ```text

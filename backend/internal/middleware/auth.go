@@ -35,6 +35,10 @@ func ExtractAuthContext(
 			abortWithError(c, http.StatusUnauthorized, "UNAUTHORIZED", "missing token")
 			return
 		}
+		if !tokenIssuedToPortal(accessToken, cfg) {
+			abortWithError(c, http.StatusUnauthorized, "TOKEN_NOT_FOR_PORTAL", "the token was issued to another application")
+			return
+		}
 
 		user, err := kc.Me(accessToken)
 		if err != nil {
@@ -222,6 +226,21 @@ func RequireClientRole(clientIDParam string, role string) gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+// tokenIssuedToPortal reports whether the access token was issued to the
+// portal's own web client (its azp claim). Every token in the realm verifies
+// against the same keys, so without this a token a person holds for another
+// application (CLIMS, POES, a hosted module) would act on the portal API with
+// their portal rights. The portal's browser sessions and refreshes always use
+// the web client; applications use their own clients against their own APIs
+// and the platform API. Only a refusal relies on the claim here: acceptance
+// still needs Keycloak to verify the token.
+func tokenIssuedToPortal(accessToken string, cfg *config.Config) bool {
+	if cfg == nil || strings.TrimSpace(cfg.KeycloakWebClientID) == "" {
+		return false
+	}
+	return utils.TokenClientID(accessToken) == strings.TrimSpace(cfg.KeycloakWebClientID)
 }
 
 func abortWithError(c *gin.Context, status int, code string, message string) {

@@ -94,8 +94,8 @@ func jwtClaims(token string) jwt.MapClaims {
 }
 
 // TokenClientID returns the client an access token was issued to: its azp
-// claim. It does not verify the token; call it only after the token has been
-// checked.
+// claim. It does not verify the token: trust the result only after the token
+// has been checked (refusing on it before then is fine).
 func TokenClientID(token string) string {
 	claims := jwtClaims(token)
 	if azp, ok := claims["azp"].(string); ok {
