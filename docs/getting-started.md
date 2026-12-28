@@ -40,7 +40,7 @@ make compose-dev-up
 
 This builds the API and portal from source and starts Keycloak (with its own
 PostgreSQL), Redis, the backend PostgreSQL, an upload/warehouse fixture database, a
-local Observatory database and MailHog (`infra/compose/docker-compose.dev.yml`).
+local Observatory database and Mailpit (`infra/compose/docker-compose.dev.yml`).
 If `infra/env/dev.env` is missing, `make compose-dev-up` falls back to
 `dev.env.example`. Backend changes reload through Air and
 frontend changes through Vite.
@@ -50,7 +50,7 @@ frontend changes through Vite.
 | Portal | `http://localhost:3000/` |
 | API / Swagger | `http://localhost:9000/swagger/` |
 | Keycloak | `http://localhost:8081` |
-| MailHog | `http://localhost:8025` |
+| Mailpit | `http://localhost:8025` |
 
 See the [development quick start](deployment.md#development-quick-start) for the full
 port list, external Keycloak, and module servers.

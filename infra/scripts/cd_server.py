@@ -116,7 +116,7 @@ class Server:
         return env
 
     def compose(self, record, *args):
-        file = 'docker-compose-nginx.yml' if record['mode'] == 'gateway' else 'docker-compose.prod.yml'
+        file = 'docker-compose-nginx.yml' if record['mode'] == 'gateway' else 'docker-compose.yml'
         if record['mode'] == 'distribution':
             file = 'docker-compose.distribution.release.yml'
         default_project = 'moh-sso-distribution' if record['mode'] == 'distribution' else 'moh-sso-dashboard'

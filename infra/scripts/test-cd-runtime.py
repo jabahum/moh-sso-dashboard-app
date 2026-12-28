@@ -138,7 +138,7 @@ CMD ["node", "server.cjs"]
                             'healthcheck': {'test': ['CMD', 'wget', '-qO-', f'http://127.0.0.1:{9000 if component == "backend" else 3000}/health/ready'], 'interval': '1s', 'timeout': '2s', 'retries': 10}}
                             for component in ('backend', 'frontend')}
                 services['backend']['volumes'] = ['fixture_data:/data']
-                filename = 'docker-compose.distribution.release.yml' if args.mode == 'distribution' else 'docker-compose.prod.yml'
+                filename = 'docker-compose.distribution.release.yml' if args.mode == 'distribution' else 'docker-compose.yml'
                 (compose / filename).write_text(json.dumps({'services': services, 'volumes': {'fixture_data': {}}}))
                 releases.append(release)
             server.deploy(releases[0], 'fixture')

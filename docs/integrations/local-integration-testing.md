@@ -121,7 +121,7 @@ every start without review (see
 [Connected applications](connected-applications.md#automatic-linking-at-startup)).
 On a database loaded from a dump this creates a Keycloak user, with an invitation
 email, for every account that has an email but no Keycloak user. In dev the
-emails go to MailHog. Accounts whose email is not a valid address fail with
+emails go to Mailpit. Accounts whose email is not a valid address fail with
 `invite_failed` on every start; fix or clear their email in the application.
 Follow progress in the backend log (`identity sync auto-link: …`) or with
 `identity-sync run show --app clims`.

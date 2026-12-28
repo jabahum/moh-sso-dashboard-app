@@ -33,10 +33,10 @@ with Node 22; local frontend development uses the version in `frontend/.nvmrc`
 
 | Mode | Compose entry point under `infra/compose/` | Private environment file |
 | --- | --- | --- |
-| `prod` | `docker-compose.prod.yml` (includes `docker-compose.yml`) | `infra/env/prod.env` |
+| `prod` | `docker-compose.yml` | `infra/env/prod.env` |
 | `dev` | `docker-compose.dev.yml` | `infra/env/dev.env`, with checked-in fallback |
 | `gateway` | `docker-compose-nginx.yml` | `infra/env/prod.env` |
-| `remote` | `docker-compose.prod.yml` | `infra/env/prod.env` with `APP_BIND_ADDRESS` set to the private IP (an older `infra/env/remote-proxy.env` is still read) |
+| `remote` | `docker-compose.yml` | `infra/env/prod.env` with `APP_BIND_ADDRESS` set to the private IP (an older `infra/env/remote-proxy.env` is still read) |
 | `external` | `docker-compose-without-keycloak.yml` | `infra/env/dev.env` with the external Keycloak section applied |
 | `distribution` | `docker-compose.distribution.yml` | `infra/env/prod.env`; see [modular distribution](../infra/distribution.md) |
 
@@ -214,7 +214,7 @@ frontend dependency volume if needed without deleting database/upload volumes.
 | Portal | `http://localhost:3000/` |
 | API / Swagger | `http://localhost:9000/swagger/` |
 | Keycloak | `http://localhost:8081` |
-| MailHog UI / SMTP | `http://localhost:8025` / `localhost:1025` |
+| Mailpit UI / SMTP | `http://localhost:8025` / `localhost:1025` |
 | Primary Postgres | `localhost:5436` |
 | Upload/warehouse fixture | `localhost:5433` |
 | Observatory Postgres | `localhost:55434` (`OBSERVATORY_DB_LOCAL_PORT`) |

@@ -27,7 +27,7 @@ root Makefile; use `make -C backend help` for the backend's own commands.
 | Value | Topology | Default env files |
 | --- | --- | --- |
 | `prod` | Application containers; Nginx runs outside Compose | `infra/env/prod.env` |
-| `dev` | Source builds with local Keycloak, databases, Redis and MailHog | `infra/env/dev.env`, falling back to `infra/env/dev.env.example` |
+| `dev` | Source builds with local Keycloak, databases, Redis and Mailpit | `infra/env/dev.env`, falling back to `infra/env/dev.env.example` |
 | `gateway` | Production plus container Nginx; app ports remain unpublished | `infra/env/prod.env` |
 | `remote` | Production reachable from Nginx on another machine | `infra/env/prod.env`, with `APP_BIND_ADDRESS` set to the private IP |
 | `external` | Development with external Keycloak | `infra/env/dev.env`, with the external Keycloak section applied |

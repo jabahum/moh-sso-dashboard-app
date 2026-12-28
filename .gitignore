@@ -3,10 +3,6 @@
 .DS_Store
 app.env
 .env.remote-proxy
-secrets/*.txt
-!secrets/.gitkeep
-backend/go.mod
-backend/go.sum
 backend/tmp/
 backend/go.work
 backend/go.work.sum
