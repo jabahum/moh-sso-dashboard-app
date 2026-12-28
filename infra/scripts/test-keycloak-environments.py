@@ -74,6 +74,27 @@ def origin_attribute(realm):
     return None, None
 
 
+class ProductionTemplate(unittest.TestCase):
+    # The production template is public: it may hold service accounts and
+    # settings, never a person's login or a client secret.
+    def test_has_no_people_passwords_or_secrets(self):
+        realm = json.loads((Path(__file__).resolve().parents[2] / 'infra/keycloak/realm-export-prod.json').read_text())
+        self.assertEqual([u['username'] for u in realm.get('users', []) if not u.get('serviceAccountClientId')], [])
+        found = []
+
+        def walk(value, path):
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if key in ('secret', 'credentials', 'privateKey', 'clientSecret'):
+                        found.append(path + '/' + key)
+                    walk(item, path + '/' + key)
+            elif isinstance(value, list):
+                for index, item in enumerate(value):
+                    walk(item, '%s[%d]' % (path, index))
+        walk(realm, '')
+        self.assertEqual(found, [])
+
+
 class IdentitySyncUserProfile(unittest.TestCase):
     """Invitations store ihp_identity_sync_origin; Keycloak 24+ drops undeclared attributes."""
 

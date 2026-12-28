@@ -318,7 +318,6 @@
       "name": "MOH Dashboard Admin Client",
       "description": "MOH Dashboard Admin Client",
       "enabled": true,
-      "secret": "dashboard-admin-secret",
       "publicClient": false,
       "protocol": "openid-connect",
       "serviceAccountsEnabled": true,
@@ -333,7 +332,6 @@
       "rootUrl": "http://localhost:3000/",
       "baseUrl": "http://localhost:3000/",
       "enabled": true,
-      "secret": "dashboard-web-secret",
       "publicClient": false,
       "protocol": "openid-connect",
       "standardFlowEnabled": true,
@@ -490,29 +488,6 @@
     }
   ],
   "users": [
-    {
-      "username": "admin",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "System",
-      "lastName": "Admin",
-      "email": "admin@moh.go.ug",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Admin@12345678!",
-          "temporary": false
-        }
-      ],
-      "realmRoles": ["admin"],
-      "clientRoles": {
-        "dashboard-web": ["dashboard-web_access", "portal_admin"],
-        "data-statistics": ["report_admin", "report_manager"]
-      },
-      "attributes": {
-        "accessible_systems": ["data-statistics"]
-      }
-    },
     {
       "username": "service-account-dashboard-admin",
       "enabled": true,
