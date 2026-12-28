@@ -18,7 +18,7 @@ frontend/public/import-map.local.json
 /packages/<package>/index.js
 ```
 
-The production Docker images (`infra/docker/frontend/Dockerfile`, `Dockerfile.nginx`, `Dockerfile.npm-modules`) set `FRONTEND_ASSET_BASE_URL=/` and `FRONTEND_BASE_PATH=/`, so the generated map points to `/mf/<app>/single-spa.js` and `/packages/<package>/index.js`, served alongside the root-based shell.
+The production Docker images (`infra/docker/frontend/Dockerfile`, `Dockerfile.npm-modules`) set `FRONTEND_ASSET_BASE_URL=/` and `FRONTEND_BASE_PATH=/`, so the generated map points to `/mf/<app>/single-spa.js` and `/packages/<package>/index.js`, served alongside the root-based shell.
 
 ## Vendor dependencies
 

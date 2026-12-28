@@ -1,5 +1,6 @@
 # Production application stack. Compose 2.24.4+.
-# Use --env-file app.env so infrastructure and application settings agree.
+# Start it through infra/scripts/compose.sh (or make compose-up), which passes
+# infra/env/prod.env as --env-file so infrastructure and application settings agree.
 name: moh-sso-dashboard
 
 x-logging: &logging

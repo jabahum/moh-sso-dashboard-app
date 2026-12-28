@@ -1,5 +1,5 @@
-# Standalone development stack. Uses app.dev.env when present, otherwise the
-# checked-in backend example. Prefer --env-file app.dev.env for custom values.
+# Standalone development stack. The backend reads infra/env/dev.env.example and
+# then infra/env/dev.env (DEV_ENV_FILE) when present; start it with make dev.
 name: moh-sso-dashboard-dev
 x-logging: &logging
   driver: json-file
@@ -232,7 +232,6 @@ services:
       FRONTEND_MODULE_CONFIG: ${FRONTEND_MODULE_CONFIG:-module-sources.json}
       VITE_VISUALIZER_API_BASE: ${VITE_VISUALIZER_API_BASE:-/visualizer-proxy}
       VITE_VISUALIZER_PROXY_TARGET: ${VITE_VISUALIZER_PROXY_TARGET:-http://backend:9000}
-      VITE_HEALTH_BI_BASE_URL: ${VITE_HEALTH_BI_BASE_URL:-http://localhost:8080}
     volumes:
       - ../../frontend:/app
       - frontend_node_modules:/app/node_modules

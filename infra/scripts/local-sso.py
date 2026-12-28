@@ -227,7 +227,6 @@ def configure_healthbi(repo, credential):
     private_write(STATE / 'compose.healthbi.yaml', json.dumps({'services': {
         'backend': {'env_file': [str(STATE / 'healthbi.env')],
                     'extra_hosts': ['host.docker.internal:host-gateway']},
-        'frontend': {'environment': {'VITE_HEALTH_BI_BASE_URL': 'http://localhost:8080'}},
     }}, indent=2) + '\n')
 
 
