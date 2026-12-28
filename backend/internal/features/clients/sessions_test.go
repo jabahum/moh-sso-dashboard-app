@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/moh-sso-dashboard/internal/keycloak"
+	"github.com/moh-sso-dashboard/internal/model"
 )
 
 type sessionsRepo struct {
@@ -21,6 +22,9 @@ type sessionsRepo struct {
 	delay    time.Duration
 }
 
+func (r *sessionsRepo) GetClientByID(uuid.UUID) (*model.Client, error) {
+	return &model.Client{ClientID: "clims"}, nil
+}
 func (r *sessionsRepo) ClientSessions(context.Context, uuid.UUID) ([]keycloak.Session, error) {
 	return r.sessions, nil
 }

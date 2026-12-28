@@ -395,12 +395,26 @@ Clients are Keycloak clients represented as portal systems.
 | `PUT` | `/api/v1/clients/:id` | `clients:write` | Update client/system. |
 | `PATCH` | `/api/v1/clients/:id/toggle` | `clients:write` | Enable or disable client. |
 | `DELETE` | `/api/v1/clients/:id` | `clients:write` | Delete client. |
+| `POST` | `/api/v1/clients/:id/secret` | `clients:write` | Rotate a confidential client's secret; the new secret is returned once. |
+| `GET` | `/api/v1/clients/:id/sessions` | `clients:read` | List sign-in sessions that used the client. |
+| `POST` | `/api/v1/clients/:id/logout` | `clients:write` | End every session that used the client. |
 | `GET` | `/api/v1/clients/:id/roles` | `clients:read` | List client roles. |
 | `GET` | `/api/v1/clients/onboarding/context` | `clients:write` | Get the context needed to onboard a new system. |
 | `POST` | `/api/v1/clients/onboarding/preview` | `clients:write` | Preview system onboarding changes. |
 | `POST` | `/api/v1/clients/onboarding/apply` | `clients:write` | Apply system onboarding. |
 | `POST` | `/api/v1/admin/clients/:id/roles` | `clients:roles:write` | Create client role. |
 | `DELETE` | `/api/v1/admin/clients/:id/roles/:role` | `clients:roles:write` | Delete client role. |
+
+The portal's own clients and Keycloak's built-in clients can be read but not
+changed here. Update, enable/disable, delete, secret rotation, ending sessions
+and role changes answer `403 PROTECTED_CLIENT` for:
+- the clients named by `KEYCLOAK_WEB_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_ID`,
+  `PLATFORM_AUTH_CLIENT_ID` and `HEALTH_BI_KEYCLOAK_CLIENT_ID`;
+- `account`, `account-console`, `admin-cli`, `broker`, `realm-management` and
+  `security-admin-console`.
+
+Change those in the Keycloak admin console, then update the portal's
+environment file and restart it.
 
 When a system is added to Keycloak, RBAC sync should import it into the portal registry. Users need the relevant client role, such as `<clientId>_access`, before the app appears in menus/launcher. See [System onboarding](system-onboarding.md).
 

@@ -3,7 +3,6 @@ package clients
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -22,11 +21,11 @@ type RotatedSecret struct {
 
 // RotateClientSecret replaces a confidential client's secret.
 func (s *Service) RotateClientSecret(ctx context.Context, id uuid.UUID) (RotatedSecret, error) {
-	client, err := s.repo.GetClientByID(id)
+	client, err := s.writableClient(id)
 	if err != nil {
-		return RotatedSecret{}, fmt.Errorf("get client before rotating its secret: %w", err)
+		return RotatedSecret{}, err
 	}
-	if client == nil || client.PublicClient || client.BearerOnly {
+	if client.PublicClient || client.BearerOnly {
 		return RotatedSecret{}, ErrClientHasNoSecret
 	}
 	secret, err := s.repo.RegenerateClientSecret(ctx, id)
@@ -45,6 +44,9 @@ func (h *Handler) RotateClientSecret(c *gin.Context) {
 	result, err := h.service.RotateClientSecret(c.Request.Context(), id)
 	if err != nil {
 		h.audit(c, "client.secret_rotation_failed", map[string]any{"client_id": id.String()})
+		if failProtected(c, err) {
+			return
+		}
 		if errors.Is(err, ErrClientHasNoSecret) {
 			response.Fail(c, http.StatusConflict, "CLIENT_HAS_NO_SECRET", "Only confidential clients have a secret to rotate.")
 			return
