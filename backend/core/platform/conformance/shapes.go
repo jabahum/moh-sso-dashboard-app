@@ -51,6 +51,9 @@ var Shapes = map[string]map[string]Field{
 		"subject":       {Type: "string", Always: true},
 		"roles":         {Type: "array", Always: true, Nullable: true},
 		"permissions":   {Type: "array", Always: true, Nullable: true},
+		// Work areas arrived in contract 1.4.0; older portals omit them.
+		"healthContexts":  {Type: "array"},
+		"activeContextId": {Type: "string"},
 	},
 }
 

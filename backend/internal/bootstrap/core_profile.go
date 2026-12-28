@@ -62,6 +62,7 @@ func buildCoreHandlers(deps handlerDependencies) handlers {
 				ServiceAccounts: serviceAccountResolver(deps.AdminKeycloak),
 				RecipientUsers:  recipientUserResolver(deps.AdminKeycloak),
 				AccessRequests:  platformAccessRequestService(deps.Services.RBAC),
+				HealthContexts:  platformHealthContextResolver(deps.Services.HealthContexts),
 				CoreReady:       health.CheckCore, RequiredWorkers: []string{}, DeliveryEnabled: &delivery,
 				Verifier: &platformfeature.Introspector{
 					Endpoint: strings.TrimRight(deps.Config.KeycloakTokenBaseURL(), "/") + "/realms/" + deps.Config.KeycloakRealm + "/protocol/openid-connect/token/introspect",

@@ -1,6 +1,6 @@
 // Package client calls the MoH Integrated Health Portal's platform API from an
 // application backend: caller identity, readiness, notifications, audit events,
-// tasks, role requests and per-user access decisions.
+// tasks, role requests and per-user access decisions with work areas.
 //
 // It obtains and caches client-credentials tokens, sets a timeout on every
 // request, retries only requests that are safe to repeat, refuses redirects
@@ -234,6 +234,37 @@ func (c *Client) Notification(ctx context.Context, id string) (NotificationStatu
 		return out, invalid("a notification ID is required")
 	}
 	_, err := c.do(ctx, call{method: http.MethodGet, path: "/api/v1/platform/notifications/" + id, retry: true}, &out)
+	return out, err
+}
+
+// CheckContext asks whether a signed-in user may work with records of one
+// health context, such as the facility a record belongs to, using the user's
+// own access token. The portal resolves the hierarchy: a district officer is
+// allowed the facilities within their district. An unknown context fails with
+// ErrNotFound. Treat any error as not allowed.
+func (c *Client) CheckContext(ctx context.Context, userToken, clientID string, q ContextQuery) (ContextCheck, error) {
+	var out ContextCheck
+	if userToken == "" {
+		return out, invalid("the user's access token is required")
+	}
+	if clientID == "" || strings.ContainsAny(clientID, "/?#%") {
+		return out, invalid("an application client ID is required")
+	}
+	query := url.Values{}
+	byID, byAlias := q.ID != "", q.Namespace != "" || q.ExternalID != ""
+	switch {
+	case byID && !byAlias:
+		query.Set("contextId", q.ID)
+	case byAlias && !byID && q.Namespace != "" && q.ExternalID != "":
+		query.Set("namespace", q.Namespace)
+		query.Set("externalId", q.ExternalID)
+	default:
+		return out, invalid("name the context by ID, or by namespace and external ID")
+	}
+	_, err := c.do(ctx, call{
+		method: http.MethodGet, path: "/api/v1/platform/applications/" + url.PathEscape(clientID) + "/access/context?" + query.Encode(),
+		tokens: StaticToken(userToken), retry: true,
+	}, &out)
 	return out, err
 }
 

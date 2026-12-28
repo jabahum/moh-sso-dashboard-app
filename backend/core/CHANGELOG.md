@@ -26,6 +26,12 @@ stable within a minor version.
   `PUT /api/v1/platform/access-requests/{id}`, and `RoleRequest` reads what was
   decided. Both need `access-requests:write`. Portal reviewers decide the
   request; approving gives the role. Platform API contract 1.3.0.
+- `platform/client`: `UserAccess` from `Access` now carries the user's work
+  areas (`HealthContexts`, each with type, scope mode and outside IDs such as
+  DHIS2 org units) and `ActiveContextID`, with `ActiveContext()` and
+  `HealthContext.Alias(namespace)`. `CheckContext` asks whether the user may
+  work with one context, by ID or outside ID; the portal resolves the
+  hierarchy. Platform API contract 1.4.0.
 
 ## v0.2.0 (2026-12-16)
 

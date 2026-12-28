@@ -40,7 +40,8 @@ All paths are under `https://<portal>/api/v1` (production:
 | `GET /platform/readiness` | Machine client | `identity:read` | Whether the portal and its background workers are healthy |
 | `POST /platform/notifications` | Machine client | `notifications:write` | Send an email notification to one recipient |
 | `GET /platform/notifications/{id}` | Machine client | `notifications:read` | Delivery status of a notification you sent |
-| `GET /platform/applications/{clientId}/access` | A user's token, forwarded | `identity:read` in the user's token | The user's current roles and permissions for your application |
+| `GET /platform/applications/{clientId}/access` | A user's token, forwarded | `identity:read` in the user's token | The user's current roles and permissions for your application, and their work areas |
+| `GET /platform/applications/{clientId}/access/context` | A user's token, forwarded | `identity:read` in the user's token | Whether a district, facility or other area is within the user's work areas |
 | `POST /platform/audit-events` | Machine client | `audit:write` | Record your application's audit events in the portal's audit log |
 | `PUT /platform/tasks/{id}` | Machine client | `tasks:write` | Create, update or close a task waiting for a person, shown on their portal Home |
 | `PUT /platform/access-requests/{id}` | Machine client | `access-requests:write` | Ask for one of your roles for a person; portal reviewers decide |
@@ -308,10 +309,33 @@ curl -s -H "Authorization: Bearer $USER_ACCESS_TOKEN" \
     "applicationId": "alerts",
     "subject": "ab96ef82-…",
     "roles": ["alerts_access"],
-    "permissions": ["alerts:read"]
+    "permissions": ["alerts:read"],
+    "activeContextId": "4b1d…",
+    "healthContexts": [
+      {
+        "id": "4b1d…",
+        "code": "KLA",
+        "name": "Kampala",
+        "type": "DISTRICT",
+        "scopeMode": "NODE_AND_DESCENDANTS",
+        "isDefault": true,
+        "isActive": true,
+        "aliases": [{ "namespace": "dhis2", "externalId": "aXmBzv61LbM" }]
+      }
+    ]
   }
 }
 ```
+
+`healthContexts` are the user's **work areas**, the places and units the portal
+says they work in (assigned directly or through their groups), so you can show
+each person the data for their area the way the portal does. `scopeMode` is
+`NODE_ONLY` (this area only) or `NODE_AND_DESCENDANTS` (this area and everything
+within it). `aliases` are the area's IDs in other systems, such as DHIS2 org
+units; ask the portal operator which namespaces are kept. `activeContextId` is
+the area the user chose to work in now. If the portal can't read work areas,
+the call fails with `503` instead of returning none, so never treat an error as
+"no area".
 
 The token must be active, carry the platform audience and `identity:read` in its
 scope, and have been issued to your application's interactive client (`{clientId}`).
@@ -326,6 +350,35 @@ application's access roles.
 
 Treat this as an authorization check, not a login or token exchange, and never
 expose it through your own API as an unauthenticated proxy.
+
+#### Is this record within the user's area?
+
+To check one record, ask about its area rather than working out the hierarchy
+yourself. A district officer is allowed the facilities within their district,
+and the portal keeps that hierarchy:
+
+```bash
+curl -s -H "Authorization: Bearer $USER_ACCESS_TOKEN" \
+  "https://portals.health.go.ug/api/v1/platform/applications/clims/access/context?namespace=dhis2&externalId=XYZ123"
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "allowed": true,
+    "context": { "id": "9c2e…", "code": "MULAGO", "name": "Mulago NRH", "type": "FACILITY" },
+    "grantedBy": { "id": "4b1d…", "code": "KLA", "name": "Kampala", "type": "DISTRICT" },
+    "scopeMode": "NODE_AND_DESCENDANTS"
+  }
+}
+```
+
+Name the area by `contextId`, or by `namespace` and `externalId`. The rules for
+the token are the same as for the access decision, and the user must have
+access to your application. When the area is outside the user's work areas,
+`allowed` is `false` and `reason` says why. `404 CONTEXT_NOT_FOUND` means no area
+has that ID: treat it as not allowed.
 
 ### 5.6 `POST /platform/audit-events`
 
@@ -600,7 +653,7 @@ What it does for you:
 | --- | --- |
 | Tokens | Client-credentials tokens cached until 30 seconds before expiry; concurrent callers share one request; a token the portal rejects is replaced once. `Access` sends the user's token and never the machine token |
 | Timeouts | Every attempt is bounded (`Config.Timeout`, default 10 s) |
-| Retries | Only GETs, `Notify` (same idempotency key) and `RecordAudit` (same events), `PutTask` and `RequestRole` are retried, on network errors, 5xx and 429 with `Retry-After` of 10 s or less; exponential backoff with jitter; `Config.MaxAttempts` (default 3) |
+| Retries | Only GETs, `Notify` (same idempotency key) and `RecordAudit` (same events), `PutTask`, `RequestRole` and `CheckContext` are retried, on network errors, 5xx and 429 with `Retry-After` of 10 s or less; exponential backoff with jitter; `Config.MaxAttempts` (default 3) |
 | Safety | HTTPS only (HTTP to loopback for tests); redirects are not followed; responses over 1 MiB are refused; notifications and audit events are validated before sending |
 | Errors | `*Error` with `Status`, `Code`, `Message`, `RequestID` and `RetryAfter`, matching `ErrInvalid`, `ErrUnauthorized`, `ErrForbidden`, `ErrNotFound`, `ErrConflict`, `ErrRateLimited`, `ErrUnavailable`, `ErrUnexpected` or `ErrToken` with `errors.Is` |
 

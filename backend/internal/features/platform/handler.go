@@ -40,6 +40,9 @@ type Handler struct {
 	// AccessRequests files applications' access requests for people; nil
 	// answers 503.
 	AccessRequests AccessRequestService
+	// HealthContexts adds people's work areas to access decisions; nil leaves
+	// them empty and the context check answers 503.
+	HealthContexts HealthContextResolver
 }
 
 func (h *Handler) AuthenticateToken() gin.HandlerFunc {
@@ -111,6 +114,10 @@ func (h *Handler) GetUserAccess(c *gin.Context) {
 	}
 	c.Set("application_id", result.ApplicationID)
 	c.Set("user_id", result.Subject)
+	if err := h.withHealthContexts(c.Request.Context(), &result); err != nil {
+		fail(c, err)
+		return
+	}
 	response.OK(c, http.StatusOK, result)
 }
 func (h *Handler) SaveIdentity(c *gin.Context) {
@@ -168,6 +175,8 @@ func fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrIdempotencyConflict):
 		status, code, message = http.StatusConflict, "IDEMPOTENCY_CONFLICT", "idempotency key already used with a different request"
+	case errors.Is(err, ErrContextNotFound):
+		status, code, message = http.StatusNotFound, "CONTEXT_NOT_FOUND", "no health context with this ID"
 	case errors.Is(err, ErrRoleNotRequestable):
 		status, code, message = http.StatusBadRequest, "ROLE_NOT_REQUESTABLE", "the role is not one of the application's roles that can be requested"
 	case errors.Is(err, ErrRequestUserNotFound):

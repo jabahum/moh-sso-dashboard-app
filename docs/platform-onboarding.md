@@ -868,6 +868,7 @@ platform service APIs use Bearer access tokens.
 | `GET /admin/rbac/audit?systemClientId=pilot`                           | Inspect governance audit                                      |
 | `PUT /admin/platform/applications/:clientId/identities/:oauthClientId` | Bind/revoke service identity                                  |
 | `GET /platform/applications/:clientId/access`                          | User application-specific access decision                     |
+| `GET /platform/applications/:clientId/access/context`                  | Whether an area is within the user's work areas               |
 | `GET /platform/identity`                                               | Bound machine identity and effective scopes                   |
 | `GET /platform/readiness`                                              | Authenticated worker readiness                                |
 | `POST /platform/notifications`                                         | Submit an idempotent email request                            |

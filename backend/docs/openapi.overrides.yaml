@@ -57,8 +57,14 @@ paths:
     get:
       summary: Current access decision for a user
       description: >-
-        Send the user's own access token. Returns the user's roles and permissions for the application now, enforcing portal-side suspension and role changes immediately. The token must carry the platform audience and identity:read and be issued to the application's interactive client; machine tokens, unknown and unassigned users are refused with 403.
+        Send the user's own access token. Returns the user's roles and permissions for the application now, enforcing portal-side suspension and role changes immediately. The token must carry the platform audience and identity:read and be issued to the application's interactive client; machine tokens, unknown and unassigned users are refused with 403. healthContexts lists the user's work areas (direct and through groups, enabled ones only), each with its type, scopeMode (NODE_ONLY, or NODE_AND_DESCENDANTS for the area and everything within it) and aliases (its IDs in other systems, such as DHIS2 org units); activeContextId is the one the user chose to work in. If work areas can't be read the call fails with 503 rather than returning none.
       x-error-responses: ["503"]
+  /api/v1/platform/applications/{clientId}/access/context:
+    get:
+      summary: Whether a health context is within a user's work areas
+      description: >-
+        Send the user's own access token, as for the access decision; the user must have access to the application. Name the context by contextId, or by namespace and externalId (for example namespace=dhis2 and a DHIS2 org unit ID). allowed is true when one of the user's work areas covers it, directly or because it lies within an area assigned with NODE_AND_DESCENDANTS; grantedBy names that area. 400 when neither or both ways of naming are given; 404 CONTEXT_NOT_FOUND when no context has that ID.
+      x-error-responses: ["400", "404", "503"]
   /api/v1/tasks/me:
     get:
       summary: The signed-in person's tasks from connected applications

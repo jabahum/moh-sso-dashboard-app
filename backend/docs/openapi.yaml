@@ -4589,6 +4589,60 @@ components:
           format: int64
           type: integer
       type: object
+    platform.ContextAlias:
+      properties:
+        externalId:
+          type: string
+        namespace:
+          type: string
+      type: object
+    platform.ContextCheck:
+      properties:
+        allowed:
+          type: boolean
+        context:
+          $ref: '#/components/schemas/platform.ContextRef'
+        grantedBy:
+          allOf:
+            - $ref: '#/components/schemas/platform.ContextRef'
+          nullable: true
+        reason:
+          type: string
+        scopeMode:
+          type: string
+      type: object
+    platform.ContextRef:
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+      type: object
+    platform.HealthContext:
+      properties:
+        aliases:
+          items:
+            $ref: '#/components/schemas/platform.ContextAlias'
+          type: array
+        code:
+          type: string
+        id:
+          type: string
+        isActive:
+          type: boolean
+        isDefault:
+          type: boolean
+        name:
+          type: string
+        scopeMode:
+          type: string
+        type:
+          type: string
+      type: object
     platform.Identity:
       properties:
         applicationId:
@@ -4875,8 +4929,14 @@ components:
       type: object
     platform.UserAccess:
       properties:
+        activeContextId:
+          type: string
         applicationId:
           type: string
+        healthContexts:
+          items:
+            $ref: '#/components/schemas/platform.HealthContext'
+          type: array
         permissions:
           items:
             type: string
@@ -40431,7 +40491,7 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/platform.(*Handler).PutAccessRequest
   /api/v1/platform/applications/{clientId}/access:
     get:
-      description: Send the user's own access token. Returns the user's roles and permissions for the application now, enforcing portal-side suspension and role changes immediately. The token must carry the platform audience and identity:read and be issued to the application's interactive client; machine tokens, unknown and unassigned users are refused with 403.
+      description: Send the user's own access token. Returns the user's roles and permissions for the application now, enforcing portal-side suspension and role changes immediately. The token must carry the platform audience and identity:read and be issued to the application's interactive client; machine tokens, unknown and unassigned users are refused with 403. healthContexts lists the user's work areas (direct and through groups, enabled ones only), each with its type, scopeMode (NODE_ONLY, or NODE_AND_DESCENDANTS for the area and everything within it) and aliases (its IDs in other systems, such as DHIS2 org units); activeContextId is the one the user chose to work in. If work areas can't be read the call fails with 503 rather than returning none.
       operationId: get_api_v1_platform_applications_clientId_access
       parameters:
         - in: path
@@ -40495,6 +40555,99 @@ paths:
       tags:
         - platform
       x-go-handler: github.com/moh-sso-dashboard/internal/features/platform.(*Handler).GetUserAccess
+  /api/v1/platform/applications/{clientId}/access/context:
+    get:
+      description: Send the user's own access token, as for the access decision; the user must have access to the application. Name the context by contextId, or by namespace and externalId (for example namespace=dhis2 and a DHIS2 org unit ID). allowed is true when one of the user's work areas covers it, directly or because it lies within an area assigned with NODE_AND_DESCENDANTS; grantedBy names that area. 400 when neither or both ways of naming are given; 404 CONTEXT_NOT_FOUND when no context has that ID.
+      operationId: get_api_v1_platform_applications_clientId_access_context
+      parameters:
+        - in: path
+          name: clientId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: contextId
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: externalId
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: namespace
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.ContextCheck'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Whether a health context is within a user's work areas
+      tags:
+        - platform
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/platform.(*Handler).CheckUserContext
   /api/v1/platform/audit-events:
     post:
       description: 'Records 1-100 audit events from the calling application in the portal''s audit log. Requires audit:write. The portal records each event under the calling application (action <application>.<action>), never under a name the request gives. Each event needs its own id (1-128 characters, letters, digits and . _ : -): resending an event with the same id and content is safe and reports it replayed. occurredAt must be RFC 3339, at most 7 days ago and at most 5 minutes ahead; metadata is a JSON object of at most 4 KB. The batch is stored whole or not at all. 202 when at least one event was recorded; 200 when every event was replayed; 400 when any event is invalid; 409 when an id was used before with different content; 429 above 600 new events per application per minute (see Retry-After).'

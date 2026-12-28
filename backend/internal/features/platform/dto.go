@@ -18,4 +18,8 @@ type UserAccess struct {
 	Subject       string   `json:"subject"`
 	Roles         []string `json:"roles"`
 	Permissions   []string `json:"permissions"`
+	// HealthContexts are the person's work areas, for scoping their data.
+	HealthContexts []HealthContext `json:"healthContexts"`
+	// ActiveContextID is the work area the person chose to work in now.
+	ActiveContextID string `json:"activeContextId,omitempty"`
 }
