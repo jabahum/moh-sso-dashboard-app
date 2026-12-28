@@ -134,9 +134,7 @@ integration and checks its live descriptor, starts runs (as background jobs),
 lets the reviewer select and approve rows (recorded under their own portal
 identity), applies and resumes runs, and lists access removals with a retry and
 a clear action. The CLI remains the reference for this runbook; both write the
-same records and audit events. On Kubernetes, run
-the same command in a Job or `kubectl exec` into a backend pod with
-`/usr/local/bin/sso-entrypoint /app/moh-sso …`. Every command that changes
+same records and audit events. Every command that changes
 something takes a reason, a reviewer or an actor, and writes the audit log.
 
 ## 1. Register CLIMS and describe it

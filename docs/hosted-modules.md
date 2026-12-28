@@ -380,7 +380,7 @@ or host Keycloak and the portal on the same site.
 
 A portal with developer tools on loads chosen modules from another URL, such as
 your machine, while everything else stays as deployed. Developer tools are off
-unless the deployment sets `FRONTEND_DEVTOOLS=true` (Helm: `frontend.devtools`);
+unless the deployment sets `FRONTEND_DEVTOOLS=true`;
 keep them off in production.
 
 1. Serve your build with CORS: `npm run dev` in the starter serves

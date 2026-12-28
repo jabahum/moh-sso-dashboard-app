@@ -58,16 +58,6 @@ Enable it in a non-production environment first, and verify it as described in
 
 Set the flag in whichever way the environment is deployed.
 
-**Helm**: in the values file:
-
-```yaml
-frontend:
-  dashboardExtensions: true
-```
-
-Apply it with your usual `helm upgrade`. The value reaches the browser through the
-`<release>-frontend-config` ConfigMap, which is mounted as `config.js`.
-
 **Docker Compose**: in the environment file:
 
 ```bash
@@ -125,7 +115,6 @@ Examples:
 
 Set the value as follows:
 
-- **Helm**: `frontend.extensionSlots`, as YAML.
 - **Docker Compose**: `FRONTEND_EXTENSION_SLOTS`, as one line of JSON. Invalid JSON stops
   the frontend container at startup, so check it with `jq . <<<"$FRONTEND_EXTENSION_SLOTS"`
   first.
@@ -138,7 +127,6 @@ skipped: the affected card is hidden and the rest of the page is unaffected.
 
 Set `dashboardExtensions` back to `false`, in the same place you enabled it:
 
-- **Helm**: `frontend.dashboardExtensions: false`, then `helm upgrade`.
 - **Docker Compose**: `FRONTEND_DASHBOARD_EXTENSIONS=false`, then
   `docker compose up -d frontend`.
 - **Static hosting**: `dashboardExtensions: false` in `config.js`.

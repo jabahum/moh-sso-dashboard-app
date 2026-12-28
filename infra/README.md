@@ -5,7 +5,7 @@ its prerequisites, options, effects and examples.
 
 Deployment files and tooling live here. Run `make help` from the repository root
 or `make -C infra` for deployment commands. See the [deployment guide](../docs/deployment.md)
-for environment setup, host/remote Nginx, Compose, Kubernetes and migration notes.
+for environment setup, host/remote Nginx, Compose and migration notes.
 For the complete CD pipeline, server bootstrap, GitHub settings, production
 promotion and rollback, follow the [CD runbook](../docs/cd-pipeline.md).
 See [CI checks](../docs/ci-checks.md) for workflow linting, browser smoke tests,

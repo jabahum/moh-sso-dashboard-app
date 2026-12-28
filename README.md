@@ -62,7 +62,7 @@ Every backend and frontend module, its stage and its dependencies are listed in
 ```text
 backend/        Go API, database schemas, OpenAPI contract and backend tooling
 frontend/       Shell, microfrontend apps, shared packages and frontend tooling
-infra/          Compose, Dockerfiles, Nginx, Helm, Keycloak, environment files and deployment scripts
+infra/          Compose, Dockerfiles, Nginx, Keycloak, environment files and deployment scripts
 docs/           Platform guides (onboarding, identity, operations, releases, API reference)
 documentation/  Docusaurus site that publishes docs/ and frontend/docs/
 examples/       Application manifests, the hosted microfrontend starter and onboarding examples

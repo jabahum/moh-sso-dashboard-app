@@ -68,7 +68,7 @@ These perform the same automatic process for the selected component. Frontend-on
 
 Backend tags trigger **Backend Release** for binary artifacts/checksums and **Build & Push Images** for its image. Frontend tags trigger **Build & Push Images** for the frontend image, which is built from the published npm module pins (`infra/docker/frontend/Dockerfile.npm-modules`), plus **Frontend Release** to build, verify and publish all public modules to npm before publishing GitHub release notes. Watch GitHub Actions for completion: a successful tag push queues CI and does not mean images have finished building. The atomic tag push does not make the two CI runs atomic.
 
-Use image versions independently as `BACKEND_TAG` and `FRONTEND_TAG` in Compose or Helm.
+Use image versions independently as `BACKEND_TAG` and `FRONTEND_TAG` in Compose.
 
 ## Explicit-version workflow
 

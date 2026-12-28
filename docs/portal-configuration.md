@@ -70,10 +70,10 @@ Every key is optional.
   ships an unfinished or optional feature behind a named flag
   (`registerFeatureFlag`, see the [framework](../frontend/packages/framework/README.md#feature-flags));
   flags not listed keep the module's default, which is usually off. Names are
-  lowercase words joined by `.` or `-`. Helm: `frontend.features`.
+  lowercase words joined by `.` or `-`.
 
 Developer tools are a container setting, not part of this file:
-`FRONTEND_DEVTOOLS=true` (Helm: `frontend.devtools: true`) lets developers load
+`FRONTEND_DEVTOOLS=true` lets developers load
 their own build of a module in this portal
 ([hosted modules](hosted-modules.md#test-against-a-deployed-portal)), and try
 feature flags and module settings in their own browser from the console:
@@ -100,8 +100,8 @@ The sign-in page and the user header still show the built-in logo and name.
 `@moh-sso/ui` 1.21.0 adds `logoSrc` and `brandPrefix` to those headers; the shell
 passes `branding` to them once a release pins that version.
 
-Helm deployments mount their own `config.js`, so the container leaves it alone;
-put the `portal` settings in that `config.js` instead.
+A deployment that mounts its own read-only `config.js` keeps it as it is; put the
+`portal` settings in that `config.js` instead.
 
 ## Related
 
