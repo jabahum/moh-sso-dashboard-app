@@ -135,6 +135,7 @@ stringData:
   KEYCLOAK_ADMIN_CLIENT_SECRET: {{ .Values.backend.secrets.KEYCLOAK_ADMIN_CLIENT_SECRET | quote }}
   KEYCLOAK_WEB_CLIENT_SECRET: {{ .Values.backend.secrets.KEYCLOAK_WEB_CLIENT_SECRET | quote }}
   PLATFORM_AUTH_CLIENT_SECRET: {{ .Values.backend.secrets.PLATFORM_AUTH_CLIENT_SECRET | quote }}
+  PLATFORM_EVENT_SIGNING_KEY: {{ .Values.backend.secrets.PLATFORM_EVENT_SIGNING_KEY | quote }}
   HEALTH_BI_KEYCLOAK_CLIENT_SECRET: {{ .Values.backend.secrets.HEALTH_BI_KEYCLOAK_CLIENT_SECRET | quote }}
 
   DB_USER: {{ .Values.postgresApp.auth.username | quote }}

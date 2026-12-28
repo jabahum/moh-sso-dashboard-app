@@ -48,6 +48,8 @@ type Handler struct {
 	// CallbackHostCheck refuses event callbacks on a non-public host; nil
 	// skips the check (tests).
 	CallbackHostCheck func(ctx context.Context, host string) error
+	// EventSecrets derives event signing secrets; nil refuses subscriptions.
+	EventSecrets *EventSecrets
 	// HealthContexts adds people's work areas to access decisions; nil leaves
 	// them empty and the context check answers 503.
 	HealthContexts HealthContextResolver
@@ -207,6 +209,8 @@ func fail(c *gin.Context, err error) {
 		c.Header("Retry-After", "300")
 	case errors.Is(err, ErrCallbackURL):
 		status, code, message = http.StatusBadRequest, "CALLBACK_URL_NOT_ALLOWED", "the callback must be an HTTPS link on the application's registered public address"
+	case errors.Is(err, ErrEventsUnavailable):
+		status, code, message = http.StatusServiceUnavailable, "EVENTS_UNAVAILABLE", "portal events are not configured in this portal"
 	case errors.Is(err, ErrNoSubscription):
 		status, code, message = http.StatusNotFound, "SUBSCRIPTION_NOT_FOUND", "the application has no event subscription"
 	case errors.Is(err, ErrTaskURL):

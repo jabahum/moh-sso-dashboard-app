@@ -135,7 +135,7 @@ func (r *extrasRepository) ListApplicationStatuses(context.Context) ([]Applicati
 
 func (r *extrasRepository) PutSubscription(_ context.Context, _ Principal, input SubscriptionInput, secret string) (Subscription, error) {
 	r.subscription, r.secret = &input, secret
-	return Subscription{URL: input.URL, Events: input.Events, Secret: secret, Created: true}, r.err
+	return Subscription{URL: input.URL, Events: input.Events, Created: true, issuedSalt: secret}, r.err
 }
 
 func extrasRouter(repo *extrasRepository, people ApplicationPeople, mutate func(*Handler)) func(method, path, body string, headers ...string) (int, string) {
@@ -289,8 +289,13 @@ func TestStatusReports(t *testing.T) {
 
 func TestEventSubscriptionValidatesTheCallback(t *testing.T) {
 	repo := &extrasRepository{testRepository: testRepository{principal: Principal{ApplicationID: "clims", Scopes: []string{EventsSubscribe}}}}
+	secrets := NewEventSecrets("a-portal-event-signing-key-of-32+chars")
+	if code, out := extrasRouter(repo, nil, nil)("PUT", "/api/v1/platform/events/subscription", `{"url":"https://clims.example/e","events":["user.disabled"]}`); code != 503 || !strings.Contains(out, "EVENTS_UNAVAILABLE") {
+		t.Fatalf("without a signing key: %d %s", code, out)
+	}
 	refused := ""
 	call := extrasRouter(repo, nil, func(h *Handler) {
+		h.EventSecrets = secrets
 		h.CallbackHostCheck = func(_ context.Context, host string) error {
 			if host == "intranet.example" {
 				refused = host
@@ -300,7 +305,9 @@ func TestEventSubscriptionValidatesTheCallback(t *testing.T) {
 		}
 	})
 	code, out := call("PUT", "/api/v1/platform/events/subscription", `{"url":"https://clims.example/portal/events","events":["user.disabled","user.access_changed","user.disabled"]}`)
-	if code != 201 || !strings.HasPrefix(repo.secret, "whsec_") || len(repo.secret) < 40 || strings.Join(repo.subscription.Events, ",") != "user.access_changed,user.disabled" || !strings.Contains(out, repo.secret) {
+	// The repository keeps only a salt; the answer carries the derived secret.
+	secret := secrets.For("clims", repo.secret)
+	if code != 201 || len(repo.secret) != 32 || strings.Contains(out, repo.secret) || !strings.HasPrefix(secret, "whsec_") || strings.Join(repo.subscription.Events, ",") != "user.access_changed,user.disabled" || !strings.Contains(out, secret) {
 		t.Fatalf("create: %d %s %+v", code, out, repo.subscription)
 	}
 	for name, body := range map[string]string{
@@ -351,10 +358,11 @@ func (s *fakeEventStore) PruneEventDeliveries(context.Context, time.Duration) er
 
 func TestEventWorkerSignsAndRecordsOutcomes(t *testing.T) {
 	now := time.Unix(1767000000, 0)
+	secrets := NewEventSecrets("a-portal-event-signing-key-of-32+chars")
 	var seen sync.Map
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		if r.Header.Get(EventSignatureHeader) != SignEvent("s3cret", now.Unix(), body) || r.Header.Get("Content-Type") != "application/json" {
+		if r.Header.Get(EventSignatureHeader) != SignEvent(secrets.For("clims", "salt-1"), now.Unix(), body) || r.Header.Get("Content-Type") != "application/json" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -371,12 +379,12 @@ func TestEventWorkerSignsAndRecordsOutcomes(t *testing.T) {
 	defer server.Close()
 	payload, _ := json.Marshal(EventEnvelope{ID: "d1", Type: EventUserDisabled, Data: map[string]any{"userId": userA}})
 	store := &fakeEventStore{outcomes: map[string]error{}, due: []DueEventDelivery{
-		{ID: "d1", EventType: EventUserDisabled, Payload: payload, URL: server.URL + "/ok", Secret: "s3cret"},
-		{ID: "d2", EventType: EventUserDisabled, Payload: payload, URL: server.URL + "/fail", Secret: "s3cret"},
-		{ID: "d3", EventType: EventUserDisabled, Payload: payload, URL: server.URL + "/redirect", Secret: "s3cret"},
-		{ID: "d4", EventType: EventUserDisabled, Payload: payload, URL: server.URL + "/ok", Secret: "wrong"},
+		{ID: "d1", ApplicationID: "clims", EventType: EventUserDisabled, Payload: payload, URL: server.URL + "/ok", SecretSalt: "salt-1"},
+		{ID: "d2", ApplicationID: "clims", EventType: EventUserDisabled, Payload: payload, URL: server.URL + "/fail", SecretSalt: "salt-1"},
+		{ID: "d3", ApplicationID: "clims", EventType: EventUserDisabled, Payload: payload, URL: server.URL + "/redirect", SecretSalt: "salt-1"},
+		{ID: "d4", ApplicationID: "clims", EventType: EventUserDisabled, Payload: payload, URL: server.URL + "/ok", SecretSalt: "old-salt"},
 	}}
-	worker := &EventWorker{Store: store, Client: NewEventClient(http.DefaultTransport), Now: func() time.Time { return now }}
+	worker := &EventWorker{Store: store, Secrets: secrets, Client: NewEventClient(http.DefaultTransport), Now: func() time.Time { return now }}
 	worker.RunOnce(context.Background())
 	if err := store.outcomes["d1"]; err != nil {
 		t.Fatalf("delivered: %v", err)
@@ -402,5 +410,54 @@ func TestApplicationStatusesForSignedInPeople(t *testing.T) {
 	call := extrasRouter(repo, nil, nil)
 	if code, out := call("GET", "/api/v1/application-statuses", ""); code != 200 || !strings.Contains(out, `"status":"degraded"`) {
 		t.Fatalf("%d %s", code, out)
+	}
+}
+
+func TestEventSecretsDependOnKeyApplicationAndSalt(t *testing.T) {
+	if NewEventSecrets("  ") != nil {
+		t.Fatal("an empty key turns events off")
+	}
+	a, b := NewEventSecrets("a-portal-event-signing-key-of-32+chars"), NewEventSecrets("another-portal-event-signing-key-32+")
+	base := a.For("clims", "s1")
+	if base != a.For("clims", "s1") || !strings.HasPrefix(base, "whsec_") || len(base) < 40 {
+		t.Fatalf("stable: %s", base)
+	}
+	for name, other := range map[string]string{"key": b.For("clims", "s1"), "application": a.For("poes", "s1"), "salt": a.For("clims", "s2")} {
+		if other == base {
+			t.Errorf("%s does not change the secret", name)
+		}
+	}
+}
+
+type fakeAnnouncementStore struct {
+	calls   int
+	results []int
+	err     error
+}
+
+func (s *fakeAnnouncementStore) SendAnnouncementEvents(ctx context.Context, limit int, resolve func(context.Context, []string) ([]string, error)) (int, error) {
+	s.calls++
+	if ids, err := resolve(ctx, []string{"kc-1"}); err != nil || ids != nil {
+		return 0, errors.New("default resolver should find nothing")
+	}
+	if s.err != nil {
+		return 0, s.err
+	}
+	n := s.results[0]
+	s.results = s.results[1:]
+	return n, nil
+}
+
+func TestAnnouncementEventWorkerDrainsInBatches(t *testing.T) {
+	store := &fakeAnnouncementStore{results: []int{50, 50, 3}}
+	(&AnnouncementEventWorker{Store: store}).RunOnce(context.Background())
+	if store.calls != 3 {
+		t.Fatalf("calls: %d", store.calls)
+	}
+	logged := 0
+	failing := &fakeAnnouncementStore{err: errors.New("down")}
+	(&AnnouncementEventWorker{Store: failing, LogError: func(...any) { logged++ }}).RunOnce(context.Background())
+	if failing.calls != 1 || logged != 1 {
+		t.Fatalf("failure: %d %d", failing.calls, logged)
 	}
 }

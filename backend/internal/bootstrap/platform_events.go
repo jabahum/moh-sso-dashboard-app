@@ -31,7 +31,13 @@ type platformAccountEvents struct {
 	sink         platformfeature.EventSink
 }
 
-func newPlatformAccountEvents(rbac *rbacfeature.Service, admin *keycloak.KeyAdminClient, db *sql.DB) userfeature.AccountEventHook {
+// platformEventHooks is both the account and the group access hook.
+type platformEventHooks interface {
+	userfeature.AccountEventHook
+	rbacfeature.GroupAccessHook
+}
+
+func newPlatformAccountEvents(rbac *rbacfeature.Service, admin *keycloak.KeyAdminClient, db *sql.DB) platformEventHooks {
 	if rbac == nil || admin == nil || db == nil {
 		return nil
 	}
@@ -68,6 +74,50 @@ func (e platformAccountEvents) ClientAccessChanged(ctx context.Context, userID, 
 	data := map[string]any{"userId": userID, "addedRoles": added, "removedRoles": removed}
 	if err := e.sink.EnqueueEvent(ctx, platformfeature.EventAccessChanged, []string{clientID}, data); err != nil {
 		log.Printf("WARN: portal event %s for user %s on %s not queued: %v", platformfeature.EventAccessChanged, userID, clientID, err)
+	}
+}
+
+// GroupAccessChanged queues user.access_changed for each person whose roles in
+// the system changed through a group, in one batched write.
+func (e platformAccountEvents) GroupAccessChanged(ctx context.Context, change rbacfeature.GroupAccessChange) {
+	added, removed := change.Added, change.Removed
+	if added == nil {
+		added = []string{}
+	}
+	if removed == nil {
+		removed = []string{}
+	}
+	items := make([]map[string]any, len(change.UserIDs))
+	for i, userID := range change.UserIDs {
+		items[i] = map[string]any{"userId": userID, "addedRoles": added, "removedRoles": removed, "groupId": change.GroupID}
+	}
+	if err := e.sink.EnqueueEvents(ctx, platformfeature.EventAccessChanged, []string{change.ClientID}, items); err != nil {
+		log.Printf("WARN: portal event %s for group %s on %s not queued: %v", platformfeature.EventAccessChanged, change.GroupID, change.ClientID, err)
+	}
+}
+
+// keycloakClientIDs turns Keycloak client UUIDs into client ids. Clients
+// that no longer exist are skipped; a failed lookup is retried later.
+func keycloakClientIDs(admin *keycloak.KeyAdminClient) func(context.Context, []string) ([]string, error) {
+	if admin == nil {
+		return nil
+	}
+	return func(_ context.Context, clientUUIDs []string) ([]string, error) {
+		clients, err := admin.ListClients()
+		if err != nil {
+			return nil, err
+		}
+		byID := make(map[string]string, len(clients))
+		for _, client := range clients {
+			byID[client.ID] = client.ClientID
+		}
+		var out []string
+		for _, id := range clientUUIDs {
+			if clientID := byID[id]; clientID != "" {
+				out = append(out, clientID)
+			}
+		}
+		return out, nil
 	}
 }
 

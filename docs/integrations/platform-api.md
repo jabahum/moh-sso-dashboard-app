@@ -68,6 +68,7 @@ portal needs:
 | --- | --- |
 | `PLATFORM_AUTH_CLIENT_ID` / `PLATFORM_AUTH_CLIENT_SECRET` (or `_FILE`) | A dedicated confidential client the portal uses to call introspection |
 | `PLATFORM_AUTH_AUDIENCE` | The audience every token must carry. Default `moh-platform-api` |
+| `PLATFORM_EVENT_SIGNING_KEY` (or `_FILE`) | At least 32 characters; the portal derives each system's event signing secret from it. Empty: portal event subscriptions answer 503 |
 
 Without the introspection credentials every platform endpoint answers **503**, while
 the rest of the portal keeps working. Details are in
@@ -638,7 +639,8 @@ curl -s -X PUT https://portals.health.go.ug/api/v1/platform/events/subscription 
 ```
 
 The answer (`201`) carries `secret`. It is shown only now, and again when you
-send `"rotateSecret": true`; store it like a password. The callback must be an
+send `"rotateSecret": true`; store it like a password. The portal does not
+store it either: it derives it again from its own key for each delivery. The callback must be an
 HTTPS link on your application's registered launch address that resolves to a
 public address (`400 CALLBACK_URL_NOT_ALLOWED` otherwise).
 
@@ -647,7 +649,8 @@ public address (`400 CALLBACK_URL_NOT_ALLOWED` otherwise).
 | `user.disabled` | Every application the person can open | `userId` |
 | `user.enabled` | Every application the person can open | `userId` |
 | `user.deleted` | Every application the person could open | `userId` |
-| `user.access_changed` | The application whose roles changed | `userId`, `addedRoles`, `removedRoles` |
+| `user.access_changed` | The application whose roles changed, directly or through a portal group | `userId`, `addedRoles`, `removedRoles`; `groupId` when the change came through a group |
+| `announcement.published` | Every subscribed application for an announcement to all users; only the named applications for one to specific systems | `announcementId`, `title`, `summary`, `level`, `publishedAt`; `linkUrl` and `expiresAt` when set |
 
 Each event is a `POST` to your URL:
 
@@ -675,8 +678,18 @@ request), not as the whole truth.
 status (`pending`, `delivered`, or `failed` after 10 attempts) and last error.
 `DELETE /platform/events/subscription` stops events and drops undelivered ones.
 
-Role changes made through portal groups are not sent as `user.access_changed`
-yet; the next access decision still reflects them.
+A group change sends one `user.access_changed` per person: joining or leaving
+a group lists the group's roles in your application, and adding or removing a
+role on a group is sent to each of its members. The roles listed are what the
+group gave or took; the person may still hold a removed role directly, so
+re-read access rather than removing it yourself.
+
+`announcement.published` is sent within about a minute of an announcement
+going live. Announcements to particular people, roles, groups or work areas
+send none, so their content is not shared with systems outside the audience.
+
+If the portal has no event signing key configured, subscribing answers
+`503 EVENTS_UNAVAILABLE`.
 
 ## 6. Errors
 

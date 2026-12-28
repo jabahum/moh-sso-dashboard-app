@@ -19,8 +19,9 @@ const (
 )
 
 // PutSubscription creates or changes the application's subscription. A new
-// subscription, or rotateSecret, stores and returns a new secret.
-func (r *PostgresRepository) PutSubscription(ctx context.Context, p Principal, input SubscriptionInput, secret string) (Subscription, error) {
+// subscription, or rotateSecret, stores salt, from which the handler derives
+// the new secret it returns.
+func (r *PostgresRepository) PutSubscription(ctx context.Context, p Principal, input SubscriptionInput, salt string) (Subscription, error) {
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return Subscription{}, err
@@ -45,19 +46,19 @@ func (r *PostgresRepository) PutSubscription(ctx context.Context, p Principal, i
 	var out Subscription
 	var created, updated time.Time
 	var inserted bool
-	err = tx.QueryRowContext(ctx, `INSERT INTO ihp_application_event_subscriptions (application_client_id, url, events, secret, created_by)
+	err = tx.QueryRowContext(ctx, `INSERT INTO ihp_application_event_subscriptions (application_client_id, url, events, secret_salt, created_by)
  VALUES ($1, $2, $3, $4, $5)
  ON CONFLICT (application_client_id) DO UPDATE SET url = EXCLUDED.url, events = EXCLUDED.events,
-   secret = CASE WHEN $6 THEN EXCLUDED.secret ELSE ihp_application_event_subscriptions.secret END, updated_at = now()
+   secret_salt = CASE WHEN $6 THEN EXCLUDED.secret_salt ELSE ihp_application_event_subscriptions.secret_salt END, updated_at = now()
  RETURNING url, events, created_at, updated_at, (xmax = 0)`,
-		p.ApplicationID, input.URL, pq.Array(input.Events), secret, p.Subject, input.RotateSecret).
+		p.ApplicationID, input.URL, pq.Array(input.Events), salt, p.Subject, input.RotateSecret).
 		Scan(&out.URL, pq.Array(&out.Events), &created, &updated, &inserted)
 	if err != nil {
 		return Subscription{}, err
 	}
 	out.Created = inserted
 	if inserted || input.RotateSecret {
-		out.Secret = secret
+		out.issuedSalt = salt
 	}
 	out.CreatedAt, out.UpdatedAt = created.UTC().Format(time.RFC3339Nano), updated.UTC().Format(time.RFC3339Nano)
 	action := "application.events.subscription.updated"
@@ -151,10 +152,28 @@ type EventEnvelope struct {
 // EnqueueEvent queues an event for each listed application subscribed to it.
 // Applications without a subscription for the event get nothing.
 func (r *PostgresRepository) EnqueueEvent(ctx context.Context, eventType string, applicationIDs []string, data map[string]any) error {
-	if len(applicationIDs) == 0 {
+	return r.EnqueueEvents(ctx, eventType, applicationIDs, []map[string]any{data})
+}
+
+// MaxEventBatch bounds the deliveries one EnqueueEvents call writes at once.
+const MaxEventBatch = 5000
+
+// EnqueueEvents queues one event per item for each subscribed application
+// that wants eventType, in batched writes.
+func (r *PostgresRepository) EnqueueEvents(ctx context.Context, eventType string, applicationIDs []string, items []map[string]any) error {
+	return enqueueEvents(ctx, r.DB, eventType, applicationIDs, items)
+}
+
+type execQuerier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+func enqueueEvents(ctx context.Context, db execQuerier, eventType string, applicationIDs []string, items []map[string]any) error {
+	if len(applicationIDs) == 0 || len(items) == 0 {
 		return nil
 	}
-	rows, err := r.DB.QueryContext(ctx, `SELECT application_client_id FROM ihp_application_event_subscriptions
+	rows, err := db.QueryContext(ctx, `SELECT application_client_id FROM ihp_application_event_subscriptions
  WHERE application_client_id = ANY($1::text[]) AND $2 = ANY(events)`, pq.Array(applicationIDs), eventType)
 	if err != nil {
 		return err
@@ -172,17 +191,140 @@ func (r *PostgresRepository) EnqueueEvent(ctx context.Context, eventType string,
 	if err := rows.Err(); err != nil || len(targets) == 0 {
 		return err
 	}
-	now := time.Now().UTC()
-	ids, payloads := make([]string, len(targets)), make([]string, len(targets))
-	for i := range targets {
-		ids[i] = uuid.NewString()
-		body, _ := json.Marshal(EventEnvelope{ID: ids[i], Type: eventType, OccurredAt: now.Format(time.RFC3339Nano), Data: data})
-		payloads[i] = string(body)
-	}
-	_, err = r.DB.ExecContext(ctx, `INSERT INTO ihp_application_event_deliveries (id, application_client_id, event_type, payload)
+	occurred := time.Now().UTC().Format(time.RFC3339Nano)
+	var ids, apps, payloads []string
+	flush := func() error {
+		if len(ids) == 0 {
+			return nil
+		}
+		_, err := db.ExecContext(ctx, `INSERT INTO ihp_application_event_deliveries (id, application_client_id, event_type, payload)
  SELECT d.id, d.app, $4, d.payload FROM unnest($1::uuid[], $2::text[], $3::jsonb[]) AS d(id, app, payload)`,
-		pq.Array(ids), pq.Array(targets), pq.Array(payloads), eventType)
-	return err
+			pq.Array(ids), pq.Array(apps), pq.Array(payloads), eventType)
+		ids, apps, payloads = ids[:0], apps[:0], payloads[:0]
+		return err
+	}
+	for _, target := range targets {
+		for _, data := range items {
+			id := uuid.NewString()
+			body, err := json.Marshal(EventEnvelope{ID: id, Type: eventType, OccurredAt: occurred, Data: data})
+			if err != nil {
+				return err
+			}
+			ids, apps, payloads = append(ids, id), append(apps, target), append(payloads, string(body))
+			if len(ids) >= MaxEventBatch {
+				if err := flush(); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return flush()
+}
+
+// PublishedAnnouncement is an announcement not yet sent as a portal event.
+type PublishedAnnouncement struct {
+	ID          string
+	Title       string
+	Summary     string
+	Level       string
+	LinkURL     string
+	PublishedAt time.Time
+	ExpiresAt   *time.Time
+	// AllUsers is true for an announcement to everyone; otherwise ClientUUIDs
+	// lists the Keycloak clients of the systems it is for.
+	AllUsers    bool
+	ClientUUIDs []string
+}
+
+// SendAnnouncementEvents queues announcement.published, once, for each
+// published announcement to all users or to specific systems. resolve turns
+// Keycloak client UUIDs into application ids. Announcements published before
+// portal events existed are marked sent by the migration.
+func (r *PostgresRepository) SendAnnouncementEvents(ctx context.Context, limit int, resolve func(ctx context.Context, clientUUIDs []string) ([]string, error)) (int, error) {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	// One scan at a time across backend replicas; announcement rows stay
+	// unlocked so admins can keep editing them.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext('ihp_announcement_event_log'))`); err != nil {
+		return 0, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT a.id::text, a.title, COALESCE(a.summary, ''), a.level::text, COALESCE(a.link_url, ''),
+   COALESCE(a.published_at, a.updated_at), a.expires_at, a.audience_type::text = 'ALL_USERS',
+   COALESCE((SELECT array_agg(c.client_id::text) FROM announcement_clients c WHERE c.announcement_id = a.id), '{}')
+ FROM announcements a
+ WHERE a.status = 'PUBLISHED' AND a.deleted_at IS NULL
+   AND a.audience_type::text IN ('ALL_USERS', 'SPECIFIC_CLIENTS')
+   AND (a.expires_at IS NULL OR a.expires_at > now())
+   AND NOT EXISTS (SELECT 1 FROM ihp_announcement_event_log l WHERE l.announcement_id = a.id)
+ ORDER BY a.published_at NULLS LAST, a.id LIMIT $1`, limit)
+	if err != nil {
+		return 0, err
+	}
+	var found []PublishedAnnouncement
+	for rows.Next() {
+		var item PublishedAnnouncement
+		var expires sql.NullTime
+		if err := rows.Scan(&item.ID, &item.Title, &item.Summary, &item.Level, &item.LinkURL, &item.PublishedAt, &expires,
+			&item.AllUsers, pq.Array(&item.ClientUUIDs)); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if expires.Valid {
+			t := expires.Time.UTC()
+			item.ExpiresAt = &t
+		}
+		found = append(found, item)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, item := range found {
+		var targets []string
+		if item.AllUsers {
+			targets, err = subscribedApplications(ctx, tx, EventAnnouncementPublished)
+		} else if len(item.ClientUUIDs) > 0 {
+			targets, err = resolve(ctx, item.ClientUUIDs)
+		}
+		if err != nil {
+			return 0, err
+		}
+		data := map[string]any{"announcementId": item.ID, "title": item.Title, "summary": item.Summary,
+			"level": item.Level, "publishedAt": item.PublishedAt.UTC().Format(time.RFC3339Nano)}
+		if item.LinkURL != "" {
+			data["linkUrl"] = item.LinkURL
+		}
+		if item.ExpiresAt != nil {
+			data["expiresAt"] = item.ExpiresAt.Format(time.RFC3339Nano)
+		}
+		if err := enqueueEvents(ctx, tx, EventAnnouncementPublished, targets, []map[string]any{data}); err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO ihp_announcement_event_log (announcement_id) VALUES ($1) ON CONFLICT DO NOTHING`, item.ID); err != nil {
+			return 0, err
+		}
+	}
+	return len(found), tx.Commit()
+}
+
+func subscribedApplications(ctx context.Context, db execQuerier, eventType string) ([]string, error) {
+	rows, err := db.QueryContext(ctx, `SELECT application_client_id FROM ihp_application_event_subscriptions WHERE $1 = ANY(events)`, eventType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 // DueEventDelivery is a delivery leased to the worker.
@@ -193,7 +335,7 @@ type DueEventDelivery struct {
 	Payload       []byte
 	Attempts      int
 	URL           string
-	Secret        string
+	SecretSalt    string
 }
 
 // LeaseEventDeliveries takes up to limit due deliveries for a short lease.
@@ -211,7 +353,7 @@ func (r *PostgresRepository) LeaseEventDeliveries(ctx context.Context, limit int
  UPDATE ihp_application_event_deliveries d SET locked_until = now() + $2 * interval '1 second', attempts = d.attempts + 1
  FROM due, ihp_application_event_subscriptions s
  WHERE d.id = due.id AND s.application_client_id = d.application_client_id
- RETURNING d.id::text, d.application_client_id, d.event_type, d.payload, d.attempts, s.url, s.secret`, limit, int(eventLease.Seconds()))
+ RETURNING d.id::text, d.application_client_id, d.event_type, d.payload, d.attempts, s.url, s.secret_salt`, limit, int(eventLease.Seconds()))
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +361,7 @@ func (r *PostgresRepository) LeaseEventDeliveries(ctx context.Context, limit int
 	var out []DueEventDelivery
 	for rows.Next() {
 		var item DueEventDelivery
-		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.EventType, &item.Payload, &item.Attempts, &item.URL, &item.Secret); err != nil {
+		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.EventType, &item.Payload, &item.Attempts, &item.URL, &item.SecretSalt); err != nil {
 			return nil, err
 		}
 		out = append(out, item)
