@@ -872,6 +872,7 @@ platform service APIs use Bearer access tokens.
 | `GET /platform/readiness`                                              | Authenticated worker readiness                                |
 | `POST /platform/notifications`                                         | Submit an idempotent email request                            |
 | `GET /platform/notifications/:id`                                      | Inspect application-owned delivery status                     |
+| `POST /platform/audit-events`                                          | Record the application's audit events in the audit log        |
 | `GET /admin/platform/applications/:clientId/operations`                | Read application operational metrics                          |
 
 Consult the [OpenAPI contract](../backend/docs/openapi.yaml) for exact role,

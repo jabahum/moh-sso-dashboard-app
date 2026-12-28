@@ -22,6 +22,12 @@
       "description": "Read the delivery status of notifications the application sent.",
       "tokens": ["machine"],
       "endpoints": ["GET /api/v1/platform/notifications/{id}"]
+    },
+    {
+      "name": "audit:write",
+      "description": "Record the application's own audit events in the portal's audit log, within its quota. The portal records them under the calling application.",
+      "tokens": ["machine"],
+      "endpoints": ["POST /api/v1/platform/audit-events"]
     }
   ]
 }

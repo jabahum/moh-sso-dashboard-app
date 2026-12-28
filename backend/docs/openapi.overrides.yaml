@@ -30,6 +30,12 @@ paths:
       description: >-
         Returns the delivery status of a notification the calling application sent. Requires notifications:read. Another application's notification answers 404.
       x-error-responses: ["400", "404", "503"]
+  /api/v1/platform/audit-events:
+    post:
+      summary: Record the application's audit events
+      description: >-
+        Records 1-100 audit events from the calling application in the portal's audit log. Requires audit:write. The portal records each event under the calling application (action <application>.<action>), never under a name the request gives. Each event needs its own id (1-128 characters, letters, digits and . _ : -): resending an event with the same id and content is safe and reports it replayed. occurredAt must be RFC 3339, at most 7 days ago and at most 5 minutes ahead; metadata is a JSON object of at most 4 KB. The batch is stored whole or not at all. 202 when at least one event was recorded; 200 when every event was replayed; 400 when any event is invalid; 409 when an id was used before with different content; 429 above 600 new events per application per minute (see Retry-After).
+      x-error-responses: ["400", "409", "503"]
   /api/v1/platform/applications/{clientId}/access:
     get:
       summary: Current access decision for a user

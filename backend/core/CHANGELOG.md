@@ -4,6 +4,17 @@ Release tags use the `backend/core/vX.Y.Z` prefix. Below 1.0 a minor version
 may contain breaking changes. Check IDs in `identitysync/conformance` are
 stable within a minor version.
 
+## Unreleased
+
+### Platform client
+
+- `platform/client`: `RecordAudit` sends up to 100 of the application's audit
+  events (`AuditEvent`: ID, action, time, outcome, optional actor, resource and
+  metadata) to `POST /api/v1/platform/audit-events`, which needs `audit:write`.
+  Events are checked before sending, and a retry is safe: an event already
+  recorded with the same ID and content comes back `replayed`. Platform API
+  contract 1.1.0.
+
 ## v0.2.0 (2026-12-16)
 
 ### Application sign-in

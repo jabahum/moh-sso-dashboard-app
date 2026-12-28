@@ -4468,6 +4468,76 @@ components:
             $ref: '#/components/schemas/platform.WorkerHealth'
           type: array
       type: object
+    platform.AuditEventActor:
+      properties:
+        ip:
+          type: string
+        userId:
+          type: string
+        username:
+          type: string
+      type: object
+    platform.AuditEventInput:
+      properties:
+        action:
+          type: string
+        actor:
+          allOf:
+            - $ref: '#/components/schemas/platform.AuditEventActor'
+          nullable: true
+        id:
+          type: string
+        metadata: {}
+        occurredAt:
+          type: string
+        outcome:
+          type: string
+        resource:
+          allOf:
+            - $ref: '#/components/schemas/platform.AuditEventResource'
+          nullable: true
+      required:
+        - id
+        - action
+        - occurredAt
+        - outcome
+      type: object
+    platform.AuditEventResource:
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+      type: object
+    platform.AuditEventStatus:
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+      type: object
+    platform.AuditEventsInput:
+      properties:
+        events:
+          items:
+            $ref: '#/components/schemas/platform.AuditEventInput'
+          type: array
+      required:
+        - events
+      type: object
+    platform.AuditEventsResult:
+      properties:
+        events:
+          items:
+            $ref: '#/components/schemas/platform.AuditEventStatus'
+          type: array
+        recorded:
+          format: int64
+          type: integer
+        replayed:
+          format: int64
+          type: integer
+      type: object
     platform.Identity:
       properties:
         applicationId:
@@ -39924,6 +39994,105 @@ paths:
       tags:
         - platform
       x-go-handler: github.com/moh-sso-dashboard/internal/features/platform.(*Handler).GetUserAccess
+  /api/v1/platform/audit-events:
+    post:
+      description: 'Records 1-100 audit events from the calling application in the portal''s audit log. Requires audit:write. The portal records each event under the calling application (action <application>.<action>), never under a name the request gives. Each event needs its own id (1-128 characters, letters, digits and . _ : -): resending an event with the same id and content is safe and reports it replayed. occurredAt must be RFC 3339, at most 7 days ago and at most 5 minutes ahead; metadata is a JSON object of at most 4 KB. The batch is stored whole or not at all. 202 when at least one event was recorded; 200 when every event was replayed; 400 when any event is invalid; 409 when an id was used before with different content; 429 above 600 new events per application per minute (see Retry-After).'
+      operationId: post_api_v1_platform_audit-events
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/platform.AuditEventsInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.AuditEventsResult'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.AuditEventsResult'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Record the application's audit events
+      tags:
+        - platform
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/platform.(*Handler).RecordAuditEvents
   /api/v1/platform/identity:
     get:
       description: Returns the application, service client, subject and effective scopes (token scopes that the registry binding also grants) for the caller. Requires identity:read. Use it to check an integration end to end.

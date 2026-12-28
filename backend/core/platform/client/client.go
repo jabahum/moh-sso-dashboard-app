@@ -1,6 +1,6 @@
 // Package client calls the MoH Integrated Health Portal's platform API from an
-// application backend: caller identity, readiness, notifications and per-user
-// access decisions.
+// application backend: caller identity, readiness, notifications, audit events
+// and per-user access decisions.
 //
 // It obtains and caches client-credentials tokens, sets a timeout on every
 // request, retries only requests that are safe to repeat, refuses redirects
@@ -138,6 +138,37 @@ func (c *Client) Notify(ctx context.Context, key string, n Notification) (Notifi
 		method: http.MethodPost, path: "/api/v1/platform/notifications", body: body,
 		headers: map[string]string{"Idempotency-Key": key}, retry: true,
 	}, &out)
+	return out, err
+}
+
+// RecordAudit sends up to MaxAuditEvents of the application's audit events to
+// the portal's audit log. The portal stores the whole batch or none of it.
+// Sending an event again with the same ID and content is safe: it is reported
+// replayed. An ID reused for different content fails with ErrConflict.
+// Requires audit:write.
+//
+// Call it off the request path (for example from a queue or outbox), so the
+// application keeps working while the portal is unreachable.
+func (c *Client) RecordAudit(ctx context.Context, events ...AuditEvent) (AuditResult, error) {
+	var out AuditResult
+	if len(events) == 0 || len(events) > MaxAuditEvents {
+		return out, invalid(fmt.Sprintf("send 1-%d audit events", MaxAuditEvents))
+	}
+	seen := make(map[string]bool, len(events))
+	for _, event := range events {
+		if err := event.validate(); err != nil {
+			return out, err
+		}
+		if seen[event.ID] {
+			return out, invalid("audit event " + event.ID + " is in the batch twice")
+		}
+		seen[event.ID] = true
+	}
+	body, err := json.Marshal(map[string]any{"events": events})
+	if err != nil {
+		return out, invalid(err.Error())
+	}
+	_, err = c.do(ctx, call{method: http.MethodPost, path: "/api/v1/platform/audit-events", body: body, retry: true}, &out)
 	return out, err
 }
 

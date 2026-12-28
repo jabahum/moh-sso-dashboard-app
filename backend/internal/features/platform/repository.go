@@ -10,6 +10,7 @@ type Repository interface {
 	WorkerHealth(context.Context, time.Duration) ([]WorkerHealth, error)
 	SubmitNotification(context.Context, Principal, string, NotificationInput) (NotificationStatus, error)
 	GetNotification(context.Context, string, string) (NotificationStatus, error)
+	RecordAuditEvents(context.Context, Principal, []AuditEventInput) (AuditEventsResult, error)
 	ResolveIdentity(context.Context, Token) (Principal, error)
 	SaveIdentity(context.Context, string, string, string, IdentityInput) (Identity, error)
 	// RemoveIdentity unbinds a machine client: application, client, actor, reason.
