@@ -57,3 +57,46 @@ func TestAllowedOriginsRejectUnsafeURLsAndDeduplicate(t *testing.T) {
 		t.Fatalf("expected one configured origin plus production default, got %v", origins)
 	}
 }
+
+// The CORS middleware is also the portal's guard against forged writes. The
+// session cookie is SameSite=Lax, and every *.health.go.ug host is the same
+// "site" (go.ug is a public suffix), so the browser sends the cookie on a POST
+// from any of them. Such a request is a simple one (text/plain, no preflight),
+// but browsers always add Origin to it, and an origin that is not the portal is
+// refused here before any handler runs.
+func TestCookieWritesFromOtherOriginsNeverReachAHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := &config.Config{Environment: "production", FrontendBaseURL: "https://portals.health.go.ug/"}
+	router := gin.New()
+	router.Use(cors.New(corsConfig(cfg)))
+	reached := 0
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		router.Handle(method, "/api/v1/admin/rbac/groups/admins/members", func(c *gin.Context) {
+			reached++
+			c.Status(http.StatusOK)
+		})
+	}
+	send := func(method, origin string) int {
+		req := httptest.NewRequest(method, "/api/v1/admin/rbac/groups/admins/members", nil)
+		req.Host = "portals.health.go.ug"
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Content-Type", "text/plain")
+		req.AddCookie(&http.Cookie{Name: "moh_sso_session", Value: "admin-session"})
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		return res.Code
+	}
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		for _, origin := range []string{"https://weak-app.health.go.ug", "http://portals.health.go.ug.evil.test", "null"} {
+			if code := send(method, origin); code != http.StatusForbidden {
+				t.Errorf("%s from %s: %d, want 403", method, origin, code)
+			}
+		}
+	}
+	if reached != 0 {
+		t.Fatalf("a forged write reached the handler %d times", reached)
+	}
+	if code := send(http.MethodPost, "https://portals.health.go.ug"); code != http.StatusOK || reached != 1 {
+		t.Fatalf("portal's own write: %d, reached %d", code, reached)
+	}
+}
