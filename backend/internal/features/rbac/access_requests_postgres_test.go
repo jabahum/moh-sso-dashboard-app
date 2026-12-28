@@ -15,7 +15,7 @@ import (
 func TestAccessRequestsPostgres(t *testing.T) {
 	db := registryTestDatabase(t)
 	ctx := context.Background()
-	for _, name := range []string{"000026_create_system_rbac_schema.up.sql", "000027_extend_rbac_governance.up.sql"} {
+	for _, name := range []string{"000026_create_system_rbac_schema.up.sql", "000027_extend_rbac_governance.up.sql", "000080_application_access_requests.up.sql"} {
 		data, err := os.ReadFile(filepath.Join("..", "..", "db", "migrations", name))
 		if err != nil {
 			t.Fatal(err)
@@ -60,5 +60,31 @@ func TestAccessRequestsPostgres(t *testing.T) {
 	}
 	if again, _ := repo.GetAccessRequest(ctx, first.ID); again.Status != "approved" {
 		t.Fatalf("status after a second decision: %s", again.Status)
+	}
+
+	// A request an application filed, found by the application's own ID.
+	filed, err := repo.CreateAccessRequest(ctx, AccessRequestInput{UserID: other, SystemClientID: "clims", RequestedRole: "clims_admin", SourceClientID: "clims", SourceRequestID: "req-42"})
+	if err != nil || filed.SourceClientID != "clims" || filed.SourceRequestID != "req-42" {
+		t.Fatalf("application request: %+v %v", filed, err)
+	}
+	if got, err := repo.GetAccessRequestBySource(ctx, "clims", "req-42"); err != nil || got.ID != filed.ID {
+		t.Fatalf("by source: %+v %v", got, err)
+	}
+	if _, err := repo.GetAccessRequestBySource(ctx, "poes", "req-42"); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("another application's ID: %v", err)
+	}
+	// The same application can't use one ID twice; another application can.
+	if _, err := repo.CreateAccessRequest(ctx, AccessRequestInput{UserID: other, SystemClientID: "clims", RequestedRole: "clims_lab", SourceClientID: "clims", SourceRequestID: "req-42"}); err == nil {
+		t.Fatal("a reused request ID was stored")
+	}
+	if _, err := repo.CreateAccessRequest(ctx, AccessRequestInput{UserID: other, SystemClientID: "poes", RequestedRole: "poes_user", SourceClientID: "poes", SourceRequestID: "req-42"}); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := repo.CountRecentSourceAccessRequests(ctx, "clims"); err != nil || count != 1 {
+		t.Fatalf("recent clims requests: %d %v", count, err)
+	}
+	decidedFiled, err := repo.UpdateAccessRequestStatus(ctx, filed.ID, "rejected", "", reviewer)
+	if err != nil || decidedFiled.SourceRequestID != "req-42" {
+		t.Fatalf("deciding an application request: %+v %v", decidedFiled, err)
 	}
 }

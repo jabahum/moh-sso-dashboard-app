@@ -285,3 +285,56 @@ func (t Task) validate() error {
 	}
 	return nil
 }
+
+// Role request statuses.
+const (
+	RoleRequestPending   = "pending"
+	RoleRequestApproved  = "approved"
+	RoleRequestRejected  = "rejected"
+	RoleRequestCancelled = "cancelled"
+)
+
+// RoleRequest asks for one of the application's own roles for a person, from
+// inside the application. Portal reviewers decide it with the requests made in
+// the portal; approving gives the person the role.
+type RoleRequest struct {
+	// ID is the application's own request ID (1–128 characters: letters,
+	// digits, '.', '_', ':' and '-', starting with a letter or digit).
+	ID string `json:"-"`
+	// UserID is the person's Keycloak user ID (the sub claim).
+	UserID string `json:"userId"`
+	// Role is one of the application's roles.
+	Role string `json:"role"`
+	// Reason tells reviewers why, at most 500 characters.
+	Reason string `json:"reason,omitempty"`
+}
+
+// RoleRequestStatus is a role request as the portal holds it.
+type RoleRequestStatus struct {
+	ID     string `json:"id"`
+	UserID string `json:"userId"`
+	Role   string `json:"role"`
+	// Status is RoleRequestPending, RoleRequestApproved, RoleRequestRejected
+	// or RoleRequestCancelled.
+	Status    string `json:"status"`
+	CreatedAt string `json:"createdAt"`
+	DecidedAt string `json:"decidedAt,omitempty"`
+	// PortalURL is where the person can follow their requests in the portal.
+	PortalURL string `json:"portalUrl,omitempty"`
+	// Created is true when this call filed the request.
+	Created bool `json:"created"`
+}
+
+func (r RoleRequest) validate() error {
+	switch {
+	case !idempotencyKeyPattern.MatchString(r.ID):
+		return invalid("the request ID must be 1-128 characters of letters, digits, '.', '_', ':' or '-', starting with a letter or digit")
+	case strings.TrimSpace(r.UserID) == "":
+		return invalid("request " + r.ID + ": the person's Keycloak user ID is required")
+	case strings.TrimSpace(r.Role) == "":
+		return invalid("request " + r.ID + ": the role is required")
+	case len([]rune(strings.TrimSpace(r.Reason))) > 500:
+		return invalid("request " + r.ID + ": the reason is at most 500 characters")
+	}
+	return nil
+}

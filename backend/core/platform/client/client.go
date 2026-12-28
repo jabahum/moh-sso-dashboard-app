@@ -1,6 +1,6 @@
 // Package client calls the MoH Integrated Health Portal's platform API from an
 // application backend: caller identity, readiness, notifications, audit events,
-// tasks and per-user access decisions.
+// tasks, role requests and per-user access decisions.
 //
 // It obtains and caches client-credentials tokens, sets a timeout on every
 // request, retries only requests that are safe to repeat, refuses redirects
@@ -193,6 +193,36 @@ func (c *Client) PutTask(ctx context.Context, task Task) (TaskStatus, error) {
 		return out, invalid(err.Error())
 	}
 	_, err = c.do(ctx, call{method: http.MethodPut, path: "/api/v1/platform/tasks/" + url.PathEscape(task.ID), body: body, retry: true}, &out)
+	return out, err
+}
+
+// RequestRole asks for one of the application's roles for a person. Filing
+// the same request again is safe and returns the first one. The person
+// already having the role, or already waiting for it, fails with ErrConflict
+// and Error.Code ROLE_ALREADY_HELD or ACCESS_REQUEST_PENDING; a role the
+// application can't offer fails with ErrInvalid (ROLE_NOT_REQUESTABLE), and an
+// unknown person with ErrNotFound. Requires access-requests:write.
+func (c *Client) RequestRole(ctx context.Context, request RoleRequest) (RoleRequestStatus, error) {
+	var out RoleRequestStatus
+	if err := request.validate(); err != nil {
+		return out, err
+	}
+	body, err := json.Marshal(request)
+	if err != nil {
+		return out, invalid(err.Error())
+	}
+	_, err = c.do(ctx, call{method: http.MethodPut, path: "/api/v1/platform/access-requests/" + url.PathEscape(request.ID), body: body, retry: true}, &out)
+	return out, err
+}
+
+// RoleRequest returns what was decided on a role request this application
+// filed. Requires access-requests:write.
+func (c *Client) RoleRequest(ctx context.Context, id string) (RoleRequestStatus, error) {
+	var out RoleRequestStatus
+	if !idempotencyKeyPattern.MatchString(id) {
+		return out, invalid("a valid request ID is required")
+	}
+	_, err := c.do(ctx, call{method: http.MethodGet, path: "/api/v1/platform/access-requests/" + url.PathEscape(id), retry: true}, &out)
 	return out, err
 }
 

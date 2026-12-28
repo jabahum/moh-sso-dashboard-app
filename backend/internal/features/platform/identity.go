@@ -23,6 +23,7 @@ const NotificationsWrite = "notifications:write"
 const NotificationsRead = "notifications:read"
 const AuditWrite = "audit:write"
 const TasksWrite = "tasks:write"
+const AccessRequestsWrite = "access-requests:write"
 
 type Token struct {
 	TokenType       string           `json:"token_type"`

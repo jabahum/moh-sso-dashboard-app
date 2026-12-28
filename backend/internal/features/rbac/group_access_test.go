@@ -482,6 +482,12 @@ func (r *testRBACRepository) UpdateAccessRequestStatus(context.Context, string, 
 func (r *testRBACRepository) GetAccessRequest(context.Context, string) (AccessRequest, error) {
 	return AccessRequest{}, sql.ErrNoRows
 }
+func (r *testRBACRepository) GetAccessRequestBySource(context.Context, string, string) (AccessRequest, error) {
+	return AccessRequest{}, sql.ErrNoRows
+}
+func (r *testRBACRepository) CountRecentSourceAccessRequests(context.Context, string) (int, error) {
+	return 0, nil
+}
 func (r *testRBACRepository) ListAccessRequestsForUser(context.Context, string) ([]AccessRequest, error) {
 	return nil, nil
 }

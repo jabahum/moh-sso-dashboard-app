@@ -37,6 +37,9 @@ type Handler struct {
 	// notification's recipient so it also shows in their bell; nil means
 	// email only.
 	RecipientUsers RecipientUserResolver
+	// AccessRequests files applications' access requests for people; nil
+	// answers 503.
+	AccessRequests AccessRequestService
 }
 
 func (h *Handler) AuthenticateToken() gin.HandlerFunc {
@@ -165,6 +168,17 @@ func fail(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, ErrIdempotencyConflict):
 		status, code, message = http.StatusConflict, "IDEMPOTENCY_CONFLICT", "idempotency key already used with a different request"
+	case errors.Is(err, ErrRoleNotRequestable):
+		status, code, message = http.StatusBadRequest, "ROLE_NOT_REQUESTABLE", "the role is not one of the application's roles that can be requested"
+	case errors.Is(err, ErrRequestUserNotFound):
+		status, code, message = http.StatusNotFound, "USER_NOT_FOUND", "no account with this user ID"
+	case errors.Is(err, ErrRoleAlreadyHeld):
+		status, code, message = http.StatusConflict, "ROLE_ALREADY_HELD", "the person already has this role"
+	case errors.Is(err, ErrAccessRequestPending):
+		status, code, message = http.StatusConflict, "ACCESS_REQUEST_PENDING", "the person already has a request for this role waiting for review"
+	case errors.Is(err, ErrAccessRequestQuota):
+		status, code, message = http.StatusTooManyRequests, "APPLICATION_QUOTA_EXCEEDED", "application access request quota exceeded"
+		c.Header("Retry-After", "60")
 	case errors.Is(err, ErrTaskURL):
 		status, code, message = http.StatusBadRequest, "TASK_URL_NOT_ALLOWED", "the task link must point to the application's registered address"
 	case errors.Is(err, ErrTaskQuota):

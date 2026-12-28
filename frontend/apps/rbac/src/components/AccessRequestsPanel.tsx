@@ -95,6 +95,9 @@ export function AccessRequestsPanel({ accessRequests }: AccessRequestsPanelProps
               <Tag type="blue">
                 {request.systemClientId}: {request.requestedRole}
               </Tag>
+              {request.sourceClientId ? (
+                <Tag type="gray">Asked from {request.sourceClientId}</Tag>
+              ) : null}
               <small>{formatDateTime(request.createdAt)}</small>
             </div>
             {request.reason ? <p className="rbac-request-row__reason">“{request.reason}”</p> : null}

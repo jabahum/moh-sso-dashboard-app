@@ -32,7 +32,7 @@ func (r *requestRepository) CreateAccessRequest(_ context.Context, input AccessR
 	request := AccessRequest{
 		ID: uuid.NewString(), UserID: input.UserID, Username: input.Username, Email: input.Email,
 		SystemClientID: input.SystemClientID, RequestedRole: input.RequestedRole, Reason: input.Reason,
-		Status: "pending", RequestedBy: input.UserID,
+		Status: "pending", RequestedBy: input.UserID, SourceClientID: input.SourceClientID, SourceRequestID: input.SourceRequestID,
 	}
 	r.requests = append(r.requests, request)
 	return request, nil
@@ -53,6 +53,23 @@ func (r *requestRepository) ListAccessRequestsForUser(_ context.Context, userID 
 		}
 	}
 	return out, nil
+}
+func (r *requestRepository) GetAccessRequestBySource(_ context.Context, source, id string) (AccessRequest, error) {
+	for _, request := range r.requests {
+		if request.SourceClientID == source && request.SourceRequestID == id {
+			return request, nil
+		}
+	}
+	return AccessRequest{}, sql.ErrNoRows
+}
+func (r *requestRepository) CountRecentSourceAccessRequests(_ context.Context, source string) (int, error) {
+	count := 0
+	for _, request := range r.requests {
+		if request.SourceClientID == source {
+			count++
+		}
+	}
+	return count, nil
 }
 func (r *requestRepository) UpdateAccessRequestStatus(_ context.Context, id, status, note, reviewer string) (AccessRequest, error) {
 	for i, request := range r.requests {

@@ -463,6 +463,8 @@ export type RbacAccessRequest = {
   decisionNote?: string;
   createdAt: string;
   updatedAt: string;
+  /** The connected system that filed the request from inside it; absent when asked in the portal. */
+  sourceClientId?: string;
 };
 
 export type RbacAccessRequestPayload = {

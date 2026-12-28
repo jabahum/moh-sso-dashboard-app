@@ -867,36 +867,30 @@ func (r *postgresRepository) RecordAuditEvent(ctx context.Context, event AuditEv
 }
 
 func (r *postgresRepository) CreateAccessRequest(ctx context.Context, input AccessRequestInput) (AccessRequest, error) {
-	var request AccessRequest
-	err := r.db.QueryRowContext(ctx, `
+	return scanAccessRequest(r.db.QueryRowContext(ctx, `
 		INSERT INTO ihp_access_requests (
-			user_id, username, email, system_client_id, requested_role, reason, requested_by
-		) VALUES (NULLIF($1, ''), NULLIF($2, ''), NULLIF($3, ''), $4, $5, NULLIF($6, ''), NULLIF($1, ''))
-		RETURNING id::text, COALESCE(user_id, ''), COALESCE(username, ''), COALESCE(email, ''), system_client_id,
-		          requested_role, COALESCE(reason, ''), status, COALESCE(requested_by, ''), COALESCE(reviewed_by, ''),
-		          COALESCE(reviewed_at::text, ''), COALESCE(decision_note, ''), created_at::text, updated_at::text
-	`, input.UserID, input.Username, input.Email, input.SystemClientID, input.RequestedRole, input.Reason).Scan(
-		&request.ID,
-		&request.UserID,
-		&request.Username,
-		&request.Email,
-		&request.SystemClientID,
-		&request.RequestedRole,
-		&request.Reason,
-		&request.Status,
-		&request.RequestedBy,
-		&request.ReviewedBy,
-		&request.ReviewedAt,
-		&request.DecisionNote,
-		&request.CreatedAt,
-		&request.UpdatedAt,
-	)
-	return request, err
+			user_id, username, email, system_client_id, requested_role, reason, requested_by, source_client_id, source_request_id
+		) VALUES (NULLIF($1, ''), NULLIF($2, ''), NULLIF($3, ''), $4, $5, NULLIF($6, ''), NULLIF($1, ''), NULLIF($7, ''), NULLIF($8, ''))
+		RETURNING `+accessRequestColumns,
+		input.UserID, input.Username, input.Email, input.SystemClientID, input.RequestedRole, input.Reason, input.SourceClientID, input.SourceRequestID))
+}
+
+func (r *postgresRepository) GetAccessRequestBySource(ctx context.Context, sourceClientID string, sourceRequestID string) (AccessRequest, error) {
+	return scanAccessRequest(r.db.QueryRowContext(ctx, `SELECT `+accessRequestColumns+`
+		FROM ihp_access_requests WHERE source_client_id = $1 AND source_request_id = $2`, sourceClientID, sourceRequestID))
+}
+
+func (r *postgresRepository) CountRecentSourceAccessRequests(ctx context.Context, sourceClientID string) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx, `SELECT count(*) FROM ihp_access_requests
+		WHERE source_client_id = $1 AND created_at > now() - interval '1 minute'`, sourceClientID).Scan(&count)
+	return count, err
 }
 
 const accessRequestColumns = `id::text, COALESCE(user_id, ''), COALESCE(username, ''), COALESCE(email, ''), system_client_id,
 		       requested_role, COALESCE(reason, ''), status, COALESCE(requested_by, ''), COALESCE(reviewed_by, ''),
-		       COALESCE(reviewed_at::text, ''), COALESCE(decision_note, ''), created_at::text, updated_at::text`
+		       COALESCE(reviewed_at::text, ''), COALESCE(decision_note, ''), created_at::text, updated_at::text,
+		       COALESCE(source_client_id, ''), COALESCE(source_request_id, '')`
 
 func (r *postgresRepository) GetAccessRequest(ctx context.Context, id string) (AccessRequest, error) {
 	if _, err := uuid.Parse(strings.TrimSpace(id)); err != nil {
@@ -947,8 +941,7 @@ func (r *postgresRepository) ListAccessRequests(ctx context.Context) ([]AccessRe
 }
 
 func (r *postgresRepository) UpdateAccessRequestStatus(ctx context.Context, id string, status string, note string, reviewer string) (AccessRequest, error) {
-	var request AccessRequest
-	err := r.db.QueryRowContext(ctx, `
+	return scanAccessRequest(r.db.QueryRowContext(ctx, `
 		UPDATE ihp_access_requests
 		SET status = $2,
 		    decision_note = NULLIF($3, ''),
@@ -956,26 +949,7 @@ func (r *postgresRepository) UpdateAccessRequestStatus(ctx context.Context, id s
 		    reviewed_at = now(),
 		    updated_at = now()
 		WHERE id = $1::uuid AND status = 'pending'
-		RETURNING id::text, COALESCE(user_id, ''), COALESCE(username, ''), COALESCE(email, ''), system_client_id,
-		          requested_role, COALESCE(reason, ''), status, COALESCE(requested_by, ''), COALESCE(reviewed_by, ''),
-		          COALESCE(reviewed_at::text, ''), COALESCE(decision_note, ''), created_at::text, updated_at::text
-	`, id, status, note, reviewer).Scan(
-		&request.ID,
-		&request.UserID,
-		&request.Username,
-		&request.Email,
-		&request.SystemClientID,
-		&request.RequestedRole,
-		&request.Reason,
-		&request.Status,
-		&request.RequestedBy,
-		&request.ReviewedBy,
-		&request.ReviewedAt,
-		&request.DecisionNote,
-		&request.CreatedAt,
-		&request.UpdatedAt,
-	)
-	return request, err
+		RETURNING `+accessRequestColumns, id, status, note, reviewer))
 }
 
 func (r *postgresRepository) CreateChangeRequest(ctx context.Context, input ChangeRequestInput) (ChangeRequest, error) {
@@ -1316,6 +1290,8 @@ func scanAccessRequest(row accessRequestScanner) (AccessRequest, error) {
 		&request.DecisionNote,
 		&request.CreatedAt,
 		&request.UpdatedAt,
+		&request.SourceClientID,
+		&request.SourceRequestID,
 	)
 	return request, err
 }

@@ -1366,6 +1366,9 @@ func (c *KeyAdminClient) GetUser(userID string) (*UserInfo, error) {
 	}
 	defer res.Body.Close()
 
+	if res.StatusCode == http.StatusNotFound {
+		return nil, ErrUserNotFound
+	}
 	if res.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(res.Body)
 		return nil, fmt.Errorf("failed to get user: %s", string(body))
