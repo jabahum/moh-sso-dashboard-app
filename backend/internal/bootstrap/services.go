@@ -289,6 +289,7 @@ func buildServices(deps serviceDependencies) services {
 	rbacService.SetAccessNotifier(notificationsService)
 	if hook := newPlatformAccountEvents(rbacService, deps.AdminKeycloak, deps.Databases.Primary); hook != nil {
 		userService.SetAccountEventHook(hook)
+		rbacService.SetGroupAccessHook(hook)
 	}
 	healthContextService := healthcontextfeature.NewService(deps.Repositories.HealthContexts)
 	userService.SetAccountRequests(

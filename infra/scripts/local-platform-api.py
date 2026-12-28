@@ -316,8 +316,10 @@ def main():
     bind_identities(args.db_container, env.get('DB_NAME', 'sso_dashboard'), env.get('DB_USER', 'postgres'), bindings, True)
     token_url = args.issuer.rstrip('/') + '/protocol/openid-connect/token'
     introspector_secret = setup.secret(introspector)
+    # Keep an existing event signing key: a new one changes every app's secret.
+    event_key = env.get('PLATFORM_EVENT_SIGNING_KEY') or secrets.token_urlsafe(48)
     set_env_values(dev_env, {'PLATFORM_AUTH_CLIENT_ID': INTROSPECTOR, 'PLATFORM_AUTH_CLIENT_SECRET': introspector_secret,
-                             'PLATFORM_AUTH_AUDIENCE': audience})
+                             'PLATFORM_AUTH_AUDIENCE': audience, 'PLATFORM_EVENT_SIGNING_KEY': event_key})
     private_write(state / 'portal.env', f'PLATFORM_AUTH_CLIENT_ID={INTROSPECTOR}\n'
                   f'PLATFORM_AUTH_CLIENT_SECRET={introspector_secret}\nPLATFORM_AUTH_AUDIENCE={audience}\n')
     for app, (interactive, machine) in app_env.items():

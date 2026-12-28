@@ -17,6 +17,9 @@ type Config struct {
 	PlatformAuthClientID     string `mapstructure:"PLATFORM_AUTH_CLIENT_ID"`
 	PlatformAuthClientSecret string `mapstructure:"PLATFORM_AUTH_CLIENT_SECRET"`
 	PlatformAuthAudience     string `mapstructure:"PLATFORM_AUTH_AUDIENCE"`
+	// PlatformEventSigningKey derives the secret that signs each connected
+	// system's portal events; empty turns event subscriptions off.
+	PlatformEventSigningKey string `mapstructure:"PLATFORM_EVENT_SIGNING_KEY"`
 	// ==================================================
 	// Global
 	// ==================================================
@@ -307,6 +310,7 @@ func setDefaults() {
 	viper.SetDefault("PLATFORM_AUTH_CLIENT_ID", "")
 	viper.SetDefault("PLATFORM_AUTH_CLIENT_SECRET", "")
 	viper.SetDefault("PLATFORM_AUTH_AUDIENCE", "moh-platform-api")
+	viper.SetDefault("PLATFORM_EVENT_SIGNING_KEY", "")
 	// ==================================================
 	// Global defaults
 	// ==================================================
@@ -955,6 +959,9 @@ func (c *Config) ObservatoryDBSource() (string, error) {
 // Validation
 // ==================================================
 
+// MinPlatformEventSigningKeyLength is the shortest accepted event signing key.
+const MinPlatformEventSigningKeyLength = 32
+
 func validateConfig(c *Config) error {
 	if err := validateProfile(c); err != nil {
 		return err
@@ -979,6 +986,9 @@ func validateConfig(c *Config) error {
 	}
 	if err := validateProductionSecrets(c); err != nil {
 		return err
+	}
+	if key := strings.TrimSpace(c.PlatformEventSigningKey); key != "" && len(key) < MinPlatformEventSigningKeyLength {
+		return fmt.Errorf("PLATFORM_EVENT_SIGNING_KEY must be at least %d characters", MinPlatformEventSigningKeyLength)
 	}
 	if c.CoreOnly() {
 		return nil

@@ -59,6 +59,7 @@ setting in the templates has a comment saying what it does.
 | Names and contacts in emails and announcements | `PLATFORM_NAME`, `SYSTEM_ADMIN_NAME`, `SYSTEM_ADMIN_EMAIL`, `ADMIN_DASHBOARD_URL` | |
 | Report Scheduler: portal side | `HEALTH_BI_BASE_URL`, `HEALTH_BI_KEYCLOAK_CLIENT_*`, `HEALTH_BI_TIMEOUT`, `REPORT_SCHEDULER_*` | [Scheduler configuration](scheduler-configuration.md) |
 | Connected applications: platform API (optional) | `PLATFORM_AUTH_CLIENT_ID`, `PLATFORM_AUTH_CLIENT_SECRET`, `PLATFORM_AUTH_AUDIENCE` | [Identity contract](platform-identity.md) |
+| Connected applications: portal events (optional) | `PLATFORM_EVENT_SIGNING_KEY` (32+ characters; empty turns event subscriptions off; changing it changes every system's signing secret) | [Platform API](integrations/platform-api.md#512-portal-events-platformeventssubscription) |
 | Connected applications: identity sync | `IDENTITY_SYNC_ALLOWED_PRIVATE_HOSTS`, `IDENTITY_SYNC_AUTO_LINK_APPS` | [Connected applications](integrations/connected-applications.md) |
 | Surveillance: Observatory database (required) | `OBSERVATORY_DB_*` | [Surveillance database](surveillance-database.md) |
 | Server and Compose (production template only) | `APP_ENV_FILE`, `APP_BIND_ADDRESS`, `BACKEND_TAG`, `FRONTEND_TAG`, `NGINX_*`, `DISTRIBUTION_*` | Read by Docker Compose, not the backend. [Deployment](deployment.md) |

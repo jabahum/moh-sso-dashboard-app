@@ -218,6 +218,7 @@ func buildHandlers(deps handlerDependencies) handlers {
 				People:            platformPeopleService(deps.Services.RBAC, deps.AdminKeycloak),
 				SMSEnabled:        deps.Config.SMS.Enabled,
 				CallbackHostCheck: callbackHostCheck(),
+				EventSecrets:      platformfeature.NewEventSecrets(deps.Config.PlatformEventSigningKey),
 				Verifier: &platformfeature.Introspector{
 					Endpoint: strings.TrimRight(deps.Config.KeycloakTokenBaseURL(), "/") + "/realms/" + deps.Config.KeycloakRealm + "/protocol/openid-connect/token/introspect",
 					Issuer:   strings.TrimRight(deps.Config.KeycloakExternalURL, "/") + "/realms/" + deps.Config.KeycloakRealm,

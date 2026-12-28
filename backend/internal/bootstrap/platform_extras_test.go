@@ -16,7 +16,7 @@ import (
 )
 
 func TestAccountEventNamesMatchThePlatformContract(t *testing.T) {
-	users := []string{userfeature.AccountEventAccessChanged, userfeature.AccountEventDeleted, userfeature.AccountEventDisabled, userfeature.AccountEventEnabled}
+	users := []string{platformfeature.EventAnnouncementPublished, userfeature.AccountEventAccessChanged, userfeature.AccountEventDeleted, userfeature.AccountEventDisabled, userfeature.AccountEventEnabled}
 	if !reflect.DeepEqual(users, platformfeature.EventTypes) {
 		t.Fatalf("users %v, platform %v", users, platformfeature.EventTypes)
 	}
@@ -132,6 +132,28 @@ func (s *recordingSink) EnqueueEvent(_ context.Context, event string, apps []str
 		s.calls = append(s.calls, "nil role list")
 	}
 	return nil
+}
+
+func (s *recordingSink) EnqueueEvents(_ context.Context, event string, apps []string, items []map[string]any) error {
+	for _, data := range items {
+		added, _ := data["addedRoles"].([]string)
+		removed, _ := data["removedRoles"].([]string)
+		s.calls = append(s.calls, event+" "+strings.Join(apps, ",")+" "+data["userId"].(string)+" "+strings.Join(added, ",")+"/"+strings.Join(removed, ",")+" "+data["groupId"].(string))
+		if added == nil || removed == nil {
+			s.calls = append(s.calls, "nil role list")
+		}
+	}
+	return nil
+}
+
+func TestPlatformGroupAccessEvents(t *testing.T) {
+	sink := &recordingSink{}
+	events := platformAccountEvents{sink: sink}
+	events.GroupAccessChanged(context.Background(), rbacfeature.GroupAccessChange{GroupID: "g1", ClientID: "clims", UserIDs: []string{"u1", "u2"}, Removed: []string{"lab"}})
+	want := []string{"user.access_changed clims u1 /lab g1", "user.access_changed clims u2 /lab g1"}
+	if !reflect.DeepEqual(sink.calls, want) {
+		t.Fatalf("calls: %q", sink.calls)
+	}
 }
 
 func TestPlatformAccountEvents(t *testing.T) {

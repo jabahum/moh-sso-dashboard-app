@@ -32,6 +32,7 @@ func buildCoreServices(deps serviceDependencies) services {
 	rbac.SetFrontendBaseURL(deps.Config.FrontendBaseURL)
 	if hook := newPlatformAccountEvents(rbac, deps.AdminKeycloak, deps.Databases.Primary); hook != nil {
 		users.SetAccountEventHook(hook)
+		rbac.SetGroupAccessHook(hook)
 	}
 	return services{
 		Notifications: notifications, Audit: audit,
@@ -68,6 +69,7 @@ func buildCoreHandlers(deps handlerDependencies) handlers {
 				HealthContexts:    platformHealthContextResolver(deps.Services.HealthContexts),
 				People:            platformPeopleService(deps.Services.RBAC, deps.AdminKeycloak),
 				CallbackHostCheck: callbackHostCheck(),
+				EventSecrets:      platformfeature.NewEventSecrets(deps.Config.PlatformEventSigningKey),
 				CoreReady:         health.CheckCore, RequiredWorkers: []string{}, DeliveryEnabled: &delivery,
 				Verifier: &platformfeature.Introspector{
 					Endpoint: strings.TrimRight(deps.Config.KeycloakTokenBaseURL(), "/") + "/realms/" + deps.Config.KeycloakRealm + "/protocol/openid-connect/token/introspect",

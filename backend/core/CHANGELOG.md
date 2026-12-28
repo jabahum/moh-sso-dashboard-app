@@ -38,7 +38,10 @@ stable within a minor version.
   the application. `ReportStatus` reports operational, degraded or down for
   the portal tile. `Subscribe`, `Subscription`, `Unsubscribe` and
   `EventDeliveries` manage portal events, and `VerifyEvent` checks a
-  delivery's signature and age. Platform API contract 1.5.0.
+  delivery's signature and age. Events cover accounts being disabled, enabled
+  or deleted, role changes made directly or through portal groups (`GroupID`),
+  and announcements to all users or to the application
+  (`EventAnnouncementPublished`). Platform API contract 1.5.0.
 
 ## v0.2.0 (2026-12-16)
 

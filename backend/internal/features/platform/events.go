@@ -24,10 +24,14 @@ const (
 	EventUserEnabled   = "user.enabled"
 	EventUserDeleted   = "user.deleted"
 	EventAccessChanged = "user.access_changed"
+	// EventAnnouncementPublished goes to every subscribed application for an
+	// announcement to all users, and only to the named applications for one
+	// to specific systems. Announcements to people, roles or groups send none.
+	EventAnnouncementPublished = "announcement.published"
 )
 
 // EventTypes lists every portal event, in order.
-var EventTypes = []string{EventAccessChanged, EventUserDeleted, EventUserDisabled, EventUserEnabled}
+var EventTypes = []string{EventAnnouncementPublished, EventAccessChanged, EventUserDeleted, EventUserDisabled, EventUserEnabled}
 
 // Headers on each event delivery.
 const (
@@ -40,6 +44,9 @@ var (
 	// ErrCallbackURL refuses a callback outside the application's registered
 	// address or on a private network.
 	ErrCallbackURL = errors.New("callback outside the application's address")
+	// ErrEventsUnavailable answers a subscription when the portal has no
+	// PLATFORM_EVENT_SIGNING_KEY.
+	ErrEventsUnavailable = errors.New("portal events are not configured")
 	// ErrNoSubscription: the application has no event subscription.
 	ErrNoSubscription = errors.New("no event subscription")
 )
@@ -61,10 +68,12 @@ type Subscription struct {
 	Events []string `json:"events"`
 	// Secret signs deliveries. It is returned only when the subscription is
 	// created or the secret rotated; store it then.
-	Secret    string `json:"secret,omitempty"`
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
-	Created   bool   `json:"created"`
+	Secret string `json:"secret,omitempty"`
+	// issuedSalt is the salt of a secret issued by this call.
+	issuedSalt string
+	CreatedAt  string `json:"createdAt"`
+	UpdatedAt  string `json:"updatedAt"`
+	Created    bool   `json:"created"`
 }
 
 // EventDelivery is one event sent, or to be sent, to the application.
@@ -87,14 +96,38 @@ type EventDeliveriesResponse struct {
 // EventSink queues portal events for subscribed applications.
 type EventSink interface {
 	EnqueueEvent(ctx context.Context, eventType string, applicationIDs []string, data map[string]any) error
+	// EnqueueEvents queues one event per item for each application, in one
+	// write, for changes that touch many people at once.
+	EnqueueEvents(ctx context.Context, eventType string, applicationIDs []string, items []map[string]any) error
 }
 
-func newEventSecret() (string, error) {
-	buf := make([]byte, 32)
+// EventSecrets derives each subscription's signing secret from the portal's
+// PLATFORM_EVENT_SIGNING_KEY and a random salt kept with the subscription.
+// The database holds only the salt, so a copy of it cannot sign events.
+type EventSecrets struct{ key []byte }
+
+// NewEventSecrets returns nil when key is empty: event subscriptions are off.
+func NewEventSecrets(key string) *EventSecrets {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return nil
+	}
+	return &EventSecrets{key: []byte(key)}
+}
+
+// For is the signing secret of applicationID's subscription with salt.
+func (s *EventSecrets) For(applicationID, salt string) string {
+	mac := hmac.New(sha256.New, s.key)
+	mac.Write([]byte("portal-event-secret\x00" + applicationID + "\x00" + salt))
+	return "whsec_" + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func newEventSalt() (string, error) {
+	buf := make([]byte, 16)
 	if _, err := rand.Read(buf); err != nil {
 		return "", err
 	}
-	return "whsec_" + base64.RawURLEncoding.EncodeToString(buf), nil
+	return hex.EncodeToString(buf), nil
 }
 
 // SignEvent is the X-Portal-Signature value for body sent at unix time ts:
@@ -144,16 +177,23 @@ func (h *Handler) PutSubscription(c *gin.Context) {
 			return
 		}
 	}
-	secret, err := newEventSecret()
+	if h.EventSecrets == nil {
+		fail(c, ErrEventsUnavailable)
+		return
+	}
+	salt, err := newEventSalt()
 	if err != nil {
 		fail(c, err)
 		return
 	}
 	p := c.MustGet("platform_principal").(Principal)
-	result, err := h.Repository.PutSubscription(c.Request.Context(), p, input, secret)
+	result, err := h.Repository.PutSubscription(c.Request.Context(), p, input, salt)
 	if err != nil {
 		fail(c, err)
 		return
+	}
+	if result.issuedSalt != "" {
+		result.Secret = h.EventSecrets.For(p.ApplicationID, result.issuedSalt)
 	}
 	if result.Created {
 		response.OK(c, http.StatusCreated, result)

@@ -183,6 +183,9 @@ const (
 	EventUserEnabled   = "user.enabled"
 	EventUserDeleted   = "user.deleted"
 	EventAccessChanged = "user.access_changed"
+	// EventAnnouncementPublished is sent for announcements to all users, and
+	// to the named systems for announcements to specific systems.
+	EventAnnouncementPublished = "announcement.published"
 )
 
 // Headers on each event delivery.
@@ -262,9 +265,19 @@ type Event struct {
 	Type       string `json:"type"`
 	OccurredAt string `json:"occurredAt"`
 	Data       struct {
-		UserID       string   `json:"userId"`
+		UserID       string   `json:"userId,omitempty"`
 		AddedRoles   []string `json:"addedRoles,omitempty"`
 		RemovedRoles []string `json:"removedRoles,omitempty"`
+		// GroupID is set when access changed through a portal group.
+		GroupID string `json:"groupId,omitempty"`
+		// Announcement fields, for announcement.published.
+		AnnouncementID string `json:"announcementId,omitempty"`
+		Title          string `json:"title,omitempty"`
+		Summary        string `json:"summary,omitempty"`
+		Level          string `json:"level,omitempty"`
+		LinkURL        string `json:"linkUrl,omitempty"`
+		PublishedAt    string `json:"publishedAt,omitempty"`
+		ExpiresAt      string `json:"expiresAt,omitempty"`
 	} `json:"data"`
 }
 
