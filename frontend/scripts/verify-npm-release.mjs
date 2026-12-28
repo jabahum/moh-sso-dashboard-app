@@ -32,15 +32,39 @@ export function releaseModules(root = frontend) {
   if (!modules.length) throw new Error("No frontend modules to release");
   return modules;
 }
+const registry = "https://registry.npmjs.org";
+
+// npm's CDN can keep answering 404 for an exact version URL for several minutes
+// after the version is published, if that URL was asked for just before. Every
+// lookup therefore carries a unique query string, and a 404 is checked against
+// the package's version list, which npm updates on publish.
+export async function npmLookup(module, { fetcher = fetch, now = Date.now } = {}) {
+  const name = encodeURIComponent(module.name);
+  const fresh = `cache=${now()}`;
+  const get = (path, accept) =>
+    fetcher(`${registry}/${path}?${fresh}`, {
+      signal: AbortSignal.timeout(15000),
+      headers: { Accept: accept, "Cache-Control": "no-cache" },
+    });
+  const exact = await get(`${name}/${encodeURIComponent(module.version)}`, "application/json");
+  if (exact.status !== 404) return exact;
+  const listing = await get(name, "application/vnd.npm.install-v1+json");
+  if (!listing.ok) return listing.status === 404 ? exact : listing;
+  const published = (await listing.json()).versions?.[module.version];
+  if (!published) return exact;
+  return {
+    status: 200,
+    ok: true,
+    json: async () => ({ ...published, name: published.name ?? module.name }),
+  };
+}
+
 export async function verifyNpmRelease(
   modules,
   {
-    lookup = (module) =>
-      fetch(
-        `https://registry.npmjs.org/${encodeURIComponent(module.name)}/${encodeURIComponent(module.version)}`,
-        { signal: AbortSignal.timeout(15000), headers: { Accept: "application/json" } },
-      ),
-    attempts = 31,
+    lookup = (module) => npmLookup(module),
+    // About ten minutes: propagation has taken more than five.
+    attempts = 61,
     wait = () => new Promise((resolve) => setTimeout(resolve, 10000)),
   } = {},
 ) {

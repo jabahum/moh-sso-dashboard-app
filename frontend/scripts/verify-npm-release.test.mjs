@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { releaseModules, verifyNpmRelease } from "./verify-npm-release.mjs";
+import { npmLookup, releaseModules, verifyNpmRelease } from "./verify-npm-release.mjs";
 
 const module = { name: "@moh-sso/users", version: "1.3.1" };
 const response = (
@@ -55,6 +55,44 @@ test("default retries tolerate registry propagation beyond the initial checks", 
     wait: async () => {},
   });
   assert.equal(lookups, 6);
+});
+test("each lookup bypasses cached answers", async () => {
+  const urls = [];
+  let clock = 0;
+  const fetcher = async (url, options) => {
+    urls.push(url);
+    assert.equal(options.headers["Cache-Control"], "no-cache");
+    return response(200);
+  };
+  await npmLookup(module, { fetcher, now: () => ++clock });
+  await npmLookup(module, { fetcher, now: () => ++clock });
+  assert.deepEqual(urls, [
+    "https://registry.npmjs.org/%40moh-sso%2Fusers/1.3.1?cache=1",
+    "https://registry.npmjs.org/%40moh-sso%2Fusers/1.3.1?cache=2",
+  ]);
+});
+test("a stale 404 for the version is checked against the package's version list", async () => {
+  const tarball = "https://registry.npmjs.org/users.tgz";
+  const fetcher = async (url) =>
+    url.includes("/1.3.1?")
+      ? response(404)
+      : response(200, {
+          name: module.name,
+          versions: { "1.3.1": { version: "1.3.1", dist: { tarball } } },
+        });
+  await verifyNpmRelease([module], {
+    lookup: (item) => npmLookup(item, { fetcher }),
+    wait: () => assert.fail("No retry expected"),
+  });
+});
+test("a version missing from the version list stays missing", async () => {
+  const fetcher = async (url) =>
+    url.includes("/1.3.1?") ? response(404) : response(200, { name: module.name, versions: {} });
+  assert.equal((await npmLookup(module, { fetcher })).status, 404);
+  const unknown = async () => response(404);
+  assert.equal((await npmLookup(module, { fetcher: unknown })).status, 404);
+  const down = async (url) => (url.includes("/1.3.1?") ? response(404) : response(503));
+  assert.equal((await npmLookup(module, { fetcher: down })).status, 503);
 });
 test("transient registry failures are retried", async () => {
   let count = 0;
@@ -135,8 +173,9 @@ test("tag releases build and publish npm modules before publishing GitHub releas
   const notes = steps.findIndex((step) => step.uses?.startsWith("softprops/action-gh-release@"));
   assert.ok(check >= 0 && build > check && publish > build && confirm > publish && notes > confirm);
   assert.equal(steps[publish].env.NODE_AUTH_TOKEN, "${{ secrets.NPM_TOKEN }}");
-  for (const step of steps.filter((step) =>
-    step.name === "Validate component version" || step.name?.includes("notes"))) {
+  for (const step of steps.filter(
+    (step) => step.name === "Validate component version" || step.name?.includes("notes"),
+  )) {
     assert.equal(step.if, "github.event_name == 'push'");
   }
 });

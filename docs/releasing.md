@@ -118,6 +118,8 @@ Package repository metadata identifies the upstream repository and each workspac
 
 ### Partial and manual publication
 
+After publishing, the workflow confirms every module version on npm for up to ten minutes. Each lookup bypasses npm's CDN cache, which can keep answering 404 for a just-published version, and falls back to the package's version list, so a published release no longer fails this check.
+
 For a partially published release, rerun the failed **Frontend Release** workflow for the same tag. Changesets skips versions already on npm and publishes missing ones; the registry confirmation fails if any module is still absent. Keep the original published versions and tag.
 
 Manual publishing remains available for bootstrap or exceptional local releases:
