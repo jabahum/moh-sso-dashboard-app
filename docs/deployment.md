@@ -1,8 +1,7 @@
 # Deployment
 
 This page explains how to run the portal with Docker Compose in production and
-development, how to place Nginx in front of it, how to check the Kubernetes chart,
-and how updates and rollbacks work. It is for operators and developers who deploy
+development, how to place Nginx in front of it, and how updates and rollbacks work. It is for operators and developers who deploy
 or run the stack. See the [Make command reference](make.md) for every deployment
 and generation target, its prerequisites, options, effects and examples.
 
@@ -17,7 +16,6 @@ infra/
   docker/backend/          backend Dockerfiles and secret-loading entrypoint
   docker/frontend/         frontend Dockerfiles, runtime config writer and static Nginx
   nginx/                   gateway, host and remote reverse-proxy snippets
-  helm/moh-sso/             Kubernetes chart and environment values
   keycloak/                realm fixtures and themes
   env/                     public environment examples; private *.env files are ignored
   secrets/                 private Compose secrets (ignored)
@@ -401,46 +399,6 @@ sh infra/scripts/compose.sh gateway exec nginx nginx -t
 sh infra/scripts/compose.sh gateway exec nginx nginx -s reload
 ```
 
-## Kubernetes
-
-The chart lives at `infra/helm/moh-sso`. Existing root targets delegate to the
-shared infrastructure Makefile: `make helm-lint`, `helm-template-local`,
-`helm-template-dev`, and `helm-template-prod BACKEND_TAG=... FRONTEND_TAG=...`.
-`local-up`, `dev-up`, and `prod-up` retain their Kubernetes meaning; use the
-`compose-*-up` names for Docker Compose.
-
-### Chart checks
-
-Run these from the repository root after changing the chart. They mirror the CI checks:
-
-```bash
-make helm-lint
-make helm-check                                         # lint + local and dev templates
-make helm-check-prod BACKEND_TAG=1.2.3 FRONTEND_TAG=1.2.3
-make helm-template-prod BACKEND_TAG=1.2.3 FRONTEND_TAG=1.2.3
-```
-
-The production targets require immutable image tags.
-
-### Local cluster smoke test (Apple Silicon)
-
-To check the chart and the local stack in deployment order:
-
-```bash
-make helm-lint
-make helm-check
-make helm-check-prod BACKEND_TAG=1.2.3 FRONTEND_TAG=1.2.3
-make local-build
-make local-up
-make local-forward
-curl -fsS http://localhost:9000/version
-curl -fsS http://localhost:9000/health/live
-```
-
-If Docker Buildx needs a refresh, run `docker buildx inspect --bootstrap` first. This
-confirms that the templates render, production requires immutable tags, arm64 images
-build, the stack starts, and backend runtime metadata is reachable.
-
 ## Updates, rollback and migrations
 
 ### Managed delivery
@@ -559,6 +517,6 @@ make infra-test                # all infrastructure checks
 OpenAPI inputs/output remain in `backend/`, including `go:embed` resources. Root
 Make delegates with the correct backend working directory. Native backend Make
 commands still work (`make -C backend contracts-check`). CI runs contract
-freshness, moved infrastructure tests, Helm checks and application tests. Runtime
+freshness, moved infrastructure tests and application tests. Runtime
 fixtures validate secret loading, non-root uploads, public config and the actual
 Keycloak readiness probe without compiling or starting the full application.

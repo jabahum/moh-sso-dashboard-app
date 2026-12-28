@@ -520,8 +520,7 @@ extensionSlots: {
 ```
 
 Docker Compose takes `FRONTEND_DASHBOARD_EXTENSIONS=true` and `FRONTEND_EXTENSION_SLOTS`
-(a JSON object; an invalid one stops the container). Helm takes
-`frontend.dashboardExtensions` and `frontend.extensionSlots`.
+(a JSON object; an invalid one stops the container).
 
 ## Navigation bar actions
 

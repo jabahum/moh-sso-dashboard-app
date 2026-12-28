@@ -57,7 +57,7 @@ if [ -f "$portal_file" ]; then
 fi
 
 write_config() {
-  # Helm supplies an existing config.js through a read-only ConfigMap mount.
+  # A deployment may mount its own read-only config.js; leave it as it is.
   if [ -f "$1" ] && [ ! -w "$1" ]; then
     return
   fi

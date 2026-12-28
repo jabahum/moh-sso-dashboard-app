@@ -374,7 +374,7 @@ extensionSlots: {
 }
 ```
 
-Operators set the same value through Helm or Docker Compose; see the
+Operators set the same value through Docker Compose; see the
 [runbook](operations/portal-extensions-runbook.md).
 
 ## Checklist

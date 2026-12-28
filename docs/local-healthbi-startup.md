@@ -34,8 +34,7 @@ Use `SSO_BUILD=1 make sso-up` when Dockerfiles or image dependencies change.
 
 Health BI's existing `make dev` remains usable on its own. `make dev-native`
 retains the portal's former native backend/frontend command when infrastructure is
-managed separately. The existing Kubernetes `make local-up` and `make dev-up`
-targets retain their previous meanings.
+managed separately.
 
 ## Upgrade a realm created before this change
 
@@ -84,7 +83,7 @@ for a reused process.
 `infra/keycloak/realm-export.json` owns the Health BI client definitions. On a fresh
 Keycloak database, the existing `--import-realm` startup imports `datawarehouse-report-browser`, the
 scheduler worker, its service-account role grant, and its audience/scope mappings.
-Matching definitions are included in the production export and Helm dev realm.
+Matching definitions are included in the production export.
 No committed worker secret is needed: Keycloak generates it during import.
 
 The realm export is the only canonical client configuration. Health BI's

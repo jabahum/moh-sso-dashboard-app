@@ -229,7 +229,5 @@ For interrupted rollout recovery, use the rollback workflow as documented.
 See [CI checks](ci-checks.md) for prerequisites, browser commands, fixture
 isolation, failure artifacts and the required-check names for branch protection.
 
-For Kubernetes, local SSO, image building and releases, see
+For local SSO, image building and releases, see
 [deployment](deployment.md), [tooling](tooling.md) and `make release-help`.
-`make dev-up` and `make prod-up` retain their Kubernetes meaning; Docker Compose
-uses the explicit `compose-*-up` names.

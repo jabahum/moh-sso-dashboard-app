@@ -65,9 +65,8 @@ and service-account credentials are configured.
 
 ### Keycloak service account
 
-`infra/keycloak/realm-export.json`, `infra/keycloak/realm-export-prod.json` and the
-Helm dev realm (`infra/helm/moh-sso/files/dev/realm-export.json`) already define this
-client, its service-role mapping and its audience mapper, so a realm imported from
+`infra/keycloak/realm-export.json` and `infra/keycloak/realm-export-prod.json`
+already define this client, its service-role mapping and its audience mapper, so a realm imported from
 them only needs step 4. For a realm created another way, in the shared Keycloak realm:
 
 1. Apply the RBAC seed to create `data-statistics:report_scheduler_service`.
@@ -132,12 +131,6 @@ Health BI retains jobs/artifacts for seven days; portal inbox records can outliv
 that retention. The portal delivery token TTL (default 24 hours) is independent.
 The seven-day limit applies to Health BI artifacts stored as external URLs;
 longer retention requires copying them into durable storage.
-
-### Helm
-
-Helm exposes `backend.healthBI` and `backend.reportScheduler`; supply the service
-client secret through `backend.secrets.HEALTH_BI_KEYCLOAK_CLIENT_SECRET`, which is rendered in a Secret.
-The client secret is never included in frontend configuration or the ConfigMap.
 
 ## SSO API
 

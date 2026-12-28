@@ -110,14 +110,12 @@ npm run config:dev
 The Admin Overview's extension widgets are off by default. To see them locally, add
 `dashboardExtensions: true` to `public/config.js` (and optionally `extensionSlots`); see
 [docs/portal-extension-system.md](../../docs/portal-extension-system.md#pilot-host).
-Deployments use `FRONTEND_DASHBOARD_EXTENSIONS` in Docker Compose or
-`frontend.dashboardExtensions` in Helm.
+Deployments use `FRONTEND_DASHBOARD_EXTENSIONS` in Docker Compose.
 
 ## Desktop side panels
 
 Side panels dock alongside the page at desktop widths by default. To use overlays for every panel, set
-`FRONTEND_SIDE_PANEL_DOCKING=false` in the Docker Compose environment,
-`frontend.sidePanelDocking: false` in Helm values, or `sidePanelDocking: false` in the served
+`FRONTEND_SIDE_PANEL_DOCKING=false` in the Docker Compose environment, or `sidePanelDocking: false` in the served
 `config.js` for static hosting. A panel caller can also use `openPanel({ ..., dockOnDesktop: false })`
 for an individual overlay. Small screens and maximized panels use overlays.
 

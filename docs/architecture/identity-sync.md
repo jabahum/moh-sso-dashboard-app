@@ -72,7 +72,7 @@ rebinding, and such a refusal is not retried. Hosts listed in
 `IDENTITY_SYNC_ALLOWED_PRIVATE_HOSTS` (comma-separated host names or IP
 literals; empty by default) are exempt. Dev and e2e stacks whose applications
 run on a private network or loopback set it. It is wired into the dev compose
-file, both env examples and the Helm chart (`backend.identitySync.allowedPrivateHosts`);
+file and both env examples;
 the CLI reads it from its own environment. **Upgrade step:** before deploying,
 check whether any registered origin resolves to an internal address
 (split-horizon DNS, in-cluster names) and list those hosts, or that app's syncs

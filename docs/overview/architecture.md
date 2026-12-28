@@ -235,7 +235,7 @@ Production is one host running Docker Compose behind the host web server, and ev
 | `backend-db` | `postgres:15-alpine` | not published | built in |
 | `redis` | `redis:7-alpine` (append-only file on) | not published | built in |
 
-The host web server (`infra/nginx/host/`) ends TLS and routes `/` to the frontend and `/api/`, `/swagger/`, `/health*` and `/version` to the backend (50 MiB body limit). Legacy `/portal/*` and `/ssobackend/*` paths return 308 redirects. Every service runs with `restart: unless-stopped` and `no-new-privileges`, and logs rotate at 10 MB × 5. A Helm chart (`infra/helm/moh-sso`) exists but is not the production path.
+The host web server (`infra/nginx/host/`) ends TLS and routes `/` to the frontend and `/api/`, `/swagger/`, `/health*` and `/version` to the backend (50 MiB body limit). Legacy `/portal/*` and `/ssobackend/*` paths return 308 redirects. Every service runs with `restart: unless-stopped` and `no-new-privileges`, and logs rotate at 10 MB × 5.
 
 **Health and version endpoints:** `/health/live`, `/health/ready`, `/health` (may report `degraded`), `/version` (backend version and commit), and `/version-manifest.json` (every frontend module and version served).
 
@@ -249,7 +249,7 @@ The host web server (`infra/nginx/host/`) ends TLS and routes `/` to the fronten
 
 **Settings:** every setting is in one of two templates, `infra/env/prod.env.example` and `infra/env/dev.env.example`, with a comment saying what it does. On each deploy the server adds any setting missing from `/etc/moh-sso/prod.env`, using the defaults in `infra/env/deployment-policy.json`. It never changes a value already set, and it stops if a required setting is empty. See [Configuration](../configuration.md).
 
-Other workflows: PR Quality Checks (also runs in the merge queue), module releases for `backend/modules`, distribution, platform conformance, OpenAPI regeneration, documentation and Helm lint. Backups of the portal database run from an optional pre-deploy hook to `/var/backups/moh-sso`; the external databases need their own backups. See [Releasing](../releasing.md).
+Other workflows: PR Quality Checks (also runs in the merge queue), module releases for `backend/modules`, distribution, platform conformance, OpenAPI regeneration and documentation. Backups of the portal database run from an optional pre-deploy hook to `/var/backups/moh-sso`; the external databases need their own backups. See [Releasing](../releasing.md).
 
 ## Security
 
