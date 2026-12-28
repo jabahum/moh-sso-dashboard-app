@@ -28,6 +28,12 @@
       "description": "Record the application's own audit events in the portal's audit log, within its quota. The portal records them under the calling application.",
       "tokens": ["machine"],
       "endpoints": ["POST /api/v1/platform/audit-events"]
+    },
+    {
+      "name": "tasks:write",
+      "description": "Create, update and close the application's tasks for people (work waiting for them), shown on their portal Home, within its quota. Task links must point to the application's registered address.",
+      "tokens": ["machine"],
+      "endpoints": ["PUT /api/v1/platform/tasks/{id}"]
     }
   ]
 }

@@ -14,6 +14,12 @@ stable within a minor version.
   Events are checked before sending, and a retry is safe: an event already
   recorded with the same ID and content comes back `replayed`. Platform API
   contract 1.1.0.
+- `platform/client`: `PutTask` creates, updates or closes one of the
+  application's tasks for a person (`Task`: ID, assignee's Keycloak user ID,
+  title, link, priority, status, due date, last-change time) through
+  `PUT /api/v1/platform/tasks/{id}`, which needs `tasks:write`. An update older
+  than the one the portal has comes back `Stale` and changes nothing. Platform
+  API contract 1.2.0.
 
 ## v0.2.0 (2026-12-16)
 

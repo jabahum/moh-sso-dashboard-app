@@ -20,10 +20,12 @@ func RegisterRoutes(api, protected *gin.RouterGroup, h *Handler, limiter *rateli
 	machine.GET("/identity", requireScope(IdentityRead), h.GetIdentity)
 	machine.GET("/readiness", requireScope(IdentityRead), h.GetReadiness)
 	machine.POST("/audit-events", requireScope(AuditWrite), h.RecordAuditEvents)
+	machine.PUT("/tasks/:id", requireScope(TasksWrite), h.PutTask)
 	if h.DeliveryEnabled == nil || *h.DeliveryEnabled {
 		machine.POST("/notifications", requireScope(NotificationsWrite), h.SubmitNotification)
 		machine.GET("/notifications/:id", requireScope(NotificationsRead), h.GetNotification)
 	}
+	protected.GET("/tasks/me", h.ListMyTasks)
 	admin := protected.Group("/admin/platform")
 	admin.GET("/applications/:clientId/operations", middleware.RequirePermission(authz.PermissionRBACRead), h.GetOperations)
 	admin.GET("/scopes", middleware.RequirePermission(authz.PermissionRBACRead), h.ListScopes)

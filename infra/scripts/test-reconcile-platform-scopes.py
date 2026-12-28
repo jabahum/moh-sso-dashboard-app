@@ -55,6 +55,8 @@ class PlatformScopesTest(unittest.TestCase):
             {'id': 'c', 'name': 'unrelated', 'protocol': 'openid-connect', 'attributes': {}},
             {'id': 'd', 'name': 'audit:write', 'protocol': 'openid-connect',
              'attributes': dict(scopes.WANTED_ATTRIBUTES)},
+            {'id': 'e', 'name': 'tasks:write', 'protocol': 'openid-connect',
+             'attributes': dict(scopes.WANTED_ATTRIBUTES)},
         ])
         plan = scopes.build_plan(api, scopes.load_catalogue())
         self.assertEqual([(p[0], p[1]) for p in plan],

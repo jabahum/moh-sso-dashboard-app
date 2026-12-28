@@ -36,12 +36,23 @@ paths:
       description: >-
         Records 1-100 audit events from the calling application in the portal's audit log. Requires audit:write. The portal records each event under the calling application (action <application>.<action>), never under a name the request gives. Each event needs its own id (1-128 characters, letters, digits and . _ : -): resending an event with the same id and content is safe and reports it replayed. occurredAt must be RFC 3339, at most 7 days ago and at most 5 minutes ahead; metadata is a JSON object of at most 4 KB. The batch is stored whole or not at all. 202 when at least one event was recorded; 200 when every event was replayed; 400 when any event is invalid; 409 when an id was used before with different content; 429 above 600 new events per application per minute (see Retry-After).
       x-error-responses: ["400", "409", "503"]
+  /api/v1/platform/tasks/{id}:
+    put:
+      summary: Create, update or close a task for a person
+      description: >-
+        Creates or updates one of the calling application's tasks: work waiting for one person, shown on their portal Home. Requires tasks:write. id is the application's own task ID (1-128 characters, letters, digits and . _ : -); the portal records the task under the calling application. assignee.userId is the person's Keycloak user ID. url must be an HTTPS link on the application's registered launch address. status is open, done or cancelled; priority is normal or high. updatedAt (RFC 3339, at most 5 minutes ahead) is when the application last changed the task: an older update than the one stored is ignored and answers stale true, so late retries can't reopen a closed task. 201 when created; 200 when updated or stale; 400 TASK_URL_NOT_ALLOWED for a link elsewhere; 429 above 600 task writes per application per minute (see Retry-After).
+      x-error-responses: ["400", "503"]
   /api/v1/platform/applications/{clientId}/access:
     get:
       summary: Current access decision for a user
       description: >-
         Send the user's own access token. Returns the user's roles and permissions for the application now, enforcing portal-side suspension and role changes immediately. The token must carry the platform audience and identity:read and be issued to the application's interactive client; machine tokens, unknown and unassigned users are refused with 403.
       x-error-responses: ["503"]
+  /api/v1/tasks/me:
+    get:
+      summary: The signed-in person's tasks from connected applications
+      description: >-
+        Lists tasks connected applications assigned to the signed-in person, from active and enabled applications only, at most 200. status=open (default) returns open tasks, high priority first, then by due date; status=done returns tasks completed in the last 30 days, newest first.
   /api/v1/documents:
     post:
       summary: Upload a document
