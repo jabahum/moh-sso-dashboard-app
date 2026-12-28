@@ -11,7 +11,7 @@ import (
 func (m *Module) OpenAPI() []byte {
 	schemas := map[string]any{}
 	paths := map[string]any{}
-	models := map[string]any{"": AuditLogListResponse{}, "/actions": AuditActionsResponse{}, "/metrics/overview": AuditMetricsOverviewResponse{}, "/metrics/failed-logins-by-day": AuditFailedLoginsByDayResponse{}, "/metrics/top-failure-ips": AuditTopFailureIPsResponse{}, "/export": AuditExportResponse{}, "/{id}": AuditLogResponse{}}
+	models := map[string]any{"": AuditLogListResponse{}, "/actions": AuditActionsResponse{}, "/systems": AuditSystemsResponse{}, "/metrics/overview": AuditMetricsOverviewResponse{}, "/metrics/failed-logins-by-day": AuditFailedLoginsByDayResponse{}, "/metrics/top-failure-ips": AuditTopFailureIPsResponse{}, "/export": AuditExportResponse{}, "/{id}": AuditLogResponse{}}
 	for _, pattern := range m.Patterns() {
 		route := strings.TrimPrefix(pattern, "GET ")
 		suffix := strings.TrimPrefix(route, m.base)
@@ -41,6 +41,7 @@ func (m *Module) OpenAPI() []byte {
 				}
 				param(name, "query", false, schema)
 			}
+			param("source", "query", false, map[string]any{"type": "string", "enum": []string{SourcePortal, SourceApplication}, "description": "portal: the portal's own events; application: events connected applications sent"})
 		}
 		if suffix == "" {
 			param("cursor_created_at", "query", false, map[string]any{"type": "string", "format": "date-time"})

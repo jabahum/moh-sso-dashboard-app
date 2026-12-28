@@ -61,7 +61,7 @@ func TestModuleGuardsAllReadsBeforeCache(t *testing.T) {
 					t.Fatal(pattern, w.Code, w.Body.String())
 				}
 			}
-			if admin != 7 || stage == "admin" && permission != 0 || stage == "permission" && permission != 7 {
+			if admin != 8 || stage == "admin" && permission != 0 || stage == "permission" && permission != 8 {
 				t.Fatal("wrong guard ordering")
 			}
 		}
@@ -114,7 +114,7 @@ func TestModuleRoutesValidationAndCachedQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.Patterns()) != 7 {
+	if len(m.Patterns()) != 8 {
 		t.Fatal(m.Patterns())
 	}
 	p := m.Patterns()
@@ -137,7 +137,17 @@ func TestModuleRoutesValidationAndCachedQueries(t *testing.T) {
 	if repo.reads != 1 {
 		t.Fatal("raw-query cache identity changed", repo.reads)
 	}
-	for _, route := range []string{"/admin/audit-logs", "/admin/audit-logs/invalid", "/admin/audit-logs" + auditWindow + "&limit=201", "/admin/audit-logs" + auditWindow + "&user_id=invalid", "/admin/audit-logs" + auditWindow + "&cursor_created_at=bad", "/admin/audit-logs/metrics/top-failure-ips" + auditWindow + "&limit=51"} {
+	w := httptest.NewRecorder()
+	m.ServeHTTP(w, httptest.NewRequest("GET", "/admin/audit-logs"+auditWindow+"&source=application", nil))
+	if w.Code != 200 || repo.input.Source != audit.SourceApplication {
+		t.Fatal("source filter", w.Code, repo.input.Source)
+	}
+	w = httptest.NewRecorder()
+	m.ServeHTTP(w, httptest.NewRequest("GET", "/admin/audit-logs/systems"+auditWindow, nil))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"systems":[{"id":"clims","connected":true}]`) {
+		t.Fatal("systems", w.Code, w.Body.String())
+	}
+	for _, route := range []string{"/admin/audit-logs", "/admin/audit-logs/invalid", "/admin/audit-logs" + auditWindow + "&limit=201", "/admin/audit-logs" + auditWindow + "&user_id=invalid", "/admin/audit-logs" + auditWindow + "&cursor_created_at=bad", "/admin/audit-logs/metrics/top-failure-ips" + auditWindow + "&limit=51", "/admin/audit-logs" + auditWindow + "&source=other", "/admin/audit-logs/systems", "/admin/audit-logs/export" + auditWindow + "&source=Portal"} {
 		w := httptest.NewRecorder()
 		m.ServeHTTP(w, httptest.NewRequest("GET", route, nil))
 		if w.Code != 400 {

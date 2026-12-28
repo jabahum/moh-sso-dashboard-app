@@ -10,6 +10,7 @@ type Service interface {
 	ListAuditLogs(ctx context.Context, input ListAuditLogsInput) (AuditLogListResponse, error)
 	GetAuditLog(ctx context.Context, id uuid.UUID) (AuditLogResponse, error)
 	ListAuditActions(ctx context.Context) (AuditActionsResponse, error)
+	ListAuditSystems(ctx context.Context, input AuditWindowInput) (AuditSystemsResponse, error)
 	AuditMetricsOverview(ctx context.Context, input AuditWindowInput) (AuditMetricsOverviewResponse, error)
 	FailedLoginsByDay(ctx context.Context, input AuditWindowInput) (AuditFailedLoginsByDayResponse, error)
 	TopFailureIPs(ctx context.Context, input TopFailureIPsInput) (AuditTopFailureIPsResponse, error)
@@ -34,6 +35,10 @@ func (s *service) GetAuditLog(ctx context.Context, id uuid.UUID) (AuditLogRespon
 
 func (s *service) ListAuditActions(ctx context.Context) (AuditActionsResponse, error) {
 	return s.repository.ListAuditActions(ctx)
+}
+
+func (s *service) ListAuditSystems(ctx context.Context, input AuditWindowInput) (AuditSystemsResponse, error) {
+	return s.repository.ListAuditSystems(ctx, input)
 }
 
 func (s *service) AuditMetricsOverview(ctx context.Context, input AuditWindowInput) (AuditMetricsOverviewResponse, error) {

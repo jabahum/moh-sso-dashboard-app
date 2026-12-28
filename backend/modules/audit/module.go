@@ -79,6 +79,7 @@ func NewModule(deps Dependencies) (*Module, error) {
 		serve  func(*httpRequest)
 	}{
 		{"", handler.ListAuditLogs}, {"/actions", handler.ListAuditActions},
+		{"/systems", handler.ListAuditSystems},
 		{"/metrics/overview", handler.AuditMetricsOverview},
 		{"/metrics/failed-logins-by-day", handler.FailedLoginsByDay},
 		{"/metrics/top-failure-ips", handler.TopFailureIPs},

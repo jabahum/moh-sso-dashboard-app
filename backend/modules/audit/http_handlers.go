@@ -73,6 +73,10 @@ func (h *httpHandler) ListAuditLogs(c *httpRequest) {
 	clientID := c.Query("client_id")
 	ip := c.Query("ip")
 	success := c.Query("success")
+	source, ok := parseSource(c)
+	if !ok {
+		return
+	}
 
 	var userID *uuid.UUID
 	if v := c.Query("user_id"); v != "" {
@@ -124,6 +128,7 @@ func (h *httpHandler) ListAuditLogs(c *httpRequest) {
 		ClientID:        clientID,
 		IP:              ip,
 		Success:         success,
+		Source:          source,
 		CursorCreatedAt: cursorCreatedAt,
 		CursorID:        cursorID,
 		Limit:           limit,
@@ -168,6 +173,35 @@ func (h *httpHandler) ListAuditActions(c *httpRequest) {
 	}
 
 	c.ok(http.StatusOK, result)
+}
+
+func (h *httpHandler) ListAuditSystems(c *httpRequest) {
+	from, ok := mustParseTimeRFC3339(c, "from")
+	if !ok {
+		return
+	}
+	to, ok := mustParseTimeRFC3339(c, "to")
+	if !ok {
+		return
+	}
+
+	result, err := h.service.ListAuditSystems(c.Request.Context(), AuditWindowInput{StartTime: from, EndTime: to})
+	if err != nil {
+		c.fail(http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to list audit systems")
+		return
+	}
+
+	c.ok(http.StatusOK, result)
+}
+
+// parseSource reads the optional source filter: portal or application.
+func parseSource(c *httpRequest) (string, bool) {
+	source := c.Query("source")
+	if source != "" && source != SourcePortal && source != SourceApplication {
+		c.fail(http.StatusBadRequest, "VALIDATION_FAILED", "source must be portal or application")
+		return "", false
+	}
+	return source, true
 }
 
 func (h *httpHandler) AuditMetricsOverview(c *httpRequest) {
@@ -260,6 +294,10 @@ func (h *httpHandler) ExportAuditLogs(c *httpRequest) {
 	clientID := c.Query("client_id")
 	ip := c.Query("ip")
 	success := c.Query("success")
+	source, ok := parseSource(c)
+	if !ok {
+		return
+	}
 
 	var userID *uuid.UUID
 	if v := c.Query("user_id"); v != "" {
@@ -279,6 +317,7 @@ func (h *httpHandler) ExportAuditLogs(c *httpRequest) {
 		ClientID:  clientID,
 		IP:        ip,
 		Success:   success,
+		Source:    source,
 	})
 	if err != nil {
 		c.fail(http.StatusInternalServerError, "INTERNAL_ERROR", "Export failed")

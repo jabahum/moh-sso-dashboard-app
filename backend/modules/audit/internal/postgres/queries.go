@@ -69,6 +69,7 @@ func (q *Queries) ExportAuditLogs(ctx context.Context, arg ExportAuditLogsParams
 		arg.ClientID,
 		arg.Ip,
 		arg.Success,
+		arg.Source,
 	)
 	if err != nil {
 		return nil, err
@@ -106,6 +107,7 @@ type ExportAuditLogsParams struct {
 	ClientID  sql.NullString `json:"client_id"`
 	Ip        sql.NullString `json:"ip"`
 	Success   sql.NullString `json:"success"`
+	Source    sql.NullString `json:"source"`
 }
 
 type ExportAuditLogsRow struct {
@@ -208,6 +210,7 @@ func (q *Queries) ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([
 		arg.CursorCreatedAt,
 		arg.CursorID,
 		arg.RowLimit,
+		arg.Source,
 	)
 	if err != nil {
 		return nil, err
@@ -248,6 +251,9 @@ type ListAuditLogsParams struct {
 	CursorCreatedAt sql.NullTime   `json:"cursor_created_at"`
 	CursorID        uuid.NullUUID  `json:"cursor_id"`
 	RowLimit        int32          `json:"row_limit"`
+	// Source is "application" for events connected applications sent and
+	// "portal" for the portal's own; NULL keeps both.
+	Source sql.NullString `json:"source"`
 }
 
 type ListAuditLogsRow struct {
@@ -310,7 +316,7 @@ SELECT
   a.id,
   a.created_at,
   a.user_id,
-  COALESCE(u.username, 'System') AS username,
+  COALESCE(u.username, NULLIF(a.metadata->>'username', ''), 'System') AS username,
   a.action,
   a.metadata
 FROM audit_logs a
@@ -324,6 +330,7 @@ WHERE
   AND ($5::text IS NULL OR a.metadata->>'client_id' = $5::text)
   AND ($6::text IS NULL OR a.metadata->>'ip' = $6::text)
   AND ($7::text IS NULL OR a.metadata->>'success' = $7::text)
+  AND ($8::text IS NULL OR (a.metadata->>'source' IS NOT DISTINCT FROM 'application') = ($8::text = 'application'))
 
 ORDER BY a.created_at ASC, a.id ASC
 `
@@ -346,7 +353,7 @@ SELECT
   a.id,
   a.created_at,
   a.user_id,
-  COALESCE(u.username, 'System') AS username,
+  COALESCE(u.username, NULLIF(a.metadata->>'username', ''), 'System') AS username,
   a.action,
   a.metadata
 FROM audit_logs a
@@ -360,12 +367,54 @@ FROM audit_logs
 ORDER BY action ASC
 `
 
+const listAuditSystems = `-- name: ListAuditSystems :many
+SELECT
+  a.metadata->>'client_id' AS id,
+  COALESCE(bool_or(a.metadata->>'source' = 'application'), false) AS connected
+FROM audit_logs a
+WHERE a.created_at >= $1
+  AND a.created_at <  $2
+  AND COALESCE(a.metadata->>'client_id', '') <> ''
+GROUP BY 1
+ORDER BY 1 ASC
+`
+
+type ListAuditSystemsRow struct {
+	ID        string `json:"id"`
+	Connected bool   `json:"connected"`
+}
+
+// ListAuditSystems lists the systems (client IDs) in a window of events, and
+// whether each sent its own audit events.
+func (q *Queries) ListAuditSystems(ctx context.Context, startTime, endTime time.Time) ([]ListAuditSystemsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAuditSystems, startTime, endTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAuditSystemsRow{}
+	for rows.Next() {
+		var i ListAuditSystemsRow
+		if err := rows.Scan(&i.ID, &i.Connected); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAuditLogs = `-- name: ListAuditLogs :many
 SELECT
   a.id,
   a.created_at,
   a.user_id,
-  COALESCE(u.username, 'System') AS username,
+  COALESCE(u.username, NULLIF(a.metadata->>'username', ''), 'System') AS username,
   a.action,
   a.metadata
 FROM audit_logs a
@@ -390,6 +439,11 @@ WHERE
   AND (
     $7::text IS NULL
     OR a.metadata->>'success' = $7::text
+  )
+
+  AND (
+    $11::text IS NULL
+    OR (a.metadata->>'source' IS NOT DISTINCT FROM 'application') = ($11::text = 'application')
   )
 
   AND (

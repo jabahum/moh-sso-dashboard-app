@@ -98,7 +98,7 @@ def main():
                 env['AUDIT_TEST_DSN'] = ('host=127.0.0.1 port=' + port +
                     ' user=audit_reader password=' + password + ' dbname=postgres sslmode=disable')
                 output = run(str(binary), cwd=empty, env=env).stdout.strip()
-                assert output == 'PASS: Audit PostgreSQL consumer, seven reads/routes, keyset pagination, NULL metadata, bound filters, cancellation and CSV/JSON integrity', output
+                assert output == 'PASS: Audit PostgreSQL consumer, eight reads/routes, source filter, systems, keyset pagination, NULL metadata, bound filters, cancellation and CSV/JSON integrity', output
                 print(output, flush=True)
             assert metadata(consumer) == consumer_before, 'Consumer dependency metadata changed'
             assert metadata(standalone) == before, 'Consumer modified candidate metadata'

@@ -9,6 +9,8 @@ import {
   OverflowMenuItem,
 } from "@carbon/react";
 
+import type { AuditSource, AuditSystem } from "../types";
+
 import "./audit-components.scss";
 
 type SuccessFilter = "true" | "false";
@@ -28,16 +30,29 @@ const SUCCESS_OPTIONS: SuccessOption[] = [
   { id: "false", label: "Failure" },
 ];
 
+type SourceOption = {
+  id: AuditSource;
+  label: string;
+};
+
+const SOURCE_OPTIONS: SourceOption[] = [
+  { id: "portal", label: "Portal" },
+  { id: "application", label: "Connected systems" },
+];
+
 interface AuditLogFiltersProps {
   action?: string;
   actor?: string;
   module?: string;
   clientId?: string;
+  source?: AuditSource;
   userId?: string;
   ip?: string;
   success?: SuccessFilter;
   actionOptions: string[];
   moduleOptions: string[];
+  /** Systems in the window; connected ones send their own audit events. */
+  systemOptions: AuditSystem[];
 
   onFromChange: (v: string) => void;
   onToChange: (v: string) => void;
@@ -45,6 +60,7 @@ interface AuditLogFiltersProps {
   onActorChange: (v?: string) => void;
   onModuleChange: (v?: string) => void;
   onClientChange: (v?: string) => void;
+  onSourceChange: (v?: AuditSource) => void;
   onUserChange: (v?: string) => void;
   onIpChange: (v?: string) => void;
   onSuccessChange: (v?: SuccessFilter) => void;
@@ -64,17 +80,20 @@ export function AuditLogFilters({
   actor,
   module,
   clientId,
+  source,
   userId,
   ip,
   success,
   actionOptions,
   moduleOptions,
+  systemOptions,
   onFromChange,
   onToChange,
   onActionChange,
   onActorChange,
   onModuleChange,
   onClientChange,
+  onSourceChange,
   onUserChange,
   onIpChange,
   onSuccessChange,
@@ -86,13 +105,13 @@ export function AuditLogFilters({
 }: AuditLogFiltersProps) {
   const actions = actionOptions.map(toTextOption);
   const modules = moduleOptions.map(toTextOption);
+  const systems: TextOption[] = systemOptions.map((system) => ({
+    id: system.id,
+    label: system.connected ? `${system.id} (connected)` : system.id,
+  }));
 
   return (
-    <Stack
-      orientation="horizontal"
-      gap={5}
-      className="audit-log-filters"
-    >
+    <Stack orientation="horizontal" gap={5} className="audit-log-filters">
       <DatePicker
         datePickerType="range"
         onChange={(dates) => {
@@ -151,14 +170,34 @@ export function AuditLogFilters({
         }}
       />
 
-      <Search
+      <ComboBox
         id="audit-client"
-        labelText="System"
-        placeholder="System/client"
-        value={clientId ?? ""}
+        titleText="System"
+        placeholder="System"
         className="audit-log-filters__field--lg"
-        onChange={(event) => {
-          onClientChange(event.target.value || undefined);
+        items={systems}
+        itemToString={(item) => item?.label ?? ""}
+        selectedItem={systems.find((item) => item.id === clientId) ?? null}
+        onInputChange={(value) => {
+          // Typing a client ID that isn't listed still filters by it.
+          const typed = value.replace(/ \(connected\)$/, "");
+          onClientChange(typed || undefined);
+        }}
+        onChange={({ selectedItem }) => {
+          onClientChange(selectedItem?.id);
+        }}
+      />
+
+      <ComboBox
+        id="audit-source"
+        titleText="Source"
+        placeholder="Source"
+        className="audit-log-filters__field--sm"
+        items={SOURCE_OPTIONS}
+        itemToString={(item) => item?.label ?? ""}
+        selectedItem={SOURCE_OPTIONS.find((item) => item.id === source) ?? null}
+        onChange={({ selectedItem }) => {
+          onSourceChange(selectedItem?.id);
         }}
       />
 

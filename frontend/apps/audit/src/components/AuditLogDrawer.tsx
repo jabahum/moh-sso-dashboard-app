@@ -10,7 +10,12 @@ import "./AuditLogDrawer.scss";
 type JsonRecord = Record<string, unknown>;
 
 /** A filter the panel can ask the audit list to apply. */
-export type AuditPanelFilter = { userId?: string; action?: string; ip?: string };
+export type AuditPanelFilter = {
+  userId?: string;
+  action?: string;
+  ip?: string;
+  clientId?: string;
+};
 
 const SENSITIVE_KEY_PATTERN =
   /(authorization|cookie|password|secret|token|verifier|credential|session|refresh|access_token|id_token)/i;
@@ -24,6 +29,20 @@ const LATENCY_KEYS = ["latency_ms", "latencyMs", "duration_ms", "durationMs"];
 const BEFORE_KEYS = ["before", "before_state", "previous", "old", "old_value", "oldValue"];
 const AFTER_KEYS = ["after", "after_state", "current", "new", "new_value", "newValue"];
 const PEOPLE_KEYS = ["ip", "user_agent", "client_id", "country", "city", "success"];
+/** Keys of events a connected system sent through the platform API. */
+const APPLICATION_KEYS = [
+  "source",
+  "oauth_client_id",
+  "event_id",
+  "occurred_at",
+  "received_at",
+  "outcome",
+  "actor_user_id",
+  "username",
+  "resource_type",
+  "resource_id",
+  "details",
+];
 
 /** Keys the panel already shows as fields, so "Other details" leaves them out. */
 const SHOWN_KEYS = new Set([
@@ -36,6 +55,7 @@ const SHOWN_KEYS = new Set([
   ...BEFORE_KEYS,
   ...AFTER_KEYS,
   ...PEOPLE_KEYS,
+  ...APPLICATION_KEYS,
 ]);
 
 const API_CALL_PREFIX = "API_CALL:";
@@ -85,6 +105,10 @@ export function AuditLogPanel({
   const ip = log.ip || stringValue(metadata.ip);
   const clientId = log.clientId || stringValue(metadata.client_id);
   const userAgent = stringValue(metadata.user_agent);
+  const fromSystem = metadata.source === "application";
+  const resource = [stringValue(metadata.resource_type), stringValue(metadata.resource_id)]
+    .filter(Boolean)
+    .join(" ");
   const location = [stringValue(metadata.city), stringValue(metadata.country)]
     .filter(Boolean)
     .join(", ");
@@ -94,6 +118,7 @@ export function AuditLogPanel({
   const changes = diffRecords(before, after);
   const redacted = toRecord(redactSensitive(metadata));
   const otherDetails = Object.entries(redacted).filter(([key]) => !SHOWN_KEYS.has(key));
+  const systemDetails = fromSystem ? Object.entries(toRecord(redacted.details)) : [];
   const rawMetadata = omitKeys(redacted, [...BEFORE_KEYS, ...AFTER_KEYS]);
 
   const title = isApiCall
@@ -154,9 +179,38 @@ export function AuditLogPanel({
           label="Browser"
           value={userAgent && <span title={userAgent}>{describeUserAgent(userAgent)}</span>}
         />
-        <Field label="Client" value={clientId} />
+        <Field label="System" value={clientId} />
         <Field label="Location" value={location} />
       </Section>
+
+      {fromSystem && (
+        <Section title="Sent by a connected system">
+          <Field label="System" value={clientId} />
+          <Field label="System's event ID" value={stringValue(metadata.event_id)} copy />
+          <Field label="Done to" value={resource} />
+          <Field
+            label="Happened"
+            value={
+              stringValue(metadata.occurred_at) && formatDateTime(stringValue(metadata.occurred_at))
+            }
+          />
+          <Field
+            label="Received"
+            value={
+              stringValue(metadata.received_at) && formatDateTime(stringValue(metadata.received_at))
+            }
+          />
+          <Field label="Service client" value={stringValue(metadata.oauth_client_id)} />
+        </Section>
+      )}
+
+      {systemDetails.length > 0 && (
+        <Section title="Details">
+          {systemDetails.map(([key, value]) => (
+            <Field key={key} label={humanize(key)} value={stringifyCompact(value)} />
+          ))}
+        </Section>
+      )}
 
       {(isApiCall || method || route || requestId) && (
         <Section title="Request">
@@ -234,6 +288,16 @@ export function AuditLogPanel({
           {ip && (
             <Button kind="tertiary" size="sm" renderIcon={Filter} onClick={() => onFilter({ ip })}>
               Events from this IP
+            </Button>
+          )}
+          {clientId && (
+            <Button
+              kind="tertiary"
+              size="sm"
+              renderIcon={Filter}
+              onClick={() => onFilter({ clientId })}
+            >
+              Events from this system
             </Button>
           )}
         </div>

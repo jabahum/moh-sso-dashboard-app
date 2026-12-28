@@ -35,6 +35,7 @@ func (r *postgresRepository) ListAuditLogs(ctx context.Context, input ListAuditL
 			ClientID: toNullString(input.ClientID),
 			Ip:       toNullString(input.IP),
 			Success:  toNullString(input.Success),
+			Source:   toNullString(input.Source),
 
 			CursorCreatedAt: toNullTime(input.CursorCreatedAt),
 			CursorID:        toNullUUID(input.CursorID),
@@ -84,6 +85,18 @@ func (r *postgresRepository) ListAuditActions(ctx context.Context) (AuditActions
 		return AuditActionsResponse{}, err
 	}
 	return toAuditActionsResponse(rows), nil
+}
+
+func (r *postgresRepository) ListAuditSystems(ctx context.Context, input AuditWindowInput) (AuditSystemsResponse, error) {
+	rows, err := r.store.ListAuditSystems(ctx, input.StartTime, input.EndTime)
+	if err != nil {
+		return AuditSystemsResponse{}, err
+	}
+	systems := make([]AuditSystem, len(rows))
+	for i, row := range rows {
+		systems[i] = AuditSystem{ID: row.ID, Connected: row.Connected}
+	}
+	return AuditSystemsResponse{Systems: systems}, nil
 }
 
 func (r *postgresRepository) AuditMetricsOverview(ctx context.Context, input AuditWindowInput) (AuditMetricsOverviewResponse, error) {
@@ -140,6 +153,7 @@ func (r *postgresRepository) ExportAuditLogs(ctx context.Context, input ExportAu
 			ClientID:  toNullString(input.ClientID),
 			Ip:        toNullString(input.IP),
 			Success:   toNullString(input.Success),
+			Source:    toNullString(input.Source),
 		},
 	)
 	if err != nil {

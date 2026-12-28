@@ -34,6 +34,9 @@ func (r *consumerRepository) GetAuditLog(context.Context, uuid.UUID) (audit.Audi
 func (*consumerRepository) ListAuditActions(context.Context) (audit.AuditActionsResponse, error) {
 	return audit.AuditActionsResponse{Actions: []string{"login"}}, nil
 }
+func (*consumerRepository) ListAuditSystems(context.Context, audit.AuditWindowInput) (audit.AuditSystemsResponse, error) {
+	return audit.AuditSystemsResponse{Systems: []audit.AuditSystem{{ID: "clims", Connected: true}}}, nil
+}
 func (*consumerRepository) AuditMetricsOverview(context.Context, audit.AuditWindowInput) (audit.AuditMetricsOverviewResponse, error) {
 	return audit.AuditMetricsOverviewResponse{TotalEvents: 1}, nil
 }

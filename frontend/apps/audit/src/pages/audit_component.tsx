@@ -27,8 +27,13 @@ import {
   useToast,
 } from "@moh-sso/framework";
 
-import { buildAuditExportUrl, useListAuditActionsQuery, useListAuditLogsQuery } from "../api";
-import type { AuditFilters, AuditLog, Cursor } from "../types";
+import {
+  buildAuditExportUrl,
+  useListAuditActionsQuery,
+  useListAuditLogsQuery,
+  useListAuditSystemsQuery,
+} from "../api";
+import type { AuditFilters, AuditLog, AuditSource, AuditSystem, Cursor } from "../types";
 import { AuditLogBulkActions } from "../components/audit-log-bulk-actions.component";
 import { AuditLogActionsMenu } from "../components/audit-log-actions-menu.component";
 import "./audit.scss";
@@ -40,7 +45,7 @@ const headers = [
   { key: "time", header: "Time" },
   { key: "actor", header: "Actor" },
   { key: "action", header: "Action" },
-  { key: "client", header: "Client" },
+  { key: "client", header: "System" },
   { key: "ip", header: "IP Address" },
   { key: "result", header: "Result" },
   { key: "actions", header: "" },
@@ -110,7 +115,7 @@ function escapeCsvValue(value: unknown) {
 }
 
 function exportAuditLogsCsv(logs: AuditLog[]) {
-  const header = ["id", "created_at", "actor", "user_id", "action", "client_id", "ip", "success"];
+  const header = ["id", "created_at", "actor", "user_id", "action", "system", "ip", "success"];
 
   const rows = logs.map((log) => [
     log.id,
@@ -169,6 +174,7 @@ export default function AuditLogs() {
   const [actor, setActor] = useState<string>();
   const [module, setModule] = useState<string>();
   const [clientId, setClientId] = useState<string>();
+  const [source, setSource] = useState<AuditSource>();
   const [success, setSuccess] = useState<SuccessFilter>();
   const [userId, setUserId] = useState<string>();
   const [ip, setIp] = useState<string>();
@@ -190,6 +196,7 @@ export default function AuditLogs() {
       to,
       action,
       client_id: clientId,
+      source,
       user_id: userId,
       ip,
       success,
@@ -202,7 +209,7 @@ export default function AuditLogs() {
     }
 
     return q;
-  }, [from, to, action, clientId, userId, ip, success, activeCursor]);
+  }, [from, to, action, clientId, source, userId, ip, success, activeCursor]);
 
   const { data, isLoading, isFetching, isError, error, refetch } = useListAuditLogsQuery(
     queryArgs,
@@ -211,6 +218,7 @@ export default function AuditLogs() {
     },
   );
   const { data: actionCatalog } = useListAuditActionsQuery();
+  const { data: systemCatalog } = useListAuditSystemsQuery({ from, to }, { skip: !from || !to });
 
   /* -----------------------------
    * Append cursor data
@@ -240,7 +248,7 @@ export default function AuditLogs() {
     setHasMore(true);
     setItems([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, action, clientId, userId, ip, success]);
+  }, [from, to, action, clientId, source, userId, ip, success]);
 
   const actionOptions = useMemo(
     () =>
@@ -249,6 +257,20 @@ export default function AuditLogs() {
       ).sort(),
     [actionCatalog?.actions, items],
   );
+
+  // The window's systems from the API, plus any in the loaded rows (an older
+  // portal without the systems endpoint still gets options).
+  const systemOptions = useMemo<AuditSystem[]>(() => {
+    const byId = new Map<string, AuditSystem>();
+    for (const system of systemCatalog?.systems ?? []) byId.set(system.id, system);
+    for (const log of items) {
+      const id = getAuditClient(log);
+      if (id !== "—" && !byId.has(id)) {
+        byId.set(id, { id, connected: log.metadata?.source === "application" });
+      }
+    }
+    return Array.from(byId.values()).sort((a, b) => a.id.localeCompare(b.id));
+  }, [systemCatalog?.systems, items]);
 
   const moduleOptions = useMemo(
     () =>
@@ -303,6 +325,7 @@ export default function AuditLogs() {
     setActor(undefined);
     setModule(undefined);
     setClientId(undefined);
+    setSource(undefined);
     setUserId(undefined);
     setIp(undefined);
     setSuccess(undefined);
@@ -314,6 +337,7 @@ export default function AuditLogs() {
     if (filter.userId) setUserId(filter.userId);
     if (filter.action) setAction(filter.action);
     if (filter.ip) setIp(filter.ip);
+    if (filter.clientId) setClientId(filter.clientId);
     closePanel();
   }
 
@@ -392,17 +416,20 @@ export default function AuditLogs() {
           actor={actor}
           module={module}
           clientId={clientId}
+          source={source}
           userId={userId}
           ip={ip}
           success={success}
           actionOptions={actionOptions}
           moduleOptions={moduleOptions}
+          systemOptions={systemOptions}
           onFromChange={setFrom}
           onToChange={setTo}
           onActionChange={setAction}
           onActorChange={setActor}
           onModuleChange={setModule}
           onClientChange={setClientId}
+          onSourceChange={setSource}
           onUserChange={setUserId}
           onIpChange={setIp}
           onSuccessChange={setSuccess}
