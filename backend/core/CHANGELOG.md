@@ -20,6 +20,12 @@ stable within a minor version.
   `PUT /api/v1/platform/tasks/{id}`, which needs `tasks:write`. An update older
   than the one the portal has comes back `Stale` and changes nothing. Platform
   API contract 1.2.0.
+- `platform/client`: `RequestRole` asks for one of the application's roles for
+  a person from inside the application (`RoleRequest`: ID, the person's
+  Keycloak user ID, role, reason) through
+  `PUT /api/v1/platform/access-requests/{id}`, and `RoleRequest` reads what was
+  decided. Both need `access-requests:write`. Portal reviewers decide the
+  request; approving gives the role. Platform API contract 1.3.0.
 
 ## v0.2.0 (2026-12-16)
 

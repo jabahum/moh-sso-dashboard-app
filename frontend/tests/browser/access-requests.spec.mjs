@@ -224,9 +224,9 @@ const waiting = {
   updatedAt: "2026-12-21 10:00:00+00",
 };
 
-async function reviewPanel(page, decide) {
+async function reviewPanel(page, decide, initial = [waiting]) {
   const calls = [];
-  let requests = [waiting];
+  let requests = initial;
   await page.route("http://127.0.0.1:5417/ssobackend/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -288,4 +288,21 @@ test("Approving gives the role and says so; a failed grant leaves the request wa
     { decision: "approved", body: { note: "Welcome" } },
     { decision: "approved", body: { note: "Welcome" } },
   ]);
+});
+
+test("A request a connected system filed says which system asked", async ({ page }) => {
+  const fromClims = {
+    ...waiting,
+    id: "req-2",
+    sourceClientId: "clims",
+    sourceRequestId: "user-1:clims_lab",
+  };
+  const { main } = await reviewPanel(
+    page,
+    () => ({ status: 200, json: { success: true, data: {} } }),
+    [fromClims],
+  );
+  const card = main.getByRole("article", { name: `Request from ${grace.username}` });
+  await expect(card.getByText("Asked from clims")).toBeVisible();
+  await expect(card).toContainText("I enter lab results");
 });

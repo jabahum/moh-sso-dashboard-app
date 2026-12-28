@@ -36,6 +36,17 @@ paths:
       description: >-
         Records 1-100 audit events from the calling application in the portal's audit log. Requires audit:write. The portal records each event under the calling application (action <application>.<action>), never under a name the request gives. Each event needs its own id (1-128 characters, letters, digits and . _ : -): resending an event with the same id and content is safe and reports it replayed. occurredAt must be RFC 3339, at most 7 days ago and at most 5 minutes ahead; metadata is a JSON object of at most 4 KB. The batch is stored whole or not at all. 202 when at least one event was recorded; 200 when every event was replayed; 400 when any event is invalid; 409 when an id was used before with different content; 429 above 600 new events per application per minute (see Retry-After).
       x-error-responses: ["400", "409", "503"]
+  /api/v1/platform/access-requests/{id}:
+    put:
+      summary: Ask for one of the application's roles for a person
+      description: >-
+        Files an access request from inside the calling application, for one of its own roles, for one person. Requires access-requests:write. id is the application's own request ID (1-128 characters, letters, digits and . _ : -). userId is the person's Keycloak user ID; reason (at most 500 characters) is shown to reviewers. Portal reviewers decide the request with those made in the portal, and approving gives the person the role. Filing the same ID with the same content again returns the first request; with different content it fails with 409 IDEMPOTENCY_CONFLICT. 201 when filed; 200 when filed before; 400 ROLE_NOT_REQUESTABLE for a role that isn't one of the application's requestable roles; 404 USER_NOT_FOUND; 409 ROLE_ALREADY_HELD or ACCESS_REQUEST_PENDING; 429 above 60 new requests per application per minute (see Retry-After). portalUrl is where the person can follow their requests.
+      x-error-responses: ["400", "404", "409", "429", "503"]
+    get:
+      summary: What was decided on an access request the application filed
+      description: >-
+        Returns an access request the calling application filed under its own ID: status pending, approved, rejected or cancelled, and when it was decided. Requires access-requests:write. Another application's request answers 404.
+      x-error-responses: ["404", "503"]
   /api/v1/platform/tasks/{id}:
     put:
       summary: Create, update or close a task for a person

@@ -519,6 +519,11 @@ type AccessRequestInput struct {
 	SystemClientID string `json:"systemClientId"`
 	RequestedRole  string `json:"requestedRole"`
 	Reason         string `json:"reason"`
+	// SourceClientID and SourceRequestID name the connected application that
+	// filed the request for the person, and its own ID for it. Never read
+	// from a request body.
+	SourceClientID  string `json:"-"`
+	SourceRequestID string `json:"-"`
 }
 
 type AccessRequestDecisionInput struct {
@@ -540,6 +545,10 @@ type AccessRequest struct {
 	DecisionNote   string `json:"decisionNote,omitempty"`
 	CreatedAt      string `json:"createdAt"`
 	UpdatedAt      string `json:"updatedAt"`
+	// SourceClientID is the connected application that filed the request
+	// from inside the application; empty when the person asked in the portal.
+	SourceClientID  string `json:"sourceClientId,omitempty"`
+	SourceRequestID string `json:"sourceRequestId,omitempty"`
 }
 
 type ChangeRequestInput struct {

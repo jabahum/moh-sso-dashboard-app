@@ -182,6 +182,8 @@ policy `platform-auth`).
 | `POST` | `/notifications` | Service identity with `notifications:write` scope | Submit a notification for delivery. Registered only when platform delivery is enabled. |
 | `POST` | `/audit-events` | Service identity with `audit:write` scope | Record 1–100 of the calling application's audit events in the audit log, as `<application>.<action>`. Idempotent per event `id`; 600 new events per application per minute. |
 | `PUT` | `/tasks/:id` | Service identity with `tasks:write` scope | Create, update or close one of the calling application's tasks for a person (shown on their portal Home). The link must be on the application's launch address; an older `updatedAt` is ignored (`stale`). 600 writes per application per minute. |
+| `PUT` | `/access-requests/:id` | Service identity with `access-requests:write` scope | Ask for one of the calling application's roles for a person (`userId`, `role`, `reason`). Joins the portal's access requests; approving gives the role. Same ID and content again returns the first request. 60 new requests per application per minute. |
+| `GET` | `/access-requests/:id` | Service identity with `access-requests:write` scope | Status of a request the calling application filed (`pending`, `approved`, `rejected`, `cancelled`). |
 | `GET` | `/notifications/:id` | Service identity with `notifications:read` scope | Get a submitted notification. Registered only when platform delivery is enabled. |
 
 Portal-session routes related to integrated applications:

@@ -34,6 +34,12 @@
       "description": "Create, update and close the application's tasks for people (work waiting for them), shown on their portal Home, within its quota. Task links must point to the application's registered address.",
       "tokens": ["machine"],
       "endpoints": ["PUT /api/v1/platform/tasks/{id}"]
+    },
+    {
+      "name": "access-requests:write",
+      "description": "Ask for one of the application's own roles for a person, from inside the application, and read what was decided. Portal reviewers decide the request; approving gives the person the role.",
+      "tokens": ["machine"],
+      "endpoints": ["PUT /api/v1/platform/access-requests/{id}", "GET /api/v1/platform/access-requests/{id}"]
     }
   ]
 }

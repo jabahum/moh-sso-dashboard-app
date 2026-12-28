@@ -52,6 +52,12 @@ type Repository interface {
 	UpdateAccessRequestStatus(ctx context.Context, id string, status string, note string, reviewer string) (AccessRequest, error)
 	GetAccessRequest(ctx context.Context, id string) (AccessRequest, error)
 	ListAccessRequestsForUser(ctx context.Context, userID string) ([]AccessRequest, error)
+	// GetAccessRequestBySource finds the request an application filed under
+	// its own ID; sql.ErrNoRows when there is none.
+	GetAccessRequestBySource(ctx context.Context, sourceClientID string, sourceRequestID string) (AccessRequest, error)
+	// CountRecentSourceAccessRequests counts the requests an application
+	// filed in the last minute.
+	CountRecentSourceAccessRequests(ctx context.Context, sourceClientID string) (int, error)
 	CreateChangeRequest(ctx context.Context, input ChangeRequestInput) (ChangeRequest, error)
 	ListChangeRequests(ctx context.Context) ([]ChangeRequest, error)
 	UpdateChangeRequestStatus(ctx context.Context, id string, status string, note string, reviewer string) (ChangeRequest, error)

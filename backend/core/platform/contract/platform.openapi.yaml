@@ -39,6 +39,37 @@ components:
         state:
           type: string
       type: object
+    platform.AccessRequestInput:
+      properties:
+        reason:
+          type: string
+        role:
+          type: string
+        userId:
+          type: string
+      required:
+        - userId
+        - role
+      type: object
+    platform.AccessRequestStatus:
+      properties:
+        created:
+          type: boolean
+        createdAt:
+          type: string
+        decidedAt:
+          type: string
+        id:
+          type: string
+        portalUrl:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        userId:
+          type: string
+      type: object
     platform.AuditEventActor:
       properties:
         ip:
@@ -260,8 +291,8 @@ components:
 info:
   description: |-
     Endpoints the MoH Integrated Health Portal offers to application backends:
-    caller identity, readiness, notifications, audit events, tasks and per-user
-    access decisions.
+    caller identity, readiness, notifications, audit events, tasks, access requests
+    and per-user access decisions.
 
     Every call needs a Bearer access token from the portal's Keycloak realm with
     the platform audience (default moh-platform-api) and the capability scope the
@@ -276,9 +307,189 @@ info:
     This file is generated from the portal's full API description and checked in
     CI, so it always matches the deployed routes.
   title: MoH Integrated Health Portal platform API
-  version: 1.2.0
+  version: 1.3.0
 openapi: 3.0.3
 paths:
+  /api/v1/platform/access-requests/{id}:
+    get:
+      description: 'Returns an access request the calling application filed under its own ID: status pending, approved, rejected or cancelled, and when it was decided. Requires access-requests:write. Another application''s request answers 404.'
+      operationId: get_api_v1_platform_access-requests_id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.AccessRequestStatus'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: What was decided on an access request the application filed
+      tags:
+        - platform
+    put:
+      description: 'Files an access request from inside the calling application, for one of its own roles, for one person. Requires access-requests:write. id is the application''s own request ID (1-128 characters, letters, digits and . _ : -). userId is the person''s Keycloak user ID; reason (at most 500 characters) is shown to reviewers. Portal reviewers decide the request with those made in the portal, and approving gives the person the role. Filing the same ID with the same content again returns the first request; with different content it fails with 409 IDEMPOTENCY_CONFLICT. 201 when filed; 200 when filed before; 400 ROLE_NOT_REQUESTABLE for a role that isn''t one of the application''s requestable roles; 404 USER_NOT_FOUND; 409 ROLE_ALREADY_HELD or ACCESS_REQUEST_PENDING; 429 above 60 new requests per application per minute (see Retry-After). portalUrl is where the person can follow their requests.'
+      operationId: put_api_v1_platform_access-requests_id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/platform.AccessRequestInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.AccessRequestStatus'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "201":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/platform.AccessRequestStatus'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Ask for one of the application's roles for a person
+      tags:
+        - platform
   /api/v1/platform/applications/{clientId}/access:
     get:
       description: Send the user's own access token. Returns the user's roles and permissions for the application now, enforcing portal-side suspension and role changes immediately. The token must carry the platform audience and identity:read and be issued to the application's interactive client; machine tokens, unknown and unassigned users are refused with 403.

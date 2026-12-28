@@ -351,6 +351,32 @@ from a background worker, and keep the user's action independent of the call.
 Field rules and quotas are in
 [the platform API guide](platform-api.md#57-put-platformtasksid).
 
+### Ask for a role for someone
+
+With `access-requests:write`, let a person who lacks a role ask for it from
+your application. Portal reviewers decide; approving gives the role.
+
+```go
+status, err := i.Portal.RequestRole(ctx, platform.RoleRequest{
+    ID:     "user:" + userID + ":clims_lab",
+    UserID: userID,
+    Role:   "clims_lab",
+    Reason: reasonTheyTyped,
+})
+var apiErr *platform.Error
+switch {
+case err == nil:
+    // Show "Request sent" and link to status.PortalURL.
+case errors.As(err, &apiErr) && apiErr.Code == "ACCESS_REQUEST_PENDING":
+    // Already waiting for review.
+case errors.As(err, &apiErr) && apiErr.Code == "ROLE_ALREADY_HELD":
+    // Ask them to sign in again.
+}
+```
+
+`RoleRequest(ctx, id)` reads what was decided. Details in
+[the platform API guide](platform-api.md#58-put-platformaccess-requestsid-and-get-platformaccess-requestsid).
+
 ## 7. Handle failures without widening access
 
 Use `errors.Is` to classify client errors and `errors.As` to extract

@@ -884,20 +884,22 @@ type HealthContextNode struct {
 }
 
 type IhpAccessRequest struct {
-	ID             uuid.UUID      `json:"id"`
-	UserID         sql.NullString `json:"user_id"`
-	Username       sql.NullString `json:"username"`
-	Email          sql.NullString `json:"email"`
-	SystemClientID string         `json:"system_client_id"`
-	RequestedRole  string         `json:"requested_role"`
-	Reason         sql.NullString `json:"reason"`
-	Status         string         `json:"status"`
-	RequestedBy    sql.NullString `json:"requested_by"`
-	ReviewedBy     sql.NullString `json:"reviewed_by"`
-	ReviewedAt     sql.NullTime   `json:"reviewed_at"`
-	DecisionNote   sql.NullString `json:"decision_note"`
-	CreatedAt      time.Time      `json:"created_at"`
-	UpdatedAt      time.Time      `json:"updated_at"`
+	ID              uuid.UUID      `json:"id"`
+	UserID          sql.NullString `json:"user_id"`
+	Username        sql.NullString `json:"username"`
+	Email           sql.NullString `json:"email"`
+	SystemClientID  string         `json:"system_client_id"`
+	RequestedRole   string         `json:"requested_role"`
+	Reason          sql.NullString `json:"reason"`
+	Status          string         `json:"status"`
+	RequestedBy     sql.NullString `json:"requested_by"`
+	ReviewedBy      sql.NullString `json:"reviewed_by"`
+	ReviewedAt      sql.NullTime   `json:"reviewed_at"`
+	DecisionNote    sql.NullString `json:"decision_note"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+	SourceClientID  sql.NullString `json:"source_client_id"`
+	SourceRequestID sql.NullString `json:"source_request_id"`
 }
 
 type IhpAccessRequestEvent struct {

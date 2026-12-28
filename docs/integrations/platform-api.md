@@ -17,7 +17,7 @@ The portal also calls *your* backend through small contracts it defines, such as
 
 1. **Hub and spoke.** Call the portal's platform API for shared needs: who is calling,
    whether a user still has access to your application, sending notifications, recording
-   audit events, giving people tasks. Don't
+   audit events, giving people tasks, asking for roles. Don't
    route calls to another application through the portal; if you need another
    application's data, call that application's own API with the same token model.
 2. **One authentication model.** Every call carries a Bearer access token from the
@@ -43,6 +43,8 @@ All paths are under `https://<portal>/api/v1` (production:
 | `GET /platform/applications/{clientId}/access` | A user's token, forwarded | `identity:read` in the user's token | The user's current roles and permissions for your application |
 | `POST /platform/audit-events` | Machine client | `audit:write` | Record your application's audit events in the portal's audit log |
 | `PUT /platform/tasks/{id}` | Machine client | `tasks:write` | Create, update or close a task waiting for a person, shown on their portal Home |
+| `PUT /platform/access-requests/{id}` | Machine client | `access-requests:write` | Ask for one of your roles for a person; portal reviewers decide |
+| `GET /platform/access-requests/{id}` | Machine client | `access-requests:write` | What was decided on a request you filed |
 
 The notification routes exist only when the portal's delivery feature is enabled.
 
@@ -94,6 +96,7 @@ portal serves it at `GET /api/v1/admin/platform/scopes` (`rbac:read`). Today:
 | `notifications:read` | Read the delivery status of notifications the application sent | Machine tokens |
 | `audit:write` | Record the application's own audit events in the portal's audit log, within its quota | Machine tokens |
 | `tasks:write` | Create, update and close the application's tasks for people, shown on their portal Home, within its quota | Machine tokens |
+| `access-requests:write` | Ask for the application's own roles for people and read what was decided | Machine tokens |
 
 Binding a client with a scope that isn't in the catalogue fails with
 `400 UNKNOWN_SCOPE`, naming the scope and listing the known ones.
@@ -429,6 +432,52 @@ People see their open tasks, and those done in the last 30 days, through
 `GET /api/v1/tasks/me` in the portal. A task from an application that is
 suspended or disabled leaves their list until it is active again.
 
+### 5.8 `PUT /platform/access-requests/{id}` and `GET /platform/access-requests/{id}`
+
+When someone opens your application without the role they need, ask for it
+from where they are instead of sending them to find the portal. The request
+joins those people make in the portal (**Settings → Access requests**): the
+people who review access are told, and approving it gives the person the role
+in Keycloak. The person is told the decision in their bell and by email.
+
+`{id}` is your own request ID (same rules as task IDs). The role must be one of
+your application's roles that people can be given; you can't ask for another
+system's roles.
+
+```bash
+curl -s -X PUT https://portals.health.go.ug/api/v1/platform/access-requests/user-6f1c:clims_lab \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60","role":"clims_lab","reason":"Runs the lab bench at Mulago"}'
+```
+
+| Field | Rules |
+| --- | --- |
+| `userId` | Required. The person's Keycloak user ID (the `sub` claim of their token) |
+| `role` | Required. One of your application's roles |
+| `reason` | Optional, at most 500 characters. Shown to reviewers; ask the person for it |
+
+The answer carries `status` (`pending`, `approved`, `rejected` or `cancelled`)
+and `portalUrl`, where the person can follow their requests. Filing the same ID
+with the same content again returns the first request, so retries are safe.
+Read the decision later with `GET /platform/access-requests/{id}`; another
+application's request answers 404.
+
+Responses:
+
+| Status | Meaning |
+| --- | --- |
+| `201` | The request was filed |
+| `200` | The same request was filed before |
+| `400 ROLE_NOT_REQUESTABLE` | The role isn't one of your application's roles that can be requested |
+| `404 USER_NOT_FOUND` | No account with this user ID |
+| `409 ROLE_ALREADY_HELD` | The person already has the role. Their next sign-in carries it |
+| `409 ACCESS_REQUEST_PENDING` | The person is already waiting for this role (asked in the portal, or under another ID) |
+| `409 IDEMPOTENCY_CONFLICT` | The ID was used for a different request |
+| `429 APPLICATION_QUOTA_EXCEEDED` | More than 60 new requests from your application in the last minute |
+
+Only file a request when the person asks for it, not on every refused page.
+
 ## 6. Errors
 
 | Status | Code | Meaning | What to do |
@@ -438,7 +487,7 @@ suspended or disabled leaves their list until it is active again.
 | `403` | `APPLICATION_ACCESS_DENIED` | Not bound, binding disabled, scope not effective, application not active and enabled, or the user has no access | Don't retry; check the binding and scopes with `GET /platform/identity`, or treat the user as denied |
 | `404` | `NOT_FOUND` | Unknown resource, or one that belongs to another application | Don't retry |
 | `409` | `IDEMPOTENCY_CONFLICT` | Key or audit event ID reused with a different body | Use a new key or ID for a new notification or event |
-| `429` | `APPLICATION_QUOTA_EXCEEDED` | Notification, audit event or task quota exceeded | Wait for `Retry-After` |
+| `429` | `APPLICATION_QUOTA_EXCEEDED` | Notification, audit event, task or access request quota exceeded | Wait for `Retry-After` |
 | `503` | `PLATFORM_UNAVAILABLE` | Introspection or a portal dependency unavailable, or platform auth not configured | Retry with backoff for reads and idempotent writes; fail closed for authorization |
 | `500` | `PLATFORM_ERROR` | Unexpected portal error | Retry with backoff a few times; report the `requestId` |
 
@@ -451,8 +500,8 @@ tokens cached and avoid tight polling loops.
   10 s). Never wait indefinitely.
 - **Retries:** retry only `503`, `500` and network errors, and only for `GET` or for
   `POST /platform/notifications` with the same `Idempotency-Key`, or
-  `POST /platform/audit-events` with the same events, or
-  `PUT /platform/tasks/{id}`. Use exponential
+  `POST /platform/audit-events` with the same events,
+  `PUT /platform/tasks/{id}`, or `PUT /platform/access-requests/{id}`. Use exponential
   backoff with jitter, a few attempts at most.
 - **Fail closed:** if an access decision can't be obtained, refuse the operation.
 - **Don't follow redirects** to other hosts with your token.
@@ -506,6 +555,7 @@ A new capability is a routine, reviewed change in one pull request:
 - [ ] For notifications: idempotency keys are unique per notification and content is not sensitive
 - [ ] For audit events: an agreed list of actions, unique event IDs, sent in the background, no sensitive data
 - [ ] For tasks: task links on the registered launch address, closed when the work is done, no sensitive data
+- [ ] For access requests: filed only when the person asks, with their reason, and only for your own roles
 - [ ] `moh-sso platform conformance` passes against the target portal with your client
 - [ ] Secrets stored in your secret mechanism and rotation agreed
 
@@ -550,7 +600,7 @@ What it does for you:
 | --- | --- |
 | Tokens | Client-credentials tokens cached until 30 seconds before expiry; concurrent callers share one request; a token the portal rejects is replaced once. `Access` sends the user's token and never the machine token |
 | Timeouts | Every attempt is bounded (`Config.Timeout`, default 10 s) |
-| Retries | Only GETs, `Notify` (same idempotency key) and `RecordAudit` (same events) and `PutTask` are retried, on network errors, 5xx and 429 with `Retry-After` of 10 s or less; exponential backoff with jitter; `Config.MaxAttempts` (default 3) |
+| Retries | Only GETs, `Notify` (same idempotency key) and `RecordAudit` (same events), `PutTask` and `RequestRole` are retried, on network errors, 5xx and 429 with `Retry-After` of 10 s or less; exponential backoff with jitter; `Config.MaxAttempts` (default 3) |
 | Safety | HTTPS only (HTTP to loopback for tests); redirects are not followed; responses over 1 MiB are refused; notifications and audit events are validated before sending |
 | Errors | `*Error` with `Status`, `Code`, `Message`, `RequestID` and `RetryAfter`, matching `ErrInvalid`, `ErrUnauthorized`, `ErrForbidden`, `ErrNotFound`, `ErrConflict`, `ErrRateLimited`, `ErrUnavailable`, `ErrUnexpected` or `ErrToken` with `errors.Is` |
 
