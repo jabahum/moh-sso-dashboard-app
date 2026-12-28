@@ -15,6 +15,7 @@ func RegisterRoutes(api, protected *gin.RouterGroup, h *Handler, limiter *rateli
 	platform.Use(ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerIPPolicy("platform-auth", 120)))
 	platform.Use(h.AuthenticateToken())
 	platform.GET("/applications/:clientId/access", h.GetUserAccess)
+	platform.GET("/applications/:clientId/access/context", h.CheckUserContext)
 	machine := platform.Group("")
 	machine.Use(h.AuthenticateMachine())
 	machine.GET("/identity", requireScope(IdentityRead), h.GetIdentity)

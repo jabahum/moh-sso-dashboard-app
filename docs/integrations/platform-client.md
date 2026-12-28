@@ -351,6 +351,28 @@ from a background worker, and keep the user's action independent of the call.
 Field rules and quotas are in
 [the platform API guide](platform-api.md#57-put-platformtasksid).
 
+### Scope data to the user's work areas
+
+`Access` also returns the user's work areas. Use them to filter lists, and
+`CheckContext` to check a single record:
+
+```go
+access, err := i.Portal.Access(ctx, userToken, "clims")
+if err != nil {
+    return err // fail closed
+}
+if area, ok := access.ActiveContext(); ok {
+    orgUnit, _ := area.Alias("dhis2") // filter lists by this org unit
+    _ = orgUnit
+}
+
+check, err := i.Portal.CheckContext(ctx, userToken, "clims",
+    platform.ContextQuery{Namespace: "dhis2", ExternalID: sample.OrgUnit})
+if err != nil || !check.Allowed {
+    return ErrNotYourArea
+}
+```
+
 ### Ask for a role for someone
 
 With `access-requests:write`, let a person who lacks a role ask for it from

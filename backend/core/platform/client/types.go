@@ -99,6 +99,87 @@ type UserAccess struct {
 	Subject       string   `json:"subject"`
 	Roles         []string `json:"roles"`
 	Permissions   []string `json:"permissions"`
+	// HealthContexts are the user's work areas, for scoping their data.
+	HealthContexts []HealthContext `json:"healthContexts"`
+	// ActiveContextID is the work area the user chose to work in now.
+	ActiveContextID string `json:"activeContextId,omitempty"`
+}
+
+// Health context scope modes.
+const (
+	// ContextNodeOnly covers the area itself only.
+	ContextNodeOnly = "NODE_ONLY"
+	// ContextNodeAndDescendants covers the area and everything within it.
+	ContextNodeAndDescendants = "NODE_AND_DESCENDANTS"
+)
+
+// HealthContext is one of a user's work areas: a place (a district, a
+// facility) or a unit (a programme, a team).
+type HealthContext struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+	// Type is NATIONAL, REGION, DISTRICT, …, FACILITY, PROGRAM, DEPARTMENT,
+	// TEAM or CUSTOM.
+	Type string `json:"type"`
+	// ScopeMode is ContextNodeOnly or ContextNodeAndDescendants.
+	ScopeMode string `json:"scopeMode"`
+	IsDefault bool   `json:"isDefault"`
+	IsActive  bool   `json:"isActive"`
+	// Aliases are the area's IDs in other systems, such as DHIS2 org units.
+	Aliases []ContextAlias `json:"aliases"`
+}
+
+// ContextAlias is a health context's ID in another system.
+type ContextAlias struct {
+	Namespace  string `json:"namespace"`
+	ExternalID string `json:"externalId"`
+}
+
+// Alias returns the context's ID in namespace, if it has one.
+func (c HealthContext) Alias(namespace string) (string, bool) {
+	for _, alias := range c.Aliases {
+		if strings.EqualFold(alias.Namespace, namespace) {
+			return alias.ExternalID, true
+		}
+	}
+	return "", false
+}
+
+// ActiveContext returns the work area the user chose to work in, if any.
+func (a UserAccess) ActiveContext() (HealthContext, bool) {
+	for _, c := range a.HealthContexts {
+		if c.ID == a.ActiveContextID {
+			return c, true
+		}
+	}
+	return HealthContext{}, false
+}
+
+// ContextQuery names the health context to check: by ID, or by Namespace and
+// ExternalID (for example "dhis2" and an org unit ID).
+type ContextQuery struct {
+	ID         string
+	Namespace  string
+	ExternalID string
+}
+
+// ContextRef names a health context.
+type ContextRef struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+// ContextCheck says whether a user may work with records of a health context.
+type ContextCheck struct {
+	Allowed bool       `json:"allowed"`
+	Context ContextRef `json:"context"`
+	// GrantedBy is the user's work area that covers it, when allowed.
+	GrantedBy *ContextRef `json:"grantedBy,omitempty"`
+	ScopeMode string      `json:"scopeMode,omitempty"`
+	Reason    string      `json:"reason,omitempty"`
 }
 
 // HasPermission reports whether the user holds permission in the application.

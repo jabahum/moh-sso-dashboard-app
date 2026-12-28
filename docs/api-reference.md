@@ -176,7 +176,8 @@ policy `platform-auth`).
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/applications/:clientId/access` | User token with `identity:read` scope | Return the calling user's access to an application. Service-account tokens are rejected. |
+| `GET` | `/applications/:clientId/access` | User token with `identity:read` scope | Return the calling user's access to an application, with their work areas (`healthContexts`, `activeContextId`). Service-account tokens are rejected. |
+| `GET` | `/applications/:clientId/access/context` | User token with `identity:read` scope | Whether a health context (`contextId`, or `namespace` + `externalId`) is within the calling user's work areas; the user must have access to the application. |
 | `GET` | `/identity` | Service identity with `identity:read` scope | Return the calling application's registered service identity. |
 | `GET` | `/readiness` | Service identity with `identity:read` scope | Report integration readiness for the calling application. |
 | `POST` | `/notifications` | Service identity with `notifications:write` scope | Submit a notification for delivery. Registered only when platform delivery is enabled. |

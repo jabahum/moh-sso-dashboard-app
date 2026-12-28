@@ -3,12 +3,13 @@
   "scopes": [
     {
       "name": "identity:read",
-      "description": "Read the calling client's own identity and effective scopes, and the portal's readiness. In a signed-in user's token, it lets the application ask for that user's current access.",
+      "description": "Read the calling client's own identity and effective scopes, and the portal's readiness. In a signed-in user's token, it lets the application ask for that user's current access and work areas, and whether a health context is within them.",
       "tokens": ["machine", "user"],
       "endpoints": [
         "GET /api/v1/platform/identity",
         "GET /api/v1/platform/readiness",
-        "GET /api/v1/platform/applications/{clientId}/access"
+        "GET /api/v1/platform/applications/{clientId}/access",
+        "GET /api/v1/platform/applications/{clientId}/access/context"
       ]
     },
     {
