@@ -241,6 +241,7 @@ func Run() {
 		Announcements:                  handlers.Router.Announcements,
 		ObservatoryDB:                  dbs.Observatory,
 		ObservatoryReady:               observatoryReady(dbs),
+		ClientIDs:                      keycloakClientIDs(adminKC),
 	})
 
 	if err != nil {

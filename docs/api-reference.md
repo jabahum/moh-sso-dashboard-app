@@ -190,7 +190,7 @@ policy `platform-auth`).
 | `GET` | `/users/:id` | Service identity with `users:read` scope | Name, username, email and enabled state of a person who has access to the calling application; anyone else is 404. |
 | `GET` | `/users?search=&limit=` | Service identity with `users:read` scope | Search the people who have access to the calling application by username, name or email. |
 | `PUT` | `/status` | Service identity with `status:write` scope | Report the calling application's status (`operational`, `degraded`, `down`, message), shown on its portal tile; stale after 15 minutes. |
-| `PUT` | `/events/subscription` | Service identity with `events:subscribe` scope | Subscribe to signed portal events (`user.disabled`, `user.enabled`, `user.deleted`, `user.access_changed`) at an HTTPS callback on the application's launch address. Returns the signing secret on create or `rotateSecret`. |
+| `PUT` | `/events/subscription` | Service identity with `events:subscribe` scope | Subscribe to signed portal events (`user.disabled`, `user.enabled`, `user.deleted`, `user.access_changed`, `announcement.published`) at an HTTPS callback on the application's launch address. Returns the signing secret on create or `rotateSecret`. |
 | `GET`, `DELETE` | `/events/subscription` | Service identity with `events:subscribe` scope | Read (without the secret) or remove the subscription. |
 | `GET` | `/events/deliveries` | Service identity with `events:subscribe` scope | The 50 latest event deliveries and their status. |
 | `GET` | `/notifications/:id` | Service identity with `notifications:read` scope | Get a submitted notification. Registered only when platform delivery is enabled. |

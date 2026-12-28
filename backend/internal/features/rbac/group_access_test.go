@@ -424,7 +424,7 @@ func (r *testRBACRepository) UpsertGroup(_ context.Context, input GroupInput) (G
 	return group, nil
 }
 func (r *testRBACRepository) ListGroupMembers(context.Context, string) ([]GroupMember, error) {
-	return nil, nil
+	return r.groupMembers, nil
 }
 func (r *testRBACRepository) ReplaceGroupMembers(_ context.Context, _ string, members []GroupMember) error {
 	r.groupMembers = members

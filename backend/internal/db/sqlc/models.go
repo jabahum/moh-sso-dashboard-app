@@ -931,6 +931,11 @@ type IhpAccountRequest struct {
 	UpdatedAt            time.Time    `json:"updated_at"`
 }
 
+type IhpAnnouncementEventLog struct {
+	AnnouncementID uuid.UUID `json:"announcement_id"`
+	SentAt         time.Time `json:"sent_at"`
+}
+
 type IhpApplicationAuditEvent struct {
 	ApplicationClientID string        `json:"application_client_id"`
 	EventID             string        `json:"event_id"`
@@ -972,7 +977,7 @@ type IhpApplicationEventSubscription struct {
 	ApplicationClientID string    `json:"application_client_id"`
 	Url                 string    `json:"url"`
 	Events              []string  `json:"events"`
-	Secret              string    `json:"secret"`
+	SecretSalt          string    `json:"secret_salt"`
 	CreatedBy           string    `json:"created_by"`
 	CreatedAt           time.Time `json:"created_at"`
 	UpdatedAt           time.Time `json:"updated_at"`

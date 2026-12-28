@@ -42,6 +42,7 @@ func validateProductionSecrets(c *Config) error {
 		{"KEYCLOAK_ADMIN_CLIENT_SECRET", c.KeycloakAdminClientSecret},
 		{"KEYCLOAK_WEB_CLIENT_SECRET", c.KeycloakWebClientSecret},
 		{"PLATFORM_AUTH_CLIENT_SECRET", c.PlatformAuthClientSecret},
+		{"PLATFORM_EVENT_SIGNING_KEY", c.PlatformEventSigningKey},
 		{"HEALTH_BI_KEYCLOAK_CLIENT_SECRET", c.HealthBIKeycloakClientSecret},
 		{"S3_SECRET_ACCESS_KEY", c.S3SecretAccessKey},
 		{"MINIO_SECRET_ACCESS_KEY", c.MinioSecretAccessKey},

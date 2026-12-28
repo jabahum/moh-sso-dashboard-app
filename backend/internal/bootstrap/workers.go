@@ -49,6 +49,9 @@ type workerDependencies struct {
 	// ObservatoryDB and ObservatoryReady are nil in the core-only profile.
 	ObservatoryDB    *sql.DB
 	ObservatoryReady func() bool
+	// ClientIDs turns Keycloak client UUIDs into application ids, for
+	// announcement events to specific systems; nil sends those to none.
+	ClientIDs func(ctx context.Context, clientUUIDs []string) ([]string, error)
 }
 
 // announcementSchedulerInterval is how often due scheduled announcements are
@@ -121,15 +124,24 @@ func startBackgroundWorkers(ctx context.Context, deps workerDependencies) (core.
 		}
 		tasks = append(tasks, core.WorkerTask{Name: "surveillance-table-import", Run: tables.Start})
 	}
-	if deps.PrimaryDB != nil {
+	if secrets := platformfeature.NewEventSecrets(deps.Config.PlatformEventSigningKey); deps.PrimaryDB != nil && secrets != nil {
 		events := &platformfeature.EventWorker{
 			Store:     &platformfeature.PostgresRepository{DB: deps.PrimaryDB},
+			Secrets:   secrets,
 			Client:    platformfeature.NewEventClient(identityreconcile.PublicOnlyTransport(identityreconcile.AllowedPrivateHostsFromEnv(nil))),
 			Interval:  5 * time.Second,
 			Heartbeat: heartbeat("platform-events"),
 			LogError:  deps.Logger.Error,
 		}
 		tasks = append(tasks, core.WorkerTask{Name: "platform-events", Run: events.Start})
+		announcements := &platformfeature.AnnouncementEventWorker{
+			Store:     &platformfeature.PostgresRepository{DB: deps.PrimaryDB},
+			Resolve:   deps.ClientIDs,
+			Interval:  30 * time.Second,
+			Heartbeat: heartbeat("platform-announcement-events"),
+			LogError:  deps.Logger.Error,
+		}
+		tasks = append(tasks, core.WorkerTask{Name: "platform-announcement-events", Run: announcements.Start})
 	}
 	document, err := worker.NewDocumentWorker(deps.ProcessRepository, deps.ImportService, 3*time.Second, deps.FileStorage, deps.Logger)
 	if err != nil {

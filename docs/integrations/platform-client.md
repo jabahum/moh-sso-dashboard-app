@@ -447,7 +447,9 @@ _, _ = i.Portal.ReportStatus(ctx, status, message)
 ### Receive portal events
 
 With `events:subscribe`, the portal tells you when someone you serve is
-disabled, enabled or deleted, or their roles in your application change.
+disabled, enabled or deleted, when their roles in your application change
+(directly or through a portal group), and when an announcement for everyone or
+for your system is published.
 Subscribe once (for example from a setup command) and store the secret:
 
 ```go
@@ -475,6 +477,8 @@ func (h *Handler) PortalEvents(w http.ResponseWriter, r *http.Request) {
         h.EndSessions(r.Context(), event.Data.UserID)
     case platform.EventAccessChanged:
         h.ForgetCachedAccess(r.Context(), event.Data.UserID)
+    case platform.EventAnnouncementPublished:
+        h.ShowBanner(r.Context(), event.Data.Title, event.Data.LinkURL)
     }
     w.WriteHeader(http.StatusNoContent)
 }

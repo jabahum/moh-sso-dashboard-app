@@ -23,6 +23,7 @@ type EventDeliveryStore interface {
 // is retried with backoff, up to MaxEventAttempts.
 type EventWorker struct {
 	Store    EventDeliveryStore
+	Secrets  *EventSecrets
 	Client   *http.Client
 	Interval time.Duration
 	Batch    int
@@ -108,7 +109,7 @@ func (w *EventWorker) deliver(ctx context.Context, item DueEventDelivery) error 
 	req.Header.Set("User-Agent", "moh-portal-events/1")
 	req.Header.Set(EventIDHeader, item.ID)
 	req.Header.Set(EventTypeHeader, item.EventType)
-	req.Header.Set(EventSignatureHeader, SignEvent(item.Secret, now().Unix(), item.Payload))
+	req.Header.Set(EventSignatureHeader, SignEvent(w.Secrets.For(item.ApplicationID, item.SecretSalt), now().Unix(), item.Payload))
 	client := w.Client
 	if client == nil {
 		return errors.New("no event delivery client")
@@ -140,5 +141,64 @@ func NewEventClient(transport http.RoundTripper) *http.Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
+	}
+}
+
+// AnnouncementStore finds announcements to send as portal events.
+type AnnouncementStore interface {
+	SendAnnouncementEvents(ctx context.Context, limit int, resolve func(ctx context.Context, clientUUIDs []string) ([]string, error)) (int, error)
+}
+
+// AnnouncementEventWorker queues announcement.published for newly published
+// announcements; EventWorker then delivers them.
+type AnnouncementEventWorker struct {
+	Store AnnouncementStore
+	// Resolve turns Keycloak client UUIDs into application ids; nil sends
+	// announcements to specific systems to none.
+	Resolve   func(ctx context.Context, clientUUIDs []string) ([]string, error)
+	Interval  time.Duration
+	Heartbeat func(context.Context)
+	LogError  func(args ...any)
+}
+
+// Start runs until ctx ends.
+func (w *AnnouncementEventWorker) Start(ctx context.Context) error {
+	interval := w.Interval
+	if interval <= 0 {
+		interval = 30 * time.Second
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		if w.Heartbeat != nil {
+			w.Heartbeat(ctx)
+		}
+		w.RunOnce(ctx)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
+// RunOnce queues events for up to 50 announcements at a time until none is
+// left.
+func (w *AnnouncementEventWorker) RunOnce(ctx context.Context) {
+	resolve := w.Resolve
+	if resolve == nil {
+		resolve = func(context.Context, []string) ([]string, error) { return nil, nil }
+	}
+	for ctx.Err() == nil {
+		n, err := w.Store.SendAnnouncementEvents(ctx, 50, resolve)
+		if err != nil {
+			if w.LogError != nil {
+				w.LogError("announcement events were not queued", "error", err)
+			}
+			return
+		}
+		if n < 50 {
+			return
+		}
 	}
 }

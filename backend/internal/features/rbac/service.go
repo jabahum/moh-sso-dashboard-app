@@ -39,6 +39,7 @@ type Service struct {
 	keycloakRoles       KeycloakClientRoles
 	frontendBaseURL     string
 	accessNotifier      AccessNotifier
+	groupAccess         GroupAccessHook
 }
 
 type UserLookup interface {
@@ -592,6 +593,7 @@ func (s *Service) AddGroupMember(
 	if err != nil {
 		response.Warnings = append(response.Warnings, fmt.Sprintf("Keycloak membership updated, but local cache refresh failed: %v", err))
 	}
+	s.groupMembershipChanged(ctx, group, user.ID, true)
 	_ = s.recordAudit(ctx, "group.member_added", "group", group.ID, "", "", "", groupAuditDetails(group, map[string]any{
 		"actor_id": actorID.String(),
 		"user_id":  user.ID,
@@ -625,6 +627,7 @@ func (s *Service) RemoveGroupMember(
 	if err != nil {
 		response.Warnings = append(response.Warnings, fmt.Sprintf("Keycloak membership updated, but local cache refresh failed: %v", err))
 	}
+	s.groupMembershipChanged(ctx, group, user.ID, false)
 	_ = s.recordAudit(ctx, "group.member_removed", "group", group.ID, "", "", "", groupAuditDetails(group, map[string]any{
 		"actor_id": actorID.String(),
 		"user_id":  user.ID,
@@ -858,6 +861,7 @@ func (s *Service) AssignGroupSystemRole(ctx context.Context, groupID string, inp
 	if err := s.repository.AssignGroupSystemRole(ctx, groupID, input.ClientID, input.RoleName); err != nil {
 		return err
 	}
+	s.groupRoleChanged(ctx, group, groupID, input.ClientID, input.RoleName, true)
 	return s.recordAudit(ctx, "group.system_role_assigned", "group", groupID, input.ClientID, input.RoleName, "", groupAuditDetails(group, nil))
 }
 
@@ -872,6 +876,7 @@ func (s *Service) RemoveGroupSystemRole(ctx context.Context, groupID string, cli
 	if err := s.repository.RemoveGroupSystemRole(ctx, groupID, clientID, roleName); err != nil {
 		return err
 	}
+	s.groupRoleChanged(ctx, group, groupID, clientID, roleName, false)
 	return s.recordAudit(ctx, "group.system_role_removed", "group", groupID, clientID, roleName, "", groupAuditDetails(group, nil))
 }
 

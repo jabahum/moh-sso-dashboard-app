@@ -48,7 +48,7 @@ func extrasTestDB(t *testing.T) (*sql.DB, context.Context) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, name := range []string{
-		"000002_create_notifications_schema.up.sql", "000020_create_email_outbox_schema.up.sql", "000024_create_schema_notification_deliveries.up.sql",
+		"000002_create_notifications_schema.up.sql", "000006_create_announcements_schema.up.sql", "000020_create_email_outbox_schema.up.sql", "000024_create_schema_notification_deliveries.up.sql",
 		"000026_create_system_rbac_schema.up.sql", "000027_extend_rbac_governance.up.sql", "000030_add_realm_role_system_roles.up.sql",
 		"000033_extend_system_launch_behavior.up.sql", "000034_create_notification_preferences.up.sql", "000048_application_registry_lifecycle.up.sql",
 		"000049_application_identities.up.sql", "000050_application_notifications.up.sql", "000051_platform_worker_health.up.sql",
@@ -170,19 +170,19 @@ func TestStatusAndEventsPostgres(t *testing.T) {
 		t.Fatalf("other host: %v", err)
 	}
 	created, err := repo.PutSubscription(ctx, p, SubscriptionInput{URL: "https://clims.health.go.ug/portal/events", Events: []string{EventUserDisabled}}, "whsec_1")
-	if err != nil || !created.Created || created.Secret != "whsec_1" {
+	if err != nil || !created.Created || created.issuedSalt != "whsec_1" || created.Secret != "" {
 		t.Fatalf("create: %+v %v", created, err)
 	}
 	changed, err := repo.PutSubscription(ctx, p, SubscriptionInput{URL: "https://clims.health.go.ug/portal/events", Events: []string{EventAccessChanged, EventUserDisabled}}, "whsec_2")
-	if err != nil || changed.Created || changed.Secret != "" {
+	if err != nil || changed.Created || changed.issuedSalt != "" {
 		t.Fatalf("change keeps the secret hidden: %+v %v", changed, err)
 	}
 	var stored string
-	if err := db.QueryRowContext(ctx, `SELECT secret FROM ihp_application_event_subscriptions WHERE application_client_id='clims'`).Scan(&stored); err != nil || stored != "whsec_1" {
+	if err := db.QueryRowContext(ctx, `SELECT secret_salt FROM ihp_application_event_subscriptions WHERE application_client_id='clims'`).Scan(&stored); err != nil || stored != "whsec_1" {
 		t.Fatalf("secret kept: %s %v", stored, err)
 	}
 	rotated, err := repo.PutSubscription(ctx, p, SubscriptionInput{URL: "https://clims.health.go.ug/portal/events", Events: []string{EventAccessChanged, EventUserDisabled}, RotateSecret: true}, "whsec_3")
-	if err != nil || rotated.Secret != "whsec_3" {
+	if err != nil || rotated.issuedSalt != "whsec_3" {
 		t.Fatalf("rotate: %+v %v", rotated, err)
 	}
 
@@ -195,7 +195,7 @@ func TestStatusAndEventsPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	due, err := repo.LeaseEventDeliveries(ctx, 10)
-	if err != nil || len(due) != 1 || due[0].ApplicationID != "clims" || due[0].Secret != "whsec_3" || due[0].Attempts != 1 || !strings.Contains(string(due[0].Payload), user) {
+	if err != nil || len(due) != 1 || due[0].ApplicationID != "clims" || due[0].SecretSalt != "whsec_3" || due[0].Attempts != 1 || !strings.Contains(string(due[0].Payload), user) {
 		t.Fatalf("lease: %+v %v", due, err)
 	}
 	if again, err := repo.LeaseEventDeliveries(ctx, 10); err != nil || len(again) != 0 {
@@ -245,5 +245,77 @@ func TestStatusAndEventsPostgres(t *testing.T) {
 	}
 	if err := repo.PruneEventDeliveries(ctx, 0); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAnnouncementAndBatchEventsPostgres(t *testing.T) {
+	db, ctx := extrasTestDB(t)
+	repo := &PostgresRepository{DB: db}
+	if _, err := db.ExecContext(ctx, `INSERT INTO ihp_application_event_subscriptions (application_client_id,url,events,secret_salt,created_by) VALUES
+ ('clims','https://clims.health.go.ug/e','{announcement.published,user.access_changed}','s1','x'),
+ ('other','https://other.example/e','{announcement.published}','s2','x')`); err != nil {
+		t.Fatal(err)
+	}
+	creator := uuid.NewString()
+	ids := map[string]string{}
+	for _, row := range []struct{ name, status, audience, expires string }{
+		{"everyone", "PUBLISHED", "ALL_USERS", "NULL"},
+		{"systems", "PUBLISHED", "SPECIFIC_CLIENTS", "NULL"},
+		{"roles", "PUBLISHED", "SPECIFIC_ROLES", "NULL"},
+		{"draft", "DRAFT", "ALL_USERS", "NULL"},
+		{"expired", "PUBLISHED", "ALL_USERS", "now() - interval '1 hour'"},
+	} {
+		var id string
+		if err := db.QueryRowContext(ctx, `INSERT INTO announcements (title,message,summary,status,audience_type,created_by,published_at,expires_at)
+ VALUES ($1,'Body','Short',$2::announcement_status,$3::announcement_audience_type,$4,now(),`+row.expires+`) RETURNING id::text`,
+			row.name, row.status, row.audience, creator).Scan(&id); err != nil {
+			t.Fatalf("%s: %v", row.name, err)
+		}
+		ids[row.name] = id
+	}
+	kcOther := uuid.NewString()
+	if _, err := db.ExecContext(ctx, `INSERT INTO announcement_clients (announcement_id, client_id) VALUES ($1,$2)`, ids["systems"], kcOther); err != nil {
+		t.Fatal(err)
+	}
+	resolve := func(_ context.Context, uuids []string) ([]string, error) {
+		if len(uuids) == 1 && uuids[0] == kcOther {
+			return []string{"other"}, nil
+		}
+		return nil, errors.New("unexpected clients")
+	}
+	n, err := repo.SendAnnouncementEvents(ctx, 50, resolve)
+	if err != nil || n != 2 {
+		t.Fatalf("sent: %d %v", n, err)
+	}
+	rows, err := db.QueryContext(ctx, `SELECT application_client_id, payload->'data'->>'title' FROM ihp_application_event_deliveries WHERE event_type='announcement.published' ORDER BY 2, 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for rows.Next() {
+		var app, title string
+		if err := rows.Scan(&app, &title); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, title+":"+app)
+	}
+	rows.Close()
+	if strings.Join(got, ",") != "everyone:clims,everyone:other,systems:other" {
+		t.Fatalf("deliveries: %v", got)
+	}
+	if n, err := repo.SendAnnouncementEvents(ctx, 50, resolve); err != nil || n != 0 {
+		t.Fatalf("sent twice: %d %v", n, err)
+	}
+
+	items := make([]map[string]any, 3)
+	for i := range items {
+		items[i] = map[string]any{"userId": uuid.NewString(), "groupId": "g1"}
+	}
+	if err := repo.EnqueueEvents(ctx, EventAccessChanged, []string{"clims", "other"}, items); err != nil {
+		t.Fatal(err)
+	}
+	var batched int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM ihp_application_event_deliveries WHERE event_type='user.access_changed' AND application_client_id='clims'`).Scan(&batched); err != nil || batched != 3 {
+		t.Fatalf("batched: %d %v", batched, err)
 	}
 }
