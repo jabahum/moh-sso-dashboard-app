@@ -1,5 +1,24 @@
 # @moh-sso/rbac
 
+## 1.36.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/users@1.36.0
+  - @moh-sso/framework@1.37.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.35.0`.
+
+- Let connected applications ask for a role for a person (`802435d8`)
+
 ## 1.35.0
 
 ### Minor Changes
@@ -13,6 +32,7 @@
   - @moh-sso/framework@1.36.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.34.0`.
