@@ -20,9 +20,17 @@ dispatches and release tag builds always run every job.
 | --- | --- |
 | Prose: `docs/**/*.md` (except the generated `docs/module-coverage.md`), `documentation/`, `frontend/docs/`, root `*.md` | Every job except Workflow and Shell Lint. The Documentation workflow builds the site. |
 | `backend/` | Production Frontend Runtime, Frontend Packed Modules, Frontend Browser Smoke Tests |
-| `frontend/` | Backend Module Packages, Database Migration Paths |
+| `frontend/` | Backend Module Packages, Database Migration Paths, Container Deployment Recovery (unless `frontend/public/import-map.json` changes) |
 
-Any other path, including `infra/`, `scripts/` and `.github/`, runs everything.
+Three jobs run only when their own inputs change:
+
+| Job | Runs when the change touches |
+| --- | --- |
+| Backend Module Packages | `backend/modules/`, `backend/core/`, `backend/go.mod` or `go.sum`, `infra/modules/`, `infra/scripts/`, `distribution.json` or `.github/workflows/` |
+| Database Migration Paths | `backend/`, `infra/scripts/test-migrations.py`, `infra/Makefile` or `.github/workflows/` |
+| Container Deployment Recovery | `infra/`, `scripts/`, `.github/workflows/` or `frontend/public/import-map.json` |
+
+Any other path, including `infra/`, `scripts/` and `.github/`, runs every other job.
 
 | Job | Coverage |
 | --- | --- |
