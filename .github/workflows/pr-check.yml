@@ -22,6 +22,8 @@ jobs:
       code: ${{ steps.areas.outputs.code }}
       frontend_runtime: ${{ steps.areas.outputs.frontend_runtime }}
       backend_modules: ${{ steps.areas.outputs.backend_modules }}
+      migrations: ${{ steps.areas.outputs.migrations }}
+      deployment: ${{ steps.areas.outputs.deployment }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'pull_request'
@@ -37,7 +39,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" != pull_request ]; then
-            { echo code=true; echo frontend_runtime=true; echo backend_modules=true; } >> "$GITHUB_OUTPUT"
+            for area in code frontend_runtime backend_modules migrations deployment; do
+              echo "$area=true"
+            done >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
@@ -52,12 +56,19 @@ jobs:
           # Frontend builds and browser tests read nothing outside frontend/ except
           # shared tooling, so a backend-only change skips them.
           outside_backend=$(printf '%s\n' "$code_files" | grep -v -e '^backend/' -e '^$' || true)
-          # Go module package tests and migrations read nothing under frontend/.
-          outside_frontend=$(printf '%s\n' "$code_files" | grep -v -e '^frontend/' -e '^$' || true)
+          # The Go module packages do not import the backend's internal code; they
+          # read their own modules, the core, the pins and the package scripts.
+          packages=$(printf '%s\n' "$code_files" | grep -E '^(backend/(modules|core)/|backend/go\.(mod|sum)$|infra/(modules|scripts)/|distribution\.json$|\.github/workflows/)' || true)
+          # Migration paths run the backend's migrations and Postgres-backed tests.
+          migrations=$(printf '%s\n' "$code_files" | grep -E '^(backend/|infra/scripts/test-migrations\.py$|infra/Makefile$|\.github/workflows/)' || true)
+          # Rollout and recovery exercise the deployment scripts and Compose files.
+          deployment=$(printf '%s\n' "$code_files" | grep -E '^(infra/|scripts/|\.github/workflows/|frontend/public/import-map\.json$)' || true)
           {
             echo "code=$code"
             echo "frontend_runtime=$(has "$outside_backend")"
-            echo "backend_modules=$(has "$outside_frontend")"
+            echo "backend_modules=$(has "$packages")"
+            echo "migrations=$(has "$migrations")"
+            echo "deployment=$(has "$deployment")"
           } | tee -a "$GITHUB_OUTPUT"
 
   distribution:
@@ -521,7 +532,7 @@ jobs:
   migrations:
     name: Database Migration Paths
     needs: changes
-    if: needs.changes.outputs.backend_modules == 'true'
+    if: needs.changes.outputs.migrations == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -536,7 +547,7 @@ jobs:
   deployment-recovery:
     name: Container Deployment Recovery
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.deployment == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
