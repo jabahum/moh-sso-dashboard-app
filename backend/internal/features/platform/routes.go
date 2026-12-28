@@ -19,6 +19,7 @@ func RegisterRoutes(api, protected *gin.RouterGroup, h *Handler, limiter *rateli
 	machine.Use(h.AuthenticateMachine())
 	machine.GET("/identity", requireScope(IdentityRead), h.GetIdentity)
 	machine.GET("/readiness", requireScope(IdentityRead), h.GetReadiness)
+	machine.POST("/audit-events", requireScope(AuditWrite), h.RecordAuditEvents)
 	if h.DeliveryEnabled == nil || *h.DeliveryEnabled {
 		machine.POST("/notifications", requireScope(NotificationsWrite), h.SubmitNotification)
 		machine.GET("/notifications/:id", requireScope(NotificationsRead), h.GetNotification)

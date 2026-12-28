@@ -541,11 +541,12 @@ type AnnouncementUser struct {
 }
 
 type AuditLog struct {
-	ID        uuid.UUID             `json:"id"`
-	UserID    uuid.NullUUID         `json:"user_id"`
-	Action    string                `json:"action"`
-	Metadata  pqtype.NullRawMessage `json:"metadata"`
-	CreatedAt sql.NullTime          `json:"created_at"`
+	ID             uuid.UUID             `json:"id"`
+	UserID         uuid.NullUUID         `json:"user_id"`
+	Action         string                `json:"action"`
+	Metadata       pqtype.NullRawMessage `json:"metadata"`
+	CreatedAt      sql.NullTime          `json:"created_at"`
+	SourceClientID sql.NullString        `json:"source_client_id"`
 }
 
 type Client struct {
@@ -926,6 +927,15 @@ type IhpAccountRequest struct {
 	UserID               string       `json:"user_id"`
 	CreatedAt            time.Time    `json:"created_at"`
 	UpdatedAt            time.Time    `json:"updated_at"`
+}
+
+type IhpApplicationAuditEvent struct {
+	ApplicationClientID string        `json:"application_client_id"`
+	EventID             string        `json:"event_id"`
+	RequestHash         string        `json:"request_hash"`
+	AuditLogID          uuid.NullUUID `json:"audit_log_id"`
+	CreatedBy           string        `json:"created_by"`
+	CreatedAt           time.Time     `json:"created_at"`
 }
 
 type IhpApplicationIdentity struct {

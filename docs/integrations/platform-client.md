@@ -295,6 +295,34 @@ patient-identifiable content out of notifications.
 `Readiness` can return `Ready: false` with **no error** when the endpoint returns
 a valid readiness body with HTTP 503. Check the boolean as the example does.
 
+### Record audit events
+
+With `audit:write` bound and requested, send your application's security and
+business actions to the portal's audit log with `RecordAudit`. Administrators then
+see them in the portal's Audit app, filtered by your application. Build each event
+from a durable record (an outbox row, for example) so its `ID` and content stay the
+same across retries; a retry of the same events is reported replayed, not stored
+twice.
+
+```go
+func (i *Integration) AuditApproval(ctx context.Context, outboxID, userID, requisitionID string, at time.Time) error {
+    _, err := i.Portal.RecordAudit(ctx, platform.AuditEvent{
+        ID:         "approval:" + outboxID,
+        Action:     "requisition.approved",
+        OccurredAt: at,
+        Outcome:    platform.AuditSuccess,
+        Actor:      &platform.AuditActor{UserID: userID},
+        Resource:   &platform.AuditResource{Type: "requisition", ID: requisitionID},
+    })
+    return err
+}
+```
+
+Send from a background worker, up to 100 events per call, and keep the outbox row
+until the call succeeds. A user's action must never wait for, or fail because of,
+the audit call. Field rules and quotas are in
+[the platform API guide](platform-api.md#56-post-platformaudit-events).
+
 ## 7. Handle failures without widening access
 
 Use `errors.Is` to classify client errors and `errors.As` to extract
