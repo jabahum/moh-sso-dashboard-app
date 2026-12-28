@@ -123,14 +123,6 @@ During Docker builds, `node scripts/use-runtime-config.mjs production` activates
 
 The shell build keeps `import-map.json` as a static artifact for inspection and tooling. During staging, the generated map is also inlined into `dist/index.html` so browsers can use it without an import-map shim.
 
-`infra/docker/frontend/Dockerfile.nginx` builds the same way:
-
-```bash
-docker build -f infra/docker/frontend/Dockerfile.nginx .
-```
-
-It serves on port `80`, so compose or Kubernetes service ports must match that image.
-
 ## Optional npm module Docker path
 
 Select workspace or npm modules independently for development and production in [module-sources.json](../module-sources.json). See [module selection](module-source-strategy.md) for exact pins and overrides. For a package-versioned deployment, use:

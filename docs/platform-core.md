@@ -243,8 +243,9 @@ profile" section (`PLATFORM_PROFILE=core`, an immutable `DISTRIBUTION_TAG`, your
 realm and RBAC sync values), configure your real Keycloak and separately hosted
 frontend URLs, and create the four files under
 `infra/secrets` referenced by `infra/compose/docker-compose.core.yml`:
-`db_password.txt`, `keycloak_admin_secret.txt`, `keycloak_web_secret.txt` and
-`redis_password.txt`. Environment variables ending in `_SECRET_FILE` in the Compose model allow
+`db_password.txt`, `keycloak_admin_client_secret.txt`,
+`keycloak_web_client_secret.txt` and `redis_password.txt`, the same names as the
+full stack. Environment variables ending in `_SECRET_FILE` in the Compose model allow
 operator-selected paths. Operator env/secret files are ignored by Git.
 
 ```sh

@@ -122,7 +122,7 @@ More detail: [docs/versioning.md](docs/versioning.md).
 From the repository root:
 
 ```bash
-docker build -f infra/docker/frontend/Dockerfile.nginx .
+docker build -f infra/docker/frontend/Dockerfile .
 docker build -f infra/docker/frontend/Dockerfile.dev .
 ```
 

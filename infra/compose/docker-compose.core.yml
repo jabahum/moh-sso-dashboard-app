@@ -49,12 +49,12 @@ services:
       DB_NAME: ${DB_NAME:-sso_dashboard}
       DB_ENABLE_SSL: "false"
       DB_PASSWORD_FILE: /run/secrets/db_password
-      KEYCLOAK_ADMIN_CLIENT_SECRET_FILE: /run/secrets/keycloak_admin_secret
-      KEYCLOAK_WEB_CLIENT_SECRET_FILE: /run/secrets/keycloak_web_secret
+      KEYCLOAK_ADMIN_CLIENT_SECRET_FILE: /run/secrets/keycloak_admin_client_secret
+      KEYCLOAK_WEB_CLIENT_SECRET_FILE: /run/secrets/keycloak_web_client_secret
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD_FILE: /run/secrets/redis_password
-    secrets: [db_password, keycloak_admin_secret, keycloak_web_secret, redis_password]
+    secrets: [db_password, keycloak_admin_client_secret, keycloak_web_client_secret, redis_password]
     depends_on:
       backend-db: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -72,9 +72,9 @@ volumes:
 secrets:
   db_password:
     file: ${DB_PASSWORD_SECRET_FILE:-../secrets/db_password.txt}
-  keycloak_admin_secret:
-    file: ${KEYCLOAK_ADMIN_SECRET_FILE:-../secrets/keycloak_admin_secret.txt}
-  keycloak_web_secret:
-    file: ${KEYCLOAK_WEB_SECRET_FILE:-../secrets/keycloak_web_secret.txt}
+  keycloak_admin_client_secret:
+    file: ${KEYCLOAK_ADMIN_SECRET_FILE:-../secrets/keycloak_admin_client_secret.txt}
+  keycloak_web_client_secret:
+    file: ${KEYCLOAK_WEB_SECRET_FILE:-../secrets/keycloak_web_client_secret.txt}
   redis_password:
     file: ${REDIS_PASSWORD_SECRET_FILE:-../secrets/redis_password.txt}
