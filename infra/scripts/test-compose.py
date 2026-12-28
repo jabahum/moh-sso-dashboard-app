@@ -188,11 +188,6 @@ class ComposeTests(unittest.TestCase):
         self.assertFalse((ROOT / 'docker-compose.yml').exists())
         self.assertTrue((ROOT / '.dockerignore').is_file())
 
-    def test_production_entry_points_match(self):
-        default, prod = config('infra/compose/docker-compose.yml'), config('infra/compose/docker-compose.prod.yml')
-        for field in ('name', 'services', 'networks', 'volumes', 'secrets'):
-            self.assertEqual(default[field], prod[field], field)
-
     def test_distribution_builds_pinned_images_and_preserves_runtime_contracts(self):
         model = config('infra/compose/docker-compose.distribution.yml',
                        DISTRIBUTION_TAG='0.1.0-fixture', DISTRIBUTION_COMMIT='a' * 40)
@@ -252,7 +247,7 @@ class ComposeTests(unittest.TestCase):
                 self.assertNotIn('DISABLED_MODULES', services['frontend']['environment'])
 
     def test_production_database_redis_secrets_and_remote_binding(self):
-        services = config('infra/compose/docker-compose.prod.yml', DB_USER='custom_owner', DB_NAME='custom_database',
+        services = config('infra/compose/docker-compose.yml', DB_USER='custom_owner', DB_NAME='custom_database',
                           REDIS_PASSWORD='fixture-password', APP_BIND_ADDRESS='10.0.0.20')['services']
         db = services['backend-db']['environment']
         api = services['backend']['environment']

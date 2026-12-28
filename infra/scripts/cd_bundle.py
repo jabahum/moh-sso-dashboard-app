@@ -181,7 +181,7 @@ def extract(archive, checksum, destination):
         data = validate_manifest(json.load(tar.extractfile('deployment.json')))
         required_files = ('environment-contract.json', 'infra/scripts/cd_server.py', 'infra/scripts/compose.sh',
                          'infra/scripts/verify-frontend-deployment.mjs', 'infra/compose/docker-compose.yml',
-                         'infra/compose/docker-compose.prod.yml', 'infra/compose/docker-compose-nginx.yml')
+                         'infra/compose/docker-compose-nginx.yml')
         if 'distribution' in data:
             required_files += ('infra/compose/docker-compose.distribution.override.yml',
                                'infra/compose/docker-compose.distribution.release.yml',

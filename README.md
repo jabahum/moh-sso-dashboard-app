@@ -35,7 +35,7 @@ make compose-dev-up
 ```
 
 Open `http://localhost:3000/`. This starts the API, the portal, Keycloak,
-PostgreSQL, Redis and MailHog with live reload. For other ways to run the portal,
+PostgreSQL, Redis and Mailpit with live reload. For other ways to run the portal,
 prerequisites and first-run problems, see [Getting started](docs/getting-started.md).
 
 ## How the platform fits together

@@ -84,9 +84,11 @@ services:
       timeout: 3s
       retries: 20
 
+  # Mailpit catches every email (UI on :8025). The service keeps the name
+  # mailhog, which the backend's local-SMTP rule and the dev realm use.
   mailhog:
     <<: *service
-    image: mailhog/mailhog:v1.0.1
+    image: axllent/mailpit:v1.27.0
     ports: [ "127.0.0.1:1025:1025", "127.0.0.1:8025:8025" ]
 
   backend-db:

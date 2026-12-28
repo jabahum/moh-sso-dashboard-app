@@ -362,7 +362,7 @@ func setDefaults() {
 	viper.SetDefault("IDENTITY_SYNC_AUTO_LINK_APPS", "")
 
 	// ==================================================
-	// SMTP defaults for local MailHog
+	// SMTP defaults for the local Mailpit service (host name mailhog)
 	// ==================================================
 	viper.SetDefault("SMTP_HOST", "mailhog")
 	viper.SetDefault("SMTP_PORT", 1025)

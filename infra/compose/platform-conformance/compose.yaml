@@ -65,7 +65,7 @@ services:
       retries: 30
 
   mailpit:
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.27.0
     # Existing local-SMTP policy recognizes mailhog as an unencrypted test sink.
     networks:
       default:

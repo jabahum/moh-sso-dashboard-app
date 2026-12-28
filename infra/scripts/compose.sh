@@ -6,7 +6,7 @@ cd "$ROOT"
 mode=${1:-prod}
 if [ "$#" -gt 0 ]; then shift; fi
 case "$mode" in
-  prod|remote) file=infra/compose/docker-compose.prod.yml; default_env=infra/env/prod.env ;;
+  prod|remote) file=infra/compose/docker-compose.yml; default_env=infra/env/prod.env ;;
   gateway) file=infra/compose/docker-compose-nginx.yml; default_env=infra/env/prod.env ;;
   distribution) file=infra/compose/docker-compose.distribution.yml; default_env=infra/env/prod.env ;;
   dev) file=infra/compose/docker-compose.dev.yml; default_env=infra/env/dev.env ;;
