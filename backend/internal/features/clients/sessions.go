@@ -62,6 +62,9 @@ func (s *Service) ListClientSessions(ctx context.Context, id uuid.UUID) ([]Clien
 // EndClientSessions ends every session that used the client. A session spans
 // every application it signed in to, so those users are signed out of all of them.
 func (s *Service) EndClientSessions(ctx context.Context, id uuid.UUID) (EndedSessions, error) {
+	if _, err := s.writableClient(id); err != nil {
+		return EndedSessions{}, err
+	}
 	sessions, err := s.repo.ClientSessions(ctx, id)
 	if err != nil {
 		return EndedSessions{}, fmt.Errorf("list client sessions: %w", err)
@@ -127,6 +130,9 @@ func (h *Handler) EndClientSessions(c *gin.Context) {
 	}
 	result, err := h.service.EndClientSessions(c.Request.Context(), id)
 	if err != nil {
+		if failProtected(c, err) {
+			return
+		}
 		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to end the client's sessions")
 		return
 	}

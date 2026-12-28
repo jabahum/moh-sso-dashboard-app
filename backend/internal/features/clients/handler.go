@@ -197,6 +197,9 @@ func (h *Handler) UpdateClient(c *gin.Context) {
 			"client_id": clientID,
 			"reason":    "request failed",
 		})
+		if failProtected(c, err) {
+			return
+		}
 		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to update client")
 		return
 	}
@@ -276,6 +279,9 @@ func (h *Handler) DeleteClient(c *gin.Context) {
 		clientID,
 		adminID,
 	); err != nil {
+		if failProtected(c, err) {
+			return
+		}
 		if errors.Is(err, ErrClientRegisteredAsSystem) {
 			response.Fail(c, http.StatusConflict, "CLIENT_REGISTERED_AS_SYSTEM",
 				"This client is registered as a portal system. Retire and delete the system first.")
@@ -327,6 +333,9 @@ func (h *Handler) ToggleClientEnabled(c *gin.Context) {
 		body.Enabled,
 		adminID,
 	); err != nil {
+		if failProtected(c, err) {
+			return
+		}
 		response.Fail(
 			c,
 			http.StatusInternalServerError,
@@ -376,6 +385,9 @@ func (h *Handler) CreateClientRole(c *gin.Context) {
 		body,
 		adminID,
 	); err != nil {
+		if failProtected(c, err) {
+			return
+		}
 		response.Fail(
 			c,
 			http.StatusInternalServerError,
@@ -450,6 +462,9 @@ func (h *Handler) DeleteClientRole(c *gin.Context) {
 		role,
 		adminID,
 	); err != nil {
+		if failProtected(c, err) {
+			return
+		}
 		response.Fail(
 			c,
 			http.StatusInternalServerError,

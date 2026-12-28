@@ -181,9 +181,9 @@ func (s *Service) UpdateClient(
 		return nil, errors.New("client name is required")
 	}
 
-	client, err := s.repo.GetClientByID(id)
+	client, err := s.writableClient(id)
 	if err != nil {
-		return nil, fmt.Errorf("get client before update: %w", err)
+		return nil, err
 	}
 
 	client.Name = strings.TrimSpace(req.Name)
@@ -305,9 +305,9 @@ func (s *Service) DeleteClient(
 		return errors.New("client id is required")
 	}
 
-	client, err := s.repo.GetClientByID(id)
+	client, err := s.writableClient(id)
 	if err != nil {
-		return fmt.Errorf("get client before delete: %w", err)
+		return err
 	}
 
 	if s.systems != nil && client != nil && client.ClientID != "" {
@@ -382,9 +382,9 @@ func (s *Service) ToggleClientEnabled(
 		return errors.New("client id is required")
 	}
 
-	var client *models.Client
-	if existing, err := s.repo.GetClientByID(clientID); err == nil {
-		client = existing
+	client, err := s.writableClient(clientID)
+	if err != nil {
+		return err
 	}
 
 	if err := s.repo.ToggleClientEnabled(ctx, clientID, enabled); err != nil {
@@ -482,9 +482,9 @@ func (s *Service) CreateClientRole(
 
 	payload.Role = role
 
-	var client *models.Client
-	if existing, err := s.repo.GetClientByID(clientID); err == nil {
-		client = existing
+	client, err := s.writableClient(clientID)
+	if err != nil {
+		return err
 	}
 
 	if err := s.repo.CreateClientRole(ctx, clientID, payload); err != nil {
@@ -584,9 +584,9 @@ func (s *Service) DeleteClientRole(
 		return errors.New("role name is required")
 	}
 
-	var client *models.Client
-	if existing, err := s.repo.GetClientByID(clientID); err == nil {
-		client = existing
+	client, err := s.writableClient(clientID)
+	if err != nil {
+		return err
 	}
 
 	if err := s.repo.DeleteClientRole(ctx, clientID, role); err != nil {
