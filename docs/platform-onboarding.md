@@ -876,6 +876,11 @@ platform service APIs use Bearer access tokens.
 | `POST /platform/audit-events`                                          | Record the application's audit events in the audit log        |
 | `PUT /platform/tasks/:id`                                              | Create, update or close a person's task on their portal Home  |
 | `PUT /platform/access-requests/:id`                                    | Ask for one of your roles for a person; portal reviewers decide |
+| `POST /platform/notifications/broadcast`                               | Notify role holders or listed users in bell, email and SMS    |
+| `GET /platform/users/:id`, `GET /platform/users?search=`               | Look up the people who use the application                    |
+| `PUT /platform/status`                                                 | Report the application status shown on its tile               |
+| `PUT/GET/DELETE /platform/events/subscription`                         | Subscribe to signed portal events                             |
+| `GET /platform/events/deliveries`                                      | Recent portal event deliveries                                |
 | `GET /admin/platform/applications/:clientId/operations`                | Read application operational metrics                          |
 
 Consult the [OpenAPI contract](../backend/docs/openapi.yaml) for exact role,

@@ -41,6 +41,30 @@
       "description": "Ask for one of the application's own roles for a person, from inside the application, and read what was decided. Portal reviewers decide the request; approving gives the person the role.",
       "tokens": ["machine"],
       "endpoints": ["PUT /api/v1/platform/access-requests/{id}", "GET /api/v1/platform/access-requests/{id}"]
+    },
+    {
+      "name": "notifications:broadcast",
+      "description": "Notify many people at once: holders of the application's own roles or listed users who have access to it, in the portal bell, by email and by SMS (where they opted in), within its quota.",
+      "tokens": ["machine"],
+      "endpoints": ["POST /api/v1/platform/notifications/broadcast"]
+    },
+    {
+      "name": "users:read",
+      "description": "Look up and search the people who have access to the application: name, username, email and whether the account is enabled.",
+      "tokens": ["machine"],
+      "endpoints": ["GET /api/v1/platform/users", "GET /api/v1/platform/users/{id}"]
+    },
+    {
+      "name": "status:write",
+      "description": "Report the application's own status (operational, degraded or down), shown on its tile in the portal.",
+      "tokens": ["machine"],
+      "endpoints": ["PUT /api/v1/platform/status"]
+    },
+    {
+      "name": "events:subscribe",
+      "description": "Subscribe the application to signed portal events (accounts disabled, enabled or deleted, and access to the application changed) delivered to a callback on its registered address.",
+      "tokens": ["machine"],
+      "endpoints": ["PUT /api/v1/platform/events/subscription", "GET /api/v1/platform/events/subscription", "DELETE /api/v1/platform/events/subscription", "GET /api/v1/platform/events/deliveries"]
     }
   ]
 }

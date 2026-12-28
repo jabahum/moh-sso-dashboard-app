@@ -59,6 +59,14 @@ class PlatformScopesTest(unittest.TestCase):
              'attributes': dict(scopes.WANTED_ATTRIBUTES)},
             {'id': 'f', 'name': 'access-requests:write', 'protocol': 'openid-connect',
              'attributes': dict(scopes.WANTED_ATTRIBUTES)},
+            {'id': 'g', 'name': 'notifications:broadcast', 'protocol': 'openid-connect',
+             'attributes': dict(scopes.WANTED_ATTRIBUTES)},
+            {'id': 'h', 'name': 'users:read', 'protocol': 'openid-connect',
+             'attributes': dict(scopes.WANTED_ATTRIBUTES)},
+            {'id': 'i', 'name': 'status:write', 'protocol': 'openid-connect',
+             'attributes': dict(scopes.WANTED_ATTRIBUTES)},
+            {'id': 'j', 'name': 'events:subscribe', 'protocol': 'openid-connect',
+             'attributes': dict(scopes.WANTED_ATTRIBUTES)},
         ])
         plan = scopes.build_plan(api, scopes.load_catalogue())
         self.assertEqual([(p[0], p[1]) for p in plan],

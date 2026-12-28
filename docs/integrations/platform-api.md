@@ -11,7 +11,8 @@ generated from the portal's routes and checked in CI.
 
 The portal also calls *your* backend through small contracts it defines, such as
 [identity sync](identity-sync-contract.md). That direction is covered by the
-[client onboarding guide](client-onboarding.md), not here.
+[client onboarding guide](client-onboarding.md), not here, except for portal
+events (§5.12), which you subscribe to through this API.
 
 ## 1. The rules
 
@@ -46,8 +47,15 @@ All paths are under `https://<portal>/api/v1` (production:
 | `PUT /platform/tasks/{id}` | Machine client | `tasks:write` | Create, update or close a task waiting for a person, shown on their portal Home |
 | `PUT /platform/access-requests/{id}` | Machine client | `access-requests:write` | Ask for one of your roles for a person; portal reviewers decide |
 | `GET /platform/access-requests/{id}` | Machine client | `access-requests:write` | What was decided on a request you filed |
+| `POST /platform/notifications/broadcast` | Machine client | `notifications:broadcast` | Notify holders of your roles or listed people, in the bell, by email and by SMS |
+| `GET /platform/users/{id}` | Machine client | `users:read` | Name, email and status of a person who uses your application |
+| `GET /platform/users?search=` | Machine client | `users:read` | Search the people who use your application |
+| `PUT /platform/status` | Machine client | `status:write` | Report your application's status, shown on its portal tile |
+| `PUT /platform/events/subscription` | Machine client | `events:subscribe` | Receive signed portal events (accounts disabled or deleted, access changed) |
+| `GET`, `DELETE /platform/events/subscription` | Machine client | `events:subscribe` | Read or remove your subscription |
+| `GET /platform/events/deliveries` | Machine client | `events:subscribe` | Your 50 latest event deliveries and their outcome |
 
-The notification routes exist only when the portal's delivery feature is enabled.
+The notification routes (single and broadcast) exist only when the portal's delivery feature is enabled.
 
 ## 3. Before your first call
 
@@ -98,6 +106,10 @@ portal serves it at `GET /api/v1/admin/platform/scopes` (`rbac:read`). Today:
 | `audit:write` | Record the application's own audit events in the portal's audit log, within its quota | Machine tokens |
 | `tasks:write` | Create, update and close the application's tasks for people, shown on their portal Home, within its quota | Machine tokens |
 | `access-requests:write` | Ask for the application's own roles for people and read what was decided | Machine tokens |
+| `notifications:broadcast` | Notify holders of the application's roles or listed people who use it, in the bell, by email and by SMS, within its quota | Machine tokens |
+| `users:read` | Look up and search the people who have access to the application | Machine tokens |
+| `status:write` | Report the application's own status, shown on its portal tile | Machine tokens |
+| `events:subscribe` | Receive signed portal events about the people who use the application | Machine tokens |
 
 Binding a client with a scope that isn't in the catalogue fails with
 `400 UNKNOWN_SCOPE`, naming the scope and listing the known ones.
@@ -531,6 +543,141 @@ Responses:
 
 Only file a request when the person asks for it, not on every refused page.
 
+### 5.9 `POST /platform/notifications/broadcast`
+
+Tell many people at once: everyone who holds one of your roles, a list of
+people, or both. Only people who can open your application, with enabled
+accounts, are reached; anyone else in the list is counted as `skipped`.
+
+```bash
+curl -s -X POST https://portals.health.go.ug/api/v1/platform/notifications/broadcast \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: lab-closure-2026-12-28" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Lab closed","message":"Send samples to the regional lab until Monday.",
+       "channels":["in_app","email","sms"],
+       "audience":{"roles":["clims_lab"],"userIds":["6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60"]}}'
+```
+
+| Field | Rules |
+| --- | --- |
+| `title` | Required, at most 200 characters |
+| `message` | Required, at most 2000 characters |
+| `channels` | One or more of `in_app` (the portal bell), `email`, `sms` |
+| `audience.roles` | Your application's own roles, at most 20 |
+| `audience.userIds` | Keycloak user IDs, at most 500 |
+
+Email skips people who turned email off in their notification settings. SMS
+reaches only people who turned SMS on and gave a phone number; it carries the
+title and message, cut to 459 characters (three messages). At most 500 people
+are reached per broadcast and 20 broadcasts per application per hour. The
+answer counts who was reached on each channel. The `Idempotency-Key` works as
+for single notifications.
+
+| Status | Meaning |
+| --- | --- |
+| `202` | Queued |
+| `200` | The same key and body were accepted before (`replayed: true`) |
+| `400 UNKNOWN_ROLE` | A role isn't one of your application's enabled roles |
+| `400 AUDIENCE_TOO_LARGE` | More than 500 people; split by role or list |
+| `400 CHANNEL_UNAVAILABLE` | `sms` was asked for, and this portal sends no SMS |
+| `409 IDEMPOTENCY_CONFLICT` | The key was used for a different broadcast |
+| `429 APPLICATION_QUOTA_EXCEEDED` | More than 20 broadcasts in the last hour |
+
+### 5.10 `GET /platform/users/{id}` and `GET /platform/users?search=`
+
+Show a person's name the way the portal does, without keeping your own copy.
+Only people who can open your application are returned; anyone else answers
+`404 USER_NOT_FOUND`, as if they did not exist.
+
+```json
+{
+  "id": "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60",
+  "username": "gnakato",
+  "firstName": "Grace",
+  "lastName": "Nakato",
+  "displayName": "Grace Nakato",
+  "email": "grace.nakato@health.go.ug",
+  "enabled": true
+}
+```
+
+`GET /platform/users?search=nakato&limit=20` searches by username, name or
+email (2–100 characters, `limit` 1–50) among the same people. Matches come from
+the first 100 accounts the directory finds for the text, so search for
+something specific. Cache names for a few minutes rather than asking on every
+page.
+
+### 5.11 `PUT /platform/status`
+
+Tell people your application is having trouble before they click into it.
+`degraded` and `down` show a tag on your tile in the portal, with your message;
+`operational` shows nothing.
+
+```bash
+curl -s -X PUT https://portals.health.go.ug/api/v1/platform/status \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"status":"degraded","message":"Results are delayed by about an hour"}'
+```
+
+`status` is `operational`, `degraded` or `down`; `message` is at most 280
+characters. Report at least every five minutes, from a job that checks your
+real dependencies (database, queues). A report older than 15 minutes counts as
+`unknown` and the tag disappears, so an application that stops reporting is
+not shown as down by mistake, and not shown as working either.
+
+### 5.12 Portal events: `/platform/events/subscription`
+
+Instead of asking the portal again and again whether someone was disabled or
+lost a role, let the portal tell you. Subscribe once:
+
+```bash
+curl -s -X PUT https://portals.health.go.ug/api/v1/platform/events/subscription \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"url":"https://clims.health.go.ug/portal/events","events":["user.disabled","user.deleted","user.access_changed"]}'
+```
+
+The answer (`201`) carries `secret`. It is shown only now, and again when you
+send `"rotateSecret": true`; store it like a password. The callback must be an
+HTTPS link on your application's registered launch address that resolves to a
+public address (`400 CALLBACK_URL_NOT_ALLOWED` otherwise).
+
+| Event | Sent to | `data` |
+| --- | --- | --- |
+| `user.disabled` | Every application the person can open | `userId` |
+| `user.enabled` | Every application the person can open | `userId` |
+| `user.deleted` | Every application the person could open | `userId` |
+| `user.access_changed` | The application whose roles changed | `userId`, `addedRoles`, `removedRoles` |
+
+Each event is a `POST` to your URL:
+
+```http
+POST /portal/events HTTP/1.1
+Content-Type: application/json
+X-Portal-Event-Id: 1f0e…
+X-Portal-Event-Type: user.disabled
+X-Portal-Signature: t=1767000000,v1=5d2c…
+
+{"id":"1f0e…","type":"user.disabled","occurredAt":"2026-12-28T12:00:00Z","data":{"userId":"6f1c…"}}
+```
+
+Check the signature before trusting the body: compute HMAC-SHA256 of
+`<t>.<raw body>` with the secret, compare it with `v1` in constant time, and
+refuse a `t` more than five minutes old. The Go client's `client.VerifyEvent`
+does all three. Answer `2xx` once you have handled the event; anything else is
+retried after 30 seconds, then with growing gaps up to an hour, 10 attempts in
+all. Events can arrive more than once and out of order, so handle each
+`X-Portal-Event-Id` once and treat an event as a prompt to re-read (for
+example `GET /platform/applications/{clientId}/access` on the person's next
+request), not as the whole truth.
+
+`GET /platform/events/deliveries` lists your 50 latest deliveries with their
+status (`pending`, `delivered`, or `failed` after 10 attempts) and last error.
+`DELETE /platform/events/subscription` stops events and drops undelivered ones.
+
+Role changes made through portal groups are not sent as `user.access_changed`
+yet; the next access decision still reflects them.
+
 ## 6. Errors
 
 | Status | Code | Meaning | What to do |
@@ -540,7 +687,7 @@ Only file a request when the person asks for it, not on every refused page.
 | `403` | `APPLICATION_ACCESS_DENIED` | Not bound, binding disabled, scope not effective, application not active and enabled, or the user has no access | Don't retry; check the binding and scopes with `GET /platform/identity`, or treat the user as denied |
 | `404` | `NOT_FOUND` | Unknown resource, or one that belongs to another application | Don't retry |
 | `409` | `IDEMPOTENCY_CONFLICT` | Key or audit event ID reused with a different body | Use a new key or ID for a new notification or event |
-| `429` | `APPLICATION_QUOTA_EXCEEDED` | Notification, audit event, task or access request quota exceeded | Wait for `Retry-After` |
+| `429` | `APPLICATION_QUOTA_EXCEEDED` | Notification, broadcast, audit event, task or access request quota exceeded | Wait for `Retry-After` |
 | `503` | `PLATFORM_UNAVAILABLE` | Introspection or a portal dependency unavailable, or platform auth not configured | Retry with backoff for reads and idempotent writes; fail closed for authorization |
 | `500` | `PLATFORM_ERROR` | Unexpected portal error | Retry with backoff a few times; report the `requestId` |
 

@@ -23,7 +23,7 @@ import {
   useGetAdminOverviewClientsQuery,
   useGetAdminOverviewUsersQuery,
 } from "@/app/home/api/admin-overview.api";
-import { useGetUnreadNotificationsCountQuery } from "@/app/api";
+import { useGetApplicationStatusesQuery, useGetUnreadNotificationsCountQuery } from "@/app/api";
 import { NotificationsTable } from "@/app/notifications/components/NotificationsTable";
 import { PERMISSIONS, selectUser, useAuthorization } from "@moh-sso/auth";
 import { setActiveClient } from "@moh-sso/state";
@@ -185,6 +185,10 @@ export default function HomePage() {
 
   const usersSummary = useGetAdminOverviewUsersQuery(undefined, { skip: !canReadUsers });
   const clientsSummary = useGetAdminOverviewClientsQuery(undefined, { skip: !canReadClients });
+  // Refreshed every minute: applications report at least every five.
+  const applicationStatuses = useGetApplicationStatusesQuery(undefined, {
+    pollingInterval: 60_000,
+  });
   const unreadNotifications = useGetUnreadNotificationsCountQuery(undefined, {
     skip: !canReadNotifications,
   });
@@ -301,6 +305,11 @@ export default function HomePage() {
                     dispatch(
                       setActiveClient(client.attributes?.["ui.parentClientId"] || client.clientId),
                     )
+                  }
+                  reportedStatus={
+                    applicationStatuses.data?.[
+                      client.attributes?.["ui.parentClientId"] || client.clientId
+                    ]
                   }
                 />
               ))}

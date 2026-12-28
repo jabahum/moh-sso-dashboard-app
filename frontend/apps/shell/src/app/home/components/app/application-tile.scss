@@ -56,3 +56,10 @@
 .app-tile--disabled {
   background: var(--cds-layer-01, #f4f4f4);
 }
+.app-tile__status {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--cds-text-error, #da1e28);
+  overflow-wrap: anywhere;
+}

@@ -287,6 +287,9 @@ func buildServices(deps serviceDependencies) services {
 	clientService.SetSystemRegistry(rbacService)
 	rbacService.SetFrontendBaseURL(deps.Config.FrontendBaseURL)
 	rbacService.SetAccessNotifier(notificationsService)
+	if hook := newPlatformAccountEvents(rbacService, deps.AdminKeycloak, deps.Databases.Primary); hook != nil {
+		userService.SetAccountEventHook(hook)
+	}
 	healthContextService := healthcontextfeature.NewService(deps.Repositories.HealthContexts)
 	userService.SetAccountRequests(
 		&userfeature.PostgresAccountRequestStore{DB: deps.Databases.Primary},

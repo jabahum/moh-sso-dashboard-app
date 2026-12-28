@@ -82,9 +82,9 @@ The API (`backend/cmd/server`) is Go 1.25 with Gin, golang-migrate, go-redis and
 
 Separately versioned Go modules under `backend/modules/`: admin-units, announcements, audit, geojson, metrics, report-scheduler.
 
-**Background jobs:** DQA scheduled runs, announcement scheduler, surveillance import (every 10 minutes), document worker and email outbox (every 3 seconds), notification email and SMS, report scheduler (every 30 seconds), bulk user import (queued jobs, processed in batches), notification retention (at start and every 6 hours; deletes notifications older than `NOTIFICATION_RETENTION_DAYS`, default 90). Each records a heartbeat. Admin actions that touch many records in Keycloak run in batches or as background jobs, so they finish within the backend's 15-second write timeout. These include announcement audiences, ending a client's sessions, saving system access and bulk user changes.
+**Background jobs:** DQA scheduled runs, announcement scheduler, surveillance import (every 10 minutes), document worker and email outbox (every 3 seconds), notification email and SMS, report scheduler (every 30 seconds), bulk user import (queued jobs, processed in batches), notification retention (at start and every 6 hours; deletes notifications older than `NOTIFICATION_RETENTION_DAYS`, default 90). Platform events (every 5 seconds; signed callbacks to subscribed applications, finished deliveries kept 30 days). Each records a heartbeat. Admin actions that touch many records in Keycloak run in batches or as background jobs, so they finish within the backend's 15-second write timeout. These include announcement audiences, ending a client's sessions, saving system access and bulk user changes.
 
-**Contracts:** the API is described in `backend/docs/openapi.yaml`, served at `/swagger/`. The core module carries the Platform API and identity-sync contracts. The database has 77 migrations (`backend/internal/db/migrations`).
+**Contracts:** the API is described in `backend/docs/openapi.yaml`, served at `/swagger/`. The core module carries the Platform API and identity-sync contracts. The database has 81 migrations (`backend/internal/db/migrations`).
 
 ## Identity and access
 
@@ -209,7 +209,7 @@ The portal owns one PostgreSQL database and reads several others that belong to 
 
 | Store | Owner | Holds | Reached by |
 | --- | --- | --- | --- |
-| `sso_dashboard` (PostgreSQL 15, in Compose) | Portal | Systems registry, RBAC, health contexts, lifecycle and audit events, notifications, report schedules | Backend, migrations 1–77 |
+| `sso_dashboard` (PostgreSQL 15, in Compose) | Portal | Systems registry, RBAC, health contexts, lifecycle and audit events, notifications, report schedules | Backend, migrations 1–81 |
 | Redis 7 (in Compose) | Portal | Browser sessions behind the opaque cookie, rate-limit counters | `authsession`, `ratelimit` |
 | File storage (`STORAGE_PROVIDER`: local, NFS, S3 or MinIO; production uses local at `/data/uploads`) | Portal | Uploaded documents | `documents` feature |
 | Upload-management database (`REMOTE_DB_*`) | Data platform | Document and template records | `documents`, `document_templates` |
@@ -220,7 +220,7 @@ The portal owns one PostgreSQL database and reads several others that belong to 
 
 **Messaging:** email goes through SMTP (or Gmail SMTP when configured); SMS goes through Africa's Talking and is off by default. Each notification has one record plus a delivery record per channel (in-app, email, SMS). Since 1.29.0 each notification has an audience: one person (`user:<id>`), a realm role or a permission, matched when a person's feed is read, and each person has their own read state. Feature notifications go to the people holding the permission that acts on them; access request decisions go to the requester. Emails wait out the person's quiet hours (Africa/Kampala time), except critical alerts. Which notification types email admins is set in Admin → Notifications → Rules (stored in `notification_rules`). Admin → Notifications → Deliveries is one log for every channel; an email delivery shows whether its email was sent, taken from the email outbox, and links to it. See [Notifications](../notifications.md).
 
-**Platform API:** machine clients call `/platform/*` with Keycloak tokens checked by introspection against audience `moh-platform-api`; the Go client is `backend/core/platform/client`.
+**Platform API:** machine clients call `/platform/*` with Keycloak tokens checked by introspection against audience `moh-platform-api`; the Go client is `backend/core/platform/client`. Each capability is a scope bound to the application's machine client: notifications to one person or, with `notifications:broadcast`, to holders of the application's roles (bell, email, SMS, up to 500 people); audit events; tasks on Home; access requests; work areas in the access decision; `users:read` lookups limited to the application's own users; `status:write` reports shown as **Degraded**/**Down** on app tiles (stale after 15 minutes, read by the shell from `GET /api/v1/application-statuses`); and `events:subscribe` portal events. Events (`user.disabled`, `user.enabled`, `user.deleted`, `user.access_changed`) are queued in `ihp_application_event_deliveries` when an admin changes an account or its client roles, only for the applications the person uses, and the `platform-events` worker POSTs them to the application's HTTPS callback signed with HMAC-SHA256, through a transport that refuses private addresses, retrying up to 10 times. See [Platform API](../integrations/platform-api.md).
 
 ## Deployment and operations
 

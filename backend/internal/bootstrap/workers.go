@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/moh-sso-dashboard/internal/identityreconcile"
 	"time"
 
 	"github.com/moh-sso-dashboard/internal/config"
@@ -119,6 +120,16 @@ func startBackgroundWorkers(ctx context.Context, deps workerDependencies) (core.
 			Heartbeat: heartbeat("surveillance-table-import"),
 		}
 		tasks = append(tasks, core.WorkerTask{Name: "surveillance-table-import", Run: tables.Start})
+	}
+	if deps.PrimaryDB != nil {
+		events := &platformfeature.EventWorker{
+			Store:     &platformfeature.PostgresRepository{DB: deps.PrimaryDB},
+			Client:    platformfeature.NewEventClient(identityreconcile.PublicOnlyTransport(identityreconcile.AllowedPrivateHostsFromEnv(nil))),
+			Interval:  5 * time.Second,
+			Heartbeat: heartbeat("platform-events"),
+			LogError:  deps.Logger.Error,
+		}
+		tasks = append(tasks, core.WorkerTask{Name: "platform-events", Run: events.Start})
 	}
 	document, err := worker.NewDocumentWorker(deps.ProcessRepository, deps.ImportService, 3*time.Second, deps.FileStorage, deps.Logger)
 	if err != nil {

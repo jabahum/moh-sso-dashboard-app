@@ -17,7 +17,7 @@ const PlatformContractFile = "core/platform/contract/platform.openapi.yaml"
 // PlatformContractVersion is the platform API contract version. Bump the minor
 // version for additive changes and the major version (with a new /api/vN path)
 // for breaking ones; see core/platform/contract/README.md.
-const PlatformContractVersion = "1.4.0"
+const PlatformContractVersion = "1.5.0"
 
 const platformPathPrefix = "/api/v1/platform/"
 
