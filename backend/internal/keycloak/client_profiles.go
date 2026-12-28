@@ -37,6 +37,25 @@ type OnboardingSpec struct {
 	LogoutURIs   []string `json:"logoutUris"`
 	WebOrigins   []string `json:"webOrigins"`
 	Launcher     bool     `json:"launcher"`
+	// BackchannelLogoutURL is where Keycloak posts a logout token when the
+	// person's Keycloak session ends, so the application can end its own
+	// sessions. Optional; web profiles only.
+	BackchannelLogoutURL string `json:"backchannelLogoutUrl,omitempty"`
+}
+
+// Keycloak client attributes for OpenID Connect back-channel logout.
+const (
+	BackchannelLogoutURLAttribute             = "backchannel.logout.url"
+	BackchannelLogoutSessionRequiredAttribute = "backchannel.logout.session.required"
+	BackchannelLogoutRevokeOfflineAttribute   = "backchannel.logout.revoke.offline.tokens"
+)
+
+// SetBackchannelLogout points a client's back-channel logout at url with the
+// logout token carrying the session ID, which appauth/backchannel requires.
+func SetBackchannelLogout(attributes map[string]string, url string) {
+	attributes[BackchannelLogoutURLAttribute] = url
+	attributes[BackchannelLogoutSessionRequiredAttribute] = "true"
+	attributes[BackchannelLogoutRevokeOfflineAttribute] = "false"
 }
 
 func ClientProfiles() []ClientProfile {
@@ -96,8 +115,13 @@ func BuildOnboardingClient(spec OnboardingSpec, environment string) (*model.Clie
 		if err := validateURL(spec.RootURL, false); err != nil {
 			return nil, err
 		}
-	} else if spec.Launcher || spec.RootURL != "" || len(spec.RedirectURIs)+len(spec.LogoutURIs)+len(spec.WebOrigins) > 0 {
+	} else if spec.Launcher || spec.RootURL != "" || spec.BackchannelLogoutURL != "" || len(spec.RedirectURIs)+len(spec.LogoutURIs)+len(spec.WebOrigins) > 0 {
 		return nil, fmt.Errorf("service integrations do not use browser URLs or launcher entries")
+	}
+	if spec.BackchannelLogoutURL != "" {
+		if err := validateURL(spec.BackchannelLogoutURL, false); err != nil {
+			return nil, err
+		}
 	}
 	for _, values := range [][]string{spec.RedirectURIs, spec.LogoutURIs} {
 		for _, value := range values {
@@ -132,6 +156,9 @@ func BuildOnboardingClient(spec OnboardingSpec, environment string) (*model.Clie
 	client.Attributes["portal.supportEmail"] = spec.SupportEmail
 	if len(spec.LogoutURIs) > 0 {
 		client.Attributes["post.logout.redirect.uris"] = strings.Join(spec.LogoutURIs, "##")
+	}
+	if spec.BackchannelLogoutURL != "" {
+		SetBackchannelLogout(client.Attributes, spec.BackchannelLogoutURL)
 	}
 	if spec.Launcher {
 		client.Attributes["portal.system"] = "true"

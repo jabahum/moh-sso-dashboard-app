@@ -131,7 +131,10 @@ of skew is allowed). It refuses a replayed `jti`, and frees the `jti` again
 when revoking fails so Keycloak's retry still works. The default replay store
 is in memory. Use a shared `ReplayStore` when several instances serve the
 application. Register the URL as the client's **Backchannel logout URL** and
-turn on **Backchannel logout session required**.
+turn on **Backchannel logout session required**: put it in the onboarding draft
+as `backchannelLogoutUrl`, or for a live client run
+`infra/scripts/reconcile-backchannel-logout.py` (see
+[Client onboarding](client-onboarding.md#4-keycloak)).
 
 ## Worked example: Digital Timesheets
 

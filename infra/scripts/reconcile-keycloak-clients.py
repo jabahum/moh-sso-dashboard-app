@@ -10,6 +10,13 @@ import urllib.parse
 from keycloak_client_provisioning import Keycloak, ROOT, apply_plan, build_plan, summary
 
 REALMS = json.loads((ROOT / 'backend/internal/keycloak/identity-environments.json').read_text())
+URL_KEYS = ('rootUrl', 'redirectUris', 'logoutUris', 'webOrigins', 'backchannelLogoutUrl')
+
+
+def backchannel_attributes(url):
+    """Keycloak attributes for OpenID Connect back-channel logout to url."""
+    return {'backchannel.logout.url': url, 'backchannel.logout.session.required': 'true',
+            'backchannel.logout.revoke.offline.tokens': 'false'}
 
 
 def render(spec, environment):
@@ -27,10 +34,11 @@ def render(spec, environment):
     service = spec['profile'] == 'service'
     if not service and not all(spec.get(k) for k in ('rootUrl', 'redirectUris', 'logoutUris', 'webOrigins')):
         raise ValueError('Exact callback, logout, root and origin URLs are required')
-    if service and (spec.get('launcher') or any(spec.get(k) for k in ('rootUrl', 'redirectUris', 'logoutUris', 'webOrigins'))):
+    if service and (spec.get('launcher') or any(spec.get(k) for k in URL_KEYS)):
         raise ValueError('Service integrations do not use browser URLs or launcher entries')
-    for key in ('rootUrl', 'redirectUris', 'logoutUris', 'webOrigins'):
-        values = [spec[key]] if key == 'rootUrl' and spec.get(key) else spec.get(key, [])
+    for key in URL_KEYS:
+        single = key in ('rootUrl', 'backchannelLogoutUrl')
+        values = ([spec[key]] if spec.get(key) else []) if single else spec.get(key, [])
         for raw in values:
             url = urllib.parse.urlsplit(raw)
             if not url.hostname or url.username or url.password or url.fragment or re.search(r'[*\\\s]', raw) or url.scheme not in ('http', 'https'):
@@ -47,6 +55,8 @@ def render(spec, environment):
                   'portal.owner': spec['owner'], 'portal.supportEmail': spec['supportEmail'], 'ui.launchUrl': '', 'ui.home': ''})
     if spec.get('logoutUris'):
         attrs['post.logout.redirect.uris'] = '##'.join(spec['logoutUris'])
+    if spec.get('backchannelLogoutUrl'):
+        attrs.update(backchannel_attributes(spec['backchannelLogoutUrl']))
     if spec.get('launcher'):
         attrs.update({'portal.system': 'true', 'ui.systemType': 'external', 'ui.launchMode': 'new_tab',
                       'ui.launchUrl': spec['rootUrl'], 'ui.displayInLauncher': 'true'})

@@ -50,6 +50,38 @@ func TestOnboardingProfilesAndEnvironmentIsolation(t *testing.T) {
 	}
 }
 
+func TestOnboardingBackchannelLogoutURL(t *testing.T) {
+	spec := OnboardingSpec{Version: 1, ClientID: "clims", Name: "CLIMS", Owner: "CLIMS team", SupportEmail: "support@example.org", Profile: "confidential-web", Environment: "production", RootURL: "https://app.example.org", RedirectURIs: []string{"https://app.example.org/callback"}, LogoutURIs: []string{"https://app.example.org/login"}, WebOrigins: []string{"https://app.example.org"}}
+	client, err := BuildOnboardingClient(spec, "production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, set := client.Attributes[BackchannelLogoutURLAttribute]; set {
+		t.Fatal("back-channel logout set without a URL")
+	}
+	spec.BackchannelLogoutURL = "https://app.example.org/api/v1/auth/sso/backchannel-logout"
+	client, err = BuildOnboardingClient(spec, "production")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.Attributes[BackchannelLogoutURLAttribute] != spec.BackchannelLogoutURL ||
+		client.Attributes[BackchannelLogoutSessionRequiredAttribute] != "true" ||
+		client.Attributes[BackchannelLogoutRevokeOfflineAttribute] != "false" {
+		t.Fatalf("back-channel logout attributes = %v", client.Attributes)
+	}
+	for _, bad := range []string{"http://app.example.org/logout", "https://app.example.org/*", "https://app.example.org/logout#x", "/relative"} {
+		candidate := spec
+		candidate.BackchannelLogoutURL = bad
+		if _, err := BuildOnboardingClient(candidate, "production"); err == nil {
+			t.Fatalf("accepted back-channel logout URL %s", bad)
+		}
+	}
+	service := OnboardingSpec{Version: 1, ClientID: "sync", Name: "Sync", Owner: "Team", SupportEmail: "support@example.org", Profile: "service", Environment: "production", BackchannelLogoutURL: spec.BackchannelLogoutURL}
+	if _, err := BuildOnboardingClient(service, "production"); err == nil {
+		t.Fatal("service client accepted a back-channel logout URL")
+	}
+}
+
 func TestValidateIdentityEnvironmentRealmOverride(t *testing.T) {
 	for _, tc := range []struct {
 		name, environment, realm, override string

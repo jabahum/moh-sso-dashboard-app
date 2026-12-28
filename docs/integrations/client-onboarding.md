@@ -256,8 +256,10 @@ and POES clients. For a new application, or any other realm, check each item,
 because a live realm doesn't pick up later changes to an export file:
 
 1. **Interactive client `<app>`:** confidential, standard flow only, PKCE S256,
-   exact redirect URI `<origin>/api/v1/auth/sso/callback` (no wildcards), and
-   post-logout redirect URIs if the application logs out through Keycloak.
+   exact redirect URI `<origin>/api/v1/auth/sso/callback` (no wildcards),
+   post-logout redirect URIs if the application logs out through Keycloak, and
+   the **Backchannel logout URL** `<origin>/api/v1/auth/sso/backchannel-logout`
+   with **Backchannel logout session required** on.
 2. **Client roles on `<app>`:** `<app>_access` for people, and `identity_sync`
    for the sync service account only.
 3. **Roles claim:** a client-role mapper that puts the `<app>` roles in the ID
@@ -280,6 +282,20 @@ startup (`serviceClients:` in `backend/config/system-rbac.seed.yaml` with
 `RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK=true`); see
 [Service clients](../rbac-keycloak-sync.md#service-clients). Generate secrets
 straight into their destination, never on screen.
+
+Put the back-channel logout URL in the application's onboarding draft as
+`backchannelLogoutUrl`, and onboarding sets it. For a client that is already
+live, `reconcile-backchannel-logout.py` sets it without disabling the client:
+
+```bash
+python3 infra/scripts/reconcile-backchannel-logout.py --environment production          # dry run
+python3 infra/scripts/reconcile-backchannel-logout.py --environment production --apply
+```
+
+It reads every production draft under `infra/applications`, changes only the
+three back-channel logout settings, and skips an application whose endpoint
+doesn't answer a bad logout token with HTTP 400 (not deployed yet, or portal
+sign-in turned off). Run it again once that application is ready.
 
 ## 5. Portal registration
 
@@ -421,6 +437,7 @@ Pilot user (in order):
 - [ ] A user without the access role, and a user without a link, are refused with the expected reason
 - [ ] `revoke` ends the pilot's open session at once; a new sign-in is refused; restore and re-grant bring them back
 - [ ] Logout: the application ends its own session. Portal logout ends the Keycloak session, so the next launch asks for a login
+- [ ] Back-channel logout: with the pilot signed in to the application, signing out of the portal ends the application session too
 
 ## 9. Troubleshooting
 
@@ -499,7 +516,7 @@ Run rows record a stable code in `last_error`:
 | Symptom | Cause and fix |
 | --- | --- |
 | A revoked person still uses an open session | The application doesn't check its revocation marker on every request, or `sessions.revoke` failed (`sessions_app_rejected`, `sessions_app_unavailable`): check `identity-sync revocations` and resume |
-| Portal logout leaves the application signed in | Expected: portal logout can't end independently managed sessions. Sign out of the application, or rely on its session lifetime |
+| Portal logout leaves the application signed in | The client has no back-channel logout URL, or the application's endpoint refuses Keycloak's logout token. Run `reconcile-backchannel-logout.py` (section 4); a `skip` names the reason. Keycloak's server log shows failed back-channel calls |
 | Portal logout ends on Keycloak's "Invalid redirect uri" | The `dashboard-web` client lacks the portal's post-logout redirect URI |
 
 ## 10. Operations

@@ -18,5 +18,6 @@
   "webOrigins": [
     "https://portals.health.go.ug"
   ],
+  "backchannelLogoutUrl": "https://clims.health.go.ug/api/v1/auth/sso/backchannel-logout",
   "launcher": false
 }

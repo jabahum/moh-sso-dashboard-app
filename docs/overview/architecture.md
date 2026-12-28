@@ -279,7 +279,7 @@ The largest gaps are in user onboarding: getting a person from a new Keycloak ac
 | App accounts | Connected-app accounts must exist before identity sync links them; sync runs per person | Auto-link on grant (`IDENTITY_SYNC_AUTO_LINK_APPS`) and account creation |
 | New access shows late | A new tile appears only after a fresh sign-in | Refresh claims without sign-out |
 | Mobile apps | CLIMS and POES mobile apps use local passwords | Native OIDC sign-in |
-| Back-channel logout | Handler exists in the core module; not configured on clients | Configure per client |
+| Back-channel logout | Handler in the core module; CLIMS, POES and Timesheets include it. Production drafts carry each URL and `reconcile-backchannel-logout.py` sets it on live clients | Run the script again once POES turns portal sign-in on and Timesheets serves the endpoint (it skips them until then) |
 | Distribution | Installable modules and a Go gateway designed, paused 2026-12-06 | Resume when decisions are made |
 
 ## References
