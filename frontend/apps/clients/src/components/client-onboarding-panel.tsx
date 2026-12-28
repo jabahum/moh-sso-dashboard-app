@@ -65,6 +65,7 @@ function initialDraft(client?: Client): OnboardingDraft {
         redirectUris: client.redirectUris,
         webOrigins: client.webOrigins ?? [],
         logoutUris: (attrs?.["post.logout.redirect.uris"] ?? "").split("##").filter(Boolean),
+        backchannelLogoutUrl: attrs?.["backchannel.logout.url"] ?? "",
         launcher: attrs?.["portal.system"] === "true",
       }
     : emptyDraft("");
@@ -337,6 +338,7 @@ export function ClientOnboardingPanel({
                         redirectUris: [],
                         logoutUris: [],
                         webOrigins: [],
+                        backchannelLogoutUrl: "",
                         launcher: false,
                       }));
                   }}
@@ -399,6 +401,13 @@ export function ClientOnboardingPanel({
                     }
                   />
                 ))}
+                <TextInput
+                  id="onboarding-backchannel-logout"
+                  labelText="Back-channel logout URL (optional)"
+                  helperText="Keycloak calls this address when the person signs out, so the application ends its own sessions. Applications built on the portal core answer at /auth/sso/backchannel-logout."
+                  value={draft.backchannelLogoutUrl ?? ""}
+                  onChange={(event) => change("backchannelLogoutUrl", event.target.value.trim())}
+                />
                 <Checkbox
                   id="onboarding-launcher"
                   labelText="Register an external portal launcher entry"
@@ -466,6 +475,11 @@ export function ClientOnboardingPanel({
                     {draft.webOrigins.map((url) => (
                       <div key={url}>{url}</div>
                     ))}
+                  </dd>
+                  <dt>Back-channel logout</dt>
+                  <dd>
+                    {draft.backchannelLogoutUrl ||
+                      "None: signing out of the portal does not end this application's sessions"}
                   </dd>
                 </>
               )}

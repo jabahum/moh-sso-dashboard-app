@@ -58,7 +58,10 @@ realm, replace `digital-timesheets` with `digital-timesheets-test`):
    `digital-timesheets-dedicated`: client ID `digital-timesheets`, multivalued,
    claim name `digital-timesheets_roles`, **ID token on**, access token off.
 3. **Back-channel logout** on `digital-timesheets` → Settings → Logout settings:
-   the URL above, **Backchannel logout session required** on.
+   the URL above, **Backchannel logout session required** on. The production
+   draft carries the URL, and
+   `infra/scripts/reconcile-backchannel-logout.py --environment production --apply`
+   sets it once the endpoint answers.
 4. **`digital-timesheets-identity-sync`**: an **Audience** mapper with included
    client audience `digital-timesheets` (access token only). On Service account
    roles, assign the `digital-timesheets` role `identity_sync`. See

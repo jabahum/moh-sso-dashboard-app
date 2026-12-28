@@ -254,6 +254,9 @@ jobs:
       - name: Platform group Keycloak reconciliation
         run: python3 infra/scripts/test-reconcile-platform-groups.py
 
+      - name: Back-channel logout Keycloak reconciliation
+        run: python3 infra/scripts/test-reconcile-backchannel-logout.py
+
       - name: Identity realm and client provisioning contracts
         run: |
           python3 infra/scripts/test-bootstrap-keycloak-realms.py

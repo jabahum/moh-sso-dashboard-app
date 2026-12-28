@@ -46,6 +46,15 @@ class Environments(unittest.TestCase):
         for bad in ('https://app.example.org/*', 'http://app.example.org/callback'):
             with self.assertRaises(ValueError):
                 clients.render({**spec, 'redirectUris': [bad]}, 'staging')
+        url = 'https://app.example.org/auth/sso/backchannel-logout'
+        attrs = clients.render({**spec, 'backchannelLogoutUrl': url}, 'staging')['attributes']
+        self.assertEqual(attrs['backchannel.logout.url'], url)
+        self.assertEqual(attrs['backchannel.logout.session.required'], 'true')
+        self.assertNotIn('backchannel.logout.url', client['attributes'])
+        with self.assertRaises(ValueError):
+            clients.render({**spec, 'backchannelLogoutUrl': 'http://app.example.org/logout'}, 'staging')
+        with self.assertRaises(ValueError):
+            clients.render({**spec, 'profile': 'service', 'rootUrl': '', 'redirectUris': [], 'logoutUris': [], 'webOrigins': [], 'backchannelLogoutUrl': url}, 'staging')
         service = clients.render({**spec, 'profile': 'service', 'rootUrl': '', 'redirectUris': [], 'logoutUris': [], 'webOrigins': []}, 'staging')
         self.assertTrue(service['serviceAccountsEnabled'])
         self.assertFalse(service['standardFlowEnabled'])

@@ -11,8 +11,12 @@ export type OnboardingDraft = {
   redirectUris: string[];
   logoutUris: string[];
   webOrigins: string[];
+  // Where Keycloak posts a logout token when the person's session ends. Optional.
+  backchannelLogoutUrl?: string;
   launcher: boolean;
 };
+
+const optionalKeys = ["backchannelLogoutUrl"];
 
 export const emptyDraft = (environment: string): OnboardingDraft => ({
   version: 1,
@@ -38,7 +42,10 @@ export function parseOnboardingDraft(text: string): OnboardingDraft {
     throw new Error("Choose an onboarding draft, not a realm export.");
   const data = value as Record<string, unknown>;
   const fields = emptyDraft("");
-  if (Object.keys(data).some((key) => !Object.hasOwn(fields, key)) || data.version !== 1)
+  if (
+    Object.keys(data).some((key) => !Object.hasOwn(fields, key) && !optionalKeys.includes(key)) ||
+    data.version !== 1
+  )
     throw new Error(
       "Unsupported document. Import a version 1 onboarding draft without credentials.",
     );
@@ -58,11 +65,17 @@ export function parseOnboardingDraft(text: string): OnboardingDraft {
     if (!Array.isArray(data[key]) || !data[key].every((item: unknown) => typeof item === "string"))
       throw new Error(`Invalid ${key} in onboarding draft.`);
   }
+  if (data.backchannelLogoutUrl !== undefined && typeof data.backchannelLogoutUrl !== "string")
+    throw new Error("Invalid backchannelLogoutUrl in onboarding draft.");
   if (typeof data.launcher !== "boolean") throw new Error("Invalid launcher setting.");
   return data as OnboardingDraft;
 }
 
 export function exportOnboardingDraft(draft: OnboardingDraft): string {
   // Parsing again enforces the same credential-free contract on export.
-  return JSON.stringify(parseOnboardingDraft(JSON.stringify(draft)), null, 2);
+  const { backchannelLogoutUrl, ...rest } = draft;
+  const document = backchannelLogoutUrl?.trim()
+    ? { ...rest, backchannelLogoutUrl: backchannelLogoutUrl.trim() }
+    : rest;
+  return JSON.stringify(parseOnboardingDraft(JSON.stringify(document)), null, 2);
 }

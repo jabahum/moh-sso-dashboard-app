@@ -3321,6 +3321,8 @@ components:
       type: object
     keycloak.OnboardingSpec:
       properties:
+        backchannelLogoutUrl:
+          type: string
         clientId:
           type: string
         description:

@@ -17,5 +17,6 @@
   "webOrigins": [
     "https://timesheet.health.go.ug"
   ],
+  "backchannelLogoutUrl": "https://timesheet.health.go.ug/auth/sso/backchannel-logout",
   "launcher": false
 }
