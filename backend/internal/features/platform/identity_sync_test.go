@@ -25,11 +25,15 @@ type fakeIdentitySync struct {
 	saveErr   error
 	getErr    error
 	deleteErr error
+	stored    *identityreconcile.Integration
 }
 
 func (f *fakeIdentitySync) Get(_ context.Context, app string) (identityreconcile.Integration, error) {
 	if f.getErr != nil {
 		return identityreconcile.Integration{}, f.getErr
+	}
+	if f.stored != nil {
+		return *f.stored, nil
 	}
 	return identityreconcile.Integration{ApplicationClientID: app, Origin: "https://alerts.example.test", CredentialRef: "env:ALERTS_SYNC_CLIENT_SECRET", ContractVersion: "1.1"}, nil
 }

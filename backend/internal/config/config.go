@@ -799,6 +799,37 @@ func (c *Config) IdentitySyncAutoLinkApplications() []string {
 	return apps
 }
 
+// KeycloakBuiltInClientIDs are created by Keycloak in every realm.
+var KeycloakBuiltInClientIDs = []string{
+	"account", "account-console", "admin-cli", "broker", "realm-management", "security-admin-console",
+}
+
+// PortalOwnClientIDs are the Keycloak clients the portal itself signs people
+// in, administers Keycloak or calls other systems with, plus Keycloak's
+// built-in clients. Admin APIs must never change them or mint their tokens for
+// an application.
+func (c *Config) PortalOwnClientIDs() []string {
+	ids := append([]string{}, KeycloakBuiltInClientIDs...)
+	if c == nil {
+		return ids
+	}
+	for _, id := range []string{c.KeycloakWebClientID, c.KeycloakAdminClientID, c.PlatformAuthClientID, c.HealthBIKeycloakClientID} {
+		if id = strings.TrimSpace(id); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// PortalOwnClientSet is PortalOwnClientIDs as a lookup set.
+func (c *Config) PortalOwnClientSet() map[string]bool {
+	set := map[string]bool{}
+	for _, id := range c.PortalOwnClientIDs() {
+		set[id] = true
+	}
+	return set
+}
+
 func (c *Config) KeycloakTokenBaseURL() string {
 	if strings.TrimSpace(c.KeycloakInternalURL) != "" {
 		return strings.TrimRight(c.KeycloakInternalURL, "/")

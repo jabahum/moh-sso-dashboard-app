@@ -162,7 +162,10 @@ var openIdentitySyncRuntime = func(ctx context.Context) (*identitySyncRuntime, e
 	if err != nil {
 		return nil, fmt.Errorf("open the dashboard database: %w", err)
 	}
-	registry := identityreconcile.NewRegistryService(&identityreconcile.PostgresRegistry{DB: db}, endpoint)
+	registry := identityreconcile.NewRegistryService(&identityreconcile.PostgresRegistry{DB: db}, endpoint).
+		WithReservedClients((&config.Config{KeycloakWebClientID: os.Getenv("KEYCLOAK_WEB_CLIENT_ID"),
+			KeycloakAdminClientID: os.Getenv("KEYCLOAK_ADMIN_CLIENT_ID"), PlatformAuthClientID: os.Getenv("PLATFORM_AUTH_CLIENT_ID"),
+			HealthBIKeycloakClientID: os.Getenv("HEALTH_BI_KEYCLOAK_CLIENT_ID")}).PortalOwnClientIDs()...)
 	// keycloak: credential references read the sync client's secret with the
 	// operator credentials; without them only env: and file: references work.
 	if kc, err := keycloakSyncConfigFromEnv(os.Getenv); err == nil {

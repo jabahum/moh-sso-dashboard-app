@@ -190,6 +190,9 @@ type RegistryService struct {
 	AllowedPrivateHosts []string
 	// Resolver overrides DNS resolution for the registration check (tests).
 	Resolver HostResolver
+	// ReservedClients are refused as sync clients on save and at use
+	// (reserved.go): the portal's own and Keycloak's built-in clients.
+	ReservedClients map[string]bool
 }
 
 // NewRegistryService returns a registry service backed by the given repository.
@@ -262,6 +265,9 @@ func (s *RegistryService) Save(ctx context.Context, integration Integration, act
 		return Integration{}, fmt.Errorf("%w: a reason is required", ErrInvalidIntegration)
 	}
 	if err := integration.Validate(); err != nil {
+		return Integration{}, err
+	}
+	if err := s.checkNotReserved(integration); err != nil {
 		return Integration{}, err
 	}
 	integration.ContractVersion = ""
@@ -345,6 +351,9 @@ func (s *RegistryService) Connector(ctx context.Context, application string) (*H
 // credential. It does not check that the integration is enabled.
 func (s *RegistryService) ConnectorFor(ctx context.Context, integration Integration) (*HTTPAccounts, error) {
 	if err := integration.Validate(); err != nil {
+		return nil, err
+	}
+	if err := s.checkNotReserved(integration); err != nil {
 		return nil, err
 	}
 	secret, err := s.resolveCredential(ctx, integration)

@@ -331,8 +331,8 @@ function IntegrationCard({ clientId, canWrite }: Props) {
           <h2>Integration</h2>
           <p>
             Registers how the portal reaches this application&apos;s identity-sync endpoint. The
-            credential is a reference (<code>keycloak:&lt;sync client&gt;</code>,{" "}
-            <code>env:NAME</code> or <code>file:/path</code>); the secret itself is never entered
+            credential is a reference (<code>keycloak:&lt;sync client&gt;</code> or{" "}
+            <code>env:&lt;APP&gt;_SYNC_CLIENT_SECRET</code>); the secret itself is never entered
             here.
           </p>
         </div>
@@ -400,7 +400,7 @@ function IntegrationCard({ clientId, canWrite }: Props) {
             <TextInput
               id="identity-sync-credential"
               labelText="Credential reference"
-              helperText="keycloak:<sync client ID> reads the secret from Keycloak when needed; env:NAME or file:/path read it from the backend host"
+              helperText="keycloak:<sync client ID> reads the secret from Keycloak when needed; env:<APP>_SYNC_CLIENT_SECRET reads the sync client's own variable on the backend host. Other references are set with the identity-sync CLI."
               value={draft.credentialRef}
               disabled={!canWrite}
               onChange={(event) => update({ credentialRef: event.target.value })}

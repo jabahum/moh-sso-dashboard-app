@@ -31,7 +31,8 @@ func newIdentitySyncRevokeService(cfg *config.Config, db *sql.DB, admin *keycloa
 func identitySyncRegistry(cfg *config.Config, db *sql.DB, admin *keycloak.KeyAdminClient) *identityreconcile.RegistryService {
 	realm := url.PathEscape(cfg.KeycloakRealm)
 	endpoint := strings.TrimRight(cfg.KeycloakTokenBaseURL(), "/") + "/realms/" + realm + "/protocol/openid-connect/token"
-	return identityreconcile.NewRegistryService(&identityreconcile.PostgresRegistry{DB: db}, endpoint).WithClientSecrets(admin)
+	return identityreconcile.NewRegistryService(&identityreconcile.PostgresRegistry{DB: db}, endpoint).WithClientSecrets(admin).
+		WithReservedClients(cfg.PortalOwnClientIDs()...)
 }
 
 // identitySyncIssuer is the public issuer written into application links.

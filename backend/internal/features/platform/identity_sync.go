@@ -128,6 +128,11 @@ func (h *Handler) SaveIdentitySync(c *gin.Context) {
 		fail(c, ErrInvalid)
 		return
 	}
+	if !identityreconcile.AdminCredentialRefAllowed(integration.CredentialRef, integration.SyncClientID) &&
+		!h.keepsStoredCredentialRef(c.Request.Context(), integration) {
+		failIdentitySync(c, identityreconcile.ErrCredentialRefNotAllowed)
+		return
+	}
 	result, err := h.IdentitySync.Save(c.Request.Context(), integration, c.GetString("user_id"), input.Reason)
 	if err != nil {
 		failIdentitySync(c, err)
@@ -161,8 +166,19 @@ func (h *Handler) DeleteIdentitySync(c *gin.Context) {
 
 // failIdentitySync maps registry errors to stable responses without echoing
 // upstream bodies, credential paths or secrets.
+// keepsStoredCredentialRef: an operator may have set any reference with the
+// CLI; saving that integration again from the admin UI keeps it as it is.
+func (h *Handler) keepsStoredCredentialRef(ctx context.Context, integration identityreconcile.Integration) bool {
+	stored, err := h.IdentitySync.Get(ctx, integration.ApplicationClientID)
+	return err == nil && stored.CredentialRef == integration.CredentialRef && stored.SyncClientID == integration.SyncClientID
+}
+
 func failIdentitySync(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, identityreconcile.ErrReservedClient):
+		response.Fail(c, http.StatusBadRequest, "IDENTITY_SYNC_RESERVED_CLIENT", "the portal's own Keycloak clients and Keycloak's built-in clients cannot be used for identity sync")
+	case errors.Is(err, identityreconcile.ErrCredentialRefNotAllowed):
+		response.Fail(c, http.StatusBadRequest, "IDENTITY_SYNC_CREDENTIAL_REF", "use keycloak:<sync client ID> or env:<APP>_SYNC_CLIENT_SECRET for the sync client; other references are set with the identity-sync CLI")
 	case errors.Is(err, identityreconcile.ErrIntegrationNotFound):
 		response.Fail(c, http.StatusNotFound, "NOT_FOUND", "identity sync integration or application not found")
 	case errors.Is(err, identityreconcile.ErrInvalidIntegration):

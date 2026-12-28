@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/moh-sso-dashboard/internal/http/response"
+	"github.com/moh-sso-dashboard/internal/identityreconcile"
 	"github.com/mohuganda/moh-sso-dashboard/backend/core"
 )
 
@@ -53,6 +54,9 @@ type Handler struct {
 	// HealthContexts adds people's work areas to access decisions; nil leaves
 	// them empty and the context check answers 503.
 	HealthContexts HealthContextResolver
+	// ReservedClients cannot be bound as an application's service identity:
+	// the portal's own and Keycloak's built-in clients.
+	ReservedClients map[string]bool
 }
 
 func (h *Handler) AuthenticateToken() gin.HandlerFunc {
@@ -135,6 +139,10 @@ func (h *Handler) SaveIdentity(c *gin.Context) {
 	var input IdentityInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		fail(c, ErrInvalid)
+		return
+	}
+	if h.ReservedClients[c.Param("oauthClientId")] {
+		failIdentitySync(c, identityreconcile.ErrReservedClient)
 		return
 	}
 	input.Subject, input.Reason = strings.TrimSpace(input.Subject), strings.TrimSpace(input.Reason)
