@@ -61,7 +61,8 @@ func buildCoreHandlers(deps handlerDependencies) handlers {
 			HealthContexts: healthcontextfeature.NewHandler(deps.Services.HealthContexts, deps.Services.Audit),
 			Platform: &platformfeature.Handler{
 				Repository:        &platformfeature.PostgresRepository{DB: deps.Databases.Primary},
-				IdentitySync:      platformfeature.NewIdentitySyncRegistry(deps.Databases.Primary, deps.Config.KeycloakTokenBaseURL(), deps.Config.KeycloakRealm, deps.AdminKeycloak),
+				IdentitySync:      platformfeature.NewIdentitySyncRegistry(deps.Databases.Primary, deps.Config.KeycloakTokenBaseURL(), deps.Config.KeycloakRealm, deps.AdminKeycloak).WithReservedClients(deps.Config.PortalOwnClientIDs()...),
+				ReservedClients:   deps.Config.PortalOwnClientSet(),
 				IdentitySyncOps:   identitySyncOperationsHandler(deps.Config, deps.Databases.Primary, deps.AdminKeycloak),
 				ServiceAccounts:   serviceAccountResolver(deps.AdminKeycloak),
 				RecipientUsers:    recipientUserResolver(deps.AdminKeycloak),

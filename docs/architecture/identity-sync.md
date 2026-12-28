@@ -104,6 +104,18 @@ enable check, the CLI host for `identity-sync` commands (`keycloak:` there uses
 `KEYCLOAK_ADMIN_CLIENT_ID` / `_SECRET`). Existing deployments register CLIMS as
 `env:CLIMS_SYNC_CLIENT_SECRET`, so nothing has to move.
 
+The admin API accepts only references to the sync client's own secret:
+`keycloak:<sync client ID>`, or `env:` with the conventional variable name,
+the sync client ID without `-identity-sync`, upper-cased, `-` and `.` as `_`,
+then `_SYNC_CLIENT_SECRET` (`clims-identity-sync` → `CLIMS_SYNC_CLIENT_SECRET`).
+Any other `env:` or `file:` reference is set with the CLI by an operator on the
+server, and the admin UI can save that integration again as long as the
+reference is unchanged. Neither path accepts the portal's own Keycloak clients
+(`KEYCLOAK_WEB_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_ID`, `PLATFORM_AUTH_CLIENT_ID`,
+`HEALTH_BI_KEYCLOAK_CLIENT_ID`) or Keycloak's built-in clients as a sync client
+or an application identity: saving answers `400 IDENTITY_SYNC_RESERVED_CLIENT`,
+and a row that names one is refused before any token is minted.
+
 **Admin API.** `PUT/GET/DELETE /api/v1/admin/platform/applications/:clientId/identity-sync`
 requires both `rbac:write` and `rbac:roles:write`, records each change and its
 reason in the audit log (`application.identity_sync.updated|deleted`) in the
