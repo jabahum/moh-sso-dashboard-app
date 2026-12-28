@@ -856,6 +856,26 @@ components:
         - failed_logins
         - successful_logins
       type: object
+    audit.AuditSystem:
+      properties:
+        connected:
+          type: boolean
+        id:
+          type: string
+      required:
+        - id
+        - connected
+      type: object
+    audit.AuditSystemsResponse:
+      properties:
+        systems:
+          items:
+            $ref: '#/components/schemas/audit.AuditSystem'
+          nullable: true
+          type: array
+      required:
+        - systems
+      type: object
     audit.AuditTopFailureIPPoint:
       properties:
         count:
@@ -12295,6 +12315,15 @@ paths:
             format: uuid
             type: string
         - in: query
+          name: source
+          required: false
+          schema:
+            description: 'portal: the portal''s own events; application: events connected applications sent'
+            enum:
+              - portal
+              - application
+            type: string
+        - in: query
           name: cursor_created_at
           required: false
           schema:
@@ -12807,6 +12836,15 @@ paths:
           required: false
           schema:
             format: uuid
+            type: string
+        - in: query
+          name: source
+          required: false
+          schema:
+            description: 'portal: the portal''s own events; application: events connected applications sent'
+            enum:
+              - portal
+              - application
             type: string
         - in: query
           name: format
@@ -13334,6 +13372,168 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/audit.AuditTopFailureIPsResponse'
+                  meta:
+                    type: object
+                  success:
+                    type: boolean
+                type: object
+          description: Audit result
+        "400":
+          content:
+            application/json:
+              schema:
+                properties:
+                  error:
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    type: object
+                  meta:
+                    type: object
+                  success:
+                    type: boolean
+                type: object
+          description: Safe validation, access or service error
+        "401":
+          content:
+            application/json:
+              schema:
+                properties:
+                  error:
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    type: object
+                  meta:
+                    type: object
+                  success:
+                    type: boolean
+                type: object
+          description: Safe validation, access or service error
+        "403":
+          content:
+            application/json:
+              schema:
+                properties:
+                  error:
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    type: object
+                  meta:
+                    type: object
+                  success:
+                    type: boolean
+                type: object
+          description: Safe validation, access or service error
+        "404":
+          content:
+            application/json:
+              schema:
+                properties:
+                  error:
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    type: object
+                  meta:
+                    type: object
+                  success:
+                    type: boolean
+                type: object
+          description: Safe validation, access or service error
+        "429":
+          content:
+            application/json:
+              schema:
+                properties:
+                  error:
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    type: object
+                  meta:
+                    type: object
+                  success:
+                    type: boolean
+                type: object
+          description: Safe validation, access or service error
+        "500":
+          content:
+            application/json:
+              schema:
+                properties:
+                  error:
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    type: object
+                  meta:
+                    type: object
+                  success:
+                    type: boolean
+                type: object
+          description: Safe validation, access or service error
+        "503":
+          content:
+            application/json:
+              schema:
+                properties:
+                  error:
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    type: object
+                  meta:
+                    type: object
+                  success:
+                    type: boolean
+                type: object
+          description: Safe validation, access or service error
+      tags:
+        - audit
+      x-admin-required: true
+      x-go-handler: github.com/mohuganda/moh-sso-dashboard/backend/modules/audit.(*Module).ServeHTTP
+      x-route-permissions:
+        - audit:read
+  /api/v1/admin/audit-logs/systems:
+    get:
+      operationId: audit_systems
+      parameters:
+        - in: query
+          name: from
+          required: true
+          schema:
+            format: date-time
+            type: string
+        - in: query
+          name: to
+          required: true
+          schema:
+            format: date-time
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/audit.AuditSystemsResponse'
                   meta:
                     type: object
                   success:

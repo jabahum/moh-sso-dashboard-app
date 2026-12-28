@@ -99,7 +99,7 @@ require (
 require (
 	github.com/mohuganda/moh-sso-dashboard/backend/modules/admin-units v0.2.0
 	github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements v0.3.0
-	github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.2.0
+	github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.3.0
 	github.com/mohuganda/moh-sso-dashboard/backend/modules/geojson v0.2.0
 	github.com/mohuganda/moh-sso-dashboard/backend/modules/metrics v0.2.0
 	github.com/mohuganda/moh-sso-dashboard/backend/modules/report-scheduler v0.1.1-0.20261120164120-d9bb6f8c819f

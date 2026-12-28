@@ -1,8 +1,3 @@
 {
-  "releases": {
-    "audit": {
-      "version": "v0.3.0",
-      "notes": "Adds GET /admin/audit-logs/systems (the systems in a time window, and whether each sent its own audit events) and a source filter (portal or application) on the list and export. Events without a portal account now show the username from their metadata instead of System. Repository gains ListAuditSystems."
-    }
-  }
+  "releases": {}
 }
