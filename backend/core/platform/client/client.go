@@ -1,6 +1,6 @@
 // Package client calls the MoH Integrated Health Portal's platform API from an
-// application backend: caller identity, readiness, notifications, audit events
-// and per-user access decisions.
+// application backend: caller identity, readiness, notifications, audit events,
+// tasks and per-user access decisions.
 //
 // It obtains and caches client-credentials tokens, sets a timeout on every
 // request, retries only requests that are safe to repeat, refuses redirects
@@ -169,6 +169,30 @@ func (c *Client) RecordAudit(ctx context.Context, events ...AuditEvent) (AuditRe
 		return out, invalid(err.Error())
 	}
 	_, err = c.do(ctx, call{method: http.MethodPost, path: "/api/v1/platform/audit-events", body: body, retry: true}, &out)
+	return out, err
+}
+
+// PutTask creates or updates one of the application's tasks for a person, or
+// closes it with Status TaskDone or TaskCancelled. Sending the same task
+// again is safe; an update older than the one the portal has comes back with
+// Stale true and changes nothing. Requires tasks:write.
+func (c *Client) PutTask(ctx context.Context, task Task) (TaskStatus, error) {
+	var out TaskStatus
+	if err := task.validate(); err != nil {
+		return out, err
+	}
+	body, err := json.Marshal(struct {
+		Task
+		Assignee struct {
+			UserID string `json:"userId"`
+		} `json:"assignee"`
+	}{Task: task, Assignee: struct {
+		UserID string `json:"userId"`
+	}{UserID: task.AssigneeUserID}})
+	if err != nil {
+		return out, invalid(err.Error())
+	}
+	_, err = c.do(ctx, call{method: http.MethodPut, path: "/api/v1/platform/tasks/" + url.PathEscape(task.ID), body: body, retry: true}, &out)
 	return out, err
 }
 

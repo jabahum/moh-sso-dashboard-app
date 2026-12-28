@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/mail"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -206,6 +207,81 @@ func (e AuditEvent) validate() error {
 		if err != nil || len(data) > 4096 {
 			return invalid("audit event " + e.ID + ": the metadata must encode to at most 4 KB of JSON")
 		}
+	}
+	return nil
+}
+
+// Task statuses and priorities.
+const (
+	TaskOpen      = "open"
+	TaskDone      = "done"
+	TaskCancelled = "cancelled"
+
+	TaskNormal = "normal"
+	TaskHigh   = "high"
+)
+
+// Task is work waiting for one person, shown on their portal Home. Send it
+// again with the same ID to update it, and with Status TaskDone or
+// TaskCancelled to close it. Don't put patient-identifiable data in it.
+type Task struct {
+	// ID is the application's own task ID (1–128 characters: letters, digits,
+	// '.', '_', ':' and '-', starting with a letter or digit).
+	ID string `json:"-"`
+	// AssigneeUserID is the person's Keycloak user ID (the sub claim).
+	AssigneeUserID string `json:"-"`
+	// Title says what is waiting, at most 200 characters.
+	Title string `json:"title"`
+	// Description adds detail, at most 1,000 characters.
+	Description string `json:"description,omitempty"`
+	// URL opens the task in the application: an HTTPS link on the
+	// application's registered address.
+	URL string `json:"url"`
+	// Priority is TaskNormal (the default) or TaskHigh.
+	Priority string `json:"priority,omitempty"`
+	// Status is TaskOpen, TaskDone or TaskCancelled.
+	Status string `json:"status"`
+	// DueAt is the deadline, if there is one.
+	DueAt *time.Time `json:"dueAt,omitempty"`
+	// UpdatedAt is when the application last changed the task. The portal
+	// ignores an update older than the one it has.
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// TaskStatus is the task as the portal holds it after PutTask.
+type TaskStatus struct {
+	ID             string `json:"id"`
+	ApplicationID  string `json:"applicationId"`
+	AssigneeUserID string `json:"assigneeUserId"`
+	Status         string `json:"status"`
+	UpdatedAt      string `json:"updatedAt"`
+	// Created is true when this call created the task.
+	Created bool `json:"created"`
+	// Stale is true when the portal already had a newer update, so this one
+	// was ignored.
+	Stale bool `json:"stale"`
+}
+
+func (t Task) validate() error {
+	title := strings.TrimSpace(t.Title)
+	switch {
+	case !idempotencyKeyPattern.MatchString(t.ID):
+		return invalid("the task ID must be 1-128 characters of letters, digits, '.', '_', ':' or '-', starting with a letter or digit")
+	case strings.TrimSpace(t.AssigneeUserID) == "":
+		return invalid("task " + t.ID + ": the assignee's Keycloak user ID is required")
+	case title == "" || len(title) > 200 || strings.ContainsAny(t.Title, "\r\n\t"):
+		return invalid("task " + t.ID + ": the title is required, at most 200 characters, without line breaks")
+	case len(strings.TrimSpace(t.Description)) > 1000:
+		return invalid("task " + t.ID + ": the description is at most 1,000 characters")
+	case t.Priority != "" && t.Priority != TaskNormal && t.Priority != TaskHigh:
+		return invalid("task " + t.ID + ": the priority must be normal or high")
+	case t.Status != TaskOpen && t.Status != TaskDone && t.Status != TaskCancelled:
+		return invalid("task " + t.ID + ": the status must be open, done or cancelled")
+	case t.UpdatedAt.IsZero():
+		return invalid("task " + t.ID + ": UpdatedAt is required")
+	}
+	if u, err := url.Parse(strings.TrimSpace(t.URL)); err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") || len(t.URL) > 2000 {
+		return invalid("task " + t.ID + ": the URL must be an absolute HTTPS link of at most 2,000 characters")
 	}
 	return nil
 }

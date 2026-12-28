@@ -960,6 +960,22 @@ type IhpApplicationNotification struct {
 	CreatedAt           time.Time     `json:"created_at"`
 }
 
+type IhpApplicationTask struct {
+	ApplicationClientID string       `json:"application_client_id"`
+	TaskID              string       `json:"task_id"`
+	AssigneeUserID      uuid.UUID    `json:"assignee_user_id"`
+	Title               string       `json:"title"`
+	Description         string       `json:"description"`
+	Url                 string       `json:"url"`
+	Priority            string       `json:"priority"`
+	Status              string       `json:"status"`
+	DueAt               sql.NullTime `json:"due_at"`
+	SourceUpdatedAt     time.Time    `json:"source_updated_at"`
+	CreatedAt           time.Time    `json:"created_at"`
+	UpdatedAt           time.Time    `json:"updated_at"`
+	ClosedAt            sql.NullTime `json:"closed_at"`
+}
+
 type IhpIdentitySyncIntegration struct {
 	ApplicationClientID string         `json:"application_client_id"`
 	Origin              string         `json:"origin"`

@@ -323,6 +323,34 @@ until the call succeeds. A user's action must never wait for, or fail because of
 the audit call. Field rules and quotas are in
 [the platform API guide](platform-api.md#56-post-platformaudit-events).
 
+### Give people tasks
+
+With `tasks:write` bound and requested, put work waiting for someone on their
+portal Home with `PutTask`, and close it when it's done. Send the time the task
+last changed in your application as `UpdatedAt`: the portal keeps the latest
+version, so retries from a queue are safe even out of order.
+
+```go
+func (i *Integration) ApprovalWaiting(ctx context.Context, req Requisition, approverID string) error {
+    _, err := i.Portal.PutTask(ctx, platform.Task{
+        ID:             "requisition:" + req.ID + ":approve",
+        AssigneeUserID: approverID,
+        Title:          "Approve requisition " + req.Number,
+        URL:            "https://clims.health.go.ug/requisitions/" + req.ID,
+        Status:         platform.TaskOpen,
+        UpdatedAt:      req.UpdatedAt,
+    })
+    return err
+}
+
+// When it is approved or withdrawn: the same ID with Status TaskDone or TaskCancelled.
+```
+
+The link must be on your application's registered launch address. Send tasks
+from a background worker, and keep the user's action independent of the call.
+Field rules and quotas are in
+[the platform API guide](platform-api.md#57-put-platformtasksid).
+
 ## 7. Handle failures without widening access
 
 Use `errors.Is` to classify client errors and `errors.As` to extract

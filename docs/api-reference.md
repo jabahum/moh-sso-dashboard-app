@@ -153,6 +153,7 @@ system access.
 | `GET` | `/api/v1/auth/launch?returnTo=<portal-path>` | Public, rate limited | Start Keycloak login and return to a validated portal route after authentication. |
 | `GET` | `/api/v1/auth/callback` | Public, rate limited | Handle Keycloak authorization callback. |
 | `GET` | `/api/v1/auth/me` | Session | Return current user, realm roles, client roles, permissions, and accessible systems. |
+| `GET` | `/api/v1/tasks/me` | Session | The signed-in person's tasks from connected applications (active, enabled ones only): `status=open` (default) or `done` (completed in the last 30 days). At most 200. |
 | `POST` | `/api/v1/auth/refresh` | Session, rate limited | Refresh portal session. |
 | `GET` | `/api/v1/auth/logout` | Public | Log out the current browser session. |
 
@@ -180,6 +181,7 @@ policy `platform-auth`).
 | `GET` | `/readiness` | Service identity with `identity:read` scope | Report integration readiness for the calling application. |
 | `POST` | `/notifications` | Service identity with `notifications:write` scope | Submit a notification for delivery. Registered only when platform delivery is enabled. |
 | `POST` | `/audit-events` | Service identity with `audit:write` scope | Record 1–100 of the calling application's audit events in the audit log, as `<application>.<action>`. Idempotent per event `id`; 600 new events per application per minute. |
+| `PUT` | `/tasks/:id` | Service identity with `tasks:write` scope | Create, update or close one of the calling application's tasks for a person (shown on their portal Home). The link must be on the application's launch address; an older `updatedAt` is ignored (`stale`). 600 writes per application per minute. |
 | `GET` | `/notifications/:id` | Service identity with `notifications:read` scope | Get a submitted notification. Registered only when platform delivery is enabled. |
 
 Portal-session routes related to integrated applications:
