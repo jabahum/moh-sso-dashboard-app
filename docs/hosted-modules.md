@@ -193,9 +193,9 @@ props.navigation?.set([
 ]);
 ```
 
-A module that sets its own pages usually hides its own sidebar and top bar inside
-the portal. Portals released before this prop pass no `navigation`: keep your own
-menu then.
+A module that sets its own pages hides its own sidebar inside the portal (see
+[leave the portal's own controls to the portal](#leave-the-portals-own-controls-to-the-portal)).
+Portals released before this prop pass no `navigation`: keep your own menu then.
 
 ### Keep your own navigation
 
@@ -216,6 +216,59 @@ and passes no `navigation` prop, so the module shows its own menu, as it does in
 older portals. An administrator can change the same setting later with **Show in
 the side navigation** (Admin → RBAC → the application → Settings, or Admin →
 Systems). Importing the manifest again sets it back to what the manifest says.
+
+## Leave the portal's own controls to the portal
+
+The portal already shows a top bar with the portal name, the application switcher,
+the user's profile and sign-out, and a side panel with the module's pages. A module
+that draws its own copies inside the portal shows everything twice. Many modules
+are also standalone websites that need those controls, so draw them only outside
+the portal:
+
+- **Inside the portal, draw no top bar, application switcher, profile or sign-out
+  control.** Start the module at its page content: a page title, breadcrumbs or
+  tabs are fine.
+- **Draw no sidebar while `props.navigation` is set.** Give the portal your pages
+  instead (manifest `navigation`, or `props.navigation.set()`). To keep your own
+  sidebar, set `spec.sideNavigation: false`; the portal then shows no panel and
+  passes no `navigation`.
+- **Check `isHostedInPortal()`** from `@moh-sso/framework` (or `@moh-sso/ui`) to
+  decide. It is true on the portal's page, because the shell sets the
+  `data-moh-portal` attribute on `<html>` before it loads any module, so it also
+  works before `mount`, outside React, and in modules that do not use the framework
+  (`document.documentElement.hasAttribute("data-moh-portal")`).
+
+```tsx
+import { ExternalAppHeader, isHostedInPortal } from "@moh-sso/framework";
+
+export function Layout({ navigation, children }: LayoutProps) {
+  const inPortal = isHostedInPortal();
+  return (
+    <div className="partners-app">
+      {!inPortal && <ExternalAppHeader {...headerProps} />}
+      {!(inPortal && navigation) && <Sidebar />}
+      <main>{children}</main>
+    </div>
+  );
+}
+```
+
+`ExternalAppHeader` already renders nothing inside the portal, so a module that
+uses it for its standalone site needs no check for the header itself. Portals
+released before this rule do not set the attribute: there `isHostedInPortal()` is
+false and the module behaves as before.
+
+`make module-check MOUNT=1` mounts the module on a page marked as the portal and
+fails when it draws a top bar (`role="banner"`, a Carbon header, or a `<header>`
+that is not inside a section of the page) or a sign-out control. It warns about a
+sidebar drawn while `navigation` is set.
+
+The check sees only what the module draws **before anyone signs in to it**: it
+mounts the module without a user, so a module that waits for its own Keycloak
+sign-in shows its loading or sign-in screen, and a layout drawn only for a
+signed-in user is never checked. A pass therefore does not prove the module is
+clean. Before registering a module, also open it in the portal while signed in
+and confirm the portal shows one header, one sign-out and one menu.
 
 ## Build the module
 
@@ -443,8 +496,12 @@ Each step is labelled with the system it changes; see
 
    It reports missing CORS, a wrong content type, a bundled React, imports the
    portal does not provide, CSS that would restyle the portal, and missing
-   lifecycle exports. With `MOUNT=1` it also
-   mounts and unmounts the module.
+   lifecycle exports. With `MOUNT=1` it also mounts and unmounts the module and
+   fails if the module draws its own top bar or sign-out inside the portal
+   ([leave the portal's own controls to the portal](#leave-the-portals-own-controls-to-the-portal)).
+   It mounts the module without a signed-in user, so also open the module in a
+   test portal while signed in and check that the portal shows one header, one
+   sign-out and one menu.
 
 3. **Portal:** **Admin → Systems → Import manifest**. Review the preview, import,
    then move the application through configured → validated → approved → active.
@@ -467,16 +524,17 @@ and take it through review again. Releasing new module code at the same
 
 ## Troubleshooting
 
-| Symptom                                                                   | Cause and fix                                                                                                                                                                                              |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Application unavailable" in the portal                                   | The application is not active, the user lacks every `access.roles` role, or the manifest's `route` does not match. Check its lifecycle status and the user's roles in Admin → RBAC.                        |
-| "Unable to load @scope/name. Failed to fetch dynamically imported module" | The entry is unreachable or CORS blocks it. Run `make module-check`; the browser console shows the blocked URL.                                                                                            |
-| "The application must export bootstrap, mount and unmount functions."     | The entry does not export all three as named functions, or it is not an ES module: a SystemJS, Module Federation, UMD or CommonJS bundle loads with no exports. See [build the module](#build-the-module). |
-| "Invalid hook call" or two Reacts in the console                          | React was bundled into the module. Mark it external. `make module-check` reports `contains a bundled copy of React`.                                                                                       |
-| `Failed to resolve module specifier "x"`                                  | The module imports a library the portal's import map does not provide. Bundle it.                                                                                                                          |
-| Data or CSS 404s on the portal's host                                     | A path was resolved against the page. Use `new URL(path, import.meta.url)`.                                                                                                                                |
-| `check-sso` never authenticates                                           | The redirect URI or web origin is missing on the Keycloak client, or third-party cookies are blocked (see [calling your backend](#call-your-own-backend)).                                                 |
-| Import rejects `launch.config`                                            | See the [manifest errors](application-manifests.md#errors-and-fixes).                                                                                                                                      |
+| Symptom                                                                   | Cause and fix                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Application unavailable" in the portal                                   | The application is not active, the user lacks every `access.roles` role, or the manifest's `route` does not match. Check its lifecycle status and the user's roles in Admin → RBAC.                             |
+| "Unable to load @scope/name. Failed to fetch dynamically imported module" | The entry is unreachable or CORS blocks it. Run `make module-check`; the browser console shows the blocked URL.                                                                                                 |
+| "The application must export bootstrap, mount and unmount functions."     | The entry does not export all three as named functions, or it is not an ES module: a SystemJS, Module Federation, UMD or CommonJS bundle loads with no exports. See [build the module](#build-the-module).      |
+| The portal shows two headers, two sign-out buttons or two menus           | The module draws its own top bar or sidebar inside the portal. Hide them when `isHostedInPortal()` is true; see [leave the portal's own controls to the portal](#leave-the-portals-own-controls-to-the-portal). |
+| "Invalid hook call" or two Reacts in the console                          | React was bundled into the module. Mark it external. `make module-check` reports `contains a bundled copy of React`.                                                                                            |
+| `Failed to resolve module specifier "x"`                                  | The module imports a library the portal's import map does not provide. Bundle it.                                                                                                                               |
+| Data or CSS 404s on the portal's host                                     | A path was resolved against the page. Use `new URL(path, import.meta.url)`.                                                                                                                                     |
+| `check-sso` never authenticates                                           | The redirect URI or web origin is missing on the Keycloak client, or third-party cookies are blocked (see [calling your backend](#call-your-own-backend)).                                                      |
+| Import rejects `launch.config`                                            | See the [manifest errors](application-manifests.md#errors-and-fixes).                                                                                                                                           |
 
 ## Worked example
 

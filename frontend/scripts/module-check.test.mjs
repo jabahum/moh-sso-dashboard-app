@@ -10,6 +10,7 @@ import {
   importSpecifiers,
   isBareSpecifier,
   isJavaScriptContentType,
+  portalChromeProblems,
   stylesheetUrls,
 } from "./module-check-lib.mjs";
 
@@ -118,4 +119,18 @@ test("stylesheets a module refers to are found and resolved against the module",
     "https://cdn.example.org/m/style.css",
     "https://cdn.example.org/m/chunks/extra.css",
   ]);
+});
+
+test("a module that draws the portal's own top bar or sign-out fails; a sidebar warns", () => {
+  assert.deepEqual(portalChromeProblems({ banners: 0, signOut: [], sideNavs: 0 }), {
+    failures: [],
+    warnings: [],
+  });
+  assert.deepEqual(portalChromeProblems(undefined), { failures: [], warnings: [] });
+  const partners = portalChromeProblems({ banners: 2, signOut: ["Log out"], sideNavs: 1 });
+  assert.equal(partners.failures.length, 2);
+  assert.match(partners.failures[0], /top bar \(2 header/);
+  assert.match(partners.failures[1], /"Log out"/);
+  assert.equal(partners.warnings.length, 1);
+  assert.match(partners.warnings[0], /sidebar/);
 });

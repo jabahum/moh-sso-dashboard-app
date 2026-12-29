@@ -8,6 +8,10 @@ verified username, authorized launch links, profile action and logout flow.
 No portal Redux store or authentication provider is required. Import Carbon's
 stylesheet and `@moh-sso/ui/styles.css` once in the host application.
 
+Inside the portal (when `isHostedInPortal()` is true: the shell sets
+`data-moh-portal` on `<html>`) `ExternalAppHeader` renders nothing, because the
+portal already shows its header, application switcher, profile and sign-out.
+
 See [the external header integration guide](../../../docs/external-app-header.md)
 for a full example, session ownership and acceptance checks. `UserHeader` also
 accepts optional `appName` and `onProfile` props; the portal title remains the default.
@@ -59,7 +63,6 @@ Its scoped stylesheet travels with the component; the shell controls placement
 and drawer sizing. Existing permission filtering, menu ordering, URL handling,
 keyboard expansion, and mobile focus trapping remain in the component.
 
-
 ### Application navigation rail
 
 `ClientSideNav` supports an optional `collapsed` presentation flag. The shell
@@ -89,10 +92,16 @@ Give a form an ID and use the button's `form` attribute for native submission:
 ```tsx
 const formId = useId();
 usePanelActions(
-  <Button type="submit" form={formId} disabled={saving}>Save</Button>,
+  <Button type="submit" form={formId} disabled={saving}>
+    Save
+  </Button>,
   { active: !loading },
 );
-return <Form id={formId} onSubmit={handleSubmit}>{fields}</Form>;
+return (
+  <Form id={formId} onSubmit={handleSubmit}>
+    {fields}
+  </Form>
+);
 ```
 
 The most recently activated task owns the footer. Updating its controls does

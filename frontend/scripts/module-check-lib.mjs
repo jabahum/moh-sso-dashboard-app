@@ -109,3 +109,30 @@ export function stylesheetUrls(source, moduleUrl) {
   }
   return [...urls];
 }
+
+/**
+ * What a mounted module drew that the portal already provides. `found` comes
+ * from the harness page: `banners` (a top bar: role="banner", a Carbon header,
+ * or a <header> that is not inside a section of the page), `signOut` (labels of
+ * sign-out controls) and `sideNavs` (a sidebar such as a Carbon side nav, while
+ * the portal passed the `navigation` prop). A top bar or a sign-out control is a
+ * failure: the portal has both. A sidebar is a warning, because a module that
+ * turns the portal's side panel off (sideNavigation: false) keeps its own.
+ */
+export function portalChromeProblems(found) {
+  const failures = [];
+  const warnings = [];
+  if (found?.banners)
+    failures.push(
+      `Draws its own top bar (${found.banners} header element(s)) inside the portal, which already has one`,
+    );
+  if (found?.signOut?.length)
+    failures.push(
+      `Draws its own sign-out control inside the portal (${found.signOut.map((label) => `"${label}"`).join(", ")})`,
+    );
+  if (found?.sideNavs)
+    warnings.push(
+      `Draws its own sidebar (${found.sideNavs}) although the portal passed the navigation prop`,
+    );
+  return { failures, warnings };
+}

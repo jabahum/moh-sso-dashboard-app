@@ -16,7 +16,9 @@ an application in the portal does not insert a header into its website. This
 implementation supports React applications using the shared UI package; Angular,
 Vue and server-rendered applications without React will need a separate adapter.
 Hosted single-spa modules continue to use the shell's header and must not render
-another one.
+another one. `ExternalAppHeader` renders nothing on the portal's page, so an
+application that is both a website and a hosted module can keep it in its layout
+([details](hosted-modules.md#leave-the-portals-own-controls-to-the-portal)).
 
 ## Install and render
 

@@ -21,6 +21,7 @@ import {
   importSpecifiers,
   isBareSpecifier,
   isJavaScriptContentType,
+  portalChromeProblems,
   stylesheetUrls,
 } from "./module-check-lib.mjs";
 import { loadCssGuard } from "./css-guard-loader.mjs";
@@ -195,7 +196,7 @@ async function importInBrowser({ entry, portal, map, mount, config }) {
       route.fulfill({
         contentType: "text/html",
         // The same process shim as apps/shell/index.html; shared vendor files read it.
-        body: `<!doctype html><html><head><script>globalThis.process = { env: { NODE_ENV: "production" } };</script><script type="importmap">${JSON.stringify(map)}</script></head><body><div id="host"></div></body></html>`,
+        body: `<!doctype html><html data-moh-portal><head><script>globalThis.process = { env: { NODE_ENV: "production" } };</script><script type="importmap">${JSON.stringify(map)}</script></head><body><div id="host"></div></body></html>`,
       }),
     );
     await page.goto(harness);
@@ -225,12 +226,49 @@ async function importInBrowser({ entry, portal, map, mount, config }) {
           apiBaseUrl: config.apiBaseUrl,
           config,
           auth: { isAuthenticated: true, user: { username: "module-check" } },
+          // The portal's side panel is on unless the manifest turns it off.
+          navigation: { set() {}, clear() {} },
         };
         try {
           await lifecycle.bootstrap(props);
           await lifecycle.mount(props);
           await new Promise((resolve) => setTimeout(resolve, 1000));
           result.mounted = { text: domElement.textContent?.trim().slice(0, 120) ?? "" };
+          // The portal draws the top bar, application switcher, profile, sign-out
+          // and side panel; see portalChromeProblems in module-check-lib.mjs.
+          const inside = (element, selector) => {
+            const outer = element.parentElement?.closest(selector);
+            return Boolean(outer && domElement.contains(outer));
+          };
+          const banners = [...domElement.querySelectorAll('[role="banner"], .cds--header, header')]
+            .filter(
+              (element) =>
+                element.matches('[role="banner"], .cds--header') ||
+                !inside(element, "article, aside, main, nav, section"),
+            )
+            .filter(
+              (element, index, all) =>
+                !all.some((other) => other !== element && other.contains(element)),
+            );
+          const signOut = [...domElement.querySelectorAll('button, a, [role="menuitem"]')]
+            .map((element) =>
+              [
+                element.textContent,
+                element.getAttribute("aria-label"),
+                element.getAttribute("title"),
+              ]
+                .filter(Boolean)
+                .join(" ")
+                .trim(),
+            )
+            .filter((label) => /\b(sign|log)\s?-?out\b|\blogout\b/i.test(label))
+            .map((label) => label.slice(0, 40));
+          const sideNavs = domElement.querySelectorAll(".cds--side-nav, aside nav").length;
+          result.mounted.chrome = {
+            banners: banners.length,
+            signOut: [...new Set(signOut)],
+            sideNavs,
+          };
           await lifecycle.unmount(props);
           result.mounted.leftover = domElement.childElementCount;
         } catch (error) {
@@ -292,6 +330,21 @@ async function main() {
     else if (outcome.mounted) {
       if (outcome.mounted.text) pass(`Mounted and rendered: "${outcome.mounted.text}"`);
       else warn("Mounted, but rendered no text within a second");
+      const chrome = portalChromeProblems(outcome.mounted.chrome);
+      for (const message of chrome.failures)
+        fail(
+          message,
+          "Inside the portal, leave the header, application switcher, profile and sign-out to the portal: check isHostedInPortal() from @moh-sso/framework. See docs/hosted-modules.md#leave-the-portals-own-controls-to-the-portal.",
+        );
+      for (const message of chrome.warnings)
+        warn(
+          message,
+          "Hide it while props.navigation is set, or set spec.sideNavigation: false in the manifest to keep it.",
+        );
+      if (!chrome.failures.length && !chrome.warnings.length)
+        pass(
+          "Leaves the header, sign-out and side panel to the portal on the screen shown before sign-in (open the module in the portal while signed in to check the rest)",
+        );
       if (outcome.mounted.leftover)
         warn(`unmount left ${outcome.mounted.leftover} element(s) in the container`);
       else pass("Unmounted cleanly");
