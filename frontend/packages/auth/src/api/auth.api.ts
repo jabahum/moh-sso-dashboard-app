@@ -1,6 +1,7 @@
 import { API } from "@moh-sso/config";
 import { authLoaded, loginSuccess, logout as logoutAction } from "../auth/auth.slice";
 import type { AuthUser } from "../auth/auth.types";
+import { sessionEnded } from "../auth/session-ended";
 
 import { baseApi } from "@moh-sso/api";
 
@@ -40,8 +41,10 @@ export const authApi = baseApi.injectEndpoints({
               user,
             }),
           );
-        } catch {
-          dispatch(logoutAction());
+        } catch (failure) {
+          // Only a 401 means the session ended. A server error or a dropped
+          // connection leaves a signed-in user signed in.
+          if (sessionEnded(failure)) dispatch(logoutAction());
         } finally {
           dispatch(authLoaded());
         }
