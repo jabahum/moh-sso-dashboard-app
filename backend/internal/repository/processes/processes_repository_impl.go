@@ -140,6 +140,7 @@ func (r *processRepository) Fail(
 		ID: id,
 		Error: sql.NullString{
 			String: errMsg,
+			Valid:  errMsg != "",
 		},
 	})
 	if err != nil {
@@ -160,4 +161,11 @@ func (r *processRepository) Cancel(
 	}
 
 	return nil
+}
+
+func (r *processRepository) FailInterrupted(
+	ctx context.Context,
+	reason string,
+) ([]db.FailInterruptedProcessesRow, error) {
+	return r.db.FailInterruptedProcesses(ctx, reason)
 }

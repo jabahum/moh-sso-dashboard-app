@@ -122,6 +122,58 @@ func (q *Queries) CreateProcess(ctx context.Context, arg CreateProcessParams) (P
 	return i, err
 }
 
+const failInterruptedProcesses = `-- name: FailInterruptedProcesses :many
+WITH interrupted AS (
+    UPDATE processes
+    SET status = 'FAILED',
+        error = $1::text,
+        finished_at = NOW(),
+        updated_at = NOW()
+    WHERE status = 'PROCESSING'
+    RETURNING id, document_id
+), failed_documents AS (
+    UPDATE documents d
+    SET status = 'FAILED',
+        updated_at = NOW()
+    FROM interrupted
+    WHERE d.id = interrupted.document_id
+      AND d.status IN ('PENDING', 'PROCESSING')
+    RETURNING d.id
+)
+SELECT id, document_id FROM interrupted
+`
+
+type FailInterruptedProcessesRow struct {
+	ID         uuid.UUID `json:"id"`
+	DocumentID uuid.UUID `json:"document_id"`
+}
+
+// Run when the document worker starts: a process still PROCESSING then was
+// cut off by a restart or deploy, and nothing would ever finish it. Fails it
+// and its document, so the document can be reprocessed.
+func (q *Queries) FailInterruptedProcesses(ctx context.Context, reason string) ([]FailInterruptedProcessesRow, error) {
+	rows, err := q.db.QueryContext(ctx, failInterruptedProcesses, reason)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FailInterruptedProcessesRow{}
+	for rows.Next() {
+		var i FailInterruptedProcessesRow
+		if err := rows.Scan(&i.ID, &i.DocumentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const failProcess = `-- name: FailProcess :exec
 UPDATE processes
 SET status = 'FAILED',

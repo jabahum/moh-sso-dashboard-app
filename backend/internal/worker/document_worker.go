@@ -63,6 +63,7 @@ func (w *DocumentWorker) Start(ctx context.Context) error {
 	}
 
 	w.logger.Info("document worker started")
+	w.failInterrupted(ctx)
 
 	for {
 		select {
@@ -114,6 +115,25 @@ func (w *DocumentWorker) processNext(ctx context.Context) error {
 	)
 
 	return nil
+}
+
+// interruptedReason is saved on processes a restart cut off.
+const interruptedReason = "Processing was interrupted by a portal restart. Reprocess the document to run it again."
+
+// failInterrupted fails processes left PROCESSING by an earlier run of the
+// backend (a deploy or crash stopped them mid-way). One document worker runs
+// per backend, so at start nothing is processing them. They are failed, not
+// rerun: a file that crashed the backend would otherwise crash it on every
+// start, and a failed document can be reprocessed from the Documents app.
+func (w *DocumentWorker) failInterrupted(ctx context.Context) {
+	interrupted, err := w.processRepo.FailInterrupted(ctx, interruptedReason)
+	if err != nil {
+		w.logger.Error(fmt.Sprintf("could not fail document jobs interrupted by a restart: %v", err))
+		return
+	}
+	for _, proc := range interrupted {
+		w.logger.Warn(fmt.Sprintf("failed document job %s (document %s): a restart interrupted it", proc.ID, proc.DocumentID))
+	}
 }
 
 func (w *DocumentWorker) idle(ctx context.Context) {
