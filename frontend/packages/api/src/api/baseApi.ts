@@ -41,8 +41,7 @@ const prepareHeaders: NonNullable<Parameters<typeof fetchBaseQuery>[0]>["prepare
     const storedContextID = window.localStorage.getItem("moh.activeHealthContextId");
     const contextID = storedContextID ?? state.auth?.user?.activeHealthContext?.id ?? null;
     const contextBelongsToCurrentUser =
-      contextID &&
-      state.auth?.user?.healthContexts?.some((context) => context.id === contextID);
+      contextID && state.auth?.user?.healthContexts?.some((context) => context.id === contextID);
 
     if (contextBelongsToCurrentUser) {
       headers.set("X-Health-Context-ID", contextID);
@@ -98,7 +97,16 @@ const rawBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError
  * This prevents multiple simultaneous refresh requests,
  * which can break Keycloak refresh-token rotation.
  */
-let refreshPromise: Promise<boolean> | null = null;
+let refreshPromise: Promise<RefreshOutcome> | null = null;
+
+/**
+ * - refreshed: new cookies are set; retry the request.
+ * - rejected: the server answered 401, so the session has ended.
+ * - unavailable: a network drop, timeout or server error. Nothing says the
+ *   session ended, so the user stays signed in (and keeps unsaved work); the
+ *   request just fails and can be tried again.
+ */
+type RefreshOutcome = "refreshed" | "rejected" | "unavailable";
 
 function getUrl(args: string | FetchArgs): string {
   if (typeof args === "string") {
@@ -180,19 +188,23 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
           extraOptions,
         );
 
-        return !refreshResult.error;
+        if (!refreshResult.error) return "refreshed";
+        return refreshResult.error.status === 401 ? "rejected" : "unavailable";
       } catch {
-        return false;
+        return "unavailable";
       } finally {
         refreshPromise = null;
       }
     })();
   }
 
-  const refreshed = await refreshPromise;
+  const outcome = await refreshPromise;
 
-  if (!refreshed) {
+  if (outcome === "rejected") {
     api.dispatch(logout());
+    return result;
+  }
+  if (outcome === "unavailable") {
     return result;
   }
 

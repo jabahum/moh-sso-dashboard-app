@@ -3,6 +3,7 @@ import { useDispatch } from "react-redux";
 
 import { authApi } from "../api/auth.api";
 import { authLoaded, logout as logoutAction } from "./auth.slice";
+import { sessionEnded } from "./session-ended";
 
 let bootstrapStarted = false;
 
@@ -22,8 +23,8 @@ export default function AuthBootstrap() {
       }) as any,
     )
       .unwrap()
-      .catch(() => {
-        dispatch(logoutAction());
+      .catch((failure: unknown) => {
+        if (sessionEnded(failure)) dispatch(logoutAction());
       })
       .finally(() => {
         dispatch(authLoaded());

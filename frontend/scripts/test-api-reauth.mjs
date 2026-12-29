@@ -104,6 +104,101 @@ test("concurrent 401 responses share one refresh request", async () => {
   assert.equal(app.state().isAuthenticated, false);
 });
 
+test("a refresh that fails on the server or the network keeps the user signed in", async () => {
+  const outages = [
+    { error: { status: 503, data: { code: "SESSION_UNAVAILABLE" } } },
+    { error: { status: 500, data: {} } },
+    { error: { status: 429, data: {} } },
+    { error: { status: "FETCH_ERROR", error: "TypeError: Failed to fetch" } },
+    { error: { status: "TIMEOUT_ERROR", error: "AbortError" } },
+    () => {
+      throw new Error("network down");
+    },
+  ];
+  for (const outage of outages) {
+    const app = setup([unauthorized, outage]);
+    // The request fails with its own 401, without a retry, but nobody is signed out.
+    assert.equal(await app.query("/documents"), unauthorized);
+    assert.equal(app.state().isAuthenticated, true);
+    assert.equal(app.state().user?.id, "user-1");
+    assert.equal(app.calls.length, 2);
+  }
+});
+
+test("server errors and dropped connections on ordinary requests keep the user signed in", async () => {
+  for (const failure of [
+    { error: { status: 502, data: {} } },
+    { error: { status: "FETCH_ERROR", error: "TypeError: Failed to fetch" } },
+  ]) {
+    const app = setup([failure]);
+    assert.equal(await app.query("/auth/me"), failure);
+    assert.equal(app.state().isAuthenticated, true);
+    assert.equal(app.calls.length, 1);
+  }
+});
+
+const { sessionEnded } = loadSource("../packages/auth/src/auth/session-ended.ts");
+
+test("only a 401 counts as an ended session", () => {
+  assert.equal(sessionEnded({ status: 401, data: {} }), true);
+  assert.equal(sessionEnded({ error: { status: 401, data: {} } }), true);
+  for (const failure of [
+    { status: 500 },
+    { status: 503 },
+    { status: 403 },
+    { status: "FETCH_ERROR" },
+    { error: { status: "TIMEOUT_ERROR" } },
+    { error: { status: 502 } },
+    new Error("network down"),
+    undefined,
+    null,
+  ]) {
+    assert.equal(sessionEnded(failure), false, JSON.stringify(failure));
+  }
+});
+
+test("the session check signs the user out only when the server says the session ended", async () => {
+  let endpoints;
+  const { authApi } = loadSource("../packages/auth/src/api/auth.api.ts", {
+    "@moh-sso/config": { API: { auth: { me: () => "/auth/me", refresh: () => "/auth/refresh" } } },
+    "@moh-sso/api": {
+      baseApi: {
+        injectEndpoints: ({ endpoints: build }) => {
+          endpoints = build({
+            query: (definition) => definition,
+            mutation: (definition) => definition,
+          });
+          return { endpoints };
+        },
+      },
+    },
+    "../auth/auth.slice": auth,
+    "./session-ended": { sessionEnded },
+    "../auth/session-ended": { sessionEnded },
+  });
+  assert.ok(authApi);
+  const check = async (failure) => {
+    let state = auth.default(undefined, auth.loginSuccess({ user: { id: "user-1" } }));
+    await endpoints.me.onQueryStarted(undefined, {
+      dispatch: (action) => (state = auth.default(state, action)),
+      queryFulfilled: Promise.reject(failure),
+    });
+    return state;
+  };
+  for (const outage of [
+    { error: { status: 500 } },
+    { error: { status: 503 } },
+    { error: { status: "FETCH_ERROR" } },
+  ]) {
+    const state = await check(outage);
+    assert.equal(state.isAuthenticated, true, JSON.stringify(outage));
+    assert.equal(state.user?.id, "user-1");
+  }
+  const ended = await check({ error: { status: 401 } });
+  assert.equal(ended.isAuthenticated, false);
+  assert.equal(ended.user, null);
+});
+
 test("root-relative API constants are joined exactly once by the real RTK transport", async (t) => {
   const { fetchBaseQuery } = require("@reduxjs/toolkit/query/react");
   const OriginalRequest = globalThis.Request;
