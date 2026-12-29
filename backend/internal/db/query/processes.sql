@@ -69,6 +69,29 @@ SET status = 'FAILED',
     updated_at = NOW()
 WHERE id = $1;
 
+-- name: FailInterruptedProcesses :many
+-- Run when the document worker starts: a process still PROCESSING then was
+-- cut off by a restart or deploy, and nothing would ever finish it. Fails it
+-- and its document, so the document can be reprocessed.
+WITH interrupted AS (
+    UPDATE processes
+    SET status = 'FAILED',
+        error = sqlc.arg(reason)::text,
+        finished_at = NOW(),
+        updated_at = NOW()
+    WHERE status = 'PROCESSING'
+    RETURNING id, document_id
+), failed_documents AS (
+    UPDATE documents d
+    SET status = 'FAILED',
+        updated_at = NOW()
+    FROM interrupted
+    WHERE d.id = interrupted.document_id
+      AND d.status IN ('PENDING', 'PROCESSING')
+    RETURNING d.id
+)
+SELECT id, document_id FROM interrupted;
+
 -- name: CancelProcess :exec
 UPDATE processes
 SET status = 'CANCELLED',

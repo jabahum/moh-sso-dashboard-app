@@ -859,7 +859,7 @@ Mounted under `/api/v1/documents`. Context-scoped (see [Authentication and autho
 | `GET` | `/files/:id/view` | `documents:read` | View file. |
 | `GET` | `/files/:id/download` | `documents:read` | Download file. |
 | `GET` | `/:id/processes` | `documents:read` | Process history. |
-| `POST` | `/:id/reprocess` | `documents:process` | Reprocess. |
+| `POST` | `/:id/reprocess` | `documents:process` | Reprocess. Refused while the latest process is `PROCESSING`; an import a restart cut off is marked `FAILED` when the backend starts, so it can be reprocessed. |
 
 ### Document payloads
 

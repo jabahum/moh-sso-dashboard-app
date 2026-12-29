@@ -17,4 +17,7 @@ type ProcessRepository interface {
 	Complete(ctx context.Context, id uuid.UUID) error
 	Fail(ctx context.Context, id uuid.UUID, errMsg string) error
 	Cancel(ctx context.Context, id uuid.UUID) error
+	// FailInterrupted fails every process still PROCESSING, and its document,
+	// with reason. Only for worker start, when nothing can be running them.
+	FailInterrupted(ctx context.Context, reason string) ([]db.FailInterruptedProcessesRow, error)
 }

@@ -107,6 +107,10 @@ type Querier interface {
 	ExistsDocumentTemplateColumnName(ctx context.Context, arg ExistsDocumentTemplateColumnNameParams) (bool, error)
 	ExistsDocumentTemplateSheetCode(ctx context.Context, arg ExistsDocumentTemplateSheetCodeParams) (bool, error)
 	ExistsDocumentTemplateSheetName(ctx context.Context, arg ExistsDocumentTemplateSheetNameParams) (bool, error)
+	// Run when the document worker starts: a process still PROCESSING then was
+	// cut off by a restart or deploy, and nothing would ever finish it. Fails it
+	// and its document, so the document can be reprocessed.
+	FailInterruptedProcesses(ctx context.Context, reason string) ([]FailInterruptedProcessesRow, error)
 	FailProcess(ctx context.Context, arg FailProcessParams) error
 	FailSurveillanceImportBatch(ctx context.Context, arg FailSurveillanceImportBatchParams) error
 	FailedLoginsByUserInRange(ctx context.Context, arg FailedLoginsByUserInRangeParams) ([]FailedLoginsByUserInRangeRow, error)
