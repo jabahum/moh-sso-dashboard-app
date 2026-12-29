@@ -20,12 +20,12 @@ import { useGetUserQuery } from "@moh-sso/users/api";
 
 import {
   useDeleteDocumentMutation,
-  useGetDocumentProcessesQuery,
   useLazyDownloadDocumentQuery,
   useReprocessDocumentMutation,
 } from "../api";
-import type { DocumentProcess, DocumentResponse } from "../types";
+import type { DocumentResponse } from "../types";
 import "./documents-components.scss";
+import { useDocumentProcesses } from "../api/useDocumentProcesses";
 
 function formatFileSize(bytes?: number) {
   if (!bytes || bytes <= 0) {
@@ -99,16 +99,6 @@ function StatusTag({ status }: { status: string }) {
   return <Tag type={statusTypeMap[status] ?? "gray"}>{status}</Tag>;
 }
 
-function getLatestProcess(processes: DocumentProcess[]) {
-  if (processes.length === 0) {
-    return undefined;
-  }
-
-  return [...processes].sort(
-    (a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime(),
-  )[0];
-}
-
 function requiresProcessing(document: DocumentResponse) {
   const contentType = (document.content_type || "").toLowerCase();
 
@@ -180,17 +170,12 @@ function DocumentDetailPanelContent({ document, onClose }: Props) {
           uploaderUser.username
         : "—";
 
-  const { data: processes = [], isLoading: isLoadingProcesses } = useGetDocumentProcessesQuery(
-    document.id,
-    {
-      skip: !processable,
-      pollingInterval: processable ? 4000 : 0,
-    },
-  );
-
-  const latest = getLatestProcess(processes);
-
-  const status = (latest?.status || document.status || "UNKNOWN").toUpperCase();
+  const {
+    processes,
+    latest,
+    status,
+    isLoading: isLoadingProcesses,
+  } = useDocumentProcesses(document.id, { processable, documentStatus: document.status });
 
   const progress = latest?.progress ?? (status === "COMPLETED" ? 100 : 0);
 
