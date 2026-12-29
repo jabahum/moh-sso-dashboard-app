@@ -19,9 +19,9 @@ import (
 // restore did not fully succeed.
 func TestClientRoleHandlersReturnWarnings(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	user, clientUUID := uuid.New(), uuid.New()
-	body := `{"clientId":"clims","clientUuid":"` + clientUUID.String() + `","roles":["clims_access"]}`
-	emptyRoles := `{"clientId":"clims","clientUuid":"` + clientUUID.String() + `","roles":[]}`
+	user := uuid.New()
+	body := `{"clientId":"clims","clientUuid":"` + climsUUID + `","roles":["clims_access"]}`
+	emptyRoles := `{"clientId":"clims","clientUuid":"` + climsUUID + `","roles":[]}`
 	for _, tc := range []struct {
 		name, method, path, body string
 		hookErr                  error
@@ -62,5 +62,37 @@ func TestClientRoleHandlersReturnWarnings(t *testing.T) {
 				t.Fatalf("body = %s", recorder.Body.String())
 			}
 		})
+	}
+}
+
+// clims's name with another client's internal ID is a 400 on every client-role
+// endpoint, and nothing is changed.
+func TestClientRoleHandlersRefuseAClientUUIDOfAnotherClient(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	user := uuid.New()
+	body := `{"clientId":"clims","clientUuid":"` + platformUUID + `","roles":["identity_sync"]}`
+	repo := &clientRoleRepository{}
+	handler := NewHandler(NewService(repo, nil), nil, nil)
+	router := gin.New()
+	router.PUT("/users/:id/client-roles", handler.UpdateUserClientRoles)
+	router.POST("/users/:id/client-roles", handler.AddUserClientRoles)
+	router.DELETE("/users/:id/client-roles", handler.RemoveUserClientRoles)
+	router.GET("/users/:id/client-roles/:clientID", handler.GetUserClientRolesForClient)
+	for _, tc := range []struct{ method, path, body string }{
+		{http.MethodPut, "/users/" + user.String() + "/client-roles", body},
+		{http.MethodPost, "/users/" + user.String() + "/client-roles", body},
+		{http.MethodDelete, "/users/" + user.String() + "/client-roles", body},
+		{http.MethodGet, "/users/" + user.String() + "/client-roles/clims?clientUuid=" + platformUUID, ""},
+	} {
+		request := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		request.Header.Set("Content-Type", "application/json")
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "CLIENT_MISMATCH") {
+			t.Fatalf("%s %s = %d %s, want 400 CLIENT_MISMATCH", tc.method, tc.path, recorder.Code, recorder.Body.String())
+		}
+	}
+	if len(repo.targets) != 0 || len(repo.added) != 0 {
+		t.Fatalf("a mismatched request reached Keycloak: targets %v, added %v", repo.targets, repo.added)
 	}
 }

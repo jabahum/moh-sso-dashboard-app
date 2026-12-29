@@ -364,6 +364,10 @@ Admin user routes:
 | `DELETE` | `/api/v1/admin/users/:id/clients/:clientID/roles` | `users:roles:write` | Remove client roles from user. |
 | `PUT` | `/api/v1/admin/users/:id/client-roles` | `users:roles:write` | Replace/update user client role assignments. |
 
+The client is the one named by `clientId`: the backend looks up its internal ID in Keycloak. A
+`clientUuid` sent as well must be that client's internal ID, or the request gets 400
+`CLIENT_MISMATCH` and nothing changes.
+
 User health context assignments are listed under [Health contexts](#health-contexts).
 
 Preferred dynamic access management is through the RBAC user-access endpoints, because they validate Keycloak realm roles, client roles, and portal permission mappings together.

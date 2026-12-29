@@ -942,3 +942,17 @@ func normalizeRepositoryRoleNames(roles []string) []string {
 
 	return out
 }
+
+func (r *userRepository) ClientUUID(clientID string) (string, error) {
+	if r == nil || r.keycloakClient == nil {
+		return "", fmt.Errorf("user repository is not configured")
+	}
+	client, err := r.keycloakClient.GetClientByClientID(strings.TrimSpace(clientID))
+	if err != nil {
+		return "", err
+	}
+	if client == nil || client.ID == "" {
+		return "", fmt.Errorf("client not found: %s", clientID)
+	}
+	return client.ID, nil
+}

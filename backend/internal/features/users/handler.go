@@ -414,6 +414,11 @@ func (h *Handler) GetUserClientRolesForClient(c *gin.Context) {
 			},
 		)
 
+		if errors.Is(err, ErrClientMismatch) {
+			response.Fail(c, http.StatusBadRequest, "CLIENT_MISMATCH", ErrClientMismatch.Error())
+			return
+		}
+
 		response.Fail(
 			c,
 			http.StatusInternalServerError,
@@ -506,6 +511,10 @@ func (h *Handler) UpdateUserClientRoles(c *gin.Context) {
 			response.Fail(c, http.StatusBadRequest, "SERVICE_ONLY_ROLE", ErrServiceOnlyRole.Error())
 			return
 		}
+		if errors.Is(err, ErrClientMismatch) {
+			response.Fail(c, http.StatusBadRequest, "CLIENT_MISMATCH", ErrClientMismatch.Error())
+			return
+		}
 
 		response.Fail(
 			c,
@@ -577,6 +586,10 @@ func (h *Handler) AddUserClientRoles(c *gin.Context) {
 			response.Fail(c, http.StatusBadRequest, "SERVICE_ONLY_ROLE", ErrServiceOnlyRole.Error())
 			return
 		}
+		if errors.Is(err, ErrClientMismatch) {
+			response.Fail(c, http.StatusBadRequest, "CLIENT_MISMATCH", ErrClientMismatch.Error())
+			return
+		}
 		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to add user client roles")
 		return
 	}
@@ -631,6 +644,10 @@ func (h *Handler) RemoveUserClientRoles(c *gin.Context) {
 			"reason":      "request failed",
 		})
 
+		if errors.Is(err, ErrClientMismatch) {
+			response.Fail(c, http.StatusBadRequest, "CLIENT_MISMATCH", ErrClientMismatch.Error())
+			return
+		}
 		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to remove user client roles")
 		return
 	}
