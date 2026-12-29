@@ -1,19 +1,15 @@
-# Backend 1.36.0
+# Backend 1.37.0
 
 <!-- scoped-source-changes -->
 ### Source changes
 
-Changes since `backend/v1.35.0`.
+Changes since `backend/v1.36.0`.
 
-- Let connected systems notify audiences, look up their users, report status and receive portal events (`12deef30`)
-- Give connected applications people's work areas with each access decision (`2f3a3b5d`)
-- Merge remote-tracking branch 'upstream/main' into feat/platform-access-requests (`69ddd13e`)
-- Count the audit module's new systems route in the module schema test (`b06281f2`)
-- Merge remote-tracking branch 'upstream/main' into pin-audit-fix (`2df6787c`)
-- Let connected applications ask for a role for a person (`802435d8`)
-- feat(audit): integrate v0.3.0 (`0d55f407`)
-- Merge pull request #649 from jabahum/feat/platform-tasks (`59113c39`)
-- Merge remote-tracking branch 'upstream/main' into feat/audit-system-filter (`1d941593`)
-- Let connected applications give people tasks on their portal Home (`b8b9740e`)
-- Filter the audit log by system and by source (`ab3dbcb3`)
-- Let connected applications record audit events in the portal's audit log (`33f5bd81`)
+- Merge pull request #667 from jabahum/fix/token-audience (`f7815dbe`)
+- Merge pull request #665 from jabahum/fix/identity-sync-credentials (`48f8d69e`)
+- Accept only the portal web client's tokens on the portal API (`9829e141`)
+- Test that cookie writes from other origins never reach a handler (`aad565d0`)
+- Keep the portal's own clients and backend secrets out of identity sync (`d98c02a1`)
+- Refuse client API writes to the portal's own Keycloak clients (`1d8be2ef`)
+- Use one Compose file for production, replace MailHog with Mailpit (`bba9fd08`)
+- Set back-channel logout URLs on connected app clients (`b30d3aa2`)
