@@ -56,6 +56,7 @@ setting in the templates has a comment saying what it does.
 | Notifications: delivery worker | `NOTIFICATION_DELIVERY_WORKER_ENABLED`, `NOTIFICATION_DELIVERY_WORKER_INTERVAL`, `NOTIFICATION_DELIVERY_BATCH_SIZE` | [Notification delivery runbook](operations/notification-delivery-runbook.md) |
 | Notification timezone | `NOTIFICATION_TIMEZONE` | IANA zone that people's quiet hours are read in. Default `Africa/Kampala`. |
 | Notification retention | `NOTIFICATION_RETENTION_DAYS` | Deletes notifications, with their deliveries and read state, this many days after they were created. Runs at startup and every 6 hours. Default `90`; `0` keeps them. |
+| Audit log retention | `AUDIT_LOG_RETENTION_DAYS` | Deletes audit log rows this many days after they were recorded, 5,000 at a time. Runs at startup and every 6 hours. Default `365`; `0` keeps them. |
 | Names and contacts in emails and announcements | `PLATFORM_NAME`, `SYSTEM_ADMIN_NAME`, `SYSTEM_ADMIN_EMAIL`, `ADMIN_DASHBOARD_URL` | |
 | Report Scheduler: portal side | `HEALTH_BI_BASE_URL`, `HEALTH_BI_KEYCLOAK_CLIENT_*`, `HEALTH_BI_TIMEOUT`, `REPORT_SCHEDULER_*` | [Scheduler configuration](scheduler-configuration.md) |
 | Connected applications: platform API (optional) | `PLATFORM_AUTH_CLIENT_ID`, `PLATFORM_AUTH_CLIENT_SECRET`, `PLATFORM_AUTH_AUDIENCE` | [Identity contract](platform-identity.md) |

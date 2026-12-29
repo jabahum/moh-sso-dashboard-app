@@ -13,7 +13,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
   go build -trimpath -ldflags="-s -w" -o sso-server ./cmd/server && \
   go build -trimpath -ldflags="-s -w" -o moh-sso ./cmd/cli
 
-FROM alpine:3.19
+FROM alpine:3.25
 RUN apk --no-cache add ca-certificates tzdata su-exec
 WORKDIR /app
 COPY --from=builder /app/internal/db/migrations ./internal/db/migrations

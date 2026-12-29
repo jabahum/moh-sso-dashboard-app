@@ -179,6 +179,10 @@ type Config struct {
 	DQADBUsername string `mapstructure:"DQA_DB_USERNAME"`
 	DQADBPassword string `mapstructure:"DQA_DB_PASSWORD"`
 
+	// AuditLogRetentionDays deletes audit log rows this many days after they
+	// were recorded. 0 keeps them.
+	AuditLogRetentionDays int `mapstructure:"AUDIT_LOG_RETENTION_DAYS"`
+
 	// ==================================================
 	// SMTP / Retry / Notifications
 	// ==================================================
@@ -397,6 +401,7 @@ func setDefaults() {
 	viper.SetDefault("NOTIFICATION_DELIVERY_BATCH_SIZE", 20)
 	viper.SetDefault("NOTIFICATION_TIMEZONE", "Africa/Kampala")
 	viper.SetDefault("NOTIFICATION_RETENTION_DAYS", 90)
+	viper.SetDefault("AUDIT_LOG_RETENTION_DAYS", 365)
 
 	// ==================================================
 	// SMS defaults
@@ -532,6 +537,7 @@ func envBindings() map[string]string {
 		"NOTIFICATION_DELIVERY_BATCH_SIZE":      "NOTIFICATION_DELIVERY_BATCH_SIZE",
 		"NOTIFICATION_TIMEZONE":                 "NOTIFICATION_TIMEZONE",
 		"NOTIFICATION_RETENTION_DAYS":           "NOTIFICATION_RETENTION_DAYS",
+		"AUDIT_LOG_RETENTION_DAYS":              "AUDIT_LOG_RETENTION_DAYS",
 		"SMS_ENABLED":                           "SMS_ENABLED",
 		"SMS_PROVIDER":                          "SMS_PROVIDER",
 		"SMS_DEFAULT_COUNTRY_CODE":              "SMS_DEFAULT_COUNTRY_CODE",
@@ -1263,6 +1269,9 @@ func validateNotificationConfig(c *Config) error {
 func validateNotificationDeliveryConfig(c *Config) error {
 	if c.Notification.RetentionDays < 0 {
 		return errors.New("NOTIFICATION_RETENTION_DAYS must be 0 or more")
+	}
+	if c.AuditLogRetentionDays < 0 {
+		return errors.New("AUDIT_LOG_RETENTION_DAYS must be 0 or more")
 	}
 	if c.NotificationDelivery.WorkerInterval <= 0 {
 		return errors.New("NOTIFICATION_DELIVERY_WORKER_INTERVAL must be greater than 0")

@@ -21,7 +21,7 @@ for service in backend-db observatory-db; do
   mv "$destination/$service.sql.gz.partial" "$destination/$service.sql.gz"
 done
 container=$(container_for backend)
-docker run --rm --volumes-from "$container:ro" alpine:3.19 tar -C /data/uploads -czf - . > "$destination/uploads.tar.gz.partial"
+docker run --rm --volumes-from "$container:ro" alpine:3.25 tar -C /data/uploads -czf - . > "$destination/uploads.tar.gz.partial"
 tar -tzf "$destination/uploads.tar.gz.partial" > /dev/null
 mv "$destination/uploads.tar.gz.partial" "$destination/uploads.tar.gz"
 printf 'Distribution backup completed: %s\n' "$destination"

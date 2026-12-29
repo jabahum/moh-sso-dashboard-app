@@ -62,6 +62,10 @@ const announcementSchedulerInterval = time.Minute
 // NOTIFICATION_RETENTION_DAYS are deleted.
 const notificationRetentionInterval = 6 * time.Hour
 
+// auditRetentionInterval is how often audit log rows past
+// AUDIT_LOG_RETENTION_DAYS are deleted.
+const auditRetentionInterval = 6 * time.Hour
+
 func enabledDeliveryWorkers(cfg *config.Config) []string {
 	if cfg.CoreOnly() {
 		return []string{}
@@ -166,6 +170,20 @@ func startBackgroundWorkers(ctx context.Context, deps workerDependencies) (core.
 					return
 				}
 				deps.Logger.Info(fmt.Sprintf("deleted %d notifications older than %d days", deleted, deps.Config.Notification.RetentionDays))
+			})
+			return ctx.Err()
+		}})
+	}
+	if deps.AuditService != nil && deps.Config != nil && deps.Config.AuditLogRetentionDays > 0 {
+		days := deps.Config.AuditLogRetentionDays
+		audit := deps.AuditService
+		tasks = append(tasks, core.WorkerTask{Name: "audit-retention", Run: func(ctx context.Context) error {
+			audit.RunAuditRetention(ctx, time.Duration(days)*24*time.Hour, auditRetentionInterval, func(deleted int64, err error) {
+				if err != nil {
+					deps.Logger.Error(fmt.Sprintf("old audit log cleanup failed after deleting %d: %v", deleted, err))
+					return
+				}
+				deps.Logger.Info(fmt.Sprintf("deleted %d audit log rows older than %d days", deleted, days))
 			})
 			return ctx.Err()
 		}})
