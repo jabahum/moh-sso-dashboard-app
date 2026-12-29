@@ -35,7 +35,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # ======================
 # Stage 2: Runtime
 # ======================
-FROM alpine:3.19
+FROM alpine:3.25
 
 ARG VERSION=dev
 ARG COMMIT=none
