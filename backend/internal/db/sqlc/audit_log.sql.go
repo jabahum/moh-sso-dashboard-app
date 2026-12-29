@@ -77,6 +77,31 @@ func (q *Queries) CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) 
 	return err
 }
 
+const deleteAuditLogsCreatedBefore = `-- name: DeleteAuditLogsCreatedBefore :execrows
+DELETE FROM audit_logs
+WHERE id IN (
+  SELECT old.id
+  FROM audit_logs old
+  WHERE old.created_at < $1::timestamptz
+  ORDER BY old.created_at
+  LIMIT $2::int
+)
+`
+
+type DeleteAuditLogsCreatedBeforeParams struct {
+	CreatedBefore time.Time `json:"created_before"`
+	BatchSize     int32     `json:"batch_size"`
+}
+
+// Deletes one batch of audit rows older than the cutoff, oldest first.
+func (q *Queries) DeleteAuditLogsCreatedBefore(ctx context.Context, arg DeleteAuditLogsCreatedBeforeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAuditLogsCreatedBefore, arg.CreatedBefore, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const failedLoginsByUserInRange = `-- name: FailedLoginsByUserInRange :many
 SELECT user_id, COUNT(*) AS failure_count
 FROM audit_logs

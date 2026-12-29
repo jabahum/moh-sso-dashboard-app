@@ -32,6 +32,18 @@ ORDER BY login_count DESC
 LIMIT sqlc.arg(row_limit);
 
 
+-- name: DeleteAuditLogsCreatedBefore :execrows
+-- Deletes one batch of audit rows older than the cutoff, oldest first.
+DELETE FROM audit_logs
+WHERE id IN (
+  SELECT old.id
+  FROM audit_logs old
+  WHERE old.created_at < sqlc.arg(created_before)::timestamptz
+  ORDER BY old.created_at
+  LIMIT sqlc.arg(batch_size)::int
+);
+
+
 -- name: FirstLoginForUser :one
 SELECT created_at
 FROM audit_logs
@@ -78,28 +90,6 @@ WHERE action = 'login'
 GROUP BY user_agent
 ORDER BY count DESC;
 
-
--- core pagination index: newest first
-CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at_id_desc
-ON audit_logs (created_at DESC, id DESC);
-
--- filtering
-CREATE INDEX IF NOT EXISTS idx_audit_logs_action
-ON audit_logs (action);
-
-CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id
-ON audit_logs (user_id);
-
--- common JSONB filters (ip, client_id, success)
--- note: only add if you actually filter on these frequently
-CREATE INDEX IF NOT EXISTS idx_audit_logs_metadata_ip
-ON audit_logs ((metadata->>'ip'));
-
-CREATE INDEX IF NOT EXISTS idx_audit_logs_metadata_client_id
-ON audit_logs ((metadata->>'client_id'));
-
-CREATE INDEX IF NOT EXISTS idx_audit_logs_metadata_success
-ON audit_logs ((metadata->>'success'));
 
 -- name: RecentFailedSignIns :many
 -- Include the current event name and historical login events; require an explicit failure.

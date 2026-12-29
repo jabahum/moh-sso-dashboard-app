@@ -75,6 +75,8 @@ type Querier interface {
 	// =====================================================
 	CreateUser(ctx context.Context, arg CreateUserParams) error
 	CreateWeeklyStatus(ctx context.Context, arg CreateWeeklyStatusParams) (WeeklyStatus, error)
+	// Deletes one batch of audit rows older than the cutoff, oldest first.
+	DeleteAuditLogsCreatedBefore(ctx context.Context, arg DeleteAuditLogsCreatedBeforeParams) (int64, error)
 	DeleteClient(ctx context.Context, id uuid.UUID) error
 	DeleteDisease(ctx context.Context, id uuid.UUID) error
 	DeleteDistrict(ctx context.Context, id uuid.UUID) error
