@@ -1,5 +1,24 @@
 # @moh-sso/ui
 
+## 1.38.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/types@1.38.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.36.0`.
+
+- Reword a comment the architecture check reads as a shell import (`fa596a21`)
+- Keep hosted modules from drawing the portal's header inside the portal (`a59936d9`)
+
 ## 1.37.0
 
 ### Minor Changes
@@ -12,6 +31,7 @@
   - @moh-sso/types@1.37.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.35.0`.

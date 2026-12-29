@@ -1,5 +1,24 @@
 # @moh-sso/clients
 
+## 1.37.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/rbac@1.37.0
+  - @moh-sso/framework@1.38.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.36.0`.
+
+- Set back-channel logout URLs on connected app clients (`b30d3aa2`)
+
 ## 1.36.0
 
 ### Minor Changes
@@ -13,6 +32,7 @@
   - @moh-sso/framework@1.37.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.35.0`.
