@@ -342,7 +342,9 @@ async function main() {
           "Hide it while props.navigation is set, or set spec.sideNavigation: false in the manifest to keep it.",
         );
       if (!chrome.failures.length && !chrome.warnings.length)
-        pass("Leaves the header, sign-out and side panel to the portal");
+        pass(
+          "Leaves the header, sign-out and side panel to the portal on the screen shown before sign-in (open the module in the portal while signed in to check the rest)",
+        );
       if (outcome.mounted.leftover)
         warn(`unmount left ${outcome.mounted.leftover} element(s) in the container`);
       else pass("Unmounted cleanly");

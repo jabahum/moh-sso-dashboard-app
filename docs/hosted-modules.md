@@ -263,6 +263,13 @@ fails when it draws a top bar (`role="banner"`, a Carbon header, or a `<header>`
 that is not inside a section of the page) or a sign-out control. It warns about a
 sidebar drawn while `navigation` is set.
 
+The check sees only what the module draws **before anyone signs in to it**: it
+mounts the module without a user, so a module that waits for its own Keycloak
+sign-in shows its loading or sign-in screen, and a layout drawn only for a
+signed-in user is never checked. A pass therefore does not prove the module is
+clean. Before registering a module, also open it in the portal while signed in
+and confirm the portal shows one header, one sign-out and one menu.
+
 ## Build the module
 
 The module is one browser ES module (the entry) plus any chunks, CSS and data files
@@ -474,6 +481,9 @@ Each step is labelled with the system it changes; see
    lifecycle exports. With `MOUNT=1` it also mounts and unmounts the module and
    fails if the module draws its own top bar or sign-out inside the portal
    ([leave the portal's own controls to the portal](#leave-the-portals-own-controls-to-the-portal)).
+   It mounts the module without a signed-in user, so also open the module in a
+   test portal while signed in and check that the portal shows one header, one
+   sign-out and one menu.
 
 3. **Portal:** **Admin → Systems → Import manifest**. Review the preview, import,
    then move the application through configured → validated → approved → active.

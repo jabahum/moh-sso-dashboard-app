@@ -68,7 +68,9 @@ with the portal's origin. It reports:
 - a missing CORS header or wrong content type;
 - a bundled copy of React;
 - an import the portal's map does not provide;
-- with `MOUNT=1`, a top bar or sign-out control drawn inside the portal.
+- with `MOUNT=1`, a top bar or sign-out control drawn inside the portal, on the
+  screen the module shows before anyone signs in to it (check the signed-in
+  screens by opening the module in the portal).
 
 It then imports the entry in Chromium the way the shell does and checks the
 three exports. With `MOUNT=1`, it also mounts the module with the given config
