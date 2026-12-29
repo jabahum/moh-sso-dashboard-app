@@ -23,14 +23,14 @@ import {
   useDeleteDocumentMutation,
   useExportDataPreviewMutation,
   useGetDocumentDataPreviewQuery,
-  useGetDocumentProcessesQuery,
   useGetDocumentQuery,
   useGetTemplateStructureQuery,
   useLazyDownloadDocumentQuery,
   useReprocessDocumentMutation,
 } from "../../../api";
-import type { DataPreviewSheet, DocumentProcess, DocumentResponse } from "../../../types";
+import type { DataPreviewSheet, DocumentResponse } from "../../../types";
 import "../../../components/documents-components.scss";
+import { useDocumentProcesses } from "../../../api/useDocumentProcesses";
 
 function formatDateTime(iso?: string | null) {
   if (!iso) {
@@ -154,16 +154,6 @@ function StatusTag({ status }: { status: string }) {
   };
 
   return <Tag type={statusTypeMap[status] ?? "gray"}>{status}</Tag>;
-}
-
-function getLatestProcess(processes: DocumentProcess[]) {
-  if (processes.length === 0) {
-    return undefined;
-  }
-
-  return [...processes].sort(
-    (a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime(),
-  )[0];
 }
 
 function requiresProcessing(document?: Partial<DocumentResponse>) {
@@ -730,18 +720,12 @@ function DocumentDetailsPageContent() {
 
   const reportDate = document?.metadata?.report_date ?? "";
 
-  const { data: processes = [], isFetching: processesRefreshing } = useGetDocumentProcessesQuery(
-    id ?? "",
-    {
-      skip: !id || !processable,
-      pollingInterval: processable ? 3000 : 0,
-    },
-  );
-
-  const latest = useMemo(() => getLatestProcess(processes), [processes]);
-
-  const status = (latest?.status || document?.status || "UNKNOWN").toUpperCase();
-  const isProcessing = status === "PENDING" || status === "PROCESSING";
+  const {
+    latest,
+    status,
+    isProcessing,
+    isFetching: processesRefreshing,
+  } = useDocumentProcesses(id, { processable, documentStatus: document?.status });
 
   const {
     data: preview,

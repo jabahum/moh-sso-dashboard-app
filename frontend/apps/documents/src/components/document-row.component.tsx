@@ -3,14 +3,14 @@ import { DataVis_1, Download, TrashCan, Renew } from "@carbon/react/icons";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
-  useGetDocumentProcessesQuery,
   useLazyDownloadDocumentQuery,
   useDeleteDocumentMutation,
   useReprocessDocumentMutation,
 } from "../api";
 import { useGetUserQuery } from "@moh-sso/users/api";
 import { selectUser, useModal, useToast } from "@moh-sso/framework";
-import type { DocumentProcess, DocumentResponse } from "../types";
+import type { DocumentResponse } from "../types";
+import { useDocumentProcesses } from "../api/useDocumentProcesses";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -23,7 +23,10 @@ function StatusTag({ status, reason }: { status: string; reason?: string | null 
     CANCELLED: "magenta",
   };
   return (
-    <Tag type={colorMap[status] || "gray"} title={status === "FAILED" ? (reason ?? undefined) : undefined}>
+    <Tag
+      type={colorMap[status] || "gray"}
+      title={status === "FAILED" ? (reason ?? undefined) : undefined}
+    >
       {status}
     </Tag>
   );
@@ -79,13 +82,6 @@ function formatDateTime(iso?: string): string {
   return `${date} at ${time}`;
 }
 
-function getLatestProcess(processes: DocumentProcess[]): DocumentProcess | undefined {
-  if (!processes.length) return undefined;
-  return [...processes].sort(
-    (a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime(),
-  )[0];
-}
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 type Props = {
@@ -102,13 +98,10 @@ export function DocumentRow({ document }: Props) {
 
   const processable = requiresProcessing(document);
 
-  const { data: processes = [] } = useGetDocumentProcessesQuery(document.id, {
-    skip: !processable,
-    pollingInterval: processable ? 3000 : 0,
+  const { latest, status } = useDocumentProcesses(document.id, {
+    processable,
+    documentStatus: document.status,
   });
-
-  const latest = getLatestProcess(processes);
-  const status = (latest?.status || document.status || "UNKNOWN").toUpperCase();
 
   const reportDate = document.metadata?.report_date ?? "—";
   const templateCode = document.metadata?.template_code || "No template";
@@ -208,9 +201,7 @@ export function DocumentRow({ document }: Props) {
         {reportDate}
       </TableCell>
       <TableCell className="documents-secondary-cell">{uploaderName}</TableCell>
-      <TableCell className="documents-nowrap-cell">
-        {formatDateTime(document.created_at)}
-      </TableCell>
+      <TableCell className="documents-nowrap-cell">{formatDateTime(document.created_at)}</TableCell>
       <TableCell>
         <StatusTag status={status} reason={latest?.error ?? latest?.message} />
       </TableCell>
