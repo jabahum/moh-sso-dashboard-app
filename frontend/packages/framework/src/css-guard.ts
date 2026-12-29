@@ -30,6 +30,51 @@ const GLOBAL = "styles the portal's own markup";
 const CARBON = "restyles every Carbon component on the page";
 const FONT = "loads IBM Plex, which the portal already provides";
 
+/**
+ * Splits a selector list at its top-level commas: not at an escaped comma
+ * (Tailwind's `.max-h-\\[min\\(15rem\\,40svh\\)\\]`), inside parentheses
+ * (`:is(.a, .b)`), inside an attribute selector or inside a quoted string.
+ */
+function splitSelectorList(prelude: string): string[] {
+  const selectors: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let start = 0;
+  for (let index = 0; index < prelude.length; index++) {
+    const char = prelude[index];
+    if (char === "\\") {
+      index++;
+    } else if (quote) {
+      if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "(" || char === "[") {
+      depth++;
+    } else if ((char === ")" || char === "]") && depth > 0) {
+      depth--;
+    } else if (char === "," && depth === 0) {
+      selectors.push(prelude.slice(start, index));
+      start = index + 1;
+    }
+  }
+  selectors.push(prelude.slice(start));
+  return selectors;
+}
+
+/**
+ * The selector with each escape read: an escaped letter, digit, `-` or `_`
+ * (also as a hex escape such as `\\62 `) becomes itself, so `\\62 ody` is
+ * `body`; any other escaped character becomes `_`, so it stays part of the name
+ * it is in and is never taken for a combinator, attribute or id.
+ */
+function readEscapes(selector: string): string {
+  return selector.replace(/\\(?:([0-9a-f]{1,6})\s?|([\s\S]))/gi, (_, hex: string, char: string) => {
+    const code = hex ? Number.parseInt(hex, 16) : 0;
+    const value = hex ? String.fromCodePoint(code > 0 && code <= 0x10ffff ? code : 0xfffd) : char;
+    return /^[\w-]$/.test(value) ? value : "_";
+  });
+}
+
 function firstCompound(selector: string): string {
   return selector.trim().split(/\s*[\s>+~]\s*/)[0] ?? "";
 }
@@ -40,7 +85,7 @@ function selectorProblem(selector: string, scope?: string): string | undefined {
   if (scope) {
     return trimmed.startsWith(scope) ? undefined : `is outside the module's scope ${scope}`;
   }
-  const first = firstCompound(trimmed);
+  const first = firstCompound(readEscapes(trimmed));
   // html, body and :root reach the whole page whatever else the selector says.
   if (/^(?:html|body|:root)(?![\w-])/i.test(first)) return GLOBAL;
   // Carbon Charts' own classes (.cds--cc--*, .cds--chart-holder) only style charts.
@@ -79,7 +124,7 @@ export function cssGuardProblems(css: string, options: CssGuardOptions = {}): Cs
         } else stack.push("at");
       } else {
         if (parent === undefined || parent === "at") {
-          for (const selector of prelude.split(",")) {
+          for (const selector of splitSelectorList(prelude)) {
             if (options.allow?.includes(selector.trim())) continue;
             const reason = selectorProblem(selector, options.scope);
             if (reason) problems.push({ selector: selector.trim(), reason });

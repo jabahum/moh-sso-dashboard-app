@@ -62,3 +62,29 @@ test("scope requires every rule to start with the module's root, and allow accep
   assert.deepEqual(selectors(css, { scope: ".reports-app" }), [".other", ".cds--data-table td"]);
   assert.deepEqual(selectors(css, { allow: [".cds--data-table td"] }), []);
 });
+
+test("escaped characters and commas inside a selector do not split it (Tailwind classes)", () => {
+  // From @moh-sso/clims 2.8.0: scoped rules whose class names escape commas,
+  // brackets, parentheses, percent signs and spaces.
+  const css = `
+    .clims-module .max-h-\\[min\\(15rem\\,40svh\\)\\] { max-height: min(15rem, 40svh) }
+    .clims-module .grid-cols-\\[minmax\\(0\\,1fr\\)_auto\\] { display: grid }
+    .clims-module .w-\\[calc\\(100\\%\\ -\\ 2rem\\)\\] { width: calc(100% - 2rem) }
+    .clims-module .\\!flex, .clims-module .md\\:hover\\:underline:hover { display: flex }
+    .clims-module :is(.a, .b), .clims-module a[title="x, y"] { color: red }`;
+  assert.deepEqual(selectors(css), []);
+});
+
+test("escapes and inner commas do not hide a global rule", () => {
+  const css = `
+    .\\!flex { display: flex }
+    :where(p, li) { color: red }
+    \\62 ody { margin: 0 }
+    .clims-module .a, body { margin: 0 }`;
+  // .\\!flex is the module's own class (Tailwind's !flex), like .flex; \\62 ody is body.
+  assert.deepEqual(selectors(css), [":where(p, li)", "\\62 ody", "body"]);
+});
+
+test("an out-of-range hex escape is read as a replacement character, not an error", () => {
+  assert.deepEqual(selectors(`.app .\\110000x { color: red } \\0 { color: red }`), ["\\0"]);
+});
