@@ -275,6 +275,24 @@ and confirm the portal shows one header, one sign-out and one menu.
 The module is one browser ES module (the entry) plus any chunks, CSS and data files
 next to it.
 
+- **Ship the entry as a native ES module.** The shell loads it with the browser's
+  own `import(entryUrl)` and gives it the portal's import map for the shared
+  libraries. The shell has no SystemJS, Webpack Module Federation, UMD or CommonJS
+  loader, and will not get one: every user would download it for the sake of one
+  module. So an entry built as a `System.register` bundle, a Federation
+  `remoteEntry.js`, a UMD file or `require()` calls does not load.
+  - With Vite, Rollup or esbuild, build with `format: "es"`, as the
+    configuration below does.
+  - With Webpack, build an ES module library (`experiments.outputModule: true`,
+    `output.library.type: "module"`) and mark the shared libraries as externals.
+  - If a bundle cannot be rebuilt, put a small ES module entry in front of it.
+    The entry exports the lifecycle and loads the old bundle in `bootstrap`,
+    using a loader it bundles itself: for example the Federation runtime or
+    SystemJS. The loader then runs only while your module is open, and only for
+    your module. Shared libraries loaded this way are separate copies, so React
+    and `@moh-sso/*` must still come from the portal's import map as described
+    below.
+
 - **Depend on `@moh-sso/framework`.** It re-exports every `@moh-sso` shared package
   (auth, API, config, UI, the microfrontend and extension runtime), so a module
   needs one portal dependency instead of nine. Its `@moh-sso/framework/testing`
@@ -510,7 +528,7 @@ and take it through review again. Releasing new module code at the same
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Application unavailable" in the portal                                   | The application is not active, the user lacks every `access.roles` role, or the manifest's `route` does not match. Check its lifecycle status and the user's roles in Admin → RBAC.                             |
 | "Unable to load @scope/name. Failed to fetch dynamically imported module" | The entry is unreachable or CORS blocks it. Run `make module-check`; the browser console shows the blocked URL.                                                                                                 |
-| "The application must export bootstrap, mount and unmount functions."     | The entry does not export all three as named functions.                                                                                                                                                         |
+| "The application must export bootstrap, mount and unmount functions."     | The entry does not export all three as named functions, or it is not an ES module: a SystemJS, Module Federation, UMD or CommonJS bundle loads with no exports. See [build the module](#build-the-module).      |
 | The portal shows two headers, two sign-out buttons or two menus           | The module draws its own top bar or sidebar inside the portal. Hide them when `isHostedInPortal()` is true; see [leave the portal's own controls to the portal](#leave-the-portals-own-controls-to-the-portal). |
 | "Invalid hook call" or two Reacts in the console                          | React was bundled into the module. Mark it external. `make module-check` reports `contains a bundled copy of React`.                                                                                            |
 | `Failed to resolve module specifier "x"`                                  | The module imports a library the portal's import map does not provide. Bundle it.                                                                                                                               |
