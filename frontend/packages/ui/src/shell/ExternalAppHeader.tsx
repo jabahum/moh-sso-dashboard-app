@@ -1,6 +1,7 @@
 import AppMenu from "../navigation/appmenu/AppMenu.component";
 import AppGridContent from "../navigation/appmenu/AppGridContent";
 import UserHeader from "./UserHeader.component";
+import { isHostedInPortal } from "./portalHost";
 
 export type ExternalAppLink = {
   id: string;
@@ -35,7 +36,11 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-/** Shared MOH chrome for independently hosted React apps. Requires no portal auth/store/router. */
+/**
+ * Shared MOH chrome for independently hosted React apps. Requires no portal auth/store/router.
+ * Inside the portal it renders nothing: the portal already shows its own header, application
+ * switcher, profile and sign-out, so an app embedded as a hosted module needs no change.
+ */
 export function ExternalAppHeader({
   appName,
   username,
@@ -47,6 +52,7 @@ export function ExternalAppHeader({
   onProfile,
   onLogout,
 }: ExternalAppHeaderProps) {
+  if (isHostedInPortal()) return null;
   if (!isHttpUrl(portalUrl)) {
     throw new Error("ExternalAppHeader requires an absolute HTTP(S) portalUrl without credentials");
   }
