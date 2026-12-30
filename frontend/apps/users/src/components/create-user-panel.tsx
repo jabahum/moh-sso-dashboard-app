@@ -257,9 +257,17 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
           );
         }
       } else if (initialUser?.id) {
+        // The two account flags go only when changed here, so an edit opened
+        // before someone else disabled the account can't turn it back on.
+        const initial = createFormState(initialUser);
         const saved = await updateUser({
           id: initialUser.id,
-          data: buildPayload(),
+          data: {
+            ...buildPayload(),
+            enabled: form.enabled !== initial.enabled ? form.enabled : undefined,
+            emailVerified:
+              form.emailVerified !== initial.emailVerified ? form.emailVerified : undefined,
+          },
         }).unwrap();
 
         if (saved.onboardingEmail === "failed") {
