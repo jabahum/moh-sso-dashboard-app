@@ -12,7 +12,6 @@ import {
 } from "@carbon/react";
 import { Add } from "@carbon/react/icons";
 import {
-  DataTablePagination,
   DataTableShell,
   ErrorState,
   PageLoading,
@@ -20,10 +19,11 @@ import {
   TableStatusTag,
   useAuthorization,
   useHeaderPanel,
+  usePagedRows,
   useToast,
 } from "@moh-sso/framework";
 import type { Client } from "@moh-sso/framework";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { ClientFilters } from "../components/ClientFilters";
 import { useEnableClientModal } from "../components/useEnableClientModal";
@@ -90,12 +90,6 @@ export default function ClientsPage() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
 
   /* -----------------------------
-   * Pagination
-   * ----------------------------- */
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  /* -----------------------------
    * Data
    * ----------------------------- */
   const { data: clients = [], isLoading, isError, error, refetch } = useListClientsQuery();
@@ -134,13 +128,6 @@ export default function ClientsPage() {
   const [secretClient, setSecretClient] = useState<Client | null>(null);
 
   /* -----------------------------
-   * Reset page on filter change
-   * ----------------------------- */
-  useEffect(() => {
-    setPage(1);
-  }, [statusFilter, typeFilter, search]);
-
-  /* -----------------------------
    * Filtering
    * ----------------------------- */
   const filteredClients = useMemo(() => {
@@ -158,12 +145,12 @@ export default function ClientsPage() {
   }, [clients, statusFilter, typeFilter, search]);
 
   /* -----------------------------
-   * Pagination slice
+   * Pagination: the shared pager keeps the page inside the list, so deleting
+   * the last client on a page shows the page before it.
    * ----------------------------- */
-  const paginatedClients = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filteredClients.slice(start, start + pageSize);
-  }, [filteredClients, page, pageSize]);
+  const { pageRows: paginatedClients, pagination } = usePagedRows(filteredClients, {
+    resetKey: `${statusFilter}|${typeFilter}|${search}`,
+  });
 
   /* -----------------------------
    * Rows
@@ -424,16 +411,7 @@ export default function ClientsPage() {
               }}
             </DataTable>
 
-            {/* ================= PAGINATION ================= */}
-            <DataTablePagination
-              page={page}
-              pageSize={pageSize}
-              totalItems={filteredClients.length}
-              onChange={({ page, pageSize }) => {
-                setPage(page);
-                setPageSize(pageSize);
-              }}
-            />
+            {pagination}
           </>
         )}
       </DataTableShell>
