@@ -55,7 +55,8 @@ const createFormState = (initialClient?: Client): ClientFormState => ({
   baseUrl: initialClient?.baseUrl ?? "",
   redirectUrisText: (initialClient?.redirectUris ?? []).join("\n"),
   webOriginsText: (initialClient?.webOrigins ?? []).join("\n"),
-  icon: initialClient?.icon ?? "",
+  // The backend keeps the icon in the ui.icon attribute.
+  icon: initialClient?.icon || initialClient?.attributes?.["ui.icon"] || "",
 });
 
 export function ClientFormPanel(props: Props) {

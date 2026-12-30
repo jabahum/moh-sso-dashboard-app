@@ -435,6 +435,8 @@ Create (`POST /api/v1/clients`) and update (`PUT /api/v1/clients/:id`). `clientI
 accepted on create only. Create also accepts Keycloak flow settings (for example
 `standardFlowEnabled`, `serviceAccountsEnabled`, `defaultClientScopes`, `protocolMappers`);
 see the OpenAPI schema `clients.CreateClientRequest` for the full list.
+On update, `adminUrl` (where Keycloak sends back-channel calls such as logout) is kept
+when it is left out or `null`; send `""` to clear it.
 
 ```json
 {

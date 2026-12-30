@@ -70,7 +70,7 @@ type UpdateClientRequest struct {
 	Enabled      bool              `json:"enabled"`
 	RootURL      string            `json:"rootUrl"`
 	BaseURL      string            `json:"baseUrl"`
-	AdminURL     string            `json:"adminUrl"`
+	AdminURL     *string           `json:"adminUrl"` // back-channel logout target: kept when left out or null, "" clears it
 	RedirectURIs []string          `json:"redirectUris"`
 	WebOrigins   []string          `json:"webOrigins"`
 	Attributes   map[string]string `json:"attributes"`
