@@ -60,7 +60,6 @@ import { UserSessionsPanel } from "../components/UserSessionsPanel";
 import { UserBulkModal, type BulkOutcome, type BulkUserTask } from "../components/UserBulkModals";
 import {
   displayName,
-  enableInvites,
   nameList,
   nextSort,
   SIGN_UP_LABELS,
@@ -102,8 +101,6 @@ const RESPONSIVE_COLUMN_CLASS: Record<string, string | undefined> = {
   lastLogin: "users-table__col--hide-md",
 };
 
-type BulkAction = "enable" | "disable" | null;
-
 /** "+256772123456" → "+256 772 123 456"; other numbers are shown as stored. */
 function formatPhone(phone?: string): string {
   if (!phone) return "";
@@ -134,8 +131,6 @@ export default function UsersPage() {
     skip: !canWriteUsers,
     pollingInterval: 120_000,
   });
-
-  const [bulkAction, setBulkAction] = useState<BulkAction>(null);
 
   /* -----------------------------
    * Filters
@@ -391,12 +386,13 @@ export default function UsersPage() {
     const count = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
     const done = outcome.done.length ? `${outcome.summary} ${nameList(people(outcome.done))}.` : "";
     const skipped = outcome.skipped.length
-      ? ` Skipped ${nameList(people(outcome.skipped))}: no email address.`
+      ? ` Skipped ${nameList(people(outcome.skipped))}: ${outcome.skippedReason}.`
       : "";
+    const note = outcome.note ? ` ${outcome.note}` : "";
     if (outcome.failed.length === 0) {
       toast.success({
         title: `Done for ${count(outcome.done.length)}`,
-        subtitle: `${done}${skipped}`.trim(),
+        subtitle: `${done}${skipped}${note}`.trim(),
       });
       return;
     }
@@ -405,7 +401,7 @@ export default function UsersPage() {
       title: `${count(outcome.failed.length)} not changed`,
       subtitle: `${done} Not done for ${nameList(people(outcome.failed.map((f) => f.user)))}${
         outcome.failed.length === 1 ? `: ${first.reason}` : ` (first reason: ${first.reason})`
-      }.${skipped}`.trim(),
+      }.${skipped}${note}`.trim(),
       timeout: 0,
     });
   };
@@ -577,37 +573,9 @@ export default function UsersPage() {
                   onCancel={getBatchActionProps().onCancel}
                   users={selectedUsers}
                   currentUserId={currentUser?.id}
-                  loadingAction={bulkAction}
-                  onEnable={async () => {
-                    try {
-                      setBulkAction("enable");
-
-                      const results = await Promise.all(
-                        selectedUsers.map(async (u) => ({
-                          username: u.username,
-                          ...(await toggleUser({ id: u.id, enabled: true }).unwrap()),
-                        })),
-                      );
-                      const { emailed, failed } = enableInvites(results);
-                      const parts = [`${selectedUsers.length} user(s) enabled.`];
-                      if (emailed.length > 0)
-                        parts.push(`Emailed a link to set a password: ${nameList(emailed)}.`);
-                      if (failed.length > 0) {
-                        parts.push(
-                          `The email to set a password could not be sent to ${nameList(failed)}; resend it with Resend invite.`,
-                        );
-                        toast.warning({ title: "Users enabled", subtitle: parts.join(" "), timeout: 0 });
-                      } else {
-                        toast.success({ title: "Users enabled", subtitle: parts.join(" ") });
-                      }
-                    } catch {
-                      toast.error({
-                        title: "Enable failed",
-                        subtitle: "Some users could not be enabled.",
-                      });
-                    } finally {
-                      setBulkAction(null);
-                    }
+                  onEnable={() => {
+                    setBulkUsers(selectedUsers);
+                    setBulkTask("enable");
                   }}
                   onGrantApplication={
                     canGrantApplications
@@ -633,7 +601,7 @@ export default function UsersPage() {
                         }
                       : undefined
                   }
-                  onDisable={async () => {
+                  onDisable={() => {
                     if (selectedUsers.some((user) => user.id === currentUser?.id)) {
                       toast.error({
                         title: "Cannot disable your own account",
@@ -641,25 +609,8 @@ export default function UsersPage() {
                       });
                       return;
                     }
-                    try {
-                      setBulkAction("disable");
-
-                      await Promise.all(
-                        selectedUsers.map((u) => toggleUser({ id: u.id, enabled: false }).unwrap()),
-                      );
-
-                      toast.warning({
-                        title: "Users disabled",
-                        subtitle: `${selectedUsers.length} user(s) disabled.`,
-                      });
-                    } catch {
-                      toast.error({
-                        title: "Disable failed",
-                        subtitle: "Some users could not be disabled.",
-                      });
-                    } finally {
-                      setBulkAction(null);
-                    }
+                    setBulkUsers(selectedUsers);
+                    setBulkTask("disable");
                   }}
                 />
 
@@ -1005,6 +956,7 @@ export default function UsersPage() {
         key={bulkTask ? `${bulkTask}:${bulkUsers.map((user) => user.id).join(",")}` : "closed"}
         task={bulkTask}
         users={bulkUsers}
+        currentUserId={currentUser?.id}
         onClose={() => setBulkTask(null)}
         onFinished={reportBulk}
       />

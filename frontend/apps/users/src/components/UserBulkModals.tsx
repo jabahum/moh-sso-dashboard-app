@@ -17,15 +17,15 @@ import {
 } from "@moh-sso/rbac/api";
 import type { HealthContextNode, RbacAssignableSystemAccess } from "@moh-sso/rbac/types";
 
-import { useSendUserEmailMutation } from "../api";
+import { useSendUserEmailMutation, useToggleUserMutation } from "../api";
 import type { User } from "../types";
 import { getApiErrorMessage } from "./api-error";
 import { mergeAccess, withDefaultWorkArea } from "./new-user-details";
 import { WorkAreaComboBox } from "./NewUserAccessFields";
-import { areaName, forEachLimited, nameList } from "./user-directory";
+import { areaName, enableInvites, forEachLimited, nameList } from "./user-directory";
 import "./user-components.scss";
 
-export type BulkUserTask = "application" | "workArea" | "invite";
+export type BulkUserTask = "application" | "workArea" | "invite" | "enable" | "disable";
 
 export type BulkOutcome = {
   task: BulkUserTask;
@@ -34,11 +34,17 @@ export type BulkOutcome = {
   done: User[];
   failed: { user: User; reason: string }[];
   skipped: User[];
+  /** Why the skipped people were left out. */
+  skippedReason: string;
+  /** Anything else to tell, such as who was emailed a set-password link. */
+  note?: string;
 };
 
 type Props = {
   task: BulkUserTask | null;
   users: User[];
+  /** Never disabled in bulk: the server refuses it, so it is skipped. */
+  currentUserId?: string;
   onClose: () => void;
   onFinished: (outcome: BulkOutcome) => void;
 };
@@ -49,7 +55,7 @@ const CONCURRENT = 4;
 type Item = { id: string; text: string };
 
 /** Bulk changes for the selected people: one dialog per task. */
-export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
+export function UserBulkModal({ task, users, currentUserId, onClose, onFinished }: Props) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +85,16 @@ export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
   const [sendEmail] = useSendUserEmailMutation();
   const withoutEmail = users.filter((user) => !user.email);
 
+  // Enable or disable: only those not already so, and never oneself.
+  const [toggleUser] = useToggleUserMutation();
+  const toChange =
+    task === "enable"
+      ? users.filter((user) => !user.isActive)
+      : task === "disable"
+        ? users.filter((user) => user.isActive && user.id !== currentUserId)
+        : [];
+  const unchanged = users.filter((user) => !toChange.includes(user));
+
   useEffect(() => {
     if (task) return;
     setClientId("");
@@ -105,7 +121,9 @@ export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
       ? Boolean(system) && roles.length > 0
       : task === "workArea"
         ? Boolean(contextId)
-        : users.length > withoutEmail.length);
+        : task === "enable" || task === "disable"
+          ? toChange.length > 0
+          : users.length > withoutEmail.length);
 
   const run = async () => {
     if (!task || !ready) return;
@@ -122,8 +140,11 @@ export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
       }
     };
 
-    const targets = task === "invite" ? users.filter((user) => user.email) : users;
-    const skipped = task === "invite" ? withoutEmail : [];
+    const toggling = task === "enable" || task === "disable";
+    const targets =
+      task === "invite" ? users.filter((user) => user.email) : toggling ? toChange : users;
+    const skipped = task === "invite" ? withoutEmail : toggling ? unchanged : [];
+    const invites: { username: string; onboardingEmail?: string }[] = [];
     let summary = "";
 
     const result = await forEachLimited(targets, CONCURRENT, (user) =>
@@ -141,6 +162,9 @@ export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
             targetId: user.id,
             assignments: withDefaultWorkArea(existing, contextId, includeBelow),
           }).unwrap();
+        } else if (toggling) {
+          const result = await toggleUser({ id: user.id, enabled: task === "enable" }).unwrap();
+          invites.push({ username: user.username, onboardingEmail: result.onboardingEmail });
         } else {
           await sendEmail({ id: user.id, kind: "onboarding" }).unwrap();
         }
@@ -150,7 +174,22 @@ export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
     if (task === "application") summary = `Gave ${system?.displayName || clientId} to`;
     else if (task === "workArea")
       summary = `Set ${area ? areaName(area.name, area.contextType) : "the work area"} for`;
+    else if (task === "enable") summary = "Enabled";
+    else if (task === "disable") summary = "Disabled";
     else summary = "Sent an invite to";
+
+    let note: string | undefined;
+    if (task === "enable") {
+      const { emailed, failed } = enableInvites(invites);
+      note = [
+        emailed.length ? `Emailed a link to set a password: ${nameList(emailed)}.` : "",
+        failed.length
+          ? `The email to set a password could not be sent to ${nameList(failed)}; resend it with Resend invite.`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
 
     setRunning(false);
     onFinished({
@@ -162,6 +201,13 @@ export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
         reason: getApiErrorMessage(failure, "It could not be saved."),
       })),
       skipped,
+      skippedReason:
+        task === "enable"
+          ? "already enabled"
+          : task === "disable"
+            ? "already disabled, or your own account"
+            : "no email address",
+      note: note || undefined,
     });
   };
 
@@ -170,15 +216,28 @@ export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
       ? "Grant an application"
       : task === "workArea"
         ? "Set health context"
-        : "Resend invite";
+        : task === "enable"
+          ? "Enable users"
+          : task === "disable"
+            ? "Disable users"
+            : "Resend invite";
   const action =
     task === "application"
       ? "Grant application"
       : task === "workArea"
         ? "Set health context"
-        : "Send invites";
+        : task === "enable"
+          ? "Enable"
+          : task === "disable"
+            ? "Disable"
+            : "Send invites";
   const people = `${users.length} ${users.length === 1 ? "person" : "people"}`;
-  const total = task === "invite" ? users.length - withoutEmail.length : users.length;
+  const total =
+    task === "invite"
+      ? users.length - withoutEmail.length
+      : task === "enable" || task === "disable"
+        ? toChange.length
+        : users.length;
 
   const roleItems: Item[] = (system?.roles ?? [])
     .filter((role) => role.enabled)
@@ -196,6 +255,7 @@ export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
       }}
       onRequestSubmit={() => void run().catch((failure) => setError(String(failure)))}
       preventCloseOnClickOutside
+      danger={task === "disable"}
       size="sm"
     >
       <Stack gap={5} className="user-bulk-modal">
@@ -276,6 +336,25 @@ export function UserBulkModal({ task, users, onClose, onFinished }: Props) {
                 hideCloseButton
                 title="Some have no email address"
                 subtitle={`${nameList(withoutEmail.map((user) => user.username))} will be skipped.`}
+              />
+            )}
+          </>
+        )}
+
+        {(task === "enable" || task === "disable") && (
+          <>
+            <p>
+              {task === "enable"
+                ? `Enables ${total === 1 ? "this person" : `these ${total} people`}, so they can sign in. Anyone who never set a password is emailed a link to set one.`
+                : `Disables ${total === 1 ? "this person" : `these ${total} people`}. They can't sign in to the portal or any application until enabled again.`}
+            </p>
+            {unchanged.length > 0 && (
+              <InlineNotification
+                kind="info"
+                lowContrast
+                hideCloseButton
+                title={task === "enable" ? "Some are already enabled" : "Some are left as they are"}
+                subtitle={`${nameList(unchanged.map((user) => user.username))} will be skipped.`}
               />
             )}
           </>

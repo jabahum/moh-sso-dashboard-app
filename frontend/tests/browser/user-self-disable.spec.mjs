@@ -69,6 +69,11 @@ test("users cannot disable themselves individually, in bulk, or through profile 
   await expect(ownRow.getByRole("checkbox")).not.toBeChecked();
   await expect(bulkBar.getByText("1 item selected")).toBeVisible();
   await bulkBar.getByRole("button", { name: "Disable", exact: true }).click();
+  // Nothing changes until the dialog is confirmed.
+  const confirm = page.getByRole("dialog", { name: "Disable users" });
+  await expect(confirm).toBeVisible();
+  expect(mutations).toEqual([]);
+  await confirm.getByRole("button", { name: "Disable", exact: true }).click();
   await expect
     .poll(() => mutations)
     .toEqual([
