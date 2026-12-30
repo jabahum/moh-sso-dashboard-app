@@ -62,12 +62,14 @@ type toggleClientEnabledRequest struct {
 	Enabled bool `json:"enabled"`
 }
 
+// UpdateClientRequest edits a client's settings. It has no "enabled": a client
+// is switched on or off only through PATCH /clients/:id/toggle, which confirms,
+// audits and sends the alerts. An "enabled" sent here is ignored.
 type UpdateClientRequest struct {
 	Name         string            `json:"name" validate:"required"`
 	Description  string            `json:"description,omitempty"`
 	Icon         string            `json:"icon,omitempty"`
 	PublicClient bool              `json:"publicClient"`
-	Enabled      bool              `json:"enabled"`
 	RootURL      string            `json:"rootUrl"`
 	BaseURL      string            `json:"baseUrl"`
 	AdminURL     string            `json:"adminUrl"`

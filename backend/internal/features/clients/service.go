@@ -214,7 +214,6 @@ func (s *Service) UpdateClient(
 	client.RedirectUris = req.RedirectURIs
 	client.WebOrigins = req.WebOrigins
 	client.PublicClient = req.PublicClient
-	client.Enabled = req.Enabled
 
 	if req.Attributes != nil {
 		client.Attributes = req.Attributes

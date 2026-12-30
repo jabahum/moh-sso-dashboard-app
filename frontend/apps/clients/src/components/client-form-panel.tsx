@@ -107,7 +107,9 @@ function LegacyClientFormPanel({ mode, initialClient, onSuccess }: Props) {
     description: form.description?.trim() || undefined,
     icon: form.icon?.trim() || undefined,
     publicClient: form.publicClient,
-    enabled: form.enabled,
+    // Edit leaves enabled alone: switching a client on or off goes through the
+    // row menu's enable/disable, which confirms and alerts.
+    ...(mode === "create" ? { enabled: form.enabled } : {}),
     rootUrl: form.rootUrl?.trim() || undefined,
     baseUrl: form.baseUrl?.trim() || undefined,
     redirectUris: normalizeList(form.redirectUrisText),
@@ -353,15 +355,17 @@ function LegacyClientFormPanel({ mode, initialClient, onSuccess }: Props) {
                     }}
                   />
 
-                  <Checkbox
-                    disabled={submitting}
-                    id="enabled"
-                    labelText="Client enabled"
-                    checked={form.enabled}
-                    onChange={(_, { checked }) => {
-                      handleChange("enabled", checked);
-                    }}
-                  />
+                  {mode === "create" && (
+                    <Checkbox
+                      disabled={submitting}
+                      id="enabled"
+                      labelText="Client enabled"
+                      checked={form.enabled}
+                      onChange={(_, { checked }) => {
+                        handleChange("enabled", checked);
+                      }}
+                    />
+                  )}
                 </Stack>
               </FormGroup>
 
