@@ -57,12 +57,3 @@ func TestEditingEnabledAnnouncesLikeTheToggle(t *testing.T) {
 	step("enable and rename", UpdateUserRequest{Enabled: &on, FirstName: "Akello"},
 		"user.enabled "+user.String()+" clims", string(models.UserEnabled)+","+string(models.UserUpdated))
 }
-
-func emailed(notification models.Notification) bool {
-	for _, delivery := range notification.Deliveries {
-		if delivery.Channel == models.NotificationChannelEmail {
-			return true
-		}
-	}
-	return false
-}
