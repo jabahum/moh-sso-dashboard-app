@@ -145,16 +145,22 @@ func (c *KeyAdminClient) clientRoleNames(ctx context.Context, clientUUID string)
 	return names, nil
 }
 
-// clientRoleHolderIDs lists the users who hold a client role directly.
+// clientRoleHolderIDs lists the users who hold a client role directly, a page
+// at a time. A missing role is ErrRoleNotFound.
 func (c *KeyAdminClient) clientRoleHolderIDs(ctx context.Context, clientUUID, roleName string) ([]string, error) {
 	const pageSize = 500
 	ids := make([]string, 0)
+	seen := make(map[string]struct{})
 	for first := 0; ; first += pageSize {
 		path := fmt.Sprintf("clients/%s/roles/%s/users?first=%d&max=%d&briefRepresentation=true",
 			url.PathEscape(clientUUID), url.PathEscape(roleName), first, pageSize)
 		res, err := c.GetWithContext(ctx, path)
 		if err != nil {
 			return nil, err
+		}
+		if res.StatusCode == http.StatusNotFound {
+			res.Body.Close()
+			return nil, fmt.Errorf("%w: %s on %s", ErrRoleNotFound, roleName, clientUUID)
 		}
 		if res.StatusCode != http.StatusOK {
 			body, _ := io.ReadAll(res.Body)
@@ -169,12 +175,18 @@ func (c *KeyAdminClient) clientRoleHolderIDs(ctx context.Context, clientUUID, ro
 		if err != nil {
 			return nil, fmt.Errorf("decode users of role %s on %s: %w", roleName, clientUUID, err)
 		}
+		// A page with nothing new ends the walk, so a server that ignores
+		// first cannot loop forever.
+		added := 0
 		for _, user := range page {
-			if user.ID != "" {
-				ids = append(ids, user.ID)
+			if _, dup := seen[user.ID]; dup || user.ID == "" {
+				continue
 			}
+			seen[user.ID] = struct{}{}
+			ids = append(ids, user.ID)
+			added++
 		}
-		if len(page) < pageSize {
+		if len(page) < pageSize || added == 0 {
 			return ids, nil
 		}
 	}

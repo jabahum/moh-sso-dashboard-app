@@ -37,13 +37,6 @@ type ClientRepository interface {
 		clientID uuid.UUID,
 	) ([]keycloak.ClientRoleRep, error)
 
-	GetClientRoleByName(
-		ctx context.Context,
-		clientID uuid.UUID,
-		clientUUID uuid.UUID,
-		role string,
-	) (*keycloak.ClientRoleRep, error)
-
 	DeleteClientRole(
 		ctx context.Context,
 		clientID uuid.UUID,

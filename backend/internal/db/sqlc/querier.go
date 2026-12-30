@@ -26,20 +26,13 @@ type Querier interface {
 	ClaimPendingNotificationDeliveries(ctx context.Context, arg ClaimPendingNotificationDeliveriesParams) ([]NotificationDelivery, error)
 	CompleteProcess(ctx context.Context, id uuid.UUID) error
 	CompleteSurveillanceImportBatch(ctx context.Context, arg CompleteSurveillanceImportBatchParams) error
-	CountDisabledClients(ctx context.Context) (int64, error)
 	CountEmailOutboxByStatus(ctx context.Context, status string) (int64, error)
 	CountInboxNotifications(ctx context.Context, arg CountInboxNotificationsParams) (int64, error)
-	CountNewClientsThisWeek(ctx context.Context) (int64, error)
-	CountNewClientsToday(ctx context.Context) (int64, error)
 	CountNotificationDeliveries(ctx context.Context, arg CountNotificationDeliveriesParams) (int64, error)
 	CountPendingNotificationDeliveriesByChannel(ctx context.Context, channel string) (int64, error)
 	CreateAlert(ctx context.Context, arg CreateAlertParams) (Alert, error)
 	// =====================================================
 	CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) error
-	// =====================================================
-	// Clients
-	// =====================================================
-	CreateClient(ctx context.Context, arg CreateClientParams) error
 	CreateDisease(ctx context.Context, arg CreateDiseaseParams) (Disease, error)
 	CreateDistrict(ctx context.Context, arg CreateDistrictParams) (District, error)
 	CreateDocument(ctx context.Context, arg CreateDocumentParams) (Document, error)
@@ -116,8 +109,6 @@ type Querier interface {
 	FailedLoginsByUserInRange(ctx context.Context, arg FailedLoginsByUserInRangeParams) ([]FailedLoginsByUserInRangeRow, error)
 	FirstLoginForUser(ctx context.Context, userID uuid.UUID) (sql.NullTime, error)
 	GetAlertByID(ctx context.Context, id uuid.UUID) (Alert, error)
-	GetClientByClientID(ctx context.Context, clientID string) (Client, error)
-	GetClientByID(ctx context.Context, id uuid.UUID) (Client, error)
 	GetDiseaseByID(ctx context.Context, id uuid.UUID) (Disease, error)
 	GetDiseaseByName(ctx context.Context, lower string) (Disease, error)
 	GetDiseaseDashboardSummaryByWeek(ctx context.Context, arg GetDiseaseDashboardSummaryByWeekParams) (GetDiseaseDashboardSummaryByWeekRow, error)
@@ -183,8 +174,6 @@ type Querier interface {
 	ListAlertsByDistrict(ctx context.Context, districtID uuid.NullUUID) ([]ListAlertsByDistrictRow, error)
 	ListAlertsByWeek(ctx context.Context, epiWeekID uuid.NullUUID) ([]ListAlertsByWeekRow, error)
 	ListAlertsInHealthContext(ctx context.Context, arg ListAlertsInHealthContextParams) ([]ListAlertsInHealthContextRow, error)
-	ListClients(ctx context.Context) ([]Client, error)
-	ListClientsPaged(ctx context.Context, arg ListClientsPagedParams) ([]Client, error)
 	ListDiseaseWeeklyTrendAggregated(ctx context.Context, arg ListDiseaseWeeklyTrendAggregatedParams) ([]ListDiseaseWeeklyTrendAggregatedRow, error)
 	ListDiseaseWeeklyTrendAggregatedInHealthContext(ctx context.Context, arg ListDiseaseWeeklyTrendAggregatedInHealthContextParams) ([]ListDiseaseWeeklyTrendAggregatedInHealthContextRow, error)
 	ListDiseases(ctx context.Context) ([]Disease, error)
@@ -209,7 +198,6 @@ type Querier interface {
 	// The newest outbox email for each of the given email deliveries.
 	ListEmailOutboxForDeliveries(ctx context.Context, deliveryIds []string) ([]ListEmailOutboxForDeliveriesRow, error)
 	ListEmailOutboxPendingDue(ctx context.Context, limit int32) ([]EmailOutbox, error)
-	ListEnabledClients(ctx context.Context) ([]Client, error)
 	ListEnabledIHPSystems(ctx context.Context) ([]IhpSystem, error)
 	ListEpiWeeksByYear(ctx context.Context, epiYear int32) ([]EpiWeek, error)
 	ListFacilities(ctx context.Context) ([]ListFacilitiesRow, error)
@@ -333,7 +321,6 @@ type Querier interface {
 	ResolveSubCountyByNameAndDistrict(ctx context.Context, arg ResolveSubCountyByNameAndDistrictParams) (SubCounty, error)
 	ResolveWeekByYearWeek(ctx context.Context, arg ResolveWeekByYearWeekParams) (EpiWeek, error)
 	RoleDistribution(ctx context.Context) ([]RoleDistributionRow, error)
-	SearchClients(ctx context.Context, query sql.NullString) ([]Client, error)
 	SearchUsers(ctx context.Context, dollar_1 sql.NullString) ([]User, error)
 	SetDiseaseActiveState(ctx context.Context, arg SetDiseaseActiveStateParams) (Disease, error)
 	SetIndicatorActiveState(ctx context.Context, arg SetIndicatorActiveStateParams) (Indicator, error)
@@ -344,7 +331,6 @@ type Querier interface {
 	SummarizeFacilityWeeklyDiseaseMetricsByArea(ctx context.Context, arg SummarizeFacilityWeeklyDiseaseMetricsByAreaParams) ([]SummarizeFacilityWeeklyDiseaseMetricsByAreaRow, error)
 	TopTenantsByLogins(ctx context.Context, arg TopTenantsByLoginsParams) ([]TopTenantsByLoginsRow, error)
 	UpdateAlertStatus(ctx context.Context, arg UpdateAlertStatusParams) (Alert, error)
-	UpdateClient(ctx context.Context, arg UpdateClientParams) error
 	UpdateClientEnabled(ctx context.Context, arg UpdateClientEnabledParams) error
 	UpdateDocument(ctx context.Context, arg UpdateDocumentParams) (Document, error)
 	UpdateDocumentStatus(ctx context.Context, arg UpdateDocumentStatusParams) (Document, error)
@@ -362,6 +348,9 @@ type Querier interface {
 	UpdateUserEnabled(ctx context.Context, arg UpdateUserEnabledParams) error
 	UpdateUserLastLogin(ctx context.Context, id uuid.UUID) error
 	UpsertAlertByExternalID(ctx context.Context, arg UpsertAlertByExternalIDParams) (Alert, error)
+	// =====================================================
+	// Clients
+	// =====================================================
 	UpsertClient(ctx context.Context, arg UpsertClientParams) error
 	UpsertDisease(ctx context.Context, arg UpsertDiseaseParams) (Disease, error)
 	UpsertDistrict(ctx context.Context, arg UpsertDistrictParams) (District, error)
