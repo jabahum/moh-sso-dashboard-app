@@ -407,8 +407,8 @@ Clients are Keycloak clients represented as portal systems.
 | `PATCH` | `/api/v1/clients/:id/toggle` | `clients:write` | Enable or disable client. |
 | `DELETE` | `/api/v1/clients/:id` | `clients:write` | Delete client. |
 | `POST` | `/api/v1/clients/:id/secret` | `clients:write` | Rotate a confidential client's secret; the new secret is returned once. |
-| `GET` | `/api/v1/clients/:id/sessions` | `clients:read` | List sign-in sessions that used the client. |
-| `POST` | `/api/v1/clients/:id/logout` | `clients:write` | End every session that used the client. |
+| `GET` | `/api/v1/clients/:id/sessions` | `clients:read` | List sign-in sessions that used the client: `{sessions, more}`, at most 1000 sessions; `more` is true when Keycloak has more. |
+| `POST` | `/api/v1/clients/:id/logout` | `clients:write` | End every session that used the client, a page of 1000 at a time until none are left (up to 2 minutes, carrying on after the answer). Answers within 10 seconds with `{ended, failed, pending, complete, remaining}`: `complete` false means it is still going; once complete, `remaining` is how many are still signed in (`0`: everyone is out; `null`: the portal could not check again). |
 | `GET` | `/api/v1/clients/:id/roles` | `clients:read` | List client roles. |
 | `GET` | `/api/v1/clients/onboarding/context` | `clients:write` | Get the context needed to onboard a new system. |
 | `POST` | `/api/v1/clients/onboarding/preview` | `clients:write` | Preview system onboarding changes. |

@@ -37,7 +37,7 @@ func (r *guardRepo) RegenerateClientSecret(context.Context, uuid.UUID) (string, 
 	r.writes = append(r.writes, "secret")
 	return "new", nil
 }
-func (r *guardRepo) ClientSessions(context.Context, uuid.UUID) ([]keycloak.Session, error) {
+func (r *guardRepo) ClientSessions(context.Context, uuid.UUID, int, int) ([]keycloak.Session, error) {
 	r.writes = append(r.writes, "sessions")
 	return nil, nil
 }

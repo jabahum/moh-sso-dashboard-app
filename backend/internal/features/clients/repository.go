@@ -14,8 +14,9 @@ type ClientRepository interface {
 	ListClients() ([]models.Client, error)
 	UpdateClient(app *models.Client) error
 	DeleteClient(id uuid.UUID) error
-	// ClientSessions lists the sign-in sessions that used the client.
-	ClientSessions(ctx context.Context, id uuid.UUID) ([]keycloak.Session, error)
+	// ClientSessions lists one page of the sign-in sessions that used the
+	// client: at most max, starting at offset first.
+	ClientSessions(ctx context.Context, id uuid.UUID, first, max int) ([]keycloak.Session, error)
 	// EndSession ends one sign-in session.
 	EndSession(sessionID string) error
 	// RegenerateClientSecret replaces a confidential client's secret.
