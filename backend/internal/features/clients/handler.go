@@ -3,6 +3,7 @@ package clients
 import (
 	"context"
 	"errors"
+	"github.com/moh-sso-dashboard/internal/authz"
 	"net/http"
 	"time"
 
@@ -251,9 +252,14 @@ func (h *Handler) ListClients(c *gin.Context) {
 		}
 	}
 
-	clientRoles := c.MustGet("client_roles").(map[string][]string)
-	isAdmin := c.GetBool("is_admin")
-	filtered := filterAccessibleClients(clients, clientRoles, isAdmin)
+	// clients:read sees every client, as it can open and edit any of them by
+	// ID. A caller here only through systems:read sees the launcher
+	// applications it has access to.
+	clientRoles, _ := c.Get("client_roles")
+	roles, _ := clientRoles.(map[string][]string)
+	authContext, _ := authz.FromGin(c)
+	seesAll := c.GetBool("is_admin") || authContext.HasPermission(authz.PermissionClientsRead)
+	filtered := filterAccessibleClients(clients, roles, seesAll)
 
 	h.audit(c, "client.list", nil)
 	response.OK(c, http.StatusOK, toClientResponses(filtered))

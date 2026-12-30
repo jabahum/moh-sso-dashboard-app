@@ -400,7 +400,7 @@ Clients are Keycloak clients represented as portal systems.
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/clients` | `systems:read` or `clients:read` | List clients/systems. |
+| `GET` | `/api/v1/clients` | `systems:read` or `clients:read` | List clients/systems. With `clients:read` (or the realm `admin` role), every client except Keycloak's own; with `systems:read` alone, only the portal applications the caller has an access role for. |
 | `GET` | `/api/v1/clients/:id` | `clients:read` | Get client/system. |
 | `POST` | `/api/v1/clients` | `clients:write` | Create client/system. |
 | `PUT` | `/api/v1/clients/:id` | `clients:write` | Update client/system. `:id` is the client's internal UUID; anything else is `400 INVALID_UUID`. |

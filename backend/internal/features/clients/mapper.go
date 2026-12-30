@@ -6,10 +6,13 @@ import (
 	"strings"
 )
 
+// filterAccessibleClients leaves out technical clients. With seesAll every
+// other client stays; otherwise only portal applications the caller holds an
+// access role for.
 func filterAccessibleClients(
 	clients []model.Client,
 	clientRoles map[string][]string,
-	isAdmin bool,
+	seesAll bool,
 ) []model.Client {
 	filtered := make([]model.Client, 0)
 
@@ -18,7 +21,7 @@ func filterAccessibleClients(
 			continue
 		}
 
-		if isAdmin {
+		if seesAll {
 			filtered = append(filtered, client)
 			continue
 		}
