@@ -185,6 +185,8 @@ test("The table shows applications and health contexts", async ({ page }) => {
 
 test("Users can be filtered by application", async ({ page }) => {
   const { main } = await directory(page);
+  // The user list carries no roles, so there is no role filter to offer.
+  await expect(main.getByRole("combobox", { name: "Role", exact: true })).toHaveCount(0);
   await main.getByRole("combobox", { name: "Application" }).click();
   await page.getByRole("option", { name: "CLIMS" }).click();
   await expect(main.getByText("Sarah Nambi", { exact: true })).toBeVisible();
