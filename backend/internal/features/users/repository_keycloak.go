@@ -3,6 +3,7 @@ package users
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/moh-sso-dashboard/internal/authz"
 	"github.com/moh-sso-dashboard/internal/config"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
 	"github.com/moh-sso-dashboard/internal/keycloak"
@@ -955,4 +957,25 @@ func (r *userRepository) ClientUUID(clientID string) (string, error) {
 		return "", fmt.Errorf("client not found: %s", clientID)
 	}
 	return client.ID, nil
+}
+
+func (r *userRepository) IsPortalAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
+	if r == nil || r.keycloakClient == nil {
+		return false, fmt.Errorf("user repository is not configured")
+	}
+	realmRoles, err := r.keycloakClient.EffectiveRoleNames(ctx, userID.String(), "")
+	if err != nil {
+		return false, err
+	}
+	if slices.ContainsFunc(realmRoles, func(role string) bool { return strings.EqualFold(role, authz.RoleAdmin) }) {
+		return true, nil
+	}
+	portalRoles, err := r.keycloakClient.EffectiveRoleNames(ctx, userID.String(), authz.SystemDashboardWeb)
+	if errors.Is(err, keycloak.ErrClientNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(portalRoles, func(role string) bool { return strings.EqualFold(role, authz.DashboardWebAdmin) }), nil
 }

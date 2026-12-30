@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/moh-sso-dashboard/internal/accesswarnings"
+	"github.com/moh-sso-dashboard/internal/authz"
 	"github.com/moh-sso-dashboard/internal/cache"
 	"github.com/moh-sso-dashboard/internal/http/apierror"
 	"github.com/moh-sso-dashboard/internal/http/response"
@@ -218,6 +219,9 @@ func (h *Handler) DeleteUser(c *gin.Context) {
 	}
 
 	actorID, _ := uuid.Parse(c.GetString("user_id"))
+	if h.refuseAccountChange(c, userID, "") {
+		return
+	}
 
 	if err := h.service.DeleteUser(
 		c.Request.Context(),
@@ -273,6 +277,9 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 
 	req.ID = userID.String()
 	actorID, _ := uuid.Parse(c.GetString("user_id"))
+	if h.refuseAccountChange(c, userID, "") {
+		return
+	}
 
 	user, invite, err := h.service.UpdateUserAndInvite(c.Request.Context(), req, actorID)
 	if err != nil {
@@ -488,6 +495,9 @@ func (h *Handler) UpdateUserClientRoles(c *gin.Context) {
 	}
 
 	adminID, _ := uuid.Parse(c.GetString("user_id"))
+	if h.refuseAccountChange(c, userID, body.ClientID) {
+		return
+	}
 
 	warnCtx, warnings := accesswarnings.WithCollector(c.Request.Context())
 	if err := h.service.UpdateUserClientRoles(
@@ -564,6 +574,9 @@ func (h *Handler) AddUserClientRoles(c *gin.Context) {
 	}
 
 	adminID, _ := uuid.Parse(c.GetString("user_id"))
+	if h.refuseAccountChange(c, userID, body.ClientID) {
+		return
+	}
 
 	warnCtx, warnings := accesswarnings.WithCollector(c.Request.Context())
 	if err := h.service.AddUserClientRoles(
@@ -626,6 +639,9 @@ func (h *Handler) RemoveUserClientRoles(c *gin.Context) {
 	}
 
 	adminID, _ := uuid.Parse(c.GetString("user_id"))
+	if h.refuseAccountChange(c, userID, body.ClientID) {
+		return
+	}
 
 	warnCtx, warnings := accesswarnings.WithCollector(c.Request.Context())
 	if err := h.service.RemoveUserClientRoles(
@@ -669,6 +685,9 @@ func (h *Handler) ResetUserPassword(c *gin.Context) {
 	}
 
 	adminID, _ := uuid.Parse(c.GetString("user_id"))
+	if h.refuseAccountChange(c, userID, "") {
+		return
+	}
 
 	if err := h.service.ResetUserPassword(
 		c.Request.Context(),
@@ -716,6 +735,9 @@ func (h *Handler) sendUserEmailAction(
 	}
 
 	adminID, _ := uuid.Parse(c.GetString("user_id"))
+	if h.refuseAccountChange(c, userID, "") {
+		return
+	}
 
 	if err := action(c.Request.Context(), userID, adminID); err != nil {
 		h.audit(c, auditPrefix+"_failed", map[string]interface{}{
@@ -763,6 +785,9 @@ func (h *Handler) SetUserEnabled(c *gin.Context) {
 	}
 
 	adminID, _ := uuid.Parse(c.GetString("user_id"))
+	if h.refuseAccountChange(c, userID, "") {
+		return
+	}
 
 	invite, err := h.service.SetUserEnabledAndInvite(
 		c.Request.Context(),
@@ -860,4 +885,32 @@ func (h *Handler) invalidateUsersCache(ctx context.Context) {
 	}
 
 	_ = h.cache.Del(ctx, listUsersCacheKey())
+}
+
+// refuseAccountChange answers and returns true when the caller may not change
+// this account (see Service.CheckAccountChange). clientID is set for role
+// changes.
+func (h *Handler) refuseAccountChange(c *gin.Context, targetID uuid.UUID, clientID string) bool {
+	actorID, _ := uuid.Parse(c.GetString("user_id"))
+	authContext, _ := authz.FromGin(c)
+	fullAdmin := c.GetBool("is_admin") || authContext.IsAdmin ||
+		authContext.HasClientRole(authz.SystemDashboardWeb, authz.DashboardWebAdmin)
+	err := h.service.CheckAccountChange(c.Request.Context(), actorID, fullAdmin, targetID, clientID)
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, ErrAdministratorAccount):
+		response.Fail(c, http.StatusForbidden, "ADMINISTRATOR_ACCOUNT", "Only a full administrator can change an administrator's account.")
+	case errors.Is(err, ErrPortalClientRoles):
+		response.Fail(c, http.StatusForbidden, "PORTAL_CLIENT_ROLES", "Only a full administrator can change roles of the portal's own or Keycloak's built-in clients.")
+	case errors.Is(err, ErrOwnRoles):
+		response.Fail(c, http.StatusForbidden, "OWN_ROLES", "Only a full administrator can change their own roles.")
+	default:
+		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Could not check the account. Try again.")
+	}
+	h.audit(c, "user.change_refused", map[string]interface{}{
+		"user_id":   targetID.String(),
+		"client_id": clientID,
+	})
+	return true
 }

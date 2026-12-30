@@ -105,6 +105,10 @@ type UserRepository interface {
 	// ClientUUID returns the internal ID of the client whose clientId this is.
 	ClientUUID(clientID string) (string, error)
 
+	// IsPortalAdmin reports whether the user holds the realm admin role or the
+	// portal's admin client role, directly, through a group or a composite.
+	IsPortalAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
+
 	GetUserClientRolesForClient(
 		ctx context.Context,
 		userID string,

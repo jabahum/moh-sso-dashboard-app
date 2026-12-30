@@ -21,6 +21,9 @@ type statusRepository struct {
 }
 
 func (r *statusRepository) GetUserByID(uuid.UUID) (*models.User, error) { return &r.user, nil }
+func (r *statusRepository) IsPortalAdmin(context.Context, uuid.UUID) (bool, error) {
+	return false, nil
+}
 func (r *statusRepository) UpdateUser(user *models.User) error {
 	r.writes++
 	r.user = *user

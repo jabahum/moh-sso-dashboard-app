@@ -423,6 +423,12 @@ func (s *Service) UpdateUserAndInvite(
 	if req.EmailVerified != nil {
 		emailVerified = *req.EmailVerified
 	}
+	// A new address is not verified until its owner verifies it: keeping the
+	// old flag would let password and onboarding emails go to an address
+	// nobody has confirmed.
+	if req.Email != "" && !strings.EqualFold(req.Email, current.Email) {
+		emailVerified = false
+	}
 
 	updated := &models.User{
 		ID:            req.ID,

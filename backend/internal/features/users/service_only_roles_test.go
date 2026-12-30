@@ -32,6 +32,11 @@ var testClientUUIDs = map[string]string{
 	"poesgo":       "9b8a7c6d-5e4f-4321-8a9b-0c1d2e3f4a5b",
 }
 
+// IsPortalAdmin: none of these test accounts is an administrator.
+func (r *clientRoleRepository) IsPortalAdmin(context.Context, uuid.UUID) (bool, error) {
+	return false, nil
+}
+
 func (r *clientRoleRepository) ClientUUID(clientID string) (string, error) {
 	id, ok := testClientUUIDs[clientID]
 	if !ok {
