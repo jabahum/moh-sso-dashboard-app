@@ -337,3 +337,55 @@ test("Bulk disable asks first and skips clients that are already disabled", asyn
   expect(requests).toEqual([{ method: "PATCH", path: `/clients/${clims.id}/toggle` }]);
   expect(errors).toEqual([]);
 });
+
+test("Deleting the only client on the last page goes back a page instead of showing an empty list", async ({
+  page,
+}) => {
+  // Eleven clients: ten fit on the first page, one is alone on the second.
+  const clients = [
+    clims,
+    ...Array.from({ length: 10 }, (_, i) => ({
+      id: `kc-uuid-app-${String(i + 1).padStart(2, "0")}`,
+      clientId: `app-${String(i + 1).padStart(2, "0")}`,
+      name: `App ${String(i + 1).padStart(2, "0")}`,
+      enabled: false,
+      publicClient: true,
+      redirectUris: [],
+    })),
+  ];
+  const { errors, main } = await clientsPage(page, ({ request, path }) => {
+    if (request.method() === "GET" && path === "/clients") return { data: clients };
+    if (request.method() === "DELETE" && path.startsWith("/clients/")) {
+      clients.splice(
+        clients.findIndex((c) => `/clients/${c.id}` === path),
+        1,
+      );
+      return { status: 204 };
+    }
+    return undefined;
+  });
+  const bodyRows = main.locator("tbody tr");
+  await expect(bodyRows).toHaveCount(10);
+  await main.getByRole("button", { name: "Next page" }).click();
+  await expect(bodyRows).toHaveCount(1);
+  // Focus lands on Previous page, whose tooltip covers the row menu.
+  await page.keyboard.press("Escape");
+  const text = (await bodyRows.first().textContent()) ?? "";
+  const target = clients.find((c) => text.includes(c.clientId));
+
+  await bodyRows
+    .first()
+    .getByRole("button", { name: /options|actions/i })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete client" }).click();
+  const dialog = page.getByRole("dialog").filter({ hasText: `Delete ${target.name}?` });
+  await dialog
+    .getByRole("textbox", { name: `Type ${target.clientId} to confirm` })
+    .fill(target.clientId);
+  await dialog.getByRole("button", { name: "Delete client", exact: true }).click();
+
+  // The ten that are left show on the first page; no false empty list.
+  await expect(bodyRows).toHaveCount(10);
+  await expect(main.getByText("No matching clients")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
