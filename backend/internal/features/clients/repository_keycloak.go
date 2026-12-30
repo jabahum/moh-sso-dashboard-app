@@ -277,62 +277,21 @@ func (r *sqlcClientRepository) DeleteClient(id uuid.UUID) error {
 	return nil
 }
 
-func (r *sqlcClientRepository) CreateClientRole(ctx context.Context, clientID uuid.UUID, payload *models.CreateClientRoleRequest) error {
-	dbClient, err := r.db.GetClientByID(ctx, clientID)
-	clientIdentifier := clientID.String()
-	if err != nil && err != sql.ErrNoRows {
-		return err
-	}
-	if err == nil && dbClient.ClientID != "" {
-		clientIdentifier = dbClient.ClientID
-	}
+// The role calls take the client's internal UUID, which Keycloak's role
+// endpoints use directly. They used to turn it into the readable client ID
+// through the local table and back again through Keycloak, which cost two
+// requests and broke clients whose readable ID looks like a UUID.
 
-	return r.keycloakClient.CreateClientRole(
-		ctx,
-		clientIdentifier,
-		payload,
-	)
+func (r *sqlcClientRepository) CreateClientRole(ctx context.Context, clientID uuid.UUID, payload *models.CreateClientRoleRequest) error {
+	return r.keycloakClient.CreateClientRole(ctx, clientID.String(), payload)
 }
 
-func (r *sqlcClientRepository) ListClientRoles(
-	ctx context.Context,
-	clientID uuid.UUID,
-) ([]keycloak.ClientRoleRep, error) {
-	dbClient, err := r.db.GetClientByID(ctx, clientID)
-	clientIdentifier := clientID.String()
-	if err != nil && err != sql.ErrNoRows {
-		return nil, err
-	}
-	if err == nil && dbClient.ClientID != "" {
-		clientIdentifier = dbClient.ClientID
-	}
-
-	roles, err := r.keycloakClient.ListClientRoles(
-		ctx,
-		clientIdentifier,
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	return roles, nil
+func (r *sqlcClientRepository) ListClientRoles(ctx context.Context, clientID uuid.UUID) ([]keycloak.ClientRoleRep, error) {
+	return r.keycloakClient.ListClientRoles(ctx, clientID.String())
 }
 
 func (r *sqlcClientRepository) DeleteClientRole(ctx context.Context, clientID uuid.UUID, role string) error {
-	dbClient, err := r.db.GetClientByID(ctx, clientID)
-	clientIdentifier := clientID.String()
-	if err != nil && err != sql.ErrNoRows {
-		return err
-	}
-	if err == nil && dbClient.ClientID != "" {
-		clientIdentifier = dbClient.ClientID
-	}
-
-	return r.keycloakClient.DeleteClientRole(
-		ctx,
-		clientIdentifier,
-		role,
-	)
+	return r.keycloakClient.DeleteClientRole(ctx, clientID.String(), role)
 }
 
 func (r *sqlcClientRepository) ToggleClientEnabled(
