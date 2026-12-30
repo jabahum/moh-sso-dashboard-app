@@ -11,10 +11,6 @@
   width: 10rem;
 }
 
-.user-filters__field--role {
-  width: 12.5rem;
-}
-
 .user-filters__field--organisation,
 .user-filters__field--application {
   width: 12.5rem;
@@ -301,7 +297,6 @@
   }
 
   .user-filters__field--status,
-  .user-filters__field--role,
   .user-filters__field--organisation,
   .user-filters__field--application,
   .user-filters__field--area {

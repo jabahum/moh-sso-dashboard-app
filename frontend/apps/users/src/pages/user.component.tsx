@@ -137,7 +137,6 @@ export default function UsersPage() {
    * ----------------------------- */
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [roleFilter, setRoleFilter] = useState("all");
   const [neverLoggedIn, setNeverLoggedIn] = useState(false);
   const [organisationFilter, setOrganisationFilter] = useState("all");
   const [areaFilter, setAreaFilter] = useState("");
@@ -242,26 +241,7 @@ export default function UsersPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [
-    statusFilter,
-    roleFilter,
-    neverLoggedIn,
-    search,
-    organisationFilter,
-    areaFilter,
-    applicationFilter,
-  ]);
-
-  /* -----------------------------
-   * Roles
-   * ----------------------------- */
-  const roles = useMemo(() => {
-    const set = new Set<string>();
-    users.forEach((u) => {
-      u.realmRoles?.forEach((r) => set.add(r));
-    });
-    return ["all", ...Array.from(set)];
-  }, [users]);
+  }, [statusFilter, neverLoggedIn, search, organisationFilter, areaFilter, applicationFilter]);
 
   /* -----------------------------
    * Filtering
@@ -290,7 +270,6 @@ export default function UsersPage() {
         if (state !== "invite-pending" && state !== "invited-when-enabled") return false;
       }
       if (neverLoggedIn && u.lastLoginAt) return false;
-      if (roleFilter !== "all" && !u.realmRoles?.includes(roleFilter)) return false;
       if (
         organisationFilter !== "all" &&
         u.organisation?.trim().toLowerCase() !== organisationFilter.toLowerCase()
@@ -307,7 +286,6 @@ export default function UsersPage() {
   }, [
     users,
     statusFilter,
-    roleFilter,
     neverLoggedIn,
     search,
     organisationFilter,
@@ -409,7 +387,6 @@ export default function UsersPage() {
   const clearFilters = () => {
     setSearch("");
     setStatusFilter("all");
-    setRoleFilter("all");
     setNeverLoggedIn(false);
     setOrganisationFilter("all");
     setAreaFilter("");
@@ -419,7 +396,6 @@ export default function UsersPage() {
   const hasActiveFilters =
     search.trim() !== "" ||
     statusFilter !== "all" ||
-    roleFilter !== "all" ||
     neverLoggedIn ||
     organisationFilter !== "all" ||
     areaFilter !== "" ||
@@ -524,12 +500,9 @@ export default function UsersPage() {
         <UserFilters
           onReset={clearFilters}
           status={statusFilter}
-          roles={roles}
-          selectedRole={roleFilter}
           neverLoggedIn={neverLoggedIn}
           hasActiveFilters={hasActiveFilters}
           onStatusChange={setStatusFilter}
-          onRoleChange={setRoleFilter}
           onToggleNeverLoggedIn={() => {
             setNeverLoggedIn((v) => !v);
           }}
