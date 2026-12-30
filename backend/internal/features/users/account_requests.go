@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/mail"
 	"slices"
 	"strings"
@@ -143,7 +144,18 @@ type AccountRequestStore interface {
 	List(ctx context.Context, status string, limit int) ([]AccountRequest, error)
 	// Decide returns ErrAccountRequestDecided unless the request is pending.
 	Decide(ctx context.Context, id, status, note, reviewer, userID string) (*AccountRequest, error)
+	// PendingSince counts pending requests created after since, other than exceptID.
+	PendingSince(ctx context.Context, since time.Time, exceptID string) (int, error)
+	// DeleteDecidedBefore removes approved and rejected requests decided before the time.
+	DeleteDecidedBefore(ctx context.Context, before time.Time) error
 }
+
+// accountRequestEmailGap: admins get at most one "new account request" email
+// in this time; the in-app notification still goes out for every request.
+const accountRequestEmailGap = time.Hour
+
+// accountRequestRetention: decided requests are kept this long, then deleted.
+const accountRequestRetention = 180 * 24 * time.Hour
 
 type AccountApplicationCatalog interface {
 	AccountApplications(ctx context.Context) ([]AccountApplication, error)
@@ -229,30 +241,37 @@ func (s *Service) SubmitAccountRequest(ctx context.Context, input AccountRequest
 			"applications":       request.Applications,
 		}),
 	}
-	// Someone is waiting for an account, so admins are also emailed.
-	s.attachAdminEmailDelivery(
-		&notification,
-		"notification",
-		"New account request",
-		message+". Review it in Users → Account requests.",
-		map[string]any{
-			"Subject":     "New account request",
-			"Heading":     "New account request",
-			"Message":     message + ".",
-			"ActionLabel": "Review request",
-			"Details": fmt.Sprintf(
-				"Name: %s %s\nEmail: %s\nJob title: %s\nDistrict: %s\nOrganisation: %s\nApplications: %s\n\nReview it in Users → Account requests.",
-				request.FirstName,
-				request.LastName,
-				request.Email,
-				request.JobTitle,
-				request.District,
-				request.Organisation,
-				strings.Join(request.Applications, ", "),
-			),
-		},
-	)
+	// Someone is waiting for an account, so admins are also emailed: once for
+	// the first request in an hour, so a burst of requests sends one email.
+	recent, err := s.accountRequests.PendingSince(ctx, time.Now().Add(-accountRequestEmailGap), request.ID)
+	if err == nil && recent == 0 {
+		s.attachAdminEmailDelivery(
+			&notification,
+			"notification",
+			"New account request",
+			message+". Review it in Users → Account requests.",
+			map[string]any{
+				"Subject":     "New account request",
+				"Heading":     "New account request",
+				"Message":     message + ".",
+				"ActionLabel": "Review request",
+				"Details": fmt.Sprintf(
+					"Name: %s %s\nEmail: %s\nJob title: %s\nDistrict: %s\nOrganisation: %s\nApplications: %s\n\nReview it in Users → Account requests.",
+					request.FirstName,
+					request.LastName,
+					request.Email,
+					request.JobTitle,
+					request.District,
+					request.Organisation,
+					strings.Join(request.Applications, ", "),
+				),
+			},
+		)
+	}
 	s.notify(ctx, notification)
+	if err := s.accountRequests.DeleteDecidedBefore(ctx, time.Now().Add(-accountRequestRetention)); err != nil {
+		log.Printf("WARN: old account requests were not deleted: %v", err)
+	}
 	return nil
 }
 
@@ -346,8 +365,10 @@ func validPhone(value string) bool {
 	return digits >= 9 && digits <= 15
 }
 
-// ListAccountRequests: requests with the given status (all when empty), newest
-// first, each with a suggested username and work area for the reviewer.
+// ListAccountRequests: requests with the given status (all when empty), each
+// with a suggested username and work area for the reviewer. Pending requests
+// come oldest first, so those waiting longest are never pushed off the list;
+// others newest first.
 func (s *Service) ListAccountRequests(ctx context.Context, status string) ([]AccountRequestReview, error) {
 	if err := s.accountRequestsReady(); err != nil {
 		return nil, err

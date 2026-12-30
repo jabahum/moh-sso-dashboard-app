@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -119,5 +120,35 @@ func TestAccountRequestStorePostgres(t *testing.T) {
 	all, _ := store.List(ctx, "", 10)
 	if len(all) != 2 || all[0].ID != again.ID {
 		t.Fatalf("all %+v", all)
+	}
+
+	// Pending requests list oldest first, so the longest waiting stay in view.
+	newer := &AccountRequest{FirstName: "Peter", LastName: "Okello", Email: "peter@example.org", PhoneNumber: "0772123457",
+		JobTitle: "Clerk", District: "Gulu City", OrganisationCategory: OrganisationMoH, Organisation: "MoH", Applications: []string{"clims"}}
+	if err := store.Create(ctx, newer); err != nil {
+		t.Fatal(err)
+	}
+	pending, _ = store.List(ctx, AccountRequestPending, 10)
+	if len(pending) != 2 || pending[0].ID != again.ID || pending[1].ID != newer.ID {
+		t.Fatalf("pending order %+v", pending)
+	}
+
+	// PendingSince counts other pending requests in the window.
+	if count, err := store.PendingSince(ctx, time.Now().Add(-time.Hour), newer.ID); err != nil || count != 1 {
+		t.Fatalf("pending since: %d %v", count, err)
+	}
+	if count, _ := store.PendingSince(ctx, time.Now().Add(time.Hour), ""); count != 0 {
+		t.Fatalf("pending since the future: %d", count)
+	}
+
+	// Only requests decided before the cut-off are deleted.
+	if err := store.DeleteDecidedBefore(ctx, time.Now().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Get(ctx, request.ID); !errors.Is(err, ErrAccountRequestNotFound) {
+		t.Fatalf("decided request kept: %v", err)
+	}
+	if _, err := store.Get(ctx, newer.ID); err != nil {
+		t.Fatalf("pending request deleted: %v", err)
 	}
 }

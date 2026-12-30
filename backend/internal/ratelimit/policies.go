@@ -45,6 +45,14 @@ func PerIPPolicy(name string, limit int) Policy {
 	}
 }
 
+// AccountRequestDailyPolicy caps public account requests per address per day,
+// on top of the per-minute limit: the form is open to anyone.
+func AccountRequestDailyPolicy() Policy {
+	policy := PerIPPolicy("account-request-submit-day", 10)
+	policy.Window = 24 * time.Hour
+	return policy
+}
+
 func LoginPolicy(limit int) Policy {
 	return Policy{
 		Name:    PolicyAuthLogin,

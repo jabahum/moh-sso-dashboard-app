@@ -43,6 +43,31 @@ func (m *memoryAccountRequests) Create(_ context.Context, request *AccountReques
 	return nil
 }
 
+func (m *memoryAccountRequests) PendingSince(_ context.Context, since time.Time, exceptID string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	count := 0
+	for _, request := range m.requests {
+		if request.Status == AccountRequestPending && request.CreatedAt.After(since) && request.ID != exceptID {
+			count++
+		}
+	}
+	return count, nil
+}
+
+func (m *memoryAccountRequests) DeleteDecidedBefore(_ context.Context, before time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	kept := m.requests[:0]
+	for _, request := range m.requests {
+		if request.Status == AccountRequestPending || request.ReviewedAt == nil || !request.ReviewedAt.Before(before) {
+			kept = append(kept, request)
+		}
+	}
+	m.requests = kept
+	return nil
+}
+
 func (m *memoryAccountRequests) Get(_ context.Context, id string) (*AccountRequest, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
