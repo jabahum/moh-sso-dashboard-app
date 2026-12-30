@@ -102,6 +102,9 @@ type UserRepository interface {
 		userID string,
 	) ([]keycloak.UserClientRoleAssignment, error)
 
+	// ClientUUID returns the internal ID of the client whose clientId this is.
+	ClientUUID(clientID string) (string, error)
+
 	GetUserClientRolesForClient(
 		ctx context.Context,
 		userID string,

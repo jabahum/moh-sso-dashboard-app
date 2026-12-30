@@ -166,6 +166,25 @@ func (s *Service) SetServiceOnlyRoleChecker(checker ServiceOnlyRoleChecker) {
 	s.serviceOnlyRoles = checker
 }
 
+// ErrClientMismatch is returned when a request names a client by clientId and
+// by internal ID, and the two are different clients.
+var ErrClientMismatch = errors.New("clientUuid does not belong to clientId")
+
+// targetClientUUID returns the internal ID of the client named clientID, from
+// Keycloak. Role checks (service-only roles), audit and notifications all use
+// clientID, so the grant must go to that same client: an internal ID sent with
+// the request is only accepted when it is that client's.
+func (s *Service) targetClientUUID(clientID, provided string) (string, error) {
+	resolved, err := s.repo.ClientUUID(clientID)
+	if err != nil {
+		return "", fmt.Errorf("resolve client %q: %w", clientID, err)
+	}
+	if provided != "" && !strings.EqualFold(strings.TrimSpace(provided), resolved) {
+		return "", fmt.Errorf("%w: %s", ErrClientMismatch, clientID)
+	}
+	return resolved, nil
+}
+
 func (s *Service) rejectServiceOnlyRoles(ctx context.Context, clientID string, roles []string) error {
 	if s.serviceOnlyRoles == nil {
 		return nil
@@ -1007,6 +1026,11 @@ func (s *Service) GetUserClientRolesForClient(
 		return nil, errors.New("client id is required")
 	}
 
+	clientUUID, err := s.targetClientUUID(clientID, clientUUID)
+	if err != nil {
+		return nil, err
+	}
+
 	return s.repo.GetUserClientRolesForClient(
 		ctx,
 		userID.String(),
@@ -1040,6 +1064,11 @@ func (s *Service) UpdateUserClientRoles(
 
 	if clientID == "" {
 		return errors.New("client id is required")
+	}
+
+	clientUUID, err := s.targetClientUUID(clientID, clientUUID)
+	if err != nil {
+		return err
 	}
 
 	roles = normalizeRoleNames(roles)
@@ -1209,6 +1238,11 @@ func (s *Service) AddUserClientRoles(
 		return errors.New("client id is required")
 	}
 
+	clientUUID, err := s.targetClientUUID(clientID, clientUUID)
+	if err != nil {
+		return err
+	}
+
 	if len(roles) == 0 {
 		return nil
 	}
@@ -1285,6 +1319,11 @@ func (s *Service) RemoveUserClientRoles(
 
 	if clientID == "" {
 		return errors.New("client id is required")
+	}
+
+	clientUUID, err := s.targetClientUUID(clientID, clientUUID)
+	if err != nil {
+		return err
 	}
 
 	if len(roles) == 0 {
