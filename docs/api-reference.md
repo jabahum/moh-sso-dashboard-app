@@ -340,8 +340,8 @@ Account request review:
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/admin/account-requests?status=pending` | `users:write` | List requests (`pending`, `approved`, `rejected`, or all), with a suggested username and work area. Up to 200: waiting requests oldest first, others newest first. Approved and rejected requests are deleted 180 days after the decision. |
-| `POST` | `/api/v1/admin/account-requests/:id/approve` | `users:write`, `users:roles:write` | `{username, applications: {clientId: [roles]}, workArea?: {contextId, includeBelow}, note}`. Creates the account, gives the roles and work area, emails the set-password link. Returns `onboardingEmail` and `unfinished` (steps that failed after the account was created). 409 `USER_EXISTS` or `ACCOUNT_REQUEST_DECIDED`; on any error before the account exists the request stays waiting. |
-| `POST` | `/api/v1/admin/account-requests/:id/reject` | `users:write` | `{note}`. Creates nothing. |
+| `POST` | `/api/v1/admin/account-requests/:id/approve` | `users:write`, `users:roles:write` | `{username, applications: {clientId: [roles]}, workArea?: {contextId, includeBelow}, note}`. Creates the account, gives the roles and work area, emails the set-password link. Returns `onboardingEmail` and `unfinished` (steps that failed after the account was created). 409 `USER_EXISTS`, `ACCOUNT_REQUEST_DECIDED`, or `ACCOUNT_REQUEST_BUSY` while another reviewer is approving or rejecting it; on any error before the account exists the request stays waiting. |
+| `POST` | `/api/v1/admin/account-requests/:id/reject` | `users:write` | `{note}`. Creates nothing. 409 `ACCOUNT_REQUEST_DECIDED`, or `ACCOUNT_REQUEST_BUSY` while another reviewer is deciding it. |
 
 Admin user routes:
 

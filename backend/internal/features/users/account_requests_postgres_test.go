@@ -56,6 +56,28 @@ func TestAccountRequestStorePostgres(t *testing.T) {
 	}
 	store := &PostgresAccountRequestStore{DB: db}
 
+	// The lock is held on its own connection, so a second reviewer, on any
+	// connection or instance, is refused until it is released.
+	lockID := uuid.NewString()
+	unlock, err := store.Lock(ctx, lockID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Lock(ctx, lockID); !errors.Is(err, ErrAccountRequestBusy) {
+		t.Fatalf("second lock: %v", err)
+	}
+	other, err := store.Lock(ctx, uuid.NewString())
+	if err != nil {
+		t.Fatalf("another request's lock: %v", err)
+	}
+	other()
+	unlock()
+	relock, err := store.Lock(ctx, lockID)
+	if err != nil {
+		t.Fatalf("lock after release: %v", err)
+	}
+	relock()
+
 	request := &AccountRequest{FirstName: "Grace", LastName: "Akello", Email: "grace@example.org", PhoneNumber: "0772123456",
 		JobTitle: "Data officer", District: "Gulu City", OrganisationCategory: OrganisationMoH, Organisation: "MoH", Applications: []string{"clims", "poesgo"}}
 	if err := store.Create(ctx, request); err != nil {

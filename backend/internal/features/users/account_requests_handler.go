@@ -25,6 +25,8 @@ func (h *Handler) failAccountRequest(c *gin.Context, err error) {
 		response.Fail(c, http.StatusNotFound, "ACCOUNT_REQUEST_NOT_FOUND", err.Error())
 	case errors.Is(err, ErrAccountRequestDecided):
 		response.Fail(c, http.StatusConflict, "ACCOUNT_REQUEST_DECIDED", err.Error())
+	case errors.Is(err, ErrAccountRequestBusy):
+		response.Fail(c, http.StatusConflict, "ACCOUNT_REQUEST_BUSY", err.Error())
 	case errors.Is(err, keycloak.ErrUserConflict):
 		response.Fail(c, http.StatusConflict, "USER_EXISTS",
 			"An account with this username or email already exists. Choose another username, or reject the request and give the existing account access from Users.")

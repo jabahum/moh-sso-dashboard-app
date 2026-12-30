@@ -25,6 +25,24 @@ import (
 type memoryAccountRequests struct {
 	mu       sync.Mutex
 	requests []*AccountRequest
+	locked   map[string]bool
+}
+
+func (m *memoryAccountRequests) Lock(_ context.Context, id string) (func(), error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.locked[id] {
+		return nil, ErrAccountRequestBusy
+	}
+	if m.locked == nil {
+		m.locked = map[string]bool{}
+	}
+	m.locked[id] = true
+	return func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		delete(m.locked, id)
+	}, nil
 }
 
 func (m *memoryAccountRequests) Create(_ context.Context, request *AccountRequest) error {
@@ -150,6 +168,19 @@ type accountRepository struct {
 	importRepository
 	grants   []grantRecord
 	grantErr error
+}
+
+func (r *accountRepository) GetUserByID(id uuid.UUID) (*models.User, error) {
+	for i := range r.users {
+		if r.users[i].ID == id.String() {
+			return &r.users[i], nil
+		}
+	}
+	return nil, errors.New("no such user")
+}
+
+func (r *accountRepository) ClientUUID(clientID string) (string, error) {
+	return "uuid-" + clientID, nil
 }
 
 func (r *accountRepository) AddUserClientRoles(_ context.Context, userID, clientID, _ string, roles []string) error {
