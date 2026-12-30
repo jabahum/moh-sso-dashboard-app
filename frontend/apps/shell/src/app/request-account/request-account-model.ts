@@ -42,16 +42,35 @@ const LIMITS: Partial<Record<keyof AccountRequestAnswers, number>> = {
   firstName: 100,
   lastName: 100,
   email: 254,
-  jobTitle: 120,
-  organisation: 200,
+  // The account's profile allows 100, so approval takes the answers as sent.
+  jobTitle: 100,
+  organisation: 100,
 };
+
+/** The country code the server adds to a number written without one. */
+const COUNTRY_CODE = "256";
 
 export function phoneProblem(value: string): string | undefined {
   const phone = value.trim();
   if (!phone) return "Enter your phone number.";
-  if (!/^\+?[\d\s-]+$/.test(phone)) return "Use digits only, with an optional + at the start.";
-  const digits = phone.replace(/\D/g, "").length;
-  if (digits < 9 || digits > 15) return "Enter a phone number of 9 to 15 digits.";
+  if (!/^\+?[\d\s().-]+$/.test(phone)) return "Use digits only, with an optional + at the start.";
+  // Counted as the server writes it: +256 and the number, without its leading 0.
+  const digits = phone.replace(/\D/g, "");
+  let international: number;
+  if (
+    phone.startsWith("+") ||
+    (digits.startsWith(COUNTRY_CODE) && digits.length >= COUNTRY_CODE.length + 9)
+  )
+    international = digits.length;
+  else if (digits.startsWith("00")) international = digits.length - 2;
+  else {
+    // Written without the country code: a full subscriber number is needed.
+    const national = digits.startsWith("0") ? digits.length - 1 : digits.length;
+    if (national < 9) return "Enter a phone number such as 0772 123456 or +256 772 123456.";
+    international = COUNTRY_CODE.length + national;
+  }
+  if (international < 8 || international > 15)
+    return "Enter a phone number such as 0772 123456 or +256 772 123456.";
   return undefined;
 }
 

@@ -296,10 +296,10 @@ func (s *Service) validateAccountRequest(ctx context.Context, input AccountReque
 		{"last name", request.LastName, 100},
 		{"email", request.Email, 254},
 		{"phone number", request.PhoneNumber, 30},
-		{"job title", request.JobTitle, 120},
+		{"job title", request.JobTitle, maxProfileText},
 		{"district", request.District, 100},
 		{"organisation category", request.OrganisationCategory, 100},
-		{"organisation", request.Organisation, 200},
+		{"organisation", request.Organisation, maxProfileText},
 	} {
 		if field.value == "" {
 			return nil, invalidAccountRequest("%s is required", field.label)
@@ -311,8 +311,18 @@ func (s *Service) validateAccountRequest(ctx context.Context, input AccountReque
 	if address, err := mail.ParseAddress(request.Email); err != nil || address.Address != request.Email || !strings.Contains(request.Email[strings.LastIndex(request.Email, "@"):], ".") {
 		return nil, invalidAccountRequest("enter a valid email address")
 	}
-	if !validPhone(request.PhoneNumber) {
-		return nil, invalidAccountRequest("enter a phone number of 9 to 15 digits")
+	// The same rules approval applies when it creates the account, so a
+	// request that is accepted here can be approved as sent.
+	phone, err := s.normalizePhone(request.PhoneNumber)
+	if err != nil {
+		return nil, invalidAccountRequest("enter a phone number of 8 to 15 digits, such as 0772 123456 or +256 772 123456")
+	}
+	request.PhoneNumber = phone
+	if _, err := normalizeProfileText("Job title", request.JobTitle); err != nil {
+		return nil, err
+	}
+	if _, err := normalizeProfileText("Organisation", request.Organisation); err != nil {
+		return nil, err
 	}
 	if !slices.Contains(AccountRequestDistricts, request.District) {
 		return nil, invalidAccountRequest("choose a district from the list")
@@ -351,20 +361,6 @@ func (s *Service) validateAccountRequest(ctx context.Context, input AccountReque
 }
 
 // validPhone: 9 to 15 digits, with an optional leading + and spaces or dashes.
-func validPhone(value string) bool {
-	digits := 0
-	for i, r := range value {
-		switch {
-		case unicode.IsDigit(r):
-			digits++
-		case r == '+' && i == 0, r == ' ', r == '-':
-		default:
-			return false
-		}
-	}
-	return digits >= 9 && digits <= 15
-}
-
 // ListAccountRequests: requests with the given status (all when empty), each
 // with a suggested username and work area for the reviewer. Pending requests
 // come oldest first, so those waiting longest are never pushed off the list;

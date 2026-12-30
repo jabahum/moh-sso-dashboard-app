@@ -34,6 +34,13 @@ func (s *Service) normalizePhone(value string) (string, error) {
 	if value == "" {
 		return "", nil
 	}
+	// Only digits and the usual separators: the SMS normaliser drops anything
+	// else, which would turn a mistyped number into a different valid one.
+	for i, r := range value {
+		if !unicode.IsDigit(r) && !strings.ContainsRune(" -().", r) && (r != '+' || i != 0) {
+			return "", invalidProfile("Phone number may contain only digits, spaces, dashes, brackets and a leading +")
+		}
+	}
 	phone, err := sharedservice.NormalizePhoneNumber(value, s.phoneCountryCode())
 	if err != nil {
 		return "", invalidProfile("Phone number is not valid: " + err.Error())
