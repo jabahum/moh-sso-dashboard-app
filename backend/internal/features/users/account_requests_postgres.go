@@ -3,6 +3,7 @@ package users
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"strings"
 	"time"
@@ -115,4 +116,35 @@ func (s *PostgresAccountRequestStore) DeleteDecidedBefore(ctx context.Context, b
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM ihp_account_requests
  WHERE status <> 'pending' AND reviewed_at < $1`, before)
 	return err
+}
+
+// Lock takes a session-level advisory lock on one connection kept out of the
+// pool until unlock, so every portal instance sees it. A connection whose
+// unlock fails is discarded, which ends its session and the lock with it.
+func (s *PostgresAccountRequestStore) Lock(ctx context.Context, id string) (func(), error) {
+	if _, err := uuid.Parse(strings.TrimSpace(id)); err != nil {
+		return nil, ErrAccountRequestNotFound
+	}
+	conn, err := s.DB.Conn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	const key = `hashtextextended('ihp_account_request:' || $1, 0)`
+	var held bool
+	if err := conn.QueryRowContext(ctx, `SELECT pg_try_advisory_lock(`+key+`)`, id).Scan(&held); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	if !held {
+		conn.Close()
+		return nil, ErrAccountRequestBusy
+	}
+	return func() {
+		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if _, err := conn.ExecContext(unlockCtx, `SELECT pg_advisory_unlock(`+key+`)`, id); err != nil {
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+		conn.Close()
+	}, nil
 }

@@ -36,6 +36,8 @@ var (
 	ErrAccountRequestNotFound = errors.New("account request not found")
 	// ErrAccountRequestDecided: the request was already approved or rejected.
 	ErrAccountRequestDecided = errors.New("this request has already been decided")
+	// ErrAccountRequestBusy: another reviewer is approving or rejecting it now.
+	ErrAccountRequestBusy = errors.New("another reviewer is deciding this request; refresh in a moment")
 	// ErrAccountRequestPending: a request for this email is already waiting.
 	ErrAccountRequestPending = errors.New("a request for this email is already waiting for review")
 	// ErrAccountRequestInvalid wraps a message the requester or reviewer can act on.
@@ -144,6 +146,9 @@ type AccountRequestStore interface {
 	List(ctx context.Context, status string, limit int) ([]AccountRequest, error)
 	// Decide returns ErrAccountRequestDecided unless the request is pending.
 	Decide(ctx context.Context, id, status, note, reviewer, userID string) (*AccountRequest, error)
+	// Lock holds the request for one reviewer until unlock is called, across
+	// every portal instance; it returns ErrAccountRequestBusy when held.
+	Lock(ctx context.Context, id string) (unlock func(), err error)
 	// PendingSince counts pending requests created after since, other than exceptID.
 	PendingSince(ctx context.Context, since time.Time, exceptID string) (int, error)
 	// DeleteDecidedBefore removes approved and rejected requests decided before the time.
@@ -450,6 +455,13 @@ func (s *Service) ApproveAccountRequest(ctx context.Context, id string, input Ap
 	if err := s.accountRequestsReady(); err != nil {
 		return nil, err
 	}
+	// Held from the check to the decision, so a second approval or a
+	// rejection can't land while the account is being created.
+	unlock, err := s.accountRequests.Lock(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	request, err := s.accountRequests.Get(ctx, id)
 	if err != nil {
 		return nil, err
@@ -497,8 +509,14 @@ func (s *Service) ApproveAccountRequest(ctx context.Context, id string, input Ap
 	}
 
 	var unfinished []string
+	userID, err := uuid.Parse(user.ID)
+	if err != nil {
+		return nil, fmt.Errorf("account %s was created with an unexpected id %q: %w", user.Username, user.ID, err)
+	}
 	for _, grant := range grants {
-		if err := s.repo.AddUserClientRoles(ctx, user.ID, grant.clientID, "", grant.roles); err != nil {
+		// Through the service, as any other grant: the applications hear of
+		// the new access and the identity-sync hooks run.
+		if err := s.AddUserClientRoles(ctx, userID, grant.clientID, "", grant.roles, actorID); err != nil {
 			unfinished = append(unfinished, fmt.Sprintf("%s was not given (%v); give it from Roles and access", grant.displayName, err))
 		}
 	}
@@ -586,6 +604,11 @@ func (s *Service) RejectAccountRequest(ctx context.Context, id, note string, act
 	if utf8.RuneCountInString(note) > maxAccountRequestNote {
 		return nil, invalidAccountRequest("keep the note to %d characters", maxAccountRequestNote)
 	}
+	unlock, err := s.accountRequests.Lock(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	decided, err := s.accountRequests.Decide(ctx, id, AccountRequestRejected, note, actorID.String(), "")
 	if err != nil {
 		return nil, err
