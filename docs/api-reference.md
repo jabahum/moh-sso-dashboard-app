@@ -436,6 +436,8 @@ accepted on create only. `enabled` is also create only: update ignores it, and a
 switched on or off only with `PATCH /api/v1/clients/:id/toggle`. Create also accepts Keycloak flow settings (for example
 `standardFlowEnabled`, `serviceAccountsEnabled`, `defaultClientScopes`, `protocolMappers`);
 see the OpenAPI schema `clients.CreateClientRequest` for the full list.
+On update, `adminUrl` (where Keycloak sends back-channel calls such as logout) is kept
+when it is left out or `null`; send `""` to clear it.
 
 ```json
 {

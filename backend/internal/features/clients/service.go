@@ -210,7 +210,9 @@ func (s *Service) UpdateClient(
 	client.Description = strings.TrimSpace(req.Description)
 	client.BaseURL = strings.TrimSpace(req.BaseURL)
 	client.RootURL = strings.TrimSpace(req.RootURL)
-	client.AdminURL = strings.TrimSpace(req.AdminURL)
+	if req.AdminURL != nil {
+		client.AdminURL = strings.TrimSpace(*req.AdminURL)
+	}
 	client.RedirectUris = req.RedirectURIs
 	client.WebOrigins = req.WebOrigins
 	client.PublicClient = req.PublicClient
