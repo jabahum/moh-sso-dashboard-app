@@ -15,12 +15,12 @@ import {
   TextArea,
 } from "@carbon/react";
 import { ClientOnboardingPanel } from "./client-onboarding-panel";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { useCreateClientMutation, useUpdateClientMutation } from "../api";
+import { useUpdateClientMutation } from "../api";
 import { ClientRolesPanel } from "./roles/client-roles-panel";
 import { usePanelActions, FormInlineAlert, useToast } from "@moh-sso/framework";
-import type { Client, CreateClientPayload } from "@moh-sso/framework";
+import type { Client, UpdateClientPayload } from "@moh-sso/framework";
 
 export type ClientFormMode = "create" | "edit";
 
@@ -30,7 +30,6 @@ type ClientFormState = {
   name: string;
   description?: string;
   publicClient: boolean;
-  enabled: boolean;
   rootUrl?: string;
   baseUrl?: string;
   redirectUrisText: string;
@@ -50,7 +49,6 @@ const createFormState = (initialClient?: Client): ClientFormState => ({
   name: initialClient?.name ?? "",
   description: initialClient?.description ?? "",
   publicClient: initialClient?.publicClient ?? false,
-  enabled: initialClient?.enabled ?? true,
   rootUrl: initialClient?.rootUrl ?? "",
   baseUrl: initialClient?.baseUrl ?? "",
   redirectUrisText: (initialClient?.redirectUris ?? []).join("\n"),
@@ -59,6 +57,8 @@ const createFormState = (initialClient?: Client): ClientFormState => ({
   icon: initialClient?.icon || initialClient?.attributes?.["ui.icon"] || "",
 });
 
+// New clients, and clients set up through onboarding, use the onboarding
+// panel; the settings form only edits other existing clients.
 export function ClientFormPanel(props: Props) {
   return props.mode === "create" ||
     props.initialClient?.attributes?.["portal.onboarding.profile"] ? (
@@ -68,31 +68,23 @@ export function ClientFormPanel(props: Props) {
   );
 }
 
-function LegacyClientFormPanel({ mode, initialClient, onSuccess }: Props) {
+function LegacyClientFormPanel({ initialClient, onSuccess }: Props) {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState(0);
   const formId = `client-settings-${initialClient?.id ?? "new"}`;
-
-  const [createdClient, setCreatedClient] = useState<Client | null>(null);
-
-  const effectiveClientUuid = mode === "edit" ? initialClient?.id : createdClient?.id;
-  const effectiveClientId = mode === "edit" ? initialClient?.clientId : createdClient?.clientId;
 
   const [form, setForm] = useState<ClientFormState>(() => createFormState(initialClient));
 
   const [error, setError] = useState<string | null>(null);
 
-  const [createClient, { isLoading: creating }] = useCreateClientMutation();
-  const [updateClient, { isLoading: updating }] = useUpdateClientMutation();
+  const [updateClient, { isLoading: submitting }] = useUpdateClientMutation();
 
-  const submitting = creating || updating;
   const dirty = JSON.stringify(form) !== JSON.stringify(createFormState(initialClient));
 
   useEffect(() => {
     setForm(createFormState(initialClient));
-    setCreatedClient(null);
     setError(null);
-  }, [initialClient, mode]);
+  }, [initialClient]);
 
   /* -----------------------------
    * Helpers
@@ -103,14 +95,13 @@ function LegacyClientFormPanel({ mode, initialClient, onSuccess }: Props) {
       .map((v) => v.trim())
       .filter(Boolean);
 
-  const buildPayload = (): Omit<CreateClientPayload, "clientId"> => ({
+  // Leaves enabled alone: switching a client on or off goes through the row
+  // menu's enable/disable, which confirms and alerts.
+  const buildPayload = (): UpdateClientPayload => ({
     name: form.name.trim(),
     description: form.description?.trim() || undefined,
     icon: form.icon?.trim() || undefined,
     publicClient: form.publicClient,
-    // Edit leaves enabled alone: switching a client on or off goes through the
-    // row menu's enable/disable, which confirms and alerts.
-    ...(mode === "create" ? { enabled: form.enabled } : {}),
     rootUrl: form.rootUrl?.trim() || undefined,
     baseUrl: form.baseUrl?.trim() || undefined,
     redirectUris: normalizeList(form.redirectUrisText),
@@ -120,16 +111,7 @@ function LegacyClientFormPanel({ mode, initialClient, onSuccess }: Props) {
   /* -----------------------------
    * Validation
    * ----------------------------- */
-  const isClientIdValid = /^[a-z0-9-]+$/.test(form.clientId);
-
-  const isValid = useMemo(() => {
-    if (!form.name.trim()) return false;
-    if (mode === "create") {
-      if (!form.clientId.trim()) return false;
-      if (!isClientIdValid) return false;
-    }
-    return true;
-  }, [form, mode, isClientIdValid]);
+  const isValid = form.name.trim() !== "";
 
   const handleChange = <K extends keyof ClientFormState>(field: K, value: ClientFormState[K]) => {
     setError(null);
@@ -140,35 +122,20 @@ function LegacyClientFormPanel({ mode, initialClient, onSuccess }: Props) {
    * Submit
    * ----------------------------- */
   const handleSubmit = async () => {
-    if (!isValid || submitting || (mode === "edit" && !dirty)) return;
+    if (!isValid || submitting || !dirty) return;
 
     setError(null);
 
     try {
-      if (mode === "create") {
-        const created = await createClient({
-          clientId: form.clientId.toLowerCase().trim(),
-          ...buildPayload(),
-        }).unwrap();
+      await updateClient({
+        id: form.id,
+        data: buildPayload(),
+      }).unwrap();
 
-        setCreatedClient(created);
-
-        toast.success("Client created", `Client "${form.name}" was created`);
-      } else {
-        await updateClient({
-          id: form.id,
-          data: buildPayload(),
-        }).unwrap();
-
-        toast.success("Client updated", `Changes to "${form.name}" saved`);
-      }
-
+      toast.success("Client updated", `Changes to "${form.name}" saved`);
       onSuccess?.();
     } catch (err: unknown) {
-      const message = getApiErrorMessage(
-        err,
-        mode === "create" ? "Failed to create client" : "Failed to update client",
-      );
+      const message = getApiErrorMessage(err, "Failed to update client");
       setError(message);
       toast.error("Operation failed", "Please review the form and try again");
     }
@@ -200,7 +167,7 @@ function LegacyClientFormPanel({ mode, initialClient, onSuccess }: Props) {
           kind="primary"
           form={formId}
           type="submit"
-          disabled={!isValid || submitting || (mode === "edit" && !dirty)}
+          disabled={!isValid || submitting || !dirty}
         >
           {submitting ? <InlineLoading description="Saving changes…" /> : "Save changes"}
         </Button>
@@ -243,20 +210,10 @@ function LegacyClientFormPanel({ mode, initialClient, onSuccess }: Props) {
                   <TextInput
                     id="clientId"
                     labelText="Client ID"
-                    helperText={
-                      mode === "create"
-                        ? "Lowercase letters, numbers, and dashes only"
-                        : "Client ID cannot be changed"
-                    }
-                    required
-                    readOnly={mode === "edit"}
+                    helperText="Client ID cannot be changed"
+                    readOnly
                     disabled={submitting}
                     value={form.clientId}
-                    invalid={mode === "create" && form.clientId.length > 0 && !isClientIdValid}
-                    invalidText="Only lowercase letters, numbers, and dashes allowed"
-                    onChange={(e) => {
-                      handleChange("clientId", e.target.value.toLowerCase());
-                    }}
                   />
 
                   <TextInput
@@ -355,36 +312,16 @@ function LegacyClientFormPanel({ mode, initialClient, onSuccess }: Props) {
                       handleChange("publicClient", checked);
                     }}
                   />
-
-                  {mode === "create" && (
-                    <Checkbox
-                      disabled={submitting}
-                      id="enabled"
-                      labelText="Client enabled"
-                      checked={form.enabled}
-                      onChange={(_, { checked }) => {
-                        handleChange("enabled", checked);
-                      }}
-                    />
-                  )}
                 </Stack>
               </FormGroup>
-
-              {/* -----------------------------
-               * Actions
-               * ----------------------------- */}
-
-              {/* -----------------------------
-               * Client roles (post-create / edit)
-               * ----------------------------- */}
             </Stack>
           </Form>
         </TabPanel>
         <TabPanel>
-          {effectiveClientUuid && effectiveClientId && (
+          {initialClient && (
             <ClientRolesPanel
-              clientUuid={effectiveClientUuid}
-              clientId={effectiveClientId}
+              clientUuid={initialClient.id}
+              clientId={initialClient.clientId}
               active={activeTab === 1}
             />
           )}

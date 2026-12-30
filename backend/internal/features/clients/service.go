@@ -18,35 +18,6 @@ import (
 	"github.com/moh-sso-dashboard/internal/utils"
 )
 
-type CreateClientRequest struct {
-	Icon                   string                  `json:"icon,omitempty"`
-	ProtocolMappers        []models.ProtocolMapper `json:"protocolMappers,omitempty"`
-	FullScopeAllowed       bool                    `json:"fullScopeAllowed"`
-	FrontChannelLogout     bool                    `json:"frontchannelLogout"`
-	Name                   string                  `json:"name" validate:"required"`
-	Description            string                  `json:"description,omitempty"`
-	ClientID               string                  `json:"clientId" validate:"required"`
-	ClientSecret           string                  `json:"clientSecret"`
-	RedirectURIs           []string                `json:"redirectUris" validate:"required,dive,uri"`
-	WebOrigins             []string                `json:"webOrigins"`
-	StandardFlowEnabled    bool                    `json:"standardFlowEnabled"`
-	ImplicitFlowEnabled    bool                    `json:"implicitFlowEnabled"`
-	DirectAccessGrants     bool                    `json:"directAccessGrants"`
-	ServiceAccountsEnabled bool                    `json:"serviceAccountsEnabled"`
-	PublicClient           bool                    `json:"publicClient"`
-	RootURL                string                  `json:"rootUrl"`
-	BaseURL                string                  `json:"baseUrl"`
-	AdminURL               string                  `json:"adminUrl"`
-	Enabled                bool                    `json:"enabled"`
-	Protocol               string                  `json:"protocol,omitempty"`
-	LoginURI               string                  `json:"loginUri,omitempty"`
-	LogoutURI              string                  `json:"logoutUri,omitempty"`
-	Attributes             map[string]string       `json:"attributes"`
-	DefaultClientScopes    []string                `json:"defaultClientScopes,omitempty"`
-	OptionalClientScopes   []string                `json:"optionalClientScopes,omitempty"`
-	Tags                   []string                `json:"tags,omitempty"`
-}
-
 type Service struct {
 	repo          Repository
 	notifications sharedservice.NotificationsService
@@ -91,92 +62,12 @@ func NewService(
 
 // invalidRedirectURIs answers 400 with the reason when a redirect URI breaks
 // the rules Keycloak clients are created with (no "*", http only on loopback,
-// http or https only). Create and update apply the same rules.
+// http or https only), as onboarding does.
 func invalidRedirectURIs(uris []string) error {
 	if err := utils.ValidateRedirectURIs(uris); err != nil {
 		return apierror.New(http.StatusBadRequest, "INVALID_REDIRECT_URI", err.Error())
 	}
 	return nil
-}
-
-func (s *Service) CreateClient(
-	ctx context.Context,
-	req CreateClientRequest,
-	adminID uuid.UUID,
-) (*models.Client, error) {
-	if s == nil {
-		return nil, errors.New("client service is nil")
-	}
-
-	if s.repo == nil {
-		return nil, errors.New("client repository is nil")
-	}
-
-	if strings.TrimSpace(req.Name) == "" {
-		return nil, errors.New("client name is required")
-	}
-
-	if err := invalidRedirectURIs(req.RedirectURIs); err != nil {
-		return nil, err
-	}
-
-	clientID := strings.TrimSpace(req.ClientID)
-	if clientID == "" {
-		clientID = utils.GenerateClientID()
-	}
-
-	client := &models.Client{
-		ClientID:             clientID,
-		Name:                 strings.TrimSpace(req.Name),
-		Description:          strings.TrimSpace(req.Description),
-		BaseURL:              strings.TrimSpace(req.BaseURL),
-		RootURL:              strings.TrimSpace(req.RootURL),
-		RedirectUris:         req.RedirectURIs,
-		WebOrigins:           req.WebOrigins,
-		PublicClient:         req.PublicClient,
-		Enabled:              req.Enabled,
-		Attributes:           req.Attributes,
-		StandardFlow:         req.StandardFlowEnabled,
-		ImplicitFlow:         req.ImplicitFlowEnabled,
-		DirectAccess:         req.DirectAccessGrants,
-		ServiceAccounts:      req.ServiceAccountsEnabled,
-		DefaultClientScopes:  req.DefaultClientScopes,
-		OptionalClientScopes: req.OptionalClientScopes,
-		ProtocolMappers:      req.ProtocolMappers,
-		FullScopeAllowed:     req.FullScopeAllowed,
-		FrontChannelLogout:   req.FrontChannelLogout,
-	}
-
-	if client.Attributes == nil {
-		client.Attributes = map[string]string{}
-	}
-	if req.Icon != "" {
-		client.Attributes["ui.icon"] = req.Icon
-	}
-
-	createdID, err := s.repo.CreateClient(client)
-	if err != nil {
-		return nil, fmt.Errorf("create client: %w", err)
-	}
-	client.ID = createdID
-
-	// In-app only.
-	nt := models.ClientCreated
-	s.notify(ctx, models.Notification{
-		Type:       string(nt),
-		Title:      nt.Title(),
-		Severity:   nt.Severity(),
-		Message:    "New client application created",
-		TargetRole: "admin",
-		ClientID:   client.ClientID,
-		Metadata: utils.MustJSON(map[string]any{
-			"client_id": client.ClientID,
-			"name":      client.Name,
-			"admin_id":  adminID.String(),
-		}),
-	})
-
-	return client, nil
 }
 
 func (s *Service) UpdateClient(
