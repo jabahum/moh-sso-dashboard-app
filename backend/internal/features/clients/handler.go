@@ -200,6 +200,11 @@ func (h *Handler) UpdateClient(c *gin.Context) {
 		if failProtected(c, err) {
 			return
 		}
+		var apiErr *apierror.APIError
+		if errors.As(err, &apiErr) {
+			response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
+			return
+		}
 		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to update client")
 		return
 	}

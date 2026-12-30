@@ -455,6 +455,11 @@ see the OpenAPI schema `clients.CreateClientRequest` for the full list.
 }
 ```
 
+Create and update check every `redirectUris` entry the same way: it must be
+non-empty, use `https` (or `http` on `localhost`, `127.0.0.1` or `::1`), and must
+not be `*`. A list that breaks a rule is refused with `400 INVALID_REDIRECT_URI`
+and the reason, and nothing is changed.
+
 ## RBAC governance
 
 See [RBAC governance](rbac-governance.md) and [RBAC groups](rbac-groups.md) for concepts.

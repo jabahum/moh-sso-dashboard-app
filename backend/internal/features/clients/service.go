@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"github.com/moh-sso-dashboard/internal/authz"
+	"net/http"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/moh-sso-dashboard/internal/config"
+	"github.com/moh-sso-dashboard/internal/http/apierror"
 	"github.com/moh-sso-dashboard/internal/keycloak"
 	models "github.com/moh-sso-dashboard/internal/model"
 	sharedservice "github.com/moh-sso-dashboard/internal/service"
@@ -83,6 +85,16 @@ func NewService(
 	}
 }
 
+// invalidRedirectURIs answers 400 with the reason when a redirect URI breaks
+// the rules Keycloak clients are created with (no "*", http only on loopback,
+// http or https only). Create and update apply the same rules.
+func invalidRedirectURIs(uris []string) error {
+	if err := utils.ValidateRedirectURIs(uris); err != nil {
+		return apierror.New(http.StatusBadRequest, "INVALID_REDIRECT_URI", err.Error())
+	}
+	return nil
+}
+
 func (s *Service) CreateClient(
 	ctx context.Context,
 	req CreateClientRequest,
@@ -98,6 +110,10 @@ func (s *Service) CreateClient(
 
 	if strings.TrimSpace(req.Name) == "" {
 		return nil, errors.New("client name is required")
+	}
+
+	if err := invalidRedirectURIs(req.RedirectURIs); err != nil {
+		return nil, err
 	}
 
 	clientID := strings.TrimSpace(req.ClientID)
@@ -179,6 +195,10 @@ func (s *Service) UpdateClient(
 
 	if strings.TrimSpace(req.Name) == "" {
 		return nil, errors.New("client name is required")
+	}
+
+	if err := invalidRedirectURIs(req.RedirectURIs); err != nil {
+		return nil, err
 	}
 
 	client, err := s.writableClient(id)
