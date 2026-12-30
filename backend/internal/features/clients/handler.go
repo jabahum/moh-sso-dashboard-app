@@ -192,6 +192,11 @@ func (h *Handler) UpdateClient(c *gin.Context) {
 		if failProtected(c, err) {
 			return
 		}
+		if errors.Is(err, ErrOnboardedClient) {
+			response.Fail(c, http.StatusConflict, "ONBOARDED_CLIENT",
+				"This client was set up through onboarding. Change it through onboarding instead.")
+			return
+		}
 		var apiErr *apierror.APIError
 		if errors.As(err, &apiErr) {
 			response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
