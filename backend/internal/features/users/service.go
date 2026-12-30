@@ -460,6 +460,13 @@ func (s *Service) UpdateUserAndInvite(
 	}
 	s.syncSMSPhone(ctx, updated.ID, current.PhoneNumber, updated.PhoneNumber)
 
+	if updated.Enabled != before.Enabled {
+		s.announceEnabledChange(ctx, before, updated.Enabled, adminID)
+		if !profileChanged(before, *updated) {
+			return updated, invite, nil
+		}
+	}
+
 	nt := models.UserUpdated
 	s.notify(ctx, models.Notification{
 		Type:       string(nt),
@@ -480,6 +487,14 @@ func (s *Service) UpdateUserAndInvite(
 	})
 
 	return updated, invite, nil
+}
+
+// profileChanged reports whether an edit changed anything but the enabled flag.
+func profileChanged(before, after models.User) bool {
+	return before.Username != after.Username || before.Email != after.Email ||
+		before.FirstName != after.FirstName || before.LastName != after.LastName ||
+		before.EmailVerified != after.EmailVerified || before.PhoneNumber != after.PhoneNumber ||
+		before.JobTitle != after.JobTitle || before.Organisation != after.Organisation
 }
 
 func (s *Service) SetUserEnabled(
@@ -529,15 +544,24 @@ func (s *Service) SetUserEnabledAndInvite(
 	if err := s.repo.ToggleUserEnabled(ctx, userID.String(), enabled); err != nil {
 		return "", fmt.Errorf("toggle user enabled: %w", err)
 	}
-	event := AccountEventDisabled
-	if enabled {
-		event = AccountEventEnabled
-	}
-	s.accountChanged(ctx, event, userID.String(), s.eventApplications(ctx, userID.String()))
+	s.announceEnabledChange(ctx, before, enabled, adminID)
 	invite := ""
 	if enabled {
 		invite = s.inviteOnEnable(ctx, &before)
 	}
+
+	return invite, nil
+}
+
+// announceEnabledChange tells the applications and administrators that an
+// account was enabled or disabled, whichever route changed it: the account
+// event, the notification and, for a disable, the administrators' email.
+func (s *Service) announceEnabledChange(ctx context.Context, user models.User, enabled bool, adminID uuid.UUID) {
+	event := AccountEventDisabled
+	if enabled {
+		event = AccountEventEnabled
+	}
+	s.accountChanged(ctx, event, user.ID, s.eventApplications(ctx, user.ID))
 
 	var nt models.NotificationType
 	msg := "User account updated"
@@ -593,8 +617,6 @@ func (s *Service) SetUserEnabledAndInvite(
 	}
 
 	s.notify(ctx, notification)
-
-	return invite, nil
 }
 
 func (s *Service) ResetUserPassword(
