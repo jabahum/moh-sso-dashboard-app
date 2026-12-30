@@ -427,6 +427,10 @@ and role changes answer `403 PROTECTED_CLIENT` for:
 Change those in the Keycloak admin console, then update the portal's
 environment file and restart it.
 
+`GET /api/v1/clients` leaves out Keycloak's built-in clients listed above and the
+`KEYCLOAK_ADMIN_CLIENT_ID` client, by exact name. Every other client is listed, whatever
+its name (`accounts-mis` and `dhis2-admin` included).
+
 When a system is added to Keycloak, RBAC sync should import it into the portal registry. Users need the relevant client role, such as `<clientId>_access`, before the app appears in menus/launcher. See [System onboarding](system-onboarding.md).
 
 ### Client payload

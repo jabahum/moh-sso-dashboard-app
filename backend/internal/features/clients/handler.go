@@ -264,7 +264,7 @@ func (h *Handler) ListClients(c *gin.Context) {
 	roles, _ := clientRoles.(map[string][]string)
 	authContext, _ := authz.FromGin(c)
 	seesAll := c.GetBool("is_admin") || authContext.HasPermission(authz.PermissionClientsRead)
-	filtered := filterAccessibleClients(clients, roles, seesAll)
+	filtered := filterAccessibleClients(clients, roles, seesAll, h.service.adminClientID())
 
 	h.audit(c, "client.list", nil)
 	response.OK(c, http.StatusOK, toClientResponses(filtered))
