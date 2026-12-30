@@ -21,6 +21,7 @@ import { useUpdateClientMutation } from "../api";
 import { ClientRolesPanel } from "./roles/client-roles-panel";
 import { usePanelActions, FormInlineAlert, useToast } from "@moh-sso/framework";
 import type { Client, UpdateClientPayload } from "@moh-sso/framework";
+import { getApiErrorMessage } from "./api-error";
 
 export type ClientFormMode = "create" | "edit";
 
@@ -329,34 +330,4 @@ function LegacyClientFormPanel({ initialClient, onSuccess }: Props) {
       </TabPanels>
     </Tabs>
   );
-}
-
-function getApiErrorMessage(error: unknown, fallback: string): string {
-  if (typeof error !== "object" || error === null) {
-    return fallback;
-  }
-
-  const data = "data" in error ? error.data : undefined;
-  if (
-    typeof data === "object" &&
-    data !== null &&
-    "error" in data &&
-    typeof data.error === "object" &&
-    data.error !== null &&
-    "message" in data.error &&
-    typeof data.error.message === "string"
-  )
-    return data.error.message;
-  if (typeof data === "object" && data !== null && "message" in data) {
-    const message = data.message;
-    if (typeof message === "string" && message.trim() !== "") {
-      return message;
-    }
-  }
-
-  if ("message" in error && typeof error.message === "string" && error.message.trim() !== "") {
-    return error.message;
-  }
-
-  return fallback;
 }

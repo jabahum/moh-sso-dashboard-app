@@ -25,6 +25,7 @@ import type { OnboardingDraft } from "./onboarding-draft";
 import { ClientRolesPanel } from "./roles/client-roles-panel";
 import { useListClientRolesQuery } from "../api/clientRoles.api";
 import "./client-onboarding-panel.scss";
+import { getApiErrorMessage } from "./api-error";
 
 function message(error: unknown, loadingContext = false): string {
   if (loadingContext && typeof error === "object" && error && "status" in error) {
@@ -43,11 +44,10 @@ function message(error: unknown, loadingContext = false): string {
     if (failure.status === "FETCH_ERROR")
       return "Cannot reach the onboarding API. Check the backend connection, then retry.";
   }
-  if (typeof error === "object" && error && "data" in error) {
-    const data = error.data as { error?: { message?: string } };
-    if (data?.error?.message) return data.error.message;
-  }
-  return error instanceof Error ? error.message : "Unable to complete this step. Please try again.";
+  return getApiErrorMessage(
+    error,
+    error instanceof Error ? error.message : "Unable to complete this step. Please try again.",
+  );
 }
 
 function initialDraft(client?: Client): OnboardingDraft {

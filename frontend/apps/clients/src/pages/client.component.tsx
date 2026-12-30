@@ -35,6 +35,7 @@ import { useListClientsQuery, useToggleClientMutation } from "../api";
 
 import { ClientActionsMenu } from "./client-actions-menu.component";
 import { ClientBulkActions } from "./client-bulk-actions.component";
+import { getApiErrorMessage } from "../components/api-error";
 
 /** "clims, poesgo and 3 more" */
 function clientNames(clients: Client[]): string {
@@ -417,24 +418,4 @@ export default function ClientsPage() {
       </DataTableShell>
     </>
   );
-}
-
-function getApiErrorMessage(error: unknown, fallback: string): string {
-  if (typeof error !== "object" || error === null) {
-    return fallback;
-  }
-
-  const data = "data" in error ? error.data : undefined;
-  if (typeof data === "object" && data !== null && "message" in data) {
-    const message = data.message;
-    if (typeof message === "string" && message.trim() !== "") {
-      return message;
-    }
-  }
-
-  if ("message" in error && typeof error.message === "string" && error.message.trim() !== "") {
-    return error.message;
-  }
-
-  return fallback;
 }
