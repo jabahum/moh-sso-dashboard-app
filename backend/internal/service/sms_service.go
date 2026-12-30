@@ -125,6 +125,10 @@ func (s *smsService) Send(ctx context.Context, message SMSMessage) (SMSResult, e
 	return result, nil
 }
 
+// minNationalDigits: a number written without its country code has at least
+// this many digits after any leading 0, as a Ugandan subscriber number does.
+const minNationalDigits = 9
+
 func NormalizePhoneNumber(phone string, defaultCountryCode string) (string, error) {
 	value := strings.TrimSpace(phone)
 	if value == "" {
@@ -147,8 +151,15 @@ func NormalizePhoneNumber(phone string, defaultCountryCode string) (string, erro
 	case countryDigits != "" && strings.HasPrefix(value, countryDigits) && len(value) >= len(countryDigits)+9:
 		value = "+" + value
 	case strings.HasPrefix(value, "0") && defaultCountryCode != "":
-		value = defaultCountryCode + strings.TrimPrefix(value, "0")
+		value = strings.TrimPrefix(value, "0")
+		if len(value) < minNationalDigits {
+			return "", fmt.Errorf("phone number must have at least %d digits after the leading 0", minNationalDigits)
+		}
+		value = defaultCountryCode + value
 	case defaultCountryCode != "":
+		if len(value) < minNationalDigits {
+			return "", fmt.Errorf("phone number without a country code must have at least %d digits", minNationalDigits)
+		}
 		value = defaultCountryCode + value
 	default:
 		return "", errors.New("phone number must include country code")

@@ -25,13 +25,25 @@ func TestNormalizePhoneNumber(t *testing.T) {
 			want:        "+256772123456",
 		},
 		{
+			name:        "too short without a country code",
+			phone:       "12345",
+			countryCode: "+256",
+			wantErr:     true,
+		},
+		{
+			name:        "too short after the leading 0",
+			phone:       "0772 1234",
+			countryCode: "+256",
+			wantErr:     true,
+		},
+		{
 			name:        "country code without plus",
 			phone:       "256 772 123456",
 			countryCode: "+256",
 			want:        "+256772123456",
 		},
 		{
-			name:        "short national number that starts like the country code",
+			name:        "national number that starts like the country code",
 			phone:       "256123456",
 			countryCode: "+256",
 			want:        "+256256123456",

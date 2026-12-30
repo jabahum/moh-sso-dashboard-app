@@ -63,8 +63,12 @@ export function phoneProblem(value: string): string | undefined {
   )
     international = digits.length;
   else if (digits.startsWith("00")) international = digits.length - 2;
-  else if (digits.startsWith("0")) international = COUNTRY_CODE.length + digits.length - 1;
-  else international = COUNTRY_CODE.length + digits.length;
+  else {
+    // Written without the country code: a full subscriber number is needed.
+    const national = digits.startsWith("0") ? digits.length - 1 : digits.length;
+    if (national < 9) return "Enter a phone number such as 0772 123456 or +256 772 123456.";
+    international = COUNTRY_CODE.length + national;
+  }
   if (international < 8 || international > 15)
     return "Enter a phone number such as 0772 123456 or +256 772 123456.";
   return undefined;
