@@ -42,7 +42,7 @@ The link lasts `KEYCLOAK_INVITE_LINK_HOURS`, **72 hours** by default (allowed 1â
 
 **Accounts created disabled.** Keycloak does not email a disabled user, so the invite is held back (`onboardingEmail: "deferred"`). It is sent when the account is enabled, whichever way that happens: the row switch, **Enable** on several selected users, or the edit form. The message after enabling names who was emailed and whose email failed.
 
-If the email fails, the account is still created. Send it again with **Resend invite** from the user's actions, or select several users and use **Resend invite** on the bulk bar.
+If the email fails, the account is still created. Send it again with **Resend invite** from the user's actions, or select several users and use **Resend invite** on the bulk bar. The server accepts 20 invites (and 20 application grants) a minute per admin, so a larger selection takes a few minutes: the dialog says so, pauses when the limit is reached and continues on its own. Keep it open until it finishes.
 
 ## 2. Follow sign-up in the Users list
 

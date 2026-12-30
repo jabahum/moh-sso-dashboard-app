@@ -76,31 +76,74 @@ export function workAreaSummary(areas: UserWorkArea[] | undefined): {
   return { label: areaName(first.name, first.contextType), note: notes.join(" · ") || undefined };
 }
 
+export type LimitedRunOptions = {
+  /**
+   * How long to pause every request after this error before trying the same
+   * item again, or undefined to count it as failed. See waitForRateLimit.
+   */
+  pauseAfter?: (error: unknown) => number | undefined;
+  /** Called when a pause starts, with the time it ends. */
+  onPause?: (until: number) => void;
+  /** Called once per item, when it is done or has failed for good. */
+  onSettled?: () => void;
+};
+
+/** Pauses one item may cause before it counts as failed. */
+const MAX_PAUSES = 3;
+
 /**
  * Runs fn for every item, a few at a time, and reports which failed, so one
- * bad account does not stop the rest.
+ * bad account does not stop the rest. An error options.pauseAfter recognises,
+ * such as the server's rate limit, holds every request and retries the item.
  */
 export async function forEachLimited<T>(
   items: T[],
   limit: number,
   fn: (item: T) => Promise<void>,
+  options: LimitedRunOptions = {},
 ): Promise<{ done: T[]; failed: { item: T; error: unknown }[] }> {
   const done: T[] = [];
   const failed: { item: T; error: unknown }[] = [];
   let next = 0;
+  let pausedUntil = 0;
+  let paused: Promise<void> = Promise.resolve();
   const worker = async () => {
     while (next < items.length) {
       const item = items[next++];
-      try {
-        await fn(item);
-        done.push(item);
-      } catch (error) {
-        failed.push({ item, error });
+      for (let pauses = 0; ; pauses += 1) {
+        await paused;
+        try {
+          await fn(item);
+          done.push(item);
+          break;
+        } catch (error) {
+          const wait = pauses < MAX_PAUSES ? options.pauseAfter?.(error) : undefined;
+          if (wait === undefined) {
+            failed.push({ item, error });
+            break;
+          }
+          const until = Date.now() + wait;
+          if (until > pausedUntil) {
+            pausedUntil = until;
+            paused = new Promise((resolve) => setTimeout(resolve, wait));
+            options.onPause?.(until);
+          }
+        }
       }
+      options.onSettled?.();
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
   return { done, failed };
+}
+
+/** The server counts requests in one-minute windows (backend ratelimit). */
+export const RATE_LIMIT_WINDOW_MS = 60_000;
+
+/** A pause long enough for the server's rate-limit window to start again. */
+export function waitForRateLimit(error: unknown): number | undefined {
+  const status = (error as { status?: unknown } | null)?.status;
+  return status === 429 ? RATE_LIMIT_WINDOW_MS : undefined;
 }
 
 /** "ada, bob and 3 others" */

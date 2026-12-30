@@ -1,6 +1,7 @@
 package ratelimit
 
 import (
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -54,6 +55,7 @@ func MiddlewareForPolicy(limiter *Limiter, policy Policy) gin.HandlerFunc {
 		// When Redis failed, allowed comes from the in-process count, so the
 		// limit still holds.
 		if !allowed {
+			c.Header("Retry-After", strconv.Itoa(retryAfterSeconds(reset, time.Now())))
 			response.Fail(c, http.StatusTooManyRequests, "RATE_LIMIT_EXCEEDED", "Too many requests, slow down")
 			c.Abort()
 			return
@@ -61,6 +63,11 @@ func MiddlewareForPolicy(limiter *Limiter, policy Policy) gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+// retryAfterSeconds: whole seconds until the window resets, at least one.
+func retryAfterSeconds(reset, now time.Time) int {
+	return max(1, int(math.Ceil(reset.Sub(now).Seconds())))
 }
 
 // SetHeaders applies the platform rate policy metadata to an HTTP response.
