@@ -27,9 +27,9 @@ var refusedRedirectURIs = [][]string{
 	{"javascript://clims.health.go.ug/callback"},
 }
 
-// Editing a client applies the same redirect URI rules as creating one, and
-// a refused list changes nothing.
-func TestClientRedirectURIsAreCheckedOnUpdateAndCreate(t *testing.T) {
+// Editing a client applies the same redirect URI rules as onboarding, and a
+// refused list changes nothing.
+func TestClientRedirectURIsAreCheckedOnUpdate(t *testing.T) {
 	ctx := context.Background()
 	for _, uris := range refusedRedirectURIs {
 		repo := &guardRepo{client: model.Client{ClientID: "clims"}}
@@ -42,11 +42,6 @@ func TestClientRedirectURIsAreCheckedOnUpdateAndCreate(t *testing.T) {
 		}
 		if len(repo.writes) != 0 {
 			t.Errorf("update with %q reached Keycloak: %v", uris, repo.writes)
-		}
-
-		_, err = service.CreateClient(ctx, CreateClientRequest{Name: "New app", RedirectURIs: uris}, uuid.Nil)
-		if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusBadRequest {
-			t.Errorf("create with %q: got %v, want 400", uris, err)
 		}
 	}
 

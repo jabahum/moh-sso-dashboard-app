@@ -17,10 +17,6 @@ import (
 	"github.com/moh-sso-dashboard/internal/model"
 )
 
-func GenerateClientID() string {
-	return uuid.New().String()
-}
-
 // helper
 func ToNullUUID(s string) uuid.NullUUID {
 	if s == "" {

@@ -402,7 +402,6 @@ Clients are Keycloak clients represented as portal systems.
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/clients` | `systems:read` or `clients:read` | List clients/systems. With `clients:read` (or the realm `admin` role), every client except Keycloak's own; with `systems:read` alone, only the portal applications the caller has an access role for. |
 | `GET` | `/api/v1/clients/:id` | `clients:read` | Get client/system. |
-| `POST` | `/api/v1/clients` | `clients:write` | Create client/system. |
 | `PUT` | `/api/v1/clients/:id` | `clients:write` | Update client/system. `:id` is the client's internal UUID; anything else is `400 INVALID_UUID`. Clients set up through onboarding (`portal.onboarding.profile`) are refused with `409 ONBOARDED_CLIENT`: change them through onboarding. |
 | `PATCH` | `/api/v1/clients/:id/toggle` | `clients:write` | Enable or disable client. |
 | `DELETE` | `/api/v1/clients/:id` | `clients:write` | Delete client. |
@@ -435,22 +434,19 @@ When a system is added to Keycloak, RBAC sync should import it into the portal r
 
 ### Client payload
 
-Create (`POST /api/v1/clients`) and update (`PUT /api/v1/clients/:id`). `clientId` is
-accepted on create only. `enabled` is also create only: update ignores it, and a client is
-switched on or off only with `PATCH /api/v1/clients/:id/toggle`. Create also accepts Keycloak flow settings (for example
-`standardFlowEnabled`, `serviceAccountsEnabled`, `defaultClientScopes`, `protocolMappers`);
-see the OpenAPI schema `clients.CreateClientRequest` for the full list.
-On update, `adminUrl` (where Keycloak sends back-channel calls such as logout) is kept
+New clients are created only through onboarding (`POST /api/v1/clients/onboarding/apply`;
+see [System onboarding](system-onboarding.md)), which checks the settings before applying
+them. Update (`PUT /api/v1/clients/:id`) changes the fields below. The client ID can't be
+changed, and `enabled` is ignored: a client is switched on or off only with
+`PATCH /api/v1/clients/:id/toggle`. `adminUrl` (where Keycloak sends back-channel calls such as logout) is kept
 when it is left out or `null`; send `""` to clear it.
 
 ```json
 {
-  "clientId": "data-statistics",
   "name": "Data & Statistics",
   "description": "Data quality, reports, surveillance, and dashboards",
   "icon": "home",
   "publicClient": true,
-  "enabled": true,
   "rootUrl": "https://portal.example.org/apps/dwh",
   "baseUrl": "/apps/dwh",
   "adminUrl": "",

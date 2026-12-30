@@ -40,61 +40,6 @@ func NewHandler(
 }
 
 /* =========================================================
- * Create Client
- * ========================================================= */
-func (h *Handler) CreateClient(c *gin.Context) {
-	userID, _ := uuid.Parse(c.GetString("user_id"))
-
-	var req CreateClientRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		h.audit(c, "client.create_failed", map[string]any{
-			"reason": "invalid_body",
-		})
-
-		response.Fail(
-			c,
-			http.StatusBadRequest,
-			"VALIDATION_FAILED",
-			"Invalid request payload",
-		)
-		return
-	}
-
-	client, err := h.service.CreateClient(
-		c.Request.Context(),
-		req,
-		userID,
-	)
-	if err != nil {
-		h.audit(c, "client.create_failed", map[string]any{
-			"client_id": req.ClientID,
-			"reason":    "request failed",
-		})
-
-		var apiErr *apierror.APIError
-		if errors.As(err, &apiErr) {
-			response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
-			return
-		}
-
-		response.Fail(
-			c,
-			http.StatusInternalServerError,
-			"INTERNAL_ERROR",
-			"Failed to create client",
-		)
-		return
-	}
-
-	h.audit(c, "client.create_success", map[string]any{
-		"client_id": client.ClientID,
-	})
-	h.invalidateClientsCache(c.Request.Context())
-
-	response.OK(c, http.StatusCreated, toClientResponse(client))
-}
-
-/* =========================================================
  * Get Client
  * ========================================================= */
 func (h *Handler) GetClient(c *gin.Context) {

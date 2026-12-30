@@ -1,5 +1,5 @@
 import { API, baseApi } from "@moh-sso/framework";
-import type { Client, CreateClientPayload, UpdateClientPayload } from "@moh-sso/framework";
+import type { Client, UpdateClientPayload } from "@moh-sso/framework";
 
 /** A sign-in session that used a client. */
 export type ClientSession = {
@@ -76,20 +76,6 @@ export const clientsApi = baseApi.injectEndpoints({
       }),
       transformResponse: (res: ApiEnvelope<Client>) => res.data,
       providesTags: (_r, _e, id) => [{ type: "Client", id }],
-    }),
-
-    /* --------------------------------
-     * Create client
-     * -------------------------------- */
-    createClient: builder.mutation<Client, CreateClientPayload>({
-      query: (body) => ({
-        url: API.clients.create(),
-        method: "POST",
-        body,
-        credentials: "include",
-      }),
-      transformResponse: (res: ApiEnvelope<Client>) => res.data,
-      invalidatesTags: [{ type: "Client", id: "LIST" }],
     }),
 
     /* --------------------------------
@@ -181,7 +167,6 @@ export const clientsApi = baseApi.injectEndpoints({
 export const {
   useListClientsQuery,
   useGetClientQuery,
-  useCreateClientMutation,
   useUpdateClientMutation,
   useToggleClientMutation,
   useDeleteClientMutation,
