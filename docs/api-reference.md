@@ -368,6 +368,18 @@ The client is the one named by `clientId`: the backend looks up its internal ID 
 `clientUuid` sent as well must be that client's internal ID, or the request gets 400
 `CLIENT_MISMATCH` and nothing changes.
 
+Full administrators (the realm `admin` role or the portal's `portal_admin` role) may make every
+change here. Other holders of `users:write` or `users:roles:write` get `403`, and nothing changes,
+when they:
+- change, disable, delete or send email actions to a full administrator's account
+  (`ADMINISTRATOR_ACCOUNT`), whether that account holds the role directly, through a group or
+  through a composite role;
+- add or remove roles of the portal's own clients or Keycloak's built-in clients
+  (`PORTAL_CLIENT_ROLES`);
+- change their own roles (`OWN_ROLES`).
+
+Changing a user's email address marks it unverified, whatever `emailVerified` says.
+
 User health context assignments are listed under [Health contexts](#health-contexts).
 
 Preferred dynamic access management is through the RBAC user-access endpoints, because they validate Keycloak realm roles, client roles, and portal permission mappings together.
