@@ -132,11 +132,11 @@ test("A client's sessions are listed and everyone is signed out", async ({ page 
   ];
   const { errors, requests, openMenu } = await clientsPage(page, ({ request, path }) => {
     if (request.method() === "GET" && path === `/clients/${clims.id}/sessions`)
-      return { data: sessions };
+      return { data: { sessions, more: false } };
     if (request.method() === "POST" && path === `/clients/${clims.id}/logout`) {
       const ended = sessions.length;
       sessions.length = 0;
-      return { data: { ended, failed: 0 } };
+      return { data: { ended, failed: 0, pending: 0, complete: true, remaining: 0 } };
     }
     return undefined;
   });
@@ -171,6 +171,69 @@ test("A client's sessions are listed and everyone is signed out", async ({ page 
   await expect(page.getByText("Nobody is signed in to clims.")).toBeVisible();
 
   expect(requests).toEqual([{ method: "POST", path: `/clients/${clims.id}/logout` }]);
+  expect(errors).toEqual([]);
+});
+
+test("More sessions than the list holds are never reported as everyone signed out", async ({
+  page,
+}) => {
+  const shown = [
+    {
+      id: "s1",
+      userId: "u1",
+      username: "nurse.akello",
+      ipAddress: "10.0.0.5",
+      start: 1765600000000,
+      lastAccess: 1765610000000,
+      clients: ["clims"],
+    },
+    {
+      id: "s2",
+      userId: "u2",
+      username: "dr.okello",
+      ipAddress: "10.0.0.9",
+      start: 1765601000000,
+      lastAccess: 1765611000000,
+      clients: ["clims"],
+    },
+  ];
+  // The first attempt is still going when it answers; the second stops with
+  // sessions it could not end.
+  const answers = [
+    { ended: 1000, failed: 0, pending: 200, complete: false, remaining: null },
+    { ended: 1800, failed: 12, pending: 0, complete: true, remaining: 12 },
+  ];
+  const { errors, openMenu } = await clientsPage(page, ({ request, path }) => {
+    if (request.method() === "GET" && path === `/clients/${clims.id}/sessions`)
+      return { data: { sessions: shown, more: true } };
+    if (request.method() === "POST" && path === `/clients/${clims.id}/logout`)
+      return { data: answers.shift() };
+    return undefined;
+  });
+
+  await openMenu("CLIMS");
+  await page.getByRole("menuitem", { name: "Sessions" }).click();
+  const panel = page.getByRole("dialog", { name: "Application sessions", exact: true });
+  await expect(panel.getByText("2+ sessions", { exact: true })).toBeVisible();
+  await expect(panel.getByText("the first 2 are shown", { exact: false })).toBeVisible();
+
+  const signOut = async () => {
+    await panel.getByRole("button", { name: "Sign everyone out" }).click();
+    const confirm = page.getByRole("dialog", { name: "Sign everyone out of clims?" });
+    await expect(confirm.getByText("All 2+ sessions end.", { exact: false })).toBeVisible();
+    await confirm.getByRole("button", { name: "Sign everyone out" }).click();
+  };
+
+  await signOut();
+  await expect(
+    page.getByText("1000 sessions ended so far. The rest are still being ended.", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText("were ended.", { exact: false })).toHaveCount(0);
+
+  await signOut();
+  await expect(
+    page.getByText("1800 sessions ended; 12 are still signed in. Try again to end the rest."),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 

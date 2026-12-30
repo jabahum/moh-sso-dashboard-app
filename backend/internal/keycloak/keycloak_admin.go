@@ -2993,15 +2993,18 @@ func (c *KeyAdminClient) RegenerateClientSecret(ctx context.Context, id string) 
 	return credential.Value, nil
 }
 
-// GetClientUserSessions lists the sign-in sessions that used a client, at most
-// 1000. id is the client's internal UUID.
-func (c *KeyAdminClient) GetClientUserSessions(ctx context.Context, id string) ([]Session, error) {
+// GetClientUserSessions lists one page of the sign-in sessions that used a
+// client: max sessions from offset first. id is the client's internal UUID.
+func (c *KeyAdminClient) GetClientUserSessions(ctx context.Context, id string, first, max int) ([]Session, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, fmt.Errorf("client id is required")
 	}
+	if first < 0 || max <= 0 {
+		return nil, fmt.Errorf("invalid session page first=%d max=%d", first, max)
+	}
 	var sessions []Session
-	path := fmt.Sprintf("clients/%s/user-sessions?first=0&max=1000", url.PathEscape(id))
+	path := fmt.Sprintf("clients/%s/user-sessions?first=%d&max=%d", url.PathEscape(id), first, max)
 	if err := c.getJSON(ctx, path, &sessions, "list client sessions"); err != nil {
 		return nil, err
 	}

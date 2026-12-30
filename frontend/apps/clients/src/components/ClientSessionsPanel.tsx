@@ -35,12 +35,16 @@ function errorMessage(error: unknown, fallback: string): string {
 export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelProps) {
   const toast = useToast();
   const {
-    data: sessions = [],
+    data: list,
     isLoading,
     isFetching,
     error,
     refetch,
   } = useListClientSessionsQuery(client.id);
+  const sessions = list?.sessions ?? [];
+  // Keycloak has more than the list holds: never claim a total.
+  const more = Boolean(list?.more);
+  const total = more ? `${sessions.length}+` : `${sessions.length}`;
   const [endAll, { isLoading: ending }] = useEndClientSessionsMutation();
   const [confirming, setConfirming] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -60,16 +64,21 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
       setFailure(null);
       const result = await endAll(client.id).unwrap();
       setConfirming(false);
-      const pending = result.pending ?? 0;
-      if (result.failed > 0) {
-        setFailure(
-          `${result.ended} sessions ended; ${result.failed} could not be ended. Try again to end the rest.`,
-        );
-      } else if (pending > 0) {
+      if (!result.complete) {
+        const notEnded =
+          result.failed > 0 ? ` ${result.failed} could not be ended, and the` : " The";
         toast.success({
           title: "Ending sessions",
-          subtitle: `${result.ended} sessions ended so far; the other ${pending} are being ended now. Refresh the list in a minute.`,
+          subtitle: `${result.ended} sessions ended so far.${notEnded} rest are still being ended. Refresh the list in a minute to see who is still signed in.`,
         });
+      } else if (result.remaining === null) {
+        setFailure(
+          `${result.ended} sessions ended, but the portal could not check whether any are left. Refresh the list to see who is still signed in.`,
+        );
+      } else if (result.remaining > 0) {
+        setFailure(
+          `${result.ended} sessions ended; ${result.remaining} are still signed in. Try again to end the rest.`,
+        );
       } else {
         toast.success({
           title: "Sessions ended",
@@ -84,7 +93,7 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
 
   usePanelActions(
     <>
-      <small>Signs out all {sessions.length} sessions, including sessions hidden by search.</small>
+      <small>Signs out all {total} sessions, including sessions hidden by search.</small>
       <Button
         kind="danger--tertiary"
         size="md"
@@ -102,14 +111,15 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
       <div className="moh-panel-intro">
         <strong>{client.clientId}</strong>
         <p>
-          People signed in to <strong>{client.clientId}</strong> right now, at most 1000. A session
-          covers every application that browser signed in to.
+          People signed in to <strong>{client.clientId}</strong> right now
+          {more ? `: the first ${sessions.length} are shown` : ""}. A session covers every
+          application that browser signed in to.
         </p>
       </div>
       <div className="moh-panel-toolbar">
         {!isLoading && !error && (
           <Tag type="blue">
-            {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
+            {total} {sessions.length === 1 && !more ? "session" : "sessions"}
           </Tag>
         )}
         <Button
@@ -163,7 +173,8 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
         <>
           {query && (
             <small role="status">
-              {visibleSessions.length} of {sessions.length} sessions match your search.
+              {visibleSessions.length} of {sessions.length} sessions
+              {more ? " shown" : ""} match your search.
             </small>
           )}
           <div
@@ -225,9 +236,9 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
           onRequestSubmit={() => void handleEndAll()}
         >
           <p>
-            All {sessions.length} sessions end. Those people are signed out of every application
-            they opened in that browser, not only {client.clientId}, and can sign in again straight
-            away. To stop new sign-ins, disable the client.
+            All {total} sessions end. Those people are signed out of every application they opened
+            in that browser, not only {client.clientId}, and can sign in again straight away. To
+            stop new sign-ins, disable the client.
           </p>
         </Modal>,
         document.body,

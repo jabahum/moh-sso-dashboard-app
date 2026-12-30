@@ -13,6 +13,26 @@ export type ClientSession = {
   clients: string[];
 };
 
+/** One page of a client's sessions; more is true when Keycloak has more. */
+export type ClientSessionList = {
+  sessions: ClientSession[];
+  more: boolean;
+};
+
+/**
+ * How far signing everyone out has got. While complete is false the portal is
+ * still ending or listing sessions. Once complete, remaining is how many
+ * sessions are still signed in (0: everyone is out), or null when the portal
+ * could not check again.
+ */
+export type EndedClientSessions = {
+  ended: number;
+  failed: number;
+  pending?: number;
+  complete: boolean;
+  remaining: number | null;
+};
+
 type ApiEnvelope<T> = {
   success: boolean;
   data: T;
@@ -110,22 +130,21 @@ export const clientsApi = baseApi.injectEndpoints({
     /* --------------------------------
      * Sessions that used the client
      * -------------------------------- */
-    listClientSessions: builder.query<ClientSession[], string>({
+    listClientSessions: builder.query<ClientSessionList, string>({
       query: (id) => ({ url: `${API.clients.byId(id)}/sessions`, credentials: "include" }),
-      transformResponse: (res: { data: ClientSession[] }) => res.data ?? [],
+      transformResponse: (res: { data: ClientSessionList }) => ({
+        sessions: res.data?.sessions ?? [],
+        more: Boolean(res.data?.more),
+      }),
       providesTags: (_r, _e, id) => [{ type: "Client", id: `sessions:${id}` }],
     }),
-    endClientSessions: builder.mutation<
-      { ended: number; failed: number; pending?: number },
-      string
-    >({
+    endClientSessions: builder.mutation<EndedClientSessions, string>({
       query: (id) => ({
         url: `${API.clients.byId(id)}/logout`,
         method: "POST",
         credentials: "include",
       }),
-      transformResponse: (res: { data: { ended: number; failed: number; pending?: number } }) =>
-        res.data,
+      transformResponse: (res: { data: EndedClientSessions }) => res.data,
       invalidatesTags: (_r, _e, id) => [{ type: "Client", id: `sessions:${id}` }],
     }),
 

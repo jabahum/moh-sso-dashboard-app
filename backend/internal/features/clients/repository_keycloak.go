@@ -269,8 +269,8 @@ func (r *sqlcClientRepository) UpdateClient(client *models.Client) error {
 	return nil
 }
 
-func (r *sqlcClientRepository) ClientSessions(ctx context.Context, id uuid.UUID) ([]keycloak.Session, error) {
-	return r.keycloakClient.GetClientUserSessions(ctx, id.String())
+func (r *sqlcClientRepository) ClientSessions(ctx context.Context, id uuid.UUID, first, max int) ([]keycloak.Session, error) {
+	return r.keycloakClient.GetClientUserSessions(ctx, id.String(), first, max)
 }
 
 func (r *sqlcClientRepository) EndSession(sessionID string) error {
