@@ -97,9 +97,15 @@ for (const viewport of [
     await page
       .getByLabel("Application URL", { exact: true })
       .fill("https://workforce.example.invalid");
-    await page
-      .getByLabel("Sign-in callback URLs")
-      .fill("https://workforce.example.invalid/callback");
+    // Typed key by key: Enter starts a second line, and a blank line is dropped.
+    await page.getByLabel("Sign-in callback URLs").click();
+    await page.keyboard.type("https://workforce.example.invalid/callback");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("https://workforce.example.invalid/silent-callback");
+    await expect(page.getByLabel("Sign-in callback URLs")).toHaveValue(
+      "https://workforce.example.invalid/callback\n\nhttps://workforce.example.invalid/silent-callback",
+    );
     await page.getByLabel("Post-logout URLs").fill("https://workforce.example.invalid/login");
     await page.getByLabel("Allowed browser origins").fill("https://workforce.example.invalid");
     await page.getByRole("button", { name: "Validate & preview" }).click();
@@ -112,11 +118,17 @@ for (const viewport of [
     await expect(page.getByRole("heading", { name: "Application configured" })).toBeVisible();
     // Client roles are shown, not tucked away as optional, and their absence is flagged.
     await expect(page.getByRole("heading", { name: "Client roles", exact: true })).toBeVisible();
-    await expect(page.getByText("Add the application's access roles", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Add the application's access roles", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("Configure client roles (optional)")).toHaveCount(0);
     expect(writes).toHaveLength(1);
     expect(writes[0].spec.environment).toBe("staging");
     expect(writes[0].reviewToken).toBe("fixture-review");
+    expect(writes[0].spec.redirectUris).toEqual([
+      "https://workforce.example.invalid/callback",
+      "https://workforce.example.invalid/silent-callback",
+    ]);
     expect(writes[0]).not.toHaveProperty("secret");
     expect(failures).toEqual([]);
   });
