@@ -282,7 +282,26 @@ export function ClientOnboardingPanel({
                     if (!file) return;
                     try {
                       if (file.size > 65536) throw new Error("Choose a draft smaller than 64 KB.");
-                      setDraft(parseOnboardingDraft(await file.text()));
+                      const imported = parseOnboardingDraft(await file.text());
+                      if (initialClient) {
+                        // Editing changes this client only: a draft for another
+                        // application would make Preview and Apply act on it.
+                        if (imported.clientId !== initialClient.clientId)
+                          throw new Error(
+                            `This draft is for ${imported.clientId || "another application"}, not ${initialClient.clientId}. Import it from Onboard application instead.`,
+                          );
+                        imported.profile = draft.profile;
+                        if (draft.profile === "service")
+                          Object.assign(imported, {
+                            rootUrl: "",
+                            redirectUris: [],
+                            logoutUris: [],
+                            webOrigins: [],
+                            backchannelLogoutUrl: "",
+                            launcher: false,
+                          });
+                      }
+                      setDraft(imported);
                       setPreview(null);
                       setReviewed(false);
                       setError("");

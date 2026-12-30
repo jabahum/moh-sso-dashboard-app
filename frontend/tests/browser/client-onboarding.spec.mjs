@@ -1,5 +1,6 @@
 import { expectPinnedPanelActions } from "./panel-assertions.mjs";
 import { test, expect } from "@playwright/test";
+import { Buffer } from "node:buffer";
 import { URL } from "node:url";
 
 const admin = {
@@ -199,3 +200,86 @@ for (const scenario of ["missing-api", "wrong-realm"]) {
     expect(writes).toEqual([]);
   });
 }
+
+test("importing a draft while editing a client keeps that client", async ({ page }) => {
+  const failures = [];
+  page.on("pageerror", (error) => failures.push(error.message));
+  const workforce = {
+    id: "kc-uuid-workforce",
+    clientId: "workforce-app",
+    name: "Workforce",
+    enabled: false,
+    publicClient: true,
+    rootUrl: "https://workforce.example.invalid",
+    redirectUris: ["https://workforce.example.invalid/callback"],
+    webOrigins: ["https://workforce.example.invalid"],
+    attributes: {
+      "portal.onboarding.profile": "public-web",
+      "portal.onboarding.environment": "staging",
+    },
+  };
+  await page.route("http://127.0.0.1:5417/ssobackend/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let data = [];
+    if (path.endsWith("/auth/me")) data = { user: admin };
+    else if (path.includes("/onboarding/context"))
+      data = {
+        environment: "staging",
+        realm: "moh-staging",
+        issuer: "https://auth.example.invalid/realms/moh-staging",
+        profiles: [{ id: "public-web", name: "Public web application (PKCE)" }],
+      };
+    else if (path.endsWith("/api/v1/clients")) data = [workforce];
+    else if (path.includes("unread")) data = { count: 0 };
+    await route.fulfill({ json: { success: true, data } });
+  });
+  const draft = (clientId, name) => ({
+    name: `${clientId}-onboarding.json`,
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        clientId,
+        name,
+        description: "",
+        owner: "Team",
+        supportEmail: "support@example.invalid",
+        profile: "public-web",
+        environment: "staging",
+        rootUrl: `https://${clientId}.example.invalid`,
+        redirectUris: [`https://${clientId}.example.invalid/callback`],
+        logoutUris: [],
+        webOrigins: [`https://${clientId}.example.invalid`],
+        launcher: false,
+      }),
+    ),
+  });
+
+  await page.goto("/admin/clients");
+  const main = page.locator("#main-content");
+  await main
+    .getByRole("row")
+    .filter({ has: page.getByText("Workforce", { exact: true }) })
+    .getByRole("button", { name: /options|actions/i })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit client" }).click();
+  const panel = page.getByRole("dialog", { name: "Edit client", exact: true });
+  const clientId = panel.getByLabel("Client ID", { exact: true });
+  const name = panel.getByLabel("Application name", { exact: true });
+  const importDraft = panel.getByLabel("Import a draft from another environment");
+  await expect(clientId).toHaveValue("workforce-app");
+
+  // Another application's draft is refused and changes nothing.
+  await importDraft.setInputFiles(draft("payroll-app", "Payroll"));
+  await expect(
+    panel.getByText("This draft is for payroll-app, not workforce-app.", { exact: false }),
+  ).toBeVisible();
+  await expect(clientId).toHaveValue("workforce-app");
+  await expect(name).toHaveValue("Workforce");
+
+  // This client's own draft is imported.
+  await importDraft.setInputFiles(draft("workforce-app", "Workforce (staging)"));
+  await expect(name).toHaveValue("Workforce (staging)");
+  await expect(clientId).toHaveValue("workforce-app");
+  expect(failures).toEqual([]);
+});
