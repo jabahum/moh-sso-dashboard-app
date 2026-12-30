@@ -137,10 +137,15 @@ func NormalizePhoneNumber(phone string, defaultCountryCode string) (string, erro
 		defaultCountryCode = "+" + defaultCountryCode
 	}
 
+	countryDigits := strings.TrimPrefix(defaultCountryCode, "+")
 	switch {
 	case strings.HasPrefix(value, "+"):
 	case strings.HasPrefix(value, "00"):
 		value = "+" + strings.TrimPrefix(value, "00")
+	// The country code typed without "+" (256772123456): a national number is
+	// never long enough to hold the code and a full subscriber number.
+	case countryDigits != "" && strings.HasPrefix(value, countryDigits) && len(value) >= len(countryDigits)+9:
+		value = "+" + value
 	case strings.HasPrefix(value, "0") && defaultCountryCode != "":
 		value = defaultCountryCode + strings.TrimPrefix(value, "0")
 	case defaultCountryCode != "":

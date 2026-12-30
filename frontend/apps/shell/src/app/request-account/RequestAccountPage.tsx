@@ -205,7 +205,7 @@ export default function RequestAccountPage() {
                     id="request-job-title"
                     labelText="Job title"
                     autoComplete="organization-title"
-                    maxLength={120}
+                    maxLength={100}
                     value={answers.jobTitle}
                     invalid={Boolean(problems.jobTitle)}
                     invalidText={problems.jobTitle}
@@ -266,7 +266,7 @@ export default function RequestAccountPage() {
                         isPartner ? "" : "e.g. Masaka DHO, MoH Division of Health Information"
                       }
                       autoComplete="organization"
-                      maxLength={200}
+                      maxLength={100}
                       value={answers.organisation}
                       invalid={Boolean(problems.organisation)}
                       invalidText={problems.organisation}

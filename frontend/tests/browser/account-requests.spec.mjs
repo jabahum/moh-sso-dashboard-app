@@ -77,7 +77,7 @@ test("A visitor asks for an account from the landing page and is told what happe
   await fillAboutYou(page);
   await page.getByRole("textbox", { name: "Phone number" }).fill("12");
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByText("Enter a phone number of 9 to 15 digits.")).toBeVisible();
+  await expect(page.getByText("Enter a phone number such as 0772 123456 or +256 772 123456.")).toBeVisible();
   await page.getByRole("textbox", { name: "Phone number" }).fill("0772 123456");
 
   await page.getByRole("combobox", { name: "Organization category" }).click();

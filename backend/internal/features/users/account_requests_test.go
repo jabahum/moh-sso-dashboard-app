@@ -273,17 +273,18 @@ func TestAccountRequestAnswersAreChecked(t *testing.T) {
 		change func(*AccountRequestInput)
 		want   string
 	}{
-		"no first name":    {func(in *AccountRequestInput) { in.FirstName = " " }, "first name is required"},
-		"bad email":        {func(in *AccountRequestInput) { in.Email = "grace@localhost" }, "valid email"},
-		"two addresses":    {func(in *AccountRequestInput) { in.Email = "Grace <grace@example.org>" }, "valid email"},
-		"short phone":      {func(in *AccountRequestInput) { in.PhoneNumber = "0772" }, "phone number"},
-		"letters in phone": {func(in *AccountRequestInput) { in.PhoneNumber = "0772 abc 456" }, "phone number"},
-		"unknown district": {func(in *AccountRequestInput) { in.District = "Atlantis" }, "district from the list"},
-		"unknown category": {func(in *AccountRequestInput) { in.OrganisationCategory = "Other" }, "organisation category"},
-		"no organisation":  {func(in *AccountRequestInput) { in.Organisation = "" }, "organisation is required"},
-		"no application":   {func(in *AccountRequestInput) { in.Applications = nil }, "at least one application"},
-		"unknown app":      {func(in *AccountRequestInput) { in.Applications = []string{"rbac-admin"} }, "applications from the list"},
-		"overlong job":     {func(in *AccountRequestInput) { in.JobTitle = strings.Repeat("x", 121) }, "job title is too long"},
+		"no first name":         {func(in *AccountRequestInput) { in.FirstName = " " }, "first name is required"},
+		"bad email":             {func(in *AccountRequestInput) { in.Email = "grace@localhost" }, "valid email"},
+		"two addresses":         {func(in *AccountRequestInput) { in.Email = "Grace <grace@example.org>" }, "valid email"},
+		"short phone":           {func(in *AccountRequestInput) { in.PhoneNumber = "0772" }, "phone number"},
+		"letters in phone":      {func(in *AccountRequestInput) { in.PhoneNumber = "0772 abc 456" }, "phone number"},
+		"unknown district":      {func(in *AccountRequestInput) { in.District = "Atlantis" }, "district from the list"},
+		"unknown category":      {func(in *AccountRequestInput) { in.OrganisationCategory = "Other" }, "organisation category"},
+		"no organisation":       {func(in *AccountRequestInput) { in.Organisation = "" }, "organisation is required"},
+		"no application":        {func(in *AccountRequestInput) { in.Applications = nil }, "at least one application"},
+		"unknown app":           {func(in *AccountRequestInput) { in.Applications = []string{"rbac-admin"} }, "applications from the list"},
+		"overlong job":          {func(in *AccountRequestInput) { in.JobTitle = strings.Repeat("x", 101) }, "job title is too long"},
+		"overlong organisation": {func(in *AccountRequestInput) { in.Organisation = strings.Repeat("x", 101) }, "organisation is too long"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -531,7 +532,7 @@ func TestAccountRequestRoutes(t *testing.T) {
 	bad := validAccountRequest()
 	bad.PhoneNumber = "12"
 	rec := do(http.MethodPost, "/api/v1/account-requests", bad)
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "enter a phone number of 9 to 15 digits") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "enter a phone number of 8 to 15 digits") {
 		t.Fatalf("invalid %d %s", rec.Code, rec.Body)
 	}
 	huge := fmt.Sprintf(`{"firstName":%q}`, strings.Repeat("x", maxAccountRequestBody))
