@@ -93,6 +93,9 @@ export function ClientOnboardingPanel({
     null,
   );
   const [reviewed, setReviewed] = useState(false);
+  // The URL box being typed in keeps its raw text, blank lines included, so
+  // Enter starts a new line; the draft always holds the cleaned list.
+  const [urlText, setUrlText] = useState<{ key: string; text: string } | null>(null);
   const [previewDraft, { isLoading: previewing }] = usePreviewOnboardingMutation();
   const [apply, { isLoading: applying }] = useApplyOnboardingMutation();
   const toast = useToast();
@@ -389,16 +392,18 @@ export function ClientOnboardingPanel({
                     id={`onboarding-${key}`}
                     labelText={label}
                     helperText="One exact address per line. No wildcards."
-                    value={draft[key].join("\n")}
-                    onChange={(event) =>
+                    value={urlText?.key === key ? urlText.text : draft[key].join("\n")}
+                    onChange={(event) => {
+                      setUrlText({ key, text: event.target.value });
                       change(
                         key,
                         event.target.value
                           .split("\n")
                           .map((value) => value.trim())
                           .filter(Boolean),
-                      )
-                    }
+                      );
+                    }}
+                    onBlur={() => setUrlText(null)}
                   />
                 ))}
                 <TextInput
