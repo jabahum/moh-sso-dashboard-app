@@ -432,7 +432,8 @@ When a system is added to Keycloak, RBAC sync should import it into the portal r
 ### Client payload
 
 Create (`POST /api/v1/clients`) and update (`PUT /api/v1/clients/:id`). `clientId` is
-accepted on create only. Create also accepts Keycloak flow settings (for example
+accepted on create only. `enabled` is also create only: update ignores it, and a client is
+switched on or off only with `PATCH /api/v1/clients/:id/toggle`. Create also accepts Keycloak flow settings (for example
 `standardFlowEnabled`, `serviceAccountsEnabled`, `defaultClientScopes`, `protocolMappers`);
 see the OpenAPI schema `clients.CreateClientRequest` for the full list.
 

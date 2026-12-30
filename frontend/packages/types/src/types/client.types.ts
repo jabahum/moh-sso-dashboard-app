@@ -38,7 +38,6 @@ export interface UpdateClientPayload {
   description?: string;
   icon?: string;
   publicClient?: boolean;
-  enabled?: boolean;
   rootUrl?: string;
   baseUrl?: string;
   redirectUris?: string[];
