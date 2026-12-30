@@ -21,7 +21,10 @@ func RegisterProtectedRoutes(protected *gin.RouterGroup, handler *Handler) {
 func RegisterPublicRoutes(api *gin.RouterGroup, handler *Handler, limiter *ratelimit.Limiter) {
 	requests := api.Group("/account-requests")
 	requests.GET("/form", ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerIPPolicy("account-request-form", 60)), handler.GetAccountRequestForm)
-	requests.POST("", ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerIPPolicy("account-request-submit", 5)), handler.SubmitAccountRequest)
+	requests.POST("",
+		ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerIPPolicy("account-request-submit", 5)),
+		ratelimit.MiddlewareForPolicy(limiter, ratelimit.AccountRequestDailyPolicy()),
+		handler.SubmitAccountRequest)
 }
 
 func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *ratelimit.Limiter) {

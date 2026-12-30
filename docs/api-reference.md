@@ -333,13 +333,13 @@ Public account request routes (no sign-in, limited per IP):
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/account-requests/form` | none | Choices for the request form: districts, organisation categories, partners, and the applications that can be asked for (IDs and names only). 60 a minute. |
-| `POST` | `/api/v1/account-requests` | none | Ask for an account: `{firstName, lastName, email, phoneNumber, jobTitle, district, organisationCategory, organisation, applications}`. 202 whether or not the address already has a request waiting; 400 `VALIDATION_FAILED` with the reason. 5 a minute. |
+| `POST` | `/api/v1/account-requests` | none | Ask for an account: `{firstName, lastName, email, phoneNumber, jobTitle, district, organisationCategory, organisation, applications}`. 202 whether or not the address already has a request waiting; 400 `VALIDATION_FAILED` with the reason. 5 a minute and 10 a day per IP. |
 
 Account request review:
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/admin/account-requests?status=pending` | `users:write` | List requests (`pending`, `approved`, `rejected`, or all), with a suggested username and work area. |
+| `GET` | `/api/v1/admin/account-requests?status=pending` | `users:write` | List requests (`pending`, `approved`, `rejected`, or all), with a suggested username and work area. Up to 200: waiting requests oldest first, others newest first. Approved and rejected requests are deleted 180 days after the decision. |
 | `POST` | `/api/v1/admin/account-requests/:id/approve` | `users:write`, `users:roles:write` | `{username, applications: {clientId: [roles]}, workArea?: {contextId, includeBelow}, note}`. Creates the account, gives the roles and work area, emails the set-password link. Returns `onboardingEmail` and `unfinished` (steps that failed after the account was created). 409 `USER_EXISTS` or `ACCOUNT_REQUEST_DECIDED`; on any error before the account exists the request stays waiting. |
 | `POST` | `/api/v1/admin/account-requests/:id/reject` | `users:write` | `{note}`. Creates nothing. |
 

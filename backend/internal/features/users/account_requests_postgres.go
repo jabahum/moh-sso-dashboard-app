@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -68,7 +69,8 @@ func (s *PostgresAccountRequestStore) Get(ctx context.Context, id string) (*Acco
 
 func (s *PostgresAccountRequestStore) List(ctx context.Context, status string, limit int) ([]AccountRequest, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+accountRequestColumns+` FROM ihp_account_requests
- WHERE ($1 = '' OR status = $1) ORDER BY created_at DESC LIMIT $2`, status, limit)
+ WHERE ($1 = '' OR status = $1)
+ ORDER BY CASE WHEN $1 = 'pending' THEN created_at END ASC, created_at DESC LIMIT $2`, status, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -100,4 +102,17 @@ func (s *PostgresAccountRequestStore) Decide(ctx context.Context, id, status, no
 		return nil, ErrAccountRequestDecided
 	}
 	return decided, err
+}
+
+func (s *PostgresAccountRequestStore) PendingSince(ctx context.Context, since time.Time, exceptID string) (int, error) {
+	var count int
+	err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM ihp_account_requests
+ WHERE status = 'pending' AND created_at > $1 AND id::text <> $2`, since, exceptID).Scan(&count)
+	return count, err
+}
+
+func (s *PostgresAccountRequestStore) DeleteDecidedBefore(ctx context.Context, before time.Time) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM ihp_account_requests
+ WHERE status <> 'pending' AND reviewed_at < $1`, before)
+	return err
 }
