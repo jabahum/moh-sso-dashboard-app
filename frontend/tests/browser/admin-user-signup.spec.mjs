@@ -131,7 +131,10 @@ test("Enabling several people names whom the email reached and whom it did not",
     await rowOf(username).getByRole("checkbox").check({ force: true });
   }
   await main.getByRole("button", { name: "Enable", exact: true }).click();
-  const toast = page.getByText(/3 user\(s\) enabled\./);
+  const dialog = page.getByRole("dialog", { name: "Enable users" });
+  await dialog.getByRole("button", { name: "Enable", exact: true }).click();
+  await expect(page.getByText("Done for 3 people")).toBeVisible();
+  const toast = page.getByText(/Emailed a link to set a password/);
   await expect(toast).toBeVisible();
   await expect(toast).toContainText(`Emailed a link to set a password: ${waiting.username}.`);
   await expect(toast).toContainText(
