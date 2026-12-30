@@ -267,7 +267,14 @@ func (r *sqlcClientRepository) DeleteClient(id uuid.UUID) error {
 		return err
 	}
 
-	return r.db.DeleteClient(ctx, id)
+	// Keycloak is the source of truth and the client is gone from it, so the
+	// delete is done: reporting failure now would skip the audit entry, and a
+	// retry could never succeed. The list reads Keycloak, so a leftover local
+	// row is not shown.
+	if err := r.db.DeleteClient(ctx, id); err != nil && r.logger != nil {
+		r.logger.Warn(fmt.Sprintf("client %s deleted in keycloak but its local row was not removed: %v", id, err))
+	}
+	return nil
 }
 
 func (r *sqlcClientRepository) CreateClientRole(ctx context.Context, clientID uuid.UUID, payload *models.CreateClientRoleRequest) error {
