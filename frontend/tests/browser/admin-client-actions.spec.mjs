@@ -389,3 +389,51 @@ test("Deleting the only client on the last page goes back a page instead of show
   await expect(main.getByText("No matching clients")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("Saving the edit form sends only the settings it shows, without enabled or the admin URL", async ({
+  page,
+}) => {
+  const edited = {
+    ...clims,
+    description: "Lab system",
+    rootUrl: "https://clims.example.invalid",
+    baseUrl: "/",
+    adminUrl: "https://clims.example.invalid/admin",
+    redirectUris: [
+      "https://clims.example.invalid/callback",
+      "https://clims.example.invalid/silent",
+    ],
+    webOrigins: ["https://clims.example.invalid"],
+    attributes: { "ui.icon": "chemistry" },
+  };
+  let body;
+  const { openMenu, errors } = await clientsPage(page, ({ request, path }) => {
+    if (request.method() === "GET" && path === "/clients") return { data: [edited, portal] };
+    if (request.method() === "PUT" && path === `/clients/${clims.id}`) {
+      body = request.postDataJSON();
+      return { data: { ...edited, name: body.name } };
+    }
+  });
+  await openMenu("CLIMS");
+  await page.getByRole("menuitem", { name: "Edit client", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Edit client", exact: true });
+  await expect(panel.getByRole("textbox", { name: "Icon (optional)" })).toHaveValue("chemistry");
+  await panel.getByRole("textbox", { name: "Client name", exact: false }).fill("CLIMS Lab");
+  await panel.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect.poll(() => body).toBeTruthy();
+
+  expect(body).toEqual({
+    name: "CLIMS Lab",
+    description: "Lab system",
+    icon: "chemistry",
+    publicClient: false,
+    rootUrl: "https://clims.example.invalid",
+    baseUrl: "/",
+    redirectUris: [
+      "https://clims.example.invalid/callback",
+      "https://clims.example.invalid/silent",
+    ],
+    webOrigins: ["https://clims.example.invalid"],
+  });
+  expect(errors).toEqual([]);
+});
