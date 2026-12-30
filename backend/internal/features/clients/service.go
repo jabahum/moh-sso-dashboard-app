@@ -249,38 +249,6 @@ func (s *Service) UpdateClient(
 	return client, nil
 }
 
-func (s *Service) UpdateClientByClientID(
-	ctx context.Context,
-	clientID string,
-	req UpdateClientRequest,
-	adminID uuid.UUID,
-) (*models.Client, error) {
-	if s == nil {
-		return nil, errors.New("client service is nil")
-	}
-
-	if s.repo == nil {
-		return nil, errors.New("client repository is nil")
-	}
-
-	clientID = strings.TrimSpace(clientID)
-	if clientID == "" {
-		return nil, errors.New("client id is required")
-	}
-
-	client, err := s.repo.GetClientByClientID(clientID)
-	if err != nil {
-		return nil, fmt.Errorf("get client before update: %w", err)
-	}
-
-	parsedID, err := uuid.Parse(client.ID)
-	if err != nil || parsedID == uuid.Nil {
-		return nil, fmt.Errorf("invalid client UUID for %q", clientID)
-	}
-
-	return s.UpdateClient(ctx, parsedID, req, adminID)
-}
-
 func (s *Service) GetClient(id uuid.UUID) (*models.Client, error) {
 	if s == nil {
 		return nil, errors.New("client service is nil")
