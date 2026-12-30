@@ -413,7 +413,7 @@ Clients are Keycloak clients represented as portal systems.
 | `GET` | `/api/v1/clients/onboarding/context` | `clients:write` | Get the context needed to onboard a new system. |
 | `POST` | `/api/v1/clients/onboarding/preview` | `clients:write` | Preview system onboarding changes. |
 | `POST` | `/api/v1/clients/onboarding/apply` | `clients:write` | Apply system onboarding. |
-| `POST` | `/api/v1/admin/clients/:id/roles` | `clients:roles:write` | Create client role. |
+| `POST` | `/api/v1/admin/clients/:id/roles` | `clients:roles:write` | Create client role. A role the client already has is `409 ROLE_EXISTS`, and no "role created" notification is sent. |
 | `DELETE` | `/api/v1/admin/clients/:id/roles/:role` | `clients:roles:write` | Delete client role. |
 
 The portal's own clients and Keycloak's built-in clients can be read but not

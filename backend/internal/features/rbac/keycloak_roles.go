@@ -106,7 +106,10 @@ func (s *Service) createMissingKeycloakRoles(ctx context.Context, clientID strin
 	}
 	for _, role := range status.MissingRoles {
 		request := &model.CreateClientRoleRequest{Role: role, Description: "Portal access role for " + clientID}
-		if err := s.keycloakRoles.CreateClientRole(ctx, clientID, request); err != nil {
+		if err := s.keycloakRoles.CreateClientRole(ctx, clientID, request); errors.Is(err, keycloak.ErrClientRoleExists) {
+			// Created since the status check: it exists, which is all we need.
+			continue
+		} else if err != nil {
 			s.recordKeycloakRolesCreated(ctx, clientID, actor, status.CreatedRoles)
 			return status, fmt.Errorf("%w: create client role %q: %v", ErrKeycloakUnavailable, role, err)
 		}

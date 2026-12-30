@@ -308,7 +308,9 @@ func (s *Service) PushMissingRBACRolesToKeycloak(ctx context.Context, source Key
 			if err := source.CreateClientRole(ctx, clientID, &model.CreateClientRoleRequest{
 				Role:        roleName,
 				Description: role.Description,
-			}); err != nil {
+			}); errors.Is(err, keycloak.ErrClientRoleExists) {
+				continue
+			} else if err != nil {
 				return KeycloakPushResult{}, fmt.Errorf("create keycloak client role %q for %q: %w", roleName, clientID, err)
 			}
 			result.ClientRolesCreated++

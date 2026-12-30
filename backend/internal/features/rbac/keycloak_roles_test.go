@@ -3,6 +3,7 @@ package rbac
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -164,5 +165,20 @@ func TestKeycloakRoleRoutesRequirePermissions(t *testing.T) {
 				t.Fatalf("got %d: %s", res.Code, res.Body.String())
 			}
 		})
+	}
+}
+
+// A role that appeared in Keycloak after the status check already exists,
+// which is all creating the missing access roles needs.
+func TestCreateKeycloakAccessRolesAcceptsARoleThatAlreadyExists(t *testing.T) {
+	service, repo, roles := newKeycloakRolesTest("configured", map[string][]string{"pilot": {}})
+	repo.accessRoleNames = []string{"pilot_access"}
+	roles.createErr = fmt.Errorf("%w: %q", keycloak.ErrClientRoleExists, "pilot_access")
+	status, err := service.CreateKeycloakAccessRoles(context.Background(), "pilot", "admin")
+	if err != nil {
+		t.Fatalf("an existing role failed the request: %v", err)
+	}
+	if len(status.CreatedRoles) != 0 || len(status.MissingRoles) != 0 {
+		t.Fatalf("status %+v", status)
 	}
 }
