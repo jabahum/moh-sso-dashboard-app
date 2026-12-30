@@ -59,6 +59,10 @@ type SystemRegistry interface {
 	IsSystemRegistered(ctx context.Context, clientID string) (bool, error)
 }
 
+// ErrOnboardedClient: the client was set up through onboarding, which owns
+// its security settings and verifies them; a plain edit cannot change it.
+var ErrOnboardedClient = errors.New("client is managed through onboarding")
+
 // ErrClientRegisteredAsSystem: the portal still uses this client as a system;
 // delete the system first, so no registry entry outlives its client.
 var ErrClientRegisteredAsSystem = errors.New("client is registered as a portal system")
@@ -204,6 +208,11 @@ func (s *Service) UpdateClient(
 	client, err := s.writableClient(id)
 	if err != nil {
 		return nil, err
+	}
+	// Onboarding verifies its clients after writing them and refuses enabled
+	// ones, so a plain edit would land in Keycloak and then report failure.
+	if client.Attributes["portal.onboarding.profile"] != "" {
+		return nil, ErrOnboardedClient
 	}
 
 	client.Name = strings.TrimSpace(req.Name)

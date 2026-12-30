@@ -403,7 +403,7 @@ Clients are Keycloak clients represented as portal systems.
 | `GET` | `/api/v1/clients` | `systems:read` or `clients:read` | List clients/systems. With `clients:read` (or the realm `admin` role), every client except Keycloak's own; with `systems:read` alone, only the portal applications the caller has an access role for. |
 | `GET` | `/api/v1/clients/:id` | `clients:read` | Get client/system. |
 | `POST` | `/api/v1/clients` | `clients:write` | Create client/system. |
-| `PUT` | `/api/v1/clients/:id` | `clients:write` | Update client/system. `:id` is the client's internal UUID; anything else is `400 INVALID_UUID`. |
+| `PUT` | `/api/v1/clients/:id` | `clients:write` | Update client/system. `:id` is the client's internal UUID; anything else is `400 INVALID_UUID`. Clients set up through onboarding (`portal.onboarding.profile`) are refused with `409 ONBOARDED_CLIENT`: change them through onboarding. |
 | `PATCH` | `/api/v1/clients/:id/toggle` | `clients:write` | Enable or disable client. |
 | `DELETE` | `/api/v1/clients/:id` | `clients:write` | Delete client. |
 | `POST` | `/api/v1/clients/:id/secret` | `clients:write` | Rotate a confidential client's secret; the new secret is returned once. |
