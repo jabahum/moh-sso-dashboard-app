@@ -24,6 +24,14 @@ var keycloakBuiltInClients = []string{
 	"account", "account-console", "admin-cli", "broker", "realm-management", "security-admin-console",
 }
 
+// adminClientID is the client the portal administers Keycloak with.
+func (s *Service) adminClientID() string {
+	if s == nil || s.cfg == nil {
+		return ""
+	}
+	return s.cfg.KeycloakAdminClientID
+}
+
 func (s *Service) isProtectedClient(clientID string) bool {
 	clientID = strings.TrimSpace(clientID)
 	if clientID == "" {

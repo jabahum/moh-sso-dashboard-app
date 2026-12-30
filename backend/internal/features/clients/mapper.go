@@ -3,6 +3,7 @@ package clients
 import (
 	"github.com/moh-sso-dashboard/internal/keycloak"
 	"github.com/moh-sso-dashboard/internal/model"
+	"slices"
 	"strings"
 )
 
@@ -13,11 +14,12 @@ func filterAccessibleClients(
 	clients []model.Client,
 	clientRoles map[string][]string,
 	seesAll bool,
+	adminClientID string,
 ) []model.Client {
 	filtered := make([]model.Client, 0)
 
 	for _, client := range clients {
-		if isTechnicalClient(client.ClientID) {
+		if isTechnicalClient(client.ClientID, adminClientID) {
 			continue
 		}
 
@@ -61,14 +63,18 @@ func isPortalApplicationClient(client model.Client) bool {
 		strings.TrimSpace(client.Attributes["ui.launchUrl"]) != ""
 }
 
-func isTechnicalClient(clientID string) bool {
+// isTechnicalClient: one of Keycloak's built-in clients, or the client the
+// portal administers Keycloak with. Exact names only, so an application
+// called accounts-mis or dhis2-admin is still listed.
+func isTechnicalClient(clientID, adminClientID string) bool {
 	clientID = strings.TrimSpace(clientID)
-	for _, prefix := range []string{"account", "realm-management", "security-admin-console", "admin-cli"} {
-		if strings.HasPrefix(clientID, prefix) {
-			return true
-		}
+	if clientID == "" {
+		return false
 	}
-	return strings.HasSuffix(clientID, "-admin")
+	if adminClientID = strings.TrimSpace(adminClientID); adminClientID != "" && clientID == adminClientID {
+		return true
+	}
+	return slices.Contains(keycloakBuiltInClients, clientID)
 }
 
 func toClientResponse(client *model.Client) ClientResponse {

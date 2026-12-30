@@ -33,7 +33,7 @@ func TestFilterAccessibleClientsAdminCanSeeClientsWithoutPortalMetadata(t *testi
 		{"non-admin without access roles", false, nil, []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			filtered := filterAccessibleClients(clients, tc.roles, tc.admin)
+			filtered := filterAccessibleClients(clients, tc.roles, tc.admin, "dashboard-admin")
 			ids := make([]string, 0, len(filtered))
 			for _, client := range filtered {
 				ids = append(ids, client.ClientID)
@@ -77,6 +77,7 @@ func TestFilterAccessibleClientsReturnsAssignedApplicationClients(t *testing.T) 
 			"data-statistics": {"data-statistics_access", "report_viewer"},
 		},
 		false,
+		"",
 	)
 
 	got := make([]string, 0, len(filtered))
@@ -113,9 +114,33 @@ func TestFilterAccessibleClientsSkipsClientsWithoutUiMetadata(t *testing.T) {
 			"technical-client": {"technical-client_access"},
 		},
 		false,
+		"",
 	)
 
 	if len(filtered) != 1 || filtered[0].ClientID != "partners" {
 		t.Fatalf("expected only Partners client, got %v", filtered)
+	}
+}
+
+// Only Keycloak's built-in clients and the portal's admin client are hidden,
+// by exact name: applications whose names merely start with "account" or end
+// in "-admin" are listed, and the built-in broker is not.
+func TestTechnicalClientsAreHiddenByExactName(t *testing.T) {
+	var clients []model.Client
+	for _, id := range []string{
+		"accounts-mis", "dhis2-admin", "admin-cli-tools", "realm-management-reports",
+		"account", "account-console", "admin-cli", "broker", "realm-management", "security-admin-console",
+		"dashboard-admin",
+	} {
+		clients = append(clients, model.Client{ClientID: id})
+	}
+	filtered := filterAccessibleClients(clients, nil, true, "dashboard-admin")
+	ids := make([]string, 0, len(filtered))
+	for _, client := range filtered {
+		ids = append(ids, client.ClientID)
+	}
+	want := []string{"accounts-mis", "dhis2-admin", "admin-cli-tools", "realm-management-reports"}
+	if !reflect.DeepEqual(ids, want) {
+		t.Fatalf("listed %v, want %v", ids, want)
 	}
 }
