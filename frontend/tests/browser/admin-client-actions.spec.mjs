@@ -299,3 +299,41 @@ test("Client settings can be reset and role catalog failures can be retried and 
   expect(requests).toEqual([{ method: "POST", path: `/admin/clients/${clims.id}/roles` }]);
   expect(errors).toEqual([]);
 });
+
+test("Bulk disable asks first and skips clients that are already disabled", async ({ page }) => {
+  const archived = {
+    ...portal,
+    id: "kc-uuid-archive",
+    clientId: "archive",
+    name: "Archive",
+    enabled: false,
+  };
+  const { errors, requests, main } = await clientsPage(page, ({ request, path }) => {
+    if (request.method() === "GET" && path === "/clients")
+      return { data: [clims, portal, archived] };
+    if (request.method() === "PATCH" && path.endsWith("/toggle")) return { data: null };
+    return undefined;
+  });
+  const rowFor = (name) =>
+    main.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
+  await expect(rowFor("Archive")).toBeVisible();
+  await rowFor("CLIMS").locator("label.cds--checkbox-label").click();
+  await rowFor("Archive").locator("label.cds--checkbox-label").click();
+  const bar = page.getByRole("group", { name: "Client bulk actions" });
+  await bar.getByRole("button", { name: "Disable", exact: true }).click();
+
+  // Only CLIMS is still enabled, so only CLIMS is named and disabled.
+  const confirm = page
+    .getByRole("dialog")
+    .filter({ has: page.getByRole("heading", { name: "Disable client" }) });
+  await expect(confirm.getByText("CLIMS", { exact: true })).toBeVisible();
+  await expect(confirm.getByText("Archive")).toHaveCount(0);
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  expect(requests).toEqual([]);
+
+  await bar.getByRole("button", { name: "Disable", exact: true }).click();
+  await confirm.getByRole("button", { name: "Disable client" }).click();
+  await expect(page.getByText("1 client(s) disabled.")).toBeVisible();
+  expect(requests).toEqual([{ method: "PATCH", path: `/clients/${clims.id}/toggle` }]);
+  expect(errors).toEqual([]);
+});

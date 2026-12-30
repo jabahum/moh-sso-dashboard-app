@@ -36,6 +36,14 @@ import { useListClientsQuery, useToggleClientMutation } from "../api";
 import { ClientActionsMenu } from "./client-actions-menu.component";
 import { ClientBulkActions } from "./client-bulk-actions.component";
 
+/** "clims, poesgo and 3 more" */
+function clientNames(clients: Client[]): string {
+  const names = clients.map((c) => c.name || c.clientId);
+  return names.length <= 3
+    ? names.join(", ")
+    : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+}
+
 /* -----------------------------
  * Filters
  * ----------------------------- */
@@ -93,6 +101,35 @@ export default function ClientsPage() {
   const { data: clients = [], isLoading, isError, error, refetch } = useListClientsQuery();
 
   const [toggleClient] = useToggleClientMutation();
+
+  /**
+   * Enables or disables the clients, skipping those already in that state:
+   * toggling them again would send false "disabled" alerts.
+   */
+  const setClientsEnabled = async (clients: Client[], enabled: boolean) => {
+    const targets = clients.filter((c) => c.enabled !== enabled);
+    if (targets.length === 0) return;
+    const verb = enabled ? "enabled" : "disabled";
+    try {
+      setBulkAction(enabled ? "enable" : "disable");
+      const results = await Promise.allSettled(
+        targets.map((c) => toggleClient({ id: c.id, enabled }).unwrap()),
+      );
+      const failed = results.filter((r) => r.status === "rejected").length;
+      if (failed > 0) {
+        toast.error({
+          title: enabled ? "Enable failed" : "Disable failed",
+          subtitle: `${targets.length - failed} of ${targets.length} client(s) ${verb}; ${failed} could not be ${verb}.`,
+        });
+      } else {
+        const done = { title: `Clients ${verb}`, subtitle: `${targets.length} client(s) ${verb}.` };
+        if (enabled) toast.success(done);
+        else toast.warning(done);
+      }
+    } finally {
+      setBulkAction(null);
+    }
+  };
   const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
   const [secretClient, setSecretClient] = useState<Client | null>(null);
 
@@ -257,57 +294,17 @@ export default function ClientsPage() {
                       onCancel={getBatchActionProps().onCancel}
                       clients={selectedClients}
                       loadingAction={bulkAction}
-                      onEnable={async () => {
-                        try {
-                          setBulkAction("enable");
-
-                          await Promise.all(
-                            selectedClients.map((c) =>
-                              toggleClient({
-                                id: c.id,
-                                enabled: true,
-                              }).unwrap(),
-                            ),
-                          );
-
-                          toast.success({
-                            title: "Clients enabled",
-                            subtitle: `${selectedClients.length} client(s) enabled.`,
-                          });
-                        } catch {
-                          toast.error({
-                            title: "Enable failed",
-                            subtitle: "Some clients could not be enabled.",
-                          });
-                        } finally {
-                          setBulkAction(null);
-                        }
-                      }}
+                      onEnable={() => setClientsEnabled(selectedClients, true)}
                       onDisable={async () => {
-                        try {
-                          setBulkAction("disable");
-
-                          await Promise.all(
-                            selectedClients.map((c) =>
-                              toggleClient({
-                                id: c.id,
-                                enabled: false,
-                              }).unwrap(),
-                            ),
-                          );
-
-                          toast.warning({
-                            title: "Clients disabled",
-                            subtitle: `${selectedClients.length} client(s) disabled.`,
-                          });
-                        } catch {
-                          toast.error({
-                            title: "Disable failed",
-                            subtitle: "Some clients could not be disabled.",
-                          });
-                        } finally {
-                          setBulkAction(null);
-                        }
+                        const targets = selectedClients.filter((c) => c.enabled);
+                        if (targets.length === 0) return;
+                        // Disabling stops sign-ins: confirm it, as for one client.
+                        openEnableClientModal({
+                          clientName: clientNames(targets),
+                          clientCount: targets.length,
+                          enabled: true,
+                          onConfirm: () => setClientsEnabled(targets, false),
+                        });
                       }}
                     />
 
