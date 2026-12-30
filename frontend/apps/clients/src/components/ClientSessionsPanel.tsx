@@ -19,17 +19,13 @@ import type { Client } from "@moh-sso/framework";
 
 import { useEndClientSessionsMutation, useListClientSessionsQuery } from "../api";
 import "./client-components.scss";
+import { getApiErrorMessage } from "./api-error";
 
 type ClientSessionsPanelProps = {
   client: Client;
   /** Signing everyone out needs clients:write. */
   canWrite: boolean;
 };
-
-function errorMessage(error: unknown, fallback: string): string {
-  const data = (error as { data?: { error?: { message?: string }; message?: string } })?.data;
-  return data?.error?.message || data?.message || fallback;
-}
 
 /** Who is signed in through a client, with signing them all out. */
 export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelProps) {
@@ -87,7 +83,7 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
       }
     } catch (err) {
       setConfirming(false);
-      setFailure(errorMessage(err, "The sessions could not be ended."));
+      setFailure(getApiErrorMessage(err, "The sessions could not be ended."));
     }
   };
 
@@ -161,7 +157,7 @@ export function ClientSessionsPanel({ client, canWrite }: ClientSessionsPanelPro
             lowContrast
             hideCloseButton
             title="Sessions unavailable"
-            subtitle={errorMessage(error, "The sessions could not be loaded.")}
+            subtitle={getApiErrorMessage(error, "The sessions could not be loaded.")}
           />
           <Button size="sm" kind="ghost" onClick={() => void refetch()}>
             Retry

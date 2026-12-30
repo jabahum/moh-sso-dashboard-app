@@ -5,17 +5,13 @@ import type { Client } from "@moh-sso/framework";
 
 import { useDeleteClientMutation } from "../api";
 import "./client-components.scss";
+import { getApiErrorMessage } from "./api-error";
 
 type DeleteClientModalProps = {
   client: Client | null;
   onClose: () => void;
   onDeleted: (client: Client) => void;
 };
-
-function errorMessage(error: unknown): string {
-  const data = (error as { data?: { error?: { message?: string }; message?: string } })?.data;
-  return data?.error?.message || data?.message || "The client could not be deleted.";
-}
 
 /**
  * Deletes a Keycloak client after the administrator types its client ID. The
@@ -43,7 +39,7 @@ export function DeleteClientModal({ client, onClose, onDeleted }: DeleteClientMo
       setConfirmation("");
       onDeleted(client);
     } catch (failure) {
-      setError(errorMessage(failure));
+      setError(getApiErrorMessage(failure, "The client could not be deleted."));
     }
   };
 

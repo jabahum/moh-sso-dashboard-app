@@ -5,16 +5,12 @@ import type { Client } from "@moh-sso/framework";
 
 import { useRotateClientSecretMutation } from "../api";
 import "./client-components.scss";
+import { getApiErrorMessage } from "./api-error";
 
 type RotateSecretModalProps = {
   client: Client | null;
   onClose: () => void;
 };
-
-function errorMessage(error: unknown): string {
-  const data = (error as { data?: { error?: { message?: string }; message?: string } })?.data;
-  return data?.error?.message || data?.message || "The secret could not be rotated.";
-}
 
 /**
  * Replaces a confidential client's secret and shows the new one once. The
@@ -46,7 +42,7 @@ export function RotateSecretModal({ client, onClose }: RotateSecretModalProps) {
       reset();
       setSecret(result.secret);
     } catch (failure) {
-      setError(errorMessage(failure));
+      setError(getApiErrorMessage(failure, "The secret could not be rotated."));
     }
   };
 

@@ -67,18 +67,6 @@ export const clientsApi = baseApi.injectEndpoints({
     }),
 
     /* --------------------------------
-     * Get single client
-     * -------------------------------- */
-    getClient: builder.query<Client, string>({
-      query: (id) => ({
-        url: API.clients.byId(id),
-        credentials: "include",
-      }),
-      transformResponse: (res: ApiEnvelope<Client>) => res.data,
-      providesTags: (_r, _e, id) => [{ type: "Client", id }],
-    }),
-
-    /* --------------------------------
      * Update client (general update)
      * -------------------------------- */
     updateClient: builder.mutation<Client, UpdateClientRequest>({
@@ -166,7 +154,6 @@ export const clientsApi = baseApi.injectEndpoints({
 
 export const {
   useListClientsQuery,
-  useGetClientQuery,
   useUpdateClientMutation,
   useToggleClientMutation,
   useDeleteClientMutation,

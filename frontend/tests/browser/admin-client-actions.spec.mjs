@@ -437,3 +437,22 @@ test("Saving the edit form sends only the settings it shows, without enabled or 
   });
   expect(errors).toEqual([]);
 });
+
+test("A failed client list shows the server's message", async ({ page }) => {
+  await page.route(`${API}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/ssobackend/api/v1", "");
+    if (path === "/auth/me")
+      return route.fulfill({ json: { success: true, data: { user: admin } } });
+    if (path === "/clients")
+      return route.fulfill({
+        status: 502,
+        json: {
+          success: false,
+          error: { code: "KEYCLOAK_UNAVAILABLE", message: "Keycloak did not answer." },
+        },
+      });
+    return route.fulfill({ json: { success: true, data: [] } });
+  });
+  await page.goto("/admin/clients");
+  await expect(page.getByText("Keycloak did not answer.")).toBeVisible();
+});
