@@ -545,12 +545,21 @@ func (r *userRepository) GetUsersByRealmRole(
 		return nil, fmt.Errorf("user repository is not configured")
 	}
 
+	// The realm list carries no roles, so Keycloak is asked who holds the
+	// role, and the list supplies their details.
+	holderIDs, err := r.keycloakClient.RealmRoleHolderIDs(ctx, roleName)
+	if err != nil {
+		return nil, fmt.Errorf("users with realm role %s: %w", roleName, err)
+	}
+	holders := make(map[string]struct{}, len(holderIDs))
+	for _, id := range holderIDs {
+		holders[id] = struct{}{}
+	}
 	users, err := r.ListUsers()
 	if err != nil {
 		return nil, fmt.Errorf("list users for realm role lookup: %w", err)
 	}
 
-	targetRole := strings.ToLower(roleName)
 	result := make([]models.User, 0)
 
 	for _, user := range users {
@@ -562,11 +571,8 @@ func (r *userRepository) GetUsersByRealmRole(
 			continue
 		}
 
-		for _, realmRole := range user.RealmRoles {
-			if strings.ToLower(strings.TrimSpace(realmRole)) == targetRole {
-				result = append(result, user)
-				break
-			}
+		if _, ok := holders[user.ID]; ok {
+			result = append(result, user)
 		}
 	}
 

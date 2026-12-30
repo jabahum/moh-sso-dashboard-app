@@ -148,24 +148,31 @@ func (c *KeyAdminClient) clientRoleNames(ctx context.Context, clientUUID string)
 // clientRoleHolderIDs lists the users who hold a client role directly, a page
 // at a time. A missing role is ErrRoleNotFound.
 func (c *KeyAdminClient) clientRoleHolderIDs(ctx context.Context, clientUUID, roleName string) ([]string, error) {
+	return c.pagedIDs(ctx,
+		fmt.Sprintf("clients/%s/roles/%s/users", url.PathEscape(clientUUID), url.PathEscape(roleName)),
+		fmt.Sprintf("users of role %s on %s", roleName, clientUUID),
+		fmt.Errorf("%w: %s on %s", ErrRoleNotFound, roleName, clientUUID))
+}
+
+// pagedIDs walks a Keycloak list endpoint a page at a time and returns the
+// IDs it lists. A 404 returns notFound.
+func (c *KeyAdminClient) pagedIDs(ctx context.Context, path, what string, notFound error) ([]string, error) {
 	const pageSize = 500
 	ids := make([]string, 0)
 	seen := make(map[string]struct{})
 	for first := 0; ; first += pageSize {
-		path := fmt.Sprintf("clients/%s/roles/%s/users?first=%d&max=%d&briefRepresentation=true",
-			url.PathEscape(clientUUID), url.PathEscape(roleName), first, pageSize)
-		res, err := c.GetWithContext(ctx, path)
+		res, err := c.GetWithContext(ctx, fmt.Sprintf("%s?first=%d&max=%d&briefRepresentation=true", path, first, pageSize))
 		if err != nil {
 			return nil, err
 		}
 		if res.StatusCode == http.StatusNotFound {
 			res.Body.Close()
-			return nil, fmt.Errorf("%w: %s on %s", ErrRoleNotFound, roleName, clientUUID)
+			return nil, notFound
 		}
 		if res.StatusCode != http.StatusOK {
 			body, _ := io.ReadAll(res.Body)
 			res.Body.Close()
-			return nil, fmt.Errorf("list users of role %s on %s: status=%d body=%s", roleName, clientUUID, res.StatusCode, string(body))
+			return nil, fmt.Errorf("list %s: status=%d body=%s", what, res.StatusCode, string(body))
 		}
 		var page []struct {
 			ID string `json:"id"`
@@ -173,17 +180,17 @@ func (c *KeyAdminClient) clientRoleHolderIDs(ctx context.Context, clientUUID, ro
 		err = json.NewDecoder(res.Body).Decode(&page)
 		res.Body.Close()
 		if err != nil {
-			return nil, fmt.Errorf("decode users of role %s on %s: %w", roleName, clientUUID, err)
+			return nil, fmt.Errorf("decode %s: %w", what, err)
 		}
 		// A page with nothing new ends the walk, so a server that ignores
 		// first cannot loop forever.
 		added := 0
-		for _, user := range page {
-			if _, dup := seen[user.ID]; dup || user.ID == "" {
+		for _, item := range page {
+			if _, dup := seen[item.ID]; dup || item.ID == "" {
 				continue
 			}
-			seen[user.ID] = struct{}{}
-			ids = append(ids, user.ID)
+			seen[item.ID] = struct{}{}
+			ids = append(ids, item.ID)
 			added++
 		}
 		if len(page) < pageSize || added == 0 {
