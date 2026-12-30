@@ -781,8 +781,15 @@ func (c *KeyAdminClient) CreateUserWithContext(ctx context.Context, user *model.
 	// Human accounts created through the portal inherit the standard baseline.
 	// Do not attach it to the realm's default role: service accounts also inherit
 	// that role. Explicit role assignments remain additive.
+	// An account without it is half made: a retry would find it "already
+	// existing" and stop. Remove it, so creating again starts clean.
 	if err := c.AddRealmRoleToUser(ctx, kcID, *defaultRole); err != nil {
-		return kcID, fmt.Errorf("user created but standard role assignment failed: %w", err)
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+		defer cancel()
+		if delErr := c.DeleteUserWithContext(cleanupCtx, kcID); delErr != nil {
+			return "", fmt.Errorf("standard role assignment failed (%w), and the new account %s could not be removed (%v): delete it, or give it the %s role", err, kcID, delErr, authz.RoleUser)
+		}
+		return "", fmt.Errorf("standard role assignment failed, so the new account was removed; create it again: %w", err)
 	}
 
 	return kcID, nil
