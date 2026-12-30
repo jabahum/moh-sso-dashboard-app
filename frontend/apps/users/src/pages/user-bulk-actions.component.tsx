@@ -5,15 +5,13 @@ import { TableBulkActions } from "@moh-sso/framework";
 
 import type { User } from "../types";
 
-type BulkAction = "enable" | "disable" | null;
-
 type Props = {
   users: User[];
   currentUserId?: string;
-  loadingAction: BulkAction;
   onCancel: () => void;
-  onEnable: () => Promise<void>;
-  onDisable: () => Promise<void>;
+  /* Each opens a dialog that confirms first. */
+  onEnable: () => void;
+  onDisable: () => void;
   /* Each is shown only when given, i.e. when the admin may do it. */
   onGrantApplication?: () => void;
   onSetWorkArea?: () => void;
@@ -23,7 +21,6 @@ type Props = {
 export function UserBulkActions({
   users,
   currentUserId,
-  loadingAction,
   onCancel,
   onEnable,
   onDisable,
@@ -33,7 +30,6 @@ export function UserBulkActions({
 }: Props) {
   const allEnabled = users.every((u) => u.isActive);
   const allDisabled = users.every((u) => !u.isActive);
-  const busy = loadingAction !== null;
   const includesCurrentUser = users.some((user) => user.id === currentUserId);
 
   return (
@@ -41,8 +37,6 @@ export function UserBulkActions({
       label="User bulk actions"
       totalSelected={users.length}
       onCancel={onCancel}
-      busy={busy}
-      busyLabel={loadingAction === "disable" ? "Disabling…" : "Enabling…"}
       notice={
         includesCurrentUser
           ? "Your own account is selected. Deselect it to disable the other users."
@@ -53,7 +47,6 @@ export function UserBulkActions({
         <TableBatchAction
           renderIcon={Application}
           iconDescription="Grant application"
-          disabled={busy}
           onClick={onGrantApplication}
         >
           Grant application
@@ -63,7 +56,6 @@ export function UserBulkActions({
         <TableBatchAction
           renderIcon={Location}
           iconDescription="Set health context"
-          disabled={busy}
           onClick={onSetWorkArea}
         >
           Set health context
@@ -73,7 +65,6 @@ export function UserBulkActions({
         <TableBatchAction
           renderIcon={Email}
           iconDescription="Resend invite"
-          disabled={busy}
           onClick={onResendInvite}
         >
           Resend invite
@@ -82,7 +73,7 @@ export function UserBulkActions({
       <TableBatchAction
         renderIcon={CheckmarkOutline}
         iconDescription="Enable"
-        disabled={allEnabled || busy}
+        disabled={allEnabled}
         onClick={onEnable}
       >
         Enable
@@ -90,7 +81,7 @@ export function UserBulkActions({
       <TableBatchAction
         renderIcon={Misuse}
         iconDescription="Disable"
-        disabled={allDisabled || busy || includesCurrentUser}
+        disabled={allDisabled || includesCurrentUser}
         onClick={onDisable}
       >
         Disable
