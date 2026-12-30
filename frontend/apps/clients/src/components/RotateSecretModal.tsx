@@ -19,9 +19,13 @@ function errorMessage(error: unknown): string {
 /**
  * Replaces a confidential client's secret and shows the new one once. The
  * portal keeps no copy, so the administrator copies it before closing.
+ *
+ * RTK Query keeps a mutation's result in the shared store, which every module
+ * and hosted app can read, until the hook resets. The secret is copied into
+ * this dialog's own state and the stored result is reset at once.
  */
 export function RotateSecretModal({ client, onClose }: RotateSecretModalProps) {
-  const [rotate, { isLoading }] = useRotateClientSecretMutation();
+  const [rotate, { isLoading, reset }] = useRotateClientSecretMutation();
   const [secret, setSecret] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,6 +33,7 @@ export function RotateSecretModal({ client, onClose }: RotateSecretModalProps) {
     if (isLoading) return;
     setSecret(null);
     setError(null);
+    reset();
     onClose();
   };
 
@@ -38,6 +43,7 @@ export function RotateSecretModal({ client, onClose }: RotateSecretModalProps) {
     try {
       setError(null);
       const result = await rotate(client.id).unwrap();
+      reset();
       setSecret(result.secret);
     } catch (failure) {
       setError(errorMessage(failure));
