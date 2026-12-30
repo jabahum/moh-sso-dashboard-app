@@ -11,9 +11,9 @@ import (
 )
 
 func TestCreateHumanUserAssignsBaselineWithoutChangingRealmDefaults(t *testing.T) {
-	for _, failure := range []string{"", "disabled", "missing-role", "grant-denied"} {
+	for _, failure := range []string{"", "disabled", "missing-role", "grant-denied", "grant-and-delete-denied"} {
 		t.Run(failure, func(t *testing.T) {
-			created, assigned := false, false
+			created, assigned, deleted := false, false, false
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
 				case "/realms/test/protocol/openid-connect/token":
@@ -43,6 +43,16 @@ func TestCreateHumanUserAssignsBaselineWithoutChangingRealmDefaults(t *testing.T
 					created = true
 					w.Header().Set("Location", "/admin/realms/test/users/new-human")
 					w.WriteHeader(http.StatusCreated)
+				case "/admin/realms/test/users/new-human":
+					if r.Method != http.MethodDelete || !strings.HasPrefix(failure, "grant-") {
+						t.Errorf("unexpected %s of the new account", r.Method)
+					}
+					if failure == "grant-and-delete-denied" {
+						w.WriteHeader(http.StatusForbidden)
+						return
+					}
+					deleted = true
+					w.WriteHeader(http.StatusNoContent)
 				case "/admin/realms/test/users/new-human/role-mappings/realm":
 					var roles []RoleRep
 					if err := json.NewDecoder(r.Body).Decode(&roles); err != nil {
@@ -51,7 +61,7 @@ func TestCreateHumanUserAssignsBaselineWithoutChangingRealmDefaults(t *testing.T
 					if r.Method != http.MethodPost || len(roles) != 1 || roles[0].ID != "user-role" {
 						t.Errorf("unexpected role assignment: %s %+v", r.Method, roles)
 					}
-					if failure == "grant-denied" {
+					if strings.HasPrefix(failure, "grant-") {
 						w.WriteHeader(http.StatusForbidden)
 						return
 					}
@@ -73,8 +83,14 @@ func TestCreateHumanUserAssignsBaselineWithoutChangingRealmDefaults(t *testing.T
 				if err == nil || created {
 					t.Fatal("missing baseline role must fail before creating an account")
 				}
-			} else if err == nil || !strings.Contains(err.Error(), "standard role assignment failed") || id != "new-human" || !created || assigned {
-				t.Fatalf("must report partial creation for recovery: id=%q err=%v", id, err)
+			} else if failure == "grant-denied" {
+				// Half made, so removed: creating again starts clean.
+				if err == nil || !strings.Contains(err.Error(), "the new account was removed") || id != "" || !created || assigned || !deleted {
+					t.Fatalf("a half-made account must be removed: id=%q deleted=%t err=%v", id, deleted, err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), "new-human could not be removed") || id != "" || deleted {
+				// The removal failed too: the error names the account to clean up.
+				t.Fatalf("must name the account left behind: id=%q err=%v", id, err)
 			}
 		})
 	}
