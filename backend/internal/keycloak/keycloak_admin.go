@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -1915,6 +1916,10 @@ func (c *KeyAdminClient) BootstrapRealmRoles(ctx context.Context) error {
 // CLIENT ROLES
 // ----------------------------------------------------
 
+// ErrClientRoleExists: Keycloak already has a role of that name on the client.
+// Callers that only want the role to exist can treat it as success.
+var ErrClientRoleExists = errors.New("client role already exists")
+
 func (c *KeyAdminClient) CreateClientRole(
 	ctx context.Context,
 	clientID string,
@@ -1951,7 +1956,7 @@ func (c *KeyAdminClient) CreateClientRole(
 	defer res.Body.Close()
 
 	if res.StatusCode == http.StatusConflict {
-		return nil
+		return fmt.Errorf("%w: %q", ErrClientRoleExists, strings.TrimSpace(req.Role))
 	}
 
 	if res.StatusCode != http.StatusCreated && res.StatusCode != http.StatusNoContent {

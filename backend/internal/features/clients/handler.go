@@ -3,8 +3,10 @@ package clients
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/moh-sso-dashboard/internal/authz"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -13,6 +15,7 @@ import (
 	"github.com/moh-sso-dashboard/internal/cache"
 	"github.com/moh-sso-dashboard/internal/http/apierror"
 	"github.com/moh-sso-dashboard/internal/http/response"
+	"github.com/moh-sso-dashboard/internal/keycloak"
 	"github.com/moh-sso-dashboard/internal/model"
 	sharedservice "github.com/moh-sso-dashboard/internal/service"
 	"github.com/moh-sso-dashboard/internal/utils"
@@ -394,6 +397,11 @@ func (h *Handler) CreateClientRole(c *gin.Context) {
 		adminID,
 	); err != nil {
 		if failProtected(c, err) {
+			return
+		}
+		if errors.Is(err, keycloak.ErrClientRoleExists) {
+			response.Fail(c, http.StatusConflict, "ROLE_EXISTS",
+				fmt.Sprintf("The client already has a role named %q.", strings.TrimSpace(body.Role)))
 			return
 		}
 		response.Fail(
