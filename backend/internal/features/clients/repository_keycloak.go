@@ -146,30 +146,6 @@ func (r *sqlcClientRepository) GetClientByID(id uuid.UUID) (*models.Client, erro
 	return &client, nil
 }
 
-func (r *sqlcClientRepository) GetClientByClientID(clientID string) (*models.Client, error) {
-	kc, err := r.keycloakClient.GetClientByClientID(clientID)
-	if err != nil || kc == nil {
-		return nil, err
-	}
-
-	client := &models.Client{
-		ID:           kc.ID,
-		ClientID:     kc.ClientID,
-		Name:         kc.Name,
-		Description:  kc.Description,
-		BaseURL:      kc.BaseURL,
-		RootURL:      kc.RootURL,
-		AdminURL:     kc.AdminURL,
-		RedirectUris: kc.RedirectURIs,
-		WebOrigins:   kc.WebOrigins,
-		PublicClient: kc.PublicClient,
-		Enabled:      kc.Enabled,
-		Attributes:   kc.Attributes,
-	}
-
-	return client, nil
-}
-
 func (r *sqlcClientRepository) ListClients() ([]models.Client, error) {
 	kcClients, err := r.keycloakClient.ListClients()
 	if err != nil {

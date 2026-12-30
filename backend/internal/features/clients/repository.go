@@ -11,7 +11,6 @@ import (
 type ClientRepository interface {
 	CreateClient(app *models.Client) (string, error)
 	GetClientByID(id uuid.UUID) (*models.Client, error)
-	GetClientByClientID(clientID string) (*models.Client, error)
 	ListClients() ([]models.Client, error)
 	UpdateClient(app *models.Client) error
 	DeleteClient(id uuid.UUID) error

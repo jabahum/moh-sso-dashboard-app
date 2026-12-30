@@ -154,8 +154,14 @@ func (h *Handler) GetClient(c *gin.Context) {
  * ========================================================= */
 func (h *Handler) UpdateClient(c *gin.Context) {
 	clientID := c.Param("id")
-	if clientID == "" {
-		response.Fail(c, http.StatusBadRequest, "VALIDATION_FAILED", "Client ID is required")
+	// The id is the client's internal UUID, as on every other client route.
+	parsedID, err := parseClientUUIDParam(c)
+	if err != nil {
+		h.audit(c, "client.update_failed", map[string]any{
+			"client_id": clientID,
+			"reason":    "invalid_uuid",
+		})
+		response.Fail(c, http.StatusBadRequest, "INVALID_UUID", "Invalid client ID")
 		return
 	}
 
@@ -171,26 +177,12 @@ func (h *Handler) UpdateClient(c *gin.Context) {
 
 	adminID, _ := uuid.Parse(c.GetString("user_id"))
 
-	var (
-		client *model.Client
-		err    error
+	client, err := h.service.UpdateClient(
+		c.Request.Context(),
+		parsedID,
+		req,
+		adminID,
 	)
-
-	if parsedID, parseErr := uuid.Parse(clientID); parseErr == nil && parsedID != uuid.Nil {
-		client, err = h.service.UpdateClient(
-			c.Request.Context(),
-			parsedID,
-			req,
-			adminID,
-		)
-	} else {
-		client, err = h.service.UpdateClientByClientID(
-			c.Request.Context(),
-			clientID,
-			req,
-			adminID,
-		)
-	}
 
 	if err != nil {
 		h.audit(c, "client.update_failed", map[string]any{
