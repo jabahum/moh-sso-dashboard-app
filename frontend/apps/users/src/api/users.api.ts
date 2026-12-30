@@ -87,6 +87,9 @@ const toUpdateUserRequest = (payload: Partial<CreateUserPayload>): UpdateUserReq
   client_roles: payload.clientRoles,
 });
 
+/** Cache tag of the whole-realm user list (listUsers). */
+const DIRECTORY = "DIRECTORY";
+
 export const usersApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     /* Account requests from the public request form. */
@@ -116,6 +119,7 @@ export const usersApi = baseApi.injectEndpoints({
       invalidatesTags: [
         { type: "User", id: "ACCOUNT-REQUESTS" },
         { type: "User", id: "LIST" },
+        { type: "User", id: DIRECTORY },
       ],
     }),
     rejectAccountRequest: builder.mutation<AccountRequest, { id: string; note: string }>({
@@ -213,13 +217,9 @@ export const usersApi = baseApi.injectEndpoints({
         credentials: "include",
       }),
       transformResponse: (res: ApiEnvelope<User[]>) => res.data.map(normalizeUser),
-      providesTags: (result) =>
-        result
-          ? [
-              ...result.map((u) => ({ type: "User" as const, id: u.id })),
-              { type: "User", id: "LIST" },
-            ]
-          : [{ type: "User", id: "LIST" }],
+      // The whole realm, so it is refetched only when a change can't be applied
+      // in place: one user's edit, enable, disable or delete updates its row.
+      providesTags: [{ type: "User", id: DIRECTORY }],
     }),
 
     /* --------------------------------
@@ -248,6 +248,16 @@ export const usersApi = baseApi.injectEndpoints({
         ...normalizeUser(res.data),
         onboardingEmail: res.data.onboardingEmail,
       }),
+      async onQueryStarted(_payload, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled.catch(() => ({ data: null }));
+        if (!data) return;
+        const { onboardingEmail: _email, ...created } = data;
+        dispatch(
+          usersApi.util.updateQueryData("listUsers", undefined, (draft) => {
+            if (!draft.some((user) => user.id === created.id)) draft.push(created);
+          }),
+        );
+      },
       invalidatesTags: [{ type: "User", id: "LIST" }],
     }),
 
@@ -266,10 +276,13 @@ export const usersApi = baseApi.injectEndpoints({
         ...normalizeUser(res.data),
         onboardingEmail: res.data.onboardingEmail,
       }),
-      invalidatesTags: (_r, _e, { id }) => [
-        { type: "User", id },
-        { type: "User", id: "LIST" },
-      ],
+      async onQueryStarted({ id }, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled.catch(() => ({ data: null }));
+        if (!data) return;
+        const { onboardingEmail: _email, ...saved } = data;
+        dispatch(patchListedUser(id, (user) => Object.assign(user, saved, { id })));
+      },
+      invalidatesTags: (_r, _e, { id }) => [{ type: "User", id }],
     }),
 
     /* --------------------------------
@@ -334,10 +347,15 @@ export const usersApi = baseApi.injectEndpoints({
         credentials: "include",
       }),
       transformResponse: () => undefined,
-      invalidatesTags: (_r, _e, id) => [
-        { type: "User", id },
-        { type: "User", id: "LIST" },
-      ],
+      async onQueryStarted(id, { dispatch, queryFulfilled }) {
+        if (await queryFulfilled.then(() => true).catch(() => false))
+          dispatch(
+            usersApi.util.updateQueryData("listUsers", undefined, (draft) =>
+              draft.filter((user) => user.id !== id),
+            ),
+          );
+      },
+      invalidatesTags: (_r, _e, id) => [{ type: "User", id }],
     }),
 
     /* --------------------------------
@@ -359,10 +377,17 @@ export const usersApi = baseApi.injectEndpoints({
         enabled: res?.data?.enabled ?? enabled,
         onboardingEmail: res?.data?.onboardingEmail,
       }),
-      invalidatesTags: (_r, _e, { id }) => [
-        { type: "User", id },
-        { type: "User", id: "LIST" },
-      ],
+      async onQueryStarted({ id }, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled.catch(() => ({ data: null }));
+        if (!data) return;
+        dispatch(
+          patchListedUser(id, (user) => {
+            user.enabled = data.enabled;
+            user.isActive = data.enabled;
+          }),
+        );
+      },
+      invalidatesTags: (_r, _e, { id }) => [{ type: "User", id }],
     }),
 
     /* --------------------------------
@@ -428,11 +453,20 @@ export const usersApi = baseApi.injectEndpoints({
         },
         { type: "UserClientRole", id: `LIST-${userId}` },
         { type: "User", id: userId },
+        // The applications column; the user list itself carries no roles.
         { type: "User", id: "LIST" },
       ],
     }),
   }),
 });
+
+/** Changes one row of the cached user list, if the list is loaded. */
+function patchListedUser(id: string, change: (user: User) => void) {
+  return usersApi.util.updateQueryData("listUsers", undefined, (draft) => {
+    const user = draft.find((item) => item.id === id);
+    if (user) change(user);
+  });
+}
 
 export const {
   useListAccountRequestsQuery,
