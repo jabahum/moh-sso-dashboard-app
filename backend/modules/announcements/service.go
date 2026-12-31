@@ -2434,6 +2434,7 @@ func (s *Service) resolveAnnouncementSMSRecipients(
 		}
 		seenUsers[item.ID] = struct{}{}
 		seenPhones[phone] = struct{}{}
+		item.PhoneNumber = phone
 		if base, ok := recipientByID[item.ID]; ok {
 			item.Username = base.Username
 			item.FullName = base.FullName
