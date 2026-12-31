@@ -153,30 +153,35 @@ type LifecycleTransitionInput struct {
 }
 
 type UpsertSystemInput struct {
-	LifecycleManaged       bool   `json:"-"`
-	RegisterOnly           bool   `json:"-"`
-	ActorUserID            string `json:"-"`
-	IntegrationType        string `json:"integrationType"`
-	ContractVersion        string `json:"contractVersion"`
-	ClientID               string `json:"clientId"`
-	DisplayName            string `json:"displayName"`
-	Description            string `json:"description"`
-	Icon                   string `json:"icon"`
-	LaunchURL              string `json:"launchUrl"`
-	AuthenticatedLaunchURL string `json:"authenticatedLaunchUrl"`
-	Category               string `json:"category"`
-	OwnerTeam              string `json:"ownerTeam"`
-	OwnerName              string `json:"ownerName"`
-	OwnerEmail             string `json:"ownerEmail"`
-	SupportURL             string `json:"supportUrl"`
-	DocumentationURL       string `json:"documentationUrl"`
-	Environment            string `json:"environment"`
-	Criticality            string `json:"criticality"`
-	Navigation             string `json:"navigation"`
-	SystemType             string `json:"systemType"`
-	DisplayInLauncher      *bool  `json:"displayInLauncher"`
-	DisplayInSideNav       *bool  `json:"displayInSideNav"`
-	LaunchMode             string `json:"launchMode"`
+	LifecycleManaged bool `json:"-"`
+	RegisterOnly     bool `json:"-"`
+	// ClearableMetadata lists the metadata keys (navigation,
+	// authenticatedLaunchUrl) the request sent, so an empty value clears the
+	// stored one. Nil keeps the merge other callers rely on: an empty value
+	// leaves the stored one alone.
+	ClearableMetadata      []string `json:"-"`
+	ActorUserID            string   `json:"-"`
+	IntegrationType        string   `json:"integrationType"`
+	ContractVersion        string   `json:"contractVersion"`
+	ClientID               string   `json:"clientId"`
+	DisplayName            string   `json:"displayName"`
+	Description            string   `json:"description"`
+	Icon                   string   `json:"icon"`
+	LaunchURL              string   `json:"launchUrl"`
+	AuthenticatedLaunchURL string   `json:"authenticatedLaunchUrl"`
+	Category               string   `json:"category"`
+	OwnerTeam              string   `json:"ownerTeam"`
+	OwnerName              string   `json:"ownerName"`
+	OwnerEmail             string   `json:"ownerEmail"`
+	SupportURL             string   `json:"supportUrl"`
+	DocumentationURL       string   `json:"documentationUrl"`
+	Environment            string   `json:"environment"`
+	Criticality            string   `json:"criticality"`
+	Navigation             string   `json:"navigation"`
+	SystemType             string   `json:"systemType"`
+	DisplayInLauncher      *bool    `json:"displayInLauncher"`
+	DisplayInSideNav       *bool    `json:"displayInSideNav"`
+	LaunchMode             string   `json:"launchMode"`
 	// RailPlacement is auto, main, extensions, more or hidden; empty keeps the stored value.
 	RailPlacement string `json:"railPlacement"`
 	Enabled       *bool  `json:"enabled"`
@@ -194,6 +199,13 @@ type RoleInput struct {
 
 type PermissionInput struct {
 	PermissionKey string `json:"permissionKey" binding:"required"`
+}
+
+// RolePermissionChanges is a set of permissions to grant and to take away,
+// saved together.
+type RolePermissionChanges struct {
+	Assign []string `json:"assign"`
+	Remove []string `json:"remove"`
 }
 
 type AccessRoleInput struct {

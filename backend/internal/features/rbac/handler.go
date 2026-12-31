@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/moh-sso-dashboard/internal/keycloak"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -61,9 +62,18 @@ func (h *Handler) RegisterSystem(c *gin.Context) {
 
 func (h *Handler) UpdateSystem(c *gin.Context) {
 	var input UpsertSystemInput
-	if err := c.ShouldBindJSON(&input); err != nil {
+	var sent map[string]json.RawMessage
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil || json.Unmarshal(body, &input) != nil || json.Unmarshal(body, &sent) != nil {
 		response.Fail(c, http.StatusBadRequest, "INVALID_PAYLOAD", "invalid payload")
 		return
+	}
+	// A setting the editor sent empty is cleared; one it left out is kept.
+	input.ClearableMetadata = []string{}
+	for _, key := range []string{"navigation", "authenticatedLaunchUrl"} {
+		if _, ok := sent[key]; ok {
+			input.ClearableMetadata = append(input.ClearableMetadata, key)
+		}
 	}
 	input.ClientID = c.Param("clientId")
 	input.ActorUserID = c.GetString("user_id")
@@ -194,6 +204,20 @@ func (h *Handler) AssignSystemRolePermission(c *gin.Context) {
 		return
 	}
 	response.OK(c, http.StatusOK, OperationResultResponse{Assigned: true})
+}
+
+func (h *Handler) ChangeSystemRolePermissions(c *gin.Context) {
+	var input RolePermissionChanges
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.Fail(c, http.StatusBadRequest, "INVALID_PAYLOAD", "invalid payload")
+		return
+	}
+	role, err := h.service.ChangeSystemRolePermissions(c.Request.Context(), c.Param("roleId"), input)
+	if err != nil {
+		writeError(c, err, "CHANGE_PERMISSIONS_FAILED")
+		return
+	}
+	response.OK(c, http.StatusOK, role)
 }
 
 func (h *Handler) RemoveSystemRolePermission(c *gin.Context) {

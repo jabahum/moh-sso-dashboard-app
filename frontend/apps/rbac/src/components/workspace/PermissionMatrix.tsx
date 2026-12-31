@@ -26,6 +26,11 @@ export type StagedPermissionEditorProps = {
   readOnlyReason?: string;
   onAssign: (permissionKey: string) => Promise<unknown>;
   onRemove: (permissionKey: string) => Promise<unknown>;
+  /**
+   * Saves every staged change in one request, all or nothing. When given it is
+   * used instead of one onAssign or onRemove call per change.
+   */
+  onApply?: (assign: string[], remove: string[]) => Promise<unknown>;
 };
 
 function changeSummary(added: number, removed: number) {
@@ -48,6 +53,7 @@ export function StagedPermissionEditor({
   readOnlyReason,
   onAssign,
   onRemove,
+  onApply,
 }: StagedPermissionEditorProps) {
   const toast = useToast();
   const matrixId = useId();
@@ -108,6 +114,27 @@ export function StagedPermissionEditor({
     let done = 0;
     setFailures([]);
     setProgress({ done, total });
+    if (onApply) {
+      try {
+        await onApply(adds, removals);
+        setStagedAdds(new Set());
+        setStagedRemovals(new Set());
+        toast.success(
+          "Permissions saved",
+          `${subjectLabel}: ${changeSummary(adds.length, removals.length)}.`,
+        );
+      } catch (error) {
+        // Nothing was saved: every change stays staged to retry or discard.
+        const message = getApiErrorMessage(error, "Not saved.");
+        setFailures([
+          ...adds.map((key) => ({ key, change: "add" as const, message })),
+          ...removals.map((key) => ({ key, change: "remove" as const, message })),
+        ]);
+      } finally {
+        setProgress(null);
+      }
+      return;
+    }
     for (const key of adds) {
       try {
         await onAssign(key);

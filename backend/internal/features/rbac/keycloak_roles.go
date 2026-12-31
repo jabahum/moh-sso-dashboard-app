@@ -64,12 +64,15 @@ func (s *Service) keycloakRoleStatus(ctx context.Context, clientID string, acces
 		return status
 	}
 	status.Checked, status.ClientExists = true, true
+	// Portal role names are lowercase and tokens are matched without regard
+	// to case, so a Keycloak role "CLIMS_Access" is the access role
+	// "clims_access", not a missing one to create again.
 	present := make(map[string]bool, len(names))
 	for _, name := range names {
-		present[name] = true
+		present[normalize(name)] = true
 	}
 	for _, role := range accessRoles {
-		if !present[role] {
+		if !present[normalize(role)] {
 			status.MissingRoles = append(status.MissingRoles, role)
 		}
 	}

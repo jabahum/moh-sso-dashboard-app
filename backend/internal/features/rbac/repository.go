@@ -19,6 +19,7 @@ type Repository interface {
 
 	AssignSystemRolePermission(ctx context.Context, roleID string, permissionKey string) error
 	RemoveSystemRolePermission(ctx context.Context, roleID string, permissionKey string) error
+	ChangeSystemRolePermissions(ctx context.Context, roleID string, assign, remove []string) error
 
 	ListRealmRolePermissions(ctx context.Context) ([]RealmRolePermissionGroup, error)
 	AssignRealmRolePermission(ctx context.Context, realmRole string, permissionKey string) error

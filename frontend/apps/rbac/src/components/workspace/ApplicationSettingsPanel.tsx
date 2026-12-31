@@ -145,7 +145,16 @@ export function ApplicationSettingsPanel({
         onRegistered(result.clientId);
       } else {
         setSavedSnapshot(toDraft(result));
-        toast.success("Settings saved", `${result.displayName} was updated.`);
+        if (system?.enabled && !result.enabled) {
+          // A launch, ownership or integration change sends a live application back
+          // for review, which switches it off. Say so instead of a plain "saved".
+          toast.warning(
+            "Settings saved; application switched off",
+            `${result.displayName} is back in "${result.lifecycleStatus}" and stays off until it is validated, approved and activated again.`,
+          );
+        } else {
+          toast.success("Settings saved", `${result.displayName} was updated.`);
+        }
       }
     } catch (failure) {
       setError(
@@ -370,7 +379,23 @@ export function ApplicationSettingsPanel({
                 itemToString={(item) => (item ? systemTypeLabels[item] : "")}
                 selectedItem={draft.systemType}
                 disabled={disabled}
-                onChange={({ selectedItem }) => selectedItem && update("systemType", selectedItem)}
+                onChange={({ selectedItem }) => {
+                  if (!selectedItem) return;
+                  // An external application opens outside the portal: it has no portal
+                  // navigation and cannot open inside it.
+                  setEdits((current) =>
+                    selectedItem === "external"
+                      ? {
+                          ...current,
+                          systemType: selectedItem,
+                          navigation: "",
+                          displayInSideNav: false,
+                          launchMode:
+                            draft.launchMode === "internal" ? "new_tab" : draft.launchMode,
+                        }
+                      : { ...current, systemType: selectedItem },
+                  );
+                }}
               />
             </div>
           </TabPanel>
