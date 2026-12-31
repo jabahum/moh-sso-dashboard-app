@@ -25,6 +25,8 @@ func (h *Handler) failAccountRequest(c *gin.Context, err error) {
 		response.Fail(c, http.StatusNotFound, "ACCOUNT_REQUEST_NOT_FOUND", err.Error())
 	case errors.Is(err, ErrAccountRequestDecided):
 		response.Fail(c, http.StatusConflict, "ACCOUNT_REQUEST_DECIDED", err.Error())
+	case errors.Is(err, ErrAccountRequestLinkInvalid):
+		response.Fail(c, http.StatusGone, "ACCOUNT_REQUEST_LINK_INVALID", err.Error())
 	case errors.Is(err, ErrAccountRequestBusy):
 		response.Fail(c, http.StatusConflict, "ACCOUNT_REQUEST_BUSY", err.Error())
 	case errors.Is(err, keycloak.ErrUserConflict):
@@ -59,7 +61,29 @@ func (h *Handler) SubmitAccountRequest(c *gin.Context) {
 		h.failAccountRequest(c, err)
 		return
 	}
-	response.OK(c, http.StatusAccepted, gin.H{"received": true})
+	// confirmEmail: the person must open the link emailed to them before
+	// anyone reviews the request.
+	response.OK(c, http.StatusAccepted, gin.H{"received": true, "confirmEmail": h.service.confirmsAccountRequests()})
+}
+
+type confirmAccountRequestInput struct {
+	Token string `json:"token"`
+}
+
+// ConfirmAccountRequest: the link emailed to the address on a request was
+// opened; the request now goes to reviewers.
+func (h *Handler) ConfirmAccountRequest(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+	var input confirmAccountRequestInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.Fail(c, http.StatusBadRequest, "VALIDATION_FAILED", "Invalid request payload")
+		return
+	}
+	if err := h.service.ConfirmAccountRequest(c.Request.Context(), input.Token); err != nil {
+		h.failAccountRequest(c, err)
+		return
+	}
+	response.OK(c, http.StatusOK, gin.H{"confirmed": true})
 }
 
 // ListAccountRequests: account requests for review, filtered by ?status=.

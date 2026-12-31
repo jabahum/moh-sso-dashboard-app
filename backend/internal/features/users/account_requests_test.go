@@ -48,8 +48,11 @@ func (m *memoryAccountRequests) Lock(_ context.Context, id string) (func(), erro
 func (m *memoryAccountRequests) Create(_ context.Context, request *AccountRequest) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if request.Status == "" {
+		request.Status = AccountRequestPending
+	}
 	for _, existing := range m.requests {
-		if existing.Status == AccountRequestPending && strings.EqualFold(existing.Email, request.Email) {
+		if request.Status == AccountRequestPending && existing.Status == AccountRequestPending && strings.EqualFold(existing.Email, request.Email) {
 			return ErrAccountRequestPending
 		}
 	}
@@ -78,12 +81,49 @@ func (m *memoryAccountRequests) DeleteDecidedBefore(_ context.Context, before ti
 	defer m.mu.Unlock()
 	kept := m.requests[:0]
 	for _, request := range m.requests {
-		if request.Status == AccountRequestPending || request.ReviewedAt == nil || !request.ReviewedAt.Before(before) {
+		expired := request.Status == AccountRequestUnconfirmed && request.ConfirmExpiresAt != nil && request.ConfirmExpiresAt.Before(time.Now())
+		decidedLongAgo := (request.Status == AccountRequestApproved || request.Status == AccountRequestRejected) &&
+			request.ReviewedAt != nil && request.ReviewedAt.Before(before)
+		if !expired && !decidedLongAgo {
 			kept = append(kept, request)
 		}
 	}
 	m.requests = kept
 	return nil
+}
+
+func (m *memoryAccountRequests) DeleteUnconfirmed(_ context.Context, email string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	kept := m.requests[:0]
+	for _, request := range m.requests {
+		if request.Status != AccountRequestUnconfirmed || !strings.EqualFold(request.Email, email) {
+			kept = append(kept, request)
+		}
+	}
+	m.requests = kept
+	return nil
+}
+
+func (m *memoryAccountRequests) Confirm(_ context.Context, tokenHash string) (*AccountRequest, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i, request := range m.requests {
+		if tokenHash == "" || request.Status != AccountRequestUnconfirmed || request.ConfirmTokenHash != tokenHash ||
+			request.ConfirmExpiresAt == nil || !request.ConfirmExpiresAt.After(time.Now()) {
+			continue
+		}
+		for _, other := range m.requests {
+			if other.Status == AccountRequestPending && strings.EqualFold(other.Email, request.Email) {
+				m.requests = append(m.requests[:i], m.requests[i+1:]...)
+				return nil, ErrAccountRequestPending
+			}
+		}
+		request.Status, request.ConfirmTokenHash, request.ConfirmExpiresAt, request.CreatedAt = AccountRequestPending, "", nil, time.Now()
+		copy := *request
+		return &copy, nil
+	}
+	return nil, ErrAccountRequestLinkInvalid
 }
 
 func (m *memoryAccountRequests) Get(_ context.Context, id string) (*AccountRequest, error) {
@@ -103,7 +143,7 @@ func (m *memoryAccountRequests) List(_ context.Context, status string, _ int) ([
 	defer m.mu.Unlock()
 	out := []AccountRequest{}
 	for i := len(m.requests) - 1; i >= 0; i-- {
-		if status == "" || m.requests[i].Status == status {
+		if m.requests[i].Status != AccountRequestUnconfirmed && (status == "" || m.requests[i].Status == status) {
 			out = append(out, *m.requests[i])
 		}
 	}

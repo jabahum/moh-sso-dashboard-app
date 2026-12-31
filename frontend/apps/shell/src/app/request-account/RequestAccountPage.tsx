@@ -52,7 +52,7 @@ export default function RequestAccountPage() {
   const [partnerChoice, setPartnerChoice] = useState<string | null>(null);
   const [problems, setProblems] = useState<Problems>({});
   const [failure, setFailure] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<null | { confirmEmail: boolean }>(null);
   // Hidden from people; a bot that fills it is ignored by the server.
   const [website, setWebsite] = useState("");
 
@@ -79,14 +79,33 @@ export default function RequestAccountPage() {
     if (hasProblems(found)) return;
     setFailure(null);
     try {
-      await submit({ ...submission(answers), website }).unwrap();
-      setSent(true);
+      setSent(await submit({ ...submission(answers), website }).unwrap());
     } catch (err) {
       setFailure(
         apiMessage(err, "Your request could not be sent. Check your answers and try again."),
       );
     }
   };
+
+  if (sent?.confirmEmail) {
+    return (
+      <div className="request-account">
+        <Tile className="request-account__card request-account__done">
+          <CheckmarkFilled size={32} className="request-account__done-icon" />
+          <h1>Check your email</h1>
+          <p>
+            We sent a link to <strong>{answers.email.trim()}</strong>. Open it within 24 hours to
+            confirm the request. It goes to an administrator only after you confirm.
+          </p>
+          <p>
+            No email? Check your spam folder. If it is not there, send the request again: only the
+            newest link works.
+          </p>
+          <Link to="/">Back to the portal</Link>
+        </Tile>
+      </div>
+    );
+  }
 
   if (sent) {
     return (

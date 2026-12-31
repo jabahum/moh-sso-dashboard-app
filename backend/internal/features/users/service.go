@@ -68,6 +68,8 @@ type Service struct {
 	accountRequests     AccountRequestStore
 	accountApplications AccountApplicationCatalog
 	accountWorkAreas    AccountWorkAreas
+	// accountRequestMailer emails the link that confirms a request's address.
+	accountRequestMailer AccountRequestMailer
 }
 
 // AccessRoleRemovalHook is told, after the fact, that client roles were removed

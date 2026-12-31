@@ -42,12 +42,18 @@ func scanAccountRequest(scanner interface{ Scan(...any) error }) (*AccountReques
 }
 
 func (s *PostgresAccountRequestStore) Create(ctx context.Context, request *AccountRequest) error {
+	status := request.Status
+	if status == "" {
+		status = AccountRequestPending
+	}
 	row := s.DB.QueryRowContext(ctx, `INSERT INTO ihp_account_requests
- (first_name, last_name, email, phone_number, job_title, district, organisation_category, organisation, applications)
- VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ (first_name, last_name, email, phone_number, job_title, district, organisation_category, organisation, applications,
+  status, confirm_token_hash, confirm_expires_at)
+ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
  RETURNING `+accountRequestColumns,
 		request.FirstName, request.LastName, request.Email, request.PhoneNumber, request.JobTitle,
-		request.District, request.OrganisationCategory, request.Organisation, pq.Array(request.Applications))
+		request.District, request.OrganisationCategory, request.Organisation, pq.Array(request.Applications),
+		status, request.ConfirmTokenHash, request.ConfirmExpiresAt)
 	created, err := scanAccountRequest(row)
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) && pqErr.Code == "23505" {
@@ -70,7 +76,7 @@ func (s *PostgresAccountRequestStore) Get(ctx context.Context, id string) (*Acco
 
 func (s *PostgresAccountRequestStore) List(ctx context.Context, status string, limit int) ([]AccountRequest, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+accountRequestColumns+` FROM ihp_account_requests
- WHERE ($1 = '' OR status = $1)
+ WHERE status <> 'unconfirmed' AND ($1 = '' OR status = $1)
  ORDER BY CASE WHEN $1 = 'pending' THEN created_at END ASC, created_at DESC LIMIT $2`, status, limit)
 	if err != nil {
 		return nil, err
@@ -114,8 +120,40 @@ func (s *PostgresAccountRequestStore) PendingSince(ctx context.Context, since ti
 
 func (s *PostgresAccountRequestStore) DeleteDecidedBefore(ctx context.Context, before time.Time) error {
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM ihp_account_requests
- WHERE status <> 'pending' AND reviewed_at < $1`, before)
+ WHERE (status IN ('approved', 'rejected') AND reviewed_at < $1)
+    OR (status = 'unconfirmed' AND confirm_expires_at < now())`, before)
 	return err
+}
+
+func (s *PostgresAccountRequestStore) DeleteUnconfirmed(ctx context.Context, email string) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM ihp_account_requests
+ WHERE status = 'unconfirmed' AND lower(email) = lower($1)`, email)
+	return err
+}
+
+func (s *PostgresAccountRequestStore) Confirm(ctx context.Context, tokenHash string) (*AccountRequest, error) {
+	if tokenHash == "" {
+		return nil, ErrAccountRequestLinkInvalid
+	}
+	// The request counts from when it reaches reviewers: the hourly notice and
+	// the oldest-first list go by created_at.
+	confirmed, err := scanAccountRequest(s.DB.QueryRowContext(ctx, `UPDATE ihp_account_requests
+ SET status = 'pending', confirm_token_hash = '', confirm_expires_at = NULL, created_at = now(), updated_at = now()
+ WHERE confirm_token_hash = $1 AND status = 'unconfirmed' AND confirm_expires_at > now()
+ RETURNING `+accountRequestColumns, tokenHash))
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+		// One for this email is already waiting for review.
+		if _, delErr := s.DB.ExecContext(ctx, `DELETE FROM ihp_account_requests
+ WHERE confirm_token_hash = $1 AND status = 'unconfirmed'`, tokenHash); delErr != nil {
+			return nil, delErr
+		}
+		return nil, ErrAccountRequestPending
+	}
+	if errors.Is(err, ErrAccountRequestNotFound) {
+		return nil, ErrAccountRequestLinkInvalid
+	}
+	return confirmed, err
 }
 
 // Lock takes a session-level advisory lock on one connection kept out of the

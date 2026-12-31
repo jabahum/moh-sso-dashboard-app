@@ -929,6 +929,8 @@ type IhpAccountRequest struct {
 	UserID               string       `json:"user_id"`
 	CreatedAt            time.Time    `json:"created_at"`
 	UpdatedAt            time.Time    `json:"updated_at"`
+	ConfirmTokenHash     string       `json:"confirm_token_hash"`
+	ConfirmExpiresAt     sql.NullTime `json:"confirm_expires_at"`
 }
 
 type IhpAnnouncementEventLog struct {

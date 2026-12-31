@@ -297,6 +297,10 @@ func buildServices(deps serviceDependencies) services {
 		accountApplications{rbac: rbacService},
 		accountWorkAreas{contexts: healthContextService},
 	)
+	if emailService != nil {
+		// Requests from the public form wait until the address is confirmed.
+		userService.SetAccountRequestMailer(emailService)
+	}
 	emailFeatureService.SetHealthContextService(healthContextService)
 
 	return services{

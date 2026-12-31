@@ -17,12 +17,26 @@ export const accountRequestsApi = baseApi.injectEndpoints({
       query: () => ({ url: "/account-requests/form" }),
       transformResponse: (res: ApiEnvelope<AccountRequestChoices>) => res.data,
     }),
-    submitAccountRequest: builder.mutation<void, AccountRequestAnswers & { website: string }>({
+    /** confirmEmail: the person must open the link emailed to them first. */
+    submitAccountRequest: builder.mutation<
+      { confirmEmail: boolean },
+      AccountRequestAnswers & { website: string }
+    >({
       query: (body) => ({ url: "/account-requests", method: "POST", body }),
+      transformResponse: (res: ApiEnvelope<{ confirmEmail?: boolean }>) => ({
+        confirmEmail: Boolean(res?.data?.confirmEmail),
+      }),
+    }),
+    /** The emailed link was opened: the request goes to reviewers. */
+    confirmAccountRequest: builder.mutation<void, string>({
+      query: (token) => ({ url: "/account-requests/confirm", method: "POST", body: { token } }),
       transformResponse: () => undefined,
     }),
   }),
 });
 
-export const { useGetAccountRequestChoicesQuery, useSubmitAccountRequestMutation } =
-  accountRequestsApi;
+export const {
+  useGetAccountRequestChoicesQuery,
+  useSubmitAccountRequestMutation,
+  useConfirmAccountRequestMutation,
+} = accountRequestsApi;

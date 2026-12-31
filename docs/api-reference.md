@@ -333,7 +333,8 @@ Public account request routes (no sign-in, limited per IP):
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/account-requests/form` | none | Choices for the request form: districts, organisation categories, partners, and the applications that can be asked for (IDs and names only). 60 a minute. |
-| `POST` | `/api/v1/account-requests` | none | Ask for an account: `{firstName, lastName, email, phoneNumber, jobTitle, district, organisationCategory, organisation, applications}`. 202 whether or not the address already has a request waiting; 400 `VALIDATION_FAILED` with the reason. 5 a minute and 10 a day per IP. |
+| `POST` | `/api/v1/account-requests` | none | Ask for an account: `{firstName, lastName, email, phoneNumber, jobTitle, district, organisationCategory, organisation, applications}`. 202 whether or not the address already has a request waiting, with `confirmEmail: true` when the address must be confirmed first (the request is emailed a 24-hour link and reaches reviewers only once it is opened); 400 `VALIDATION_FAILED` with the reason. 5 a minute and 10 a day per IP. |
+| `POST` | `/api/v1/account-requests/confirm` | none | `{token}` from the emailed link. Sends the request to reviewers, who are told as for any new request. 410 `ACCOUNT_REQUEST_LINK_INVALID` when the link is unknown, used, expired or replaced by a newer one. 10 a minute per IP. |
 
 Account request review:
 

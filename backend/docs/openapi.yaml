@@ -8346,6 +8346,11 @@ components:
         name:
           type: string
       type: object
+    users.confirmAccountRequestInput:
+      properties:
+        token:
+          type: string
+      type: object
     users.rejectAccountRequestInput:
       properties:
         email_applicant:
@@ -8891,6 +8896,8 @@ paths:
                 properties:
                   data:
                     properties:
+                      confirmEmail:
+                        type: boolean
                       received:
                         type: boolean
                     type: object
@@ -8938,6 +8945,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Conflict
+        "410":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Gone
         "429":
           content:
             application/json:
@@ -8960,6 +8973,98 @@ paths:
       tags:
         - users
       x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).SubmitAccountRequest
+  /api/v1/account-requests/confirm:
+    post:
+      operationId: post_api_v1_account-requests_confirm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/users.confirmAccountRequestInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    properties:
+                      confirmed:
+                        type: boolean
+                    type: object
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "410":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Gone
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Confirm Account Request
+      tags:
+        - users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).ConfirmAccountRequest
   /api/v1/account-requests/form:
     get:
       operationId: get_api_v1_account-requests_form
@@ -9015,6 +9120,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Conflict
+        "410":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Gone
         "429":
           content:
             application/json:
@@ -9101,6 +9212,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Conflict
+        "410":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Gone
         "429":
           content:
             application/json:
@@ -9194,6 +9311,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Conflict
+        "410":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Gone
         "429":
           content:
             application/json:
@@ -9286,6 +9409,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: Conflict
+        "410":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Gone
         "429":
           content:
             application/json:

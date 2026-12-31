@@ -114,6 +114,59 @@ test("A visitor asks for an account from the landing page and is told what happe
   expect(errors).toEqual([]);
 });
 
+test("With email confirmation on, the form says to check email and the link confirms the request", async ({
+  page,
+}) => {
+  const errors = [];
+  const confirmed = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("http://127.0.0.1:5417/ssobackend/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace("/ssobackend/api/v1", "");
+    if (path === "/account-requests/form")
+      return route.fulfill({ json: { success: true, data: choices } });
+    if (path === "/account-requests" && request.method() === "POST")
+      return route.fulfill({
+        status: 202,
+        json: { success: true, data: { received: true, confirmEmail: true } },
+      });
+    if (path === "/account-requests/confirm") {
+      const { token } = request.postDataJSON();
+      confirmed.push(token);
+      if (token === "good-token")
+        return route.fulfill({ json: { success: true, data: { confirmed: true } } });
+      return route.fulfill({
+        status: 410,
+        json: {
+          success: false,
+          error: { code: "ACCOUNT_REQUEST_LINK_INVALID", message: "expired" },
+        },
+      });
+    }
+    return route.fulfill({ status: 401, json: { success: false } });
+  });
+
+  await page.goto("/request-account");
+  await fillAboutYou(page);
+  await page.getByRole("combobox", { name: "Organization category" }).click();
+  await page.getByRole("option", { name: "Implementing Partner" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("combobox", { name: "Organization" }).fill("mjap");
+  await page.getByRole("option", { name: "MJAP (Makerere Joint AIDS Program)" }).click();
+  await page.getByText("CLIMS", { exact: true }).click();
+  await page.getByRole("button", { name: "Send request" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByText("grace@example.org")).toBeVisible();
+
+  await page.goto("/request-account/confirm?token=good-token");
+  await expect(page.getByRole("heading", { name: "Request confirmed" })).toBeVisible();
+  await page.goto("/request-account/confirm?token=old-token");
+  await expect(page.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Request an account" })).toBeVisible();
+  expect(confirmed).toEqual(["good-token", "old-token"]);
+  expect(errors).toEqual([]);
+});
+
 test("A partner that is not listed types its name; a refusal says why and keeps the answers", async ({
   page,
 }) => {
