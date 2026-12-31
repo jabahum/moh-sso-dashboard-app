@@ -99,6 +99,10 @@ func (h *Handler) ApproveAccountRequest(c *gin.Context) {
 
 type rejectAccountRequestInput struct {
 	Note string `json:"note"`
+	// EmailApplicant: left out or true emails the decision to the address on
+	// the request; false records it without emailing (a request that looks
+	// made up).
+	EmailApplicant *bool `json:"email_applicant,omitempty"`
 }
 
 // RejectAccountRequest records the decision; no account is created.
@@ -109,7 +113,8 @@ func (h *Handler) RejectAccountRequest(c *gin.Context) {
 		return
 	}
 	actorID, _ := uuid.Parse(c.GetString("user_id"))
-	request, err := h.service.RejectAccountRequest(c.Request.Context(), c.Param("id"), input.Note, actorID)
+	emailApplicant := input.EmailApplicant == nil || *input.EmailApplicant
+	request, err := h.service.RejectAccountRequest(c.Request.Context(), c.Param("id"), input.Note, emailApplicant, actorID)
 	if err != nil {
 		h.failAccountRequest(c, err)
 		return

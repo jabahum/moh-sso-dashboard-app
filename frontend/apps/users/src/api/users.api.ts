@@ -116,11 +116,19 @@ export const usersApi = baseApi.injectEndpoints({
         { type: "User", id: DIRECTORY },
       ],
     }),
-    rejectAccountRequest: builder.mutation<AccountRequest, { id: string; note: string }>({
-      query: ({ id, note }) => ({
+    rejectAccountRequest: builder.mutation<
+      AccountRequest,
+      {
+        id: string;
+        note: string;
+        /** Left out or true emails the decision to the address on the request. */
+        emailApplicant?: boolean;
+      }
+    >({
+      query: ({ id, note, emailApplicant }) => ({
         url: `${API.admin.base}/account-requests/${encodeURIComponent(id)}/reject`,
         method: "POST",
-        body: { note },
+        body: { note, email_applicant: emailApplicant },
       }),
       transformResponse: (res: ApiEnvelope<AccountRequest>) => res.data,
       invalidatesTags: [{ type: "User", id: "ACCOUNT-REQUESTS" }],

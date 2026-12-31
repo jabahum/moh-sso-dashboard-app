@@ -77,7 +77,9 @@ test("A visitor asks for an account from the landing page and is told what happe
   await fillAboutYou(page);
   await page.getByRole("textbox", { name: "Phone number" }).fill("12");
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByText("Enter a phone number such as 0772 123456 or +256 772 123456.")).toBeVisible();
+  await expect(
+    page.getByText("Enter a phone number such as 0772 123456 or +256 772 123456."),
+  ).toBeVisible();
   await page.getByRole("textbox", { name: "Phone number" }).fill("0772 123456");
 
   await page.getByRole("combobox", { name: "Organization category" }).click();
@@ -298,5 +300,21 @@ test("A taken username leaves the request waiting with the reason; rejecting cre
     `/admin/account-requests/${waiting.id}/approve`,
     `/admin/account-requests/${waiting.id}/reject`,
   ]);
-  expect(calls[1].body).toEqual({ note: "Already has an account" });
+  expect(calls[1].body).toEqual({ note: "Already has an account", email_applicant: true });
+});
+
+test("a request that looks made up can be rejected without emailing the address", async ({
+  page,
+}) => {
+  const { calls, panel } = await reviewQueue(page);
+  const box = panel.getByRole("checkbox", { name: /email the decision to this address/ });
+  await expect(box).toBeChecked();
+  await panel.locator('label[for="accountRequestEmailDecision"]').click();
+  await expect(box).not.toBeChecked();
+  await panel.getByRole("button", { name: "Reject" }).click();
+  await expect(page.getByText(/was not emailed/)).toBeVisible();
+  expect(calls.at(-1)).toMatchObject({
+    path: `/admin/account-requests/${waiting.id}/reject`,
+    body: { note: "", email_applicant: false },
+  });
 });

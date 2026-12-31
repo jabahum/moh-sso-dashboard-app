@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   Button,
+  Checkbox,
   ContentSwitcher,
   InlineLoading,
   InlineNotification,
@@ -152,6 +153,7 @@ function AccountRequestReview({
     includeBelow: true,
   });
   const [note, setNote] = useState("");
+  const [emailDecision, setEmailDecision] = useState(true);
   const [failure, setFailure] = useState<string | null>(null);
   const [approve, { isLoading: approving }] = useApproveAccountRequestMutation();
   const [reject, { isLoading: rejecting }] = useRejectAccountRequestMutation();
@@ -193,10 +195,12 @@ function AccountRequestReview({
   const doReject = async () => {
     setFailure(null);
     try {
-      await reject({ id: request.id, note: note.trim() }).unwrap();
+      await reject({ id: request.id, note: note.trim(), emailApplicant: emailDecision }).unwrap();
       toast.success({
         title: "Request rejected",
-        subtitle: `No account was created. ${fullName(request)} was emailed the decision.`,
+        subtitle: emailDecision
+          ? `No account was created. ${request.email} was emailed the decision.`
+          : `No account was created, and ${request.email} was not emailed.`,
       });
       onBack();
     } catch (err) {
@@ -260,13 +264,21 @@ function AccountRequestReview({
       <TextArea
         id="accountRequestNote"
         labelText="Note (optional)"
-        helperText="Kept with the decision. If you reject the request, it is also emailed to them."
+        helperText="Kept with the decision. If you reject the request and email the decision, it is included."
         rows={2}
         maxCount={500}
         enableCounter
         value={note}
         disabled={busy}
         onChange={(event) => setNote(event.target.value)}
+      />
+      <Checkbox
+        id="accountRequestEmailDecision"
+        labelText="If I reject it, email the decision to this address"
+        helperText="Untick for a request that looks made up: anyone can type someone else's email into the form."
+        checked={emailDecision}
+        disabled={busy}
+        onChange={(_, { checked }) => setEmailDecision(checked)}
       />
       {failure && (
         <InlineNotification
