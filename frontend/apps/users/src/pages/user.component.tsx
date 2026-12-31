@@ -299,10 +299,13 @@ export default function UsersPage() {
   /* -----------------------------
    * Pagination
    * ----------------------------- */
+  // The last page, when rows leave the list (disabled out of a filter,
+  // deleted) and the page held is now past the end.
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(sortedUsers.length / pageSize)));
   const paginatedUsers = useMemo(() => {
-    const start = (page - 1) * pageSize;
+    const start = (currentPage - 1) * pageSize;
     return sortedUsers.slice(start, start + pageSize);
-  }, [sortedUsers, page, pageSize]);
+  }, [sortedUsers, currentPage, pageSize]);
 
   /* -----------------------------
    * Rows
@@ -906,7 +909,7 @@ export default function UsersPage() {
                 </Table>
 
                 <DataTablePagination
-                  page={page}
+                  page={currentPage}
                   pageSize={pageSize}
                   totalItems={filteredUsers.length}
                   onChange={({ page, pageSize }) => {
