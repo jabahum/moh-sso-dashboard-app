@@ -22,6 +22,7 @@ type Service struct {
 	storage          AttachmentStorage
 	settings         *Settings
 	emailAttachments EmailAttachmentNormalizer
+	recall           NotificationRecaller
 }
 
 type AnnouncementEmailOptions struct {
@@ -43,7 +44,8 @@ type AnnouncementEmailAttachmentLink struct {
 func NewServiceWithSettings(repo Repository, ports ServicePorts, settings *Settings) *Service {
 	return &Service{repo: repo, users: ports.Users, groups: ports.Groups,
 		healthContexts: ports.HealthContexts, notifications: ports.Notifications,
-		storage: ports.Storage, settings: settings, emailAttachments: ports.EmailAttachments}
+		storage: ports.Storage, settings: settings, emailAttachments: ports.EmailAttachments,
+		recall: ports.NotificationRecall}
 }
 
 func (s *Service) ValidateGroupAudience(ctx context.Context, groupIDs []uuid.UUID) error {
@@ -117,7 +119,7 @@ func (s *Service) ResolveHealthContextRecipients(
 		if !ok {
 			continue
 		}
-		seen[strings.ToLower(recipient.Email)] = recipient
+		seen[audienceMemberKey(recipient)] = recipient
 	}
 	return announcementRecipientMapToSlice(seen), nil
 }
@@ -129,19 +131,31 @@ func (s *Service) resolveStoredHealthContextRecipients(
 	if s.healthContexts == nil || len(audience) == 0 {
 		return nil, errors.New("health context audience is unavailable")
 	}
-	contextIDs := make([]uuid.UUID, 0, len(audience))
-	includeDescendants := false
+	// Each node is expanded with its own descendants setting, as the feed
+	// checks it, so one node with descendants does not widen the others.
+	var withDescendants, withoutDescendants []uuid.UUID
 	for _, item := range audience {
-		contextIDs = append(contextIDs, item.ContextNodeID)
-		includeDescendants = includeDescendants || item.IncludeDescendants
+		if item.IncludeDescendants {
+			withDescendants = append(withDescendants, item.ContextNodeID)
+		} else {
+			withoutDescendants = append(withoutDescendants, item.ContextNodeID)
+		}
 	}
-	userIDs, err := s.healthContexts.ListAudienceUserIDs(ctx, contextIDs, includeDescendants)
-	if err != nil {
-		return nil, err
-	}
-	wanted := make(map[string]struct{}, len(userIDs))
-	for _, userID := range userIDs {
-		wanted[strings.TrimSpace(userID)] = struct{}{}
+	wanted := make(map[string]struct{})
+	for _, set := range []struct {
+		ids         []uuid.UUID
+		descendants bool
+	}{{withDescendants, true}, {withoutDescendants, false}} {
+		if len(set.ids) == 0 {
+			continue
+		}
+		userIDs, err := s.healthContexts.ListAudienceUserIDs(ctx, set.ids, set.descendants)
+		if err != nil {
+			return nil, err
+		}
+		for _, userID := range userIDs {
+			wanted[strings.TrimSpace(userID)] = struct{}{}
+		}
 	}
 	users, err := s.users.ListUsers(ctx)
 	if err != nil {
@@ -154,7 +168,7 @@ func (s *Service) resolveStoredHealthContextRecipients(
 		}
 		recipient, ok := announcementRecipientFromUser(user)
 		if ok {
-			seen[strings.ToLower(recipient.Email)] = recipient
+			seen[audienceMemberKey(recipient)] = recipient
 		}
 	}
 	return announcementRecipientMapToSlice(seen), nil
@@ -352,27 +366,51 @@ func (s *Service) UpdateAnnouncementFromInput(
 	return item, nil
 }
 
+// ErrAnnouncementNotFound is returned for an announcement that does not exist
+// or is already deleted.
+var ErrAnnouncementNotFound = errors.New("announcement not found")
+
+// ErrNotificationRecallFailed is returned when an announcement was deleted but
+// its queued notifications could not be withdrawn.
+var ErrNotificationRecallFailed = errors.New("announcement deleted, but its queued notifications could not be withdrawn")
+
+// DeleteAnnouncement deletes an announcement and withdraws its email and SMS
+// that are queued but not yet sent (through the NotificationRecall port). It
+// returns how many queued notifications were withdrawn. Deleting stops the
+// background sender from queueing any more for it.
 func (s *Service) DeleteAnnouncement(
 	ctx context.Context,
 	id uuid.UUID,
 	deletedBy uuid.UUID,
-) error {
+) (int, error) {
 	if s == nil {
-		return errors.New("announcement service is nil")
+		return 0, errors.New("announcement service is nil")
 	}
 
 	if s.repo == nil {
-		return errors.New("announcement repository is nil")
+		return 0, errors.New("announcement repository is nil")
 	}
 
 	if id == uuid.Nil {
-		return errors.New("announcement id is required")
+		return 0, errors.New("announcement id is required")
 	}
 
-	item, _ := s.repo.GetByID(ctx, id)
+	item, err := s.repo.GetByID(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrAnnouncementNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("get announcement: %w", err)
+	}
 
 	if err := s.repo.SoftDelete(ctx, id, deletedBy); err != nil {
-		return fmt.Errorf("delete announcement: %w", err)
+		return 0, fmt.Errorf("delete announcement: %w", err)
+	}
+
+	recalled := 0
+	var recallErr error
+	if s.recall != nil {
+		recalled, recallErr = s.recall.RecallAnnouncementNotifications(ctx, id)
 	}
 
 	nt := AnnouncementDeleted
@@ -383,10 +421,11 @@ func (s *Service) DeleteAnnouncement(
 		Message:    "Announcement deleted",
 		TargetRole: "admin",
 		Metadata: announcementJSON(map[string]any{
-			"announcement_id": id.String(),
-			"title":           item.Title,
-			"status":          announcementStatusString(item.Status),
-			"deleted_by":      deletedBy.String(),
+			"announcement_id":        id.String(),
+			"title":                  item.Title,
+			"status":                 announcementStatusString(item.Status),
+			"deleted_by":             deletedBy.String(),
+			"notifications_recalled": recalled,
 		}),
 	}
 
@@ -415,7 +454,10 @@ func (s *Service) DeleteAnnouncement(
 
 	s.notify(ctx, notification)
 
-	return nil
+	if recallErr != nil {
+		return recalled, fmt.Errorf("%w: %w", ErrNotificationRecallFailed, recallErr)
+	}
+	return recalled, nil
 }
 
 func (s *Service) RestoreAnnouncement(
@@ -944,18 +986,26 @@ func (s *Service) notifyAnnouncementPublished(
 		}),
 	}
 
-	smsQueued, err := s.attachAnnouncementSMSDelivery(ctx, &notification, item, nil)
+	// The audience is resolved once, as people; email and SMS each reach the
+	// members they can, so someone with a phone but no email still gets the
+	// SMS.
+	var audience []AnnouncementEmailRecipient
+	if s.shouldSendAnnouncementSMS(item) || s.shouldSendAnnouncementEmail(item) {
+		resolved, err := s.resolveAnnouncementAudience(ctx, item)
+		if err != nil {
+			return item, fmt.Errorf("resolve announcement audience: %w", err)
+		}
+		audience = resolved
+	}
+
+	smsQueued, err := s.attachAnnouncementSMSDelivery(ctx, &notification, item, audience, nil)
 	if err != nil {
 		return item, err
 	}
 
 	emailQueued := false
 	if s.shouldSendAnnouncementEmail(item) {
-		recipients, err := s.resolveAnnouncementEmailRecipients(ctx, item)
-		if err != nil {
-			return item, fmt.Errorf("resolve announcement email recipients: %w", err)
-		}
-
+		recipients := announcementEmailRecipients(audience)
 		if len(recipients) > 0 {
 			if err := s.repo.SaveAudienceSnapshot(
 				ctx,
@@ -1723,7 +1773,46 @@ func (s *Service) ListGroupAudience(
 // Announcement email recipient resolution
 // ---------------------------------
 
+// resolveAnnouncementEmailRecipients returns the audience members who have an
+// email address, one per address.
 func (s *Service) resolveAnnouncementEmailRecipients(
+	ctx context.Context,
+	item Announcement,
+) ([]AnnouncementEmailRecipient, error) {
+	audience, err := s.resolveAnnouncementAudience(ctx, item)
+	if err != nil {
+		return nil, err
+	}
+	return announcementEmailRecipients(audience), nil
+}
+
+// announcementEmailRecipients keeps the members with an email address, one
+// per address.
+func announcementEmailRecipients(audience []AnnouncementEmailRecipient) []AnnouncementEmailRecipient {
+	seen := make(map[string]struct{}, len(audience))
+	out := make([]AnnouncementEmailRecipient, 0, len(audience))
+	for _, member := range audience {
+		key := strings.ToLower(strings.TrimSpace(member.Email))
+		if key == "" {
+			continue
+		}
+		if _, dup := seen[key]; dup {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, member)
+	}
+	return out
+}
+
+// AdminAudienceRoles are the realm roles an ADMINS_ONLY announcement reaches,
+// in the feed and by email alike.
+var AdminAudienceRoles = []string{"admin", "super_admin"}
+
+// resolveAnnouncementAudience returns the people an announcement reaches,
+// one entry per person (by user ID, or by email address for a member with no
+// user ID). Members need not have an email address.
+func (s *Service) resolveAnnouncementAudience(
 	ctx context.Context,
 	item Announcement,
 ) ([]AnnouncementEmailRecipient, error) {
@@ -1746,7 +1835,7 @@ func (s *Service) resolveAnnouncementEmailRecipients(
 		return s.resolveAllUsersEmailRecipients(ctx)
 
 	case "ADMINS_ONLY":
-		return s.resolveUsersByRealmRoles(ctx, []string{"admin"})
+		return s.resolveUsersByRealmRoles(ctx, AdminAudienceRoles)
 
 	case "SPECIFIC_ROLES":
 		roleNames, err := s.repo.ListRoleAudience(ctx, item.ID)
@@ -1828,7 +1917,7 @@ func (s *Service) resolveSpecificUsersEmailRecipients(
 			continue
 		}
 
-		seen[strings.ToLower(recipient.Email)] = recipient
+		seen[audienceMemberKey(recipient)] = recipient
 	}
 
 	return announcementRecipientMapToSlice(seen), nil
@@ -1839,12 +1928,18 @@ func (s *Service) resolveUsersByRealmRoles(
 	roleNames []string,
 ) ([]AnnouncementEmailRecipient, error) {
 	seen := make(map[string]AnnouncementEmailRecipient)
+	// Role names match case-insensitively, as in the feed.
+	asked := make(map[string]struct{}, len(roleNames))
 
 	for _, roleName := range roleNames {
 		roleName = strings.TrimSpace(roleName)
 		if roleName == "" {
 			continue
 		}
+		if _, dup := asked[strings.ToLower(roleName)]; dup {
+			continue
+		}
+		asked[strings.ToLower(roleName)] = struct{}{}
 
 		users, err := s.users.GetUsersByRealmRole(ctx, roleName)
 		if err != nil {
@@ -1857,7 +1952,7 @@ func (s *Service) resolveUsersByRealmRoles(
 				continue
 			}
 
-			seen[strings.ToLower(recipient.Email)] = recipient
+			seen[audienceMemberKey(recipient)] = recipient
 		}
 	}
 
@@ -1908,7 +2003,7 @@ func (s *Service) resolveUsersByClientAccess(
 			continue
 		}
 
-		seen[strings.ToLower(recipient.Email)] = recipient
+		seen[audienceMemberKey(recipient)] = recipient
 	}
 
 	return announcementRecipientMapToSlice(seen), nil
@@ -1944,7 +2039,7 @@ func (s *Service) resolveUsersByRBACGroups(
 				continue
 			}
 
-			seen[strings.ToLower(recipient.Email)] = recipient
+			seen[audienceMemberKey(recipient)] = recipient
 		}
 	}
 
@@ -1971,7 +2066,7 @@ func (s *Service) announcementRecipientFromGroupMember(
 	}
 
 	email := strings.TrimSpace(member.Email)
-	if email == "" {
+	if email == "" && userID == uuid.Nil {
 		return AnnouncementEmailRecipient{}, false, nil
 	}
 
@@ -1988,13 +2083,26 @@ func (s *Service) announcementRecipientFromGroupMember(
 	}, true, nil
 }
 
+// audienceMemberKey identifies a person in an audience: by user ID, or by
+// email address for a member with no user ID.
+func audienceMemberKey(member AnnouncementEmailRecipient) string {
+	if member.ID != uuid.Nil {
+		return member.ID.String()
+	}
+	return "email:" + strings.ToLower(strings.TrimSpace(member.Email))
+}
+
+// announcementRecipientFromUser makes an audience member of an enabled user.
+// A user without an email address is kept (SMS may still reach them) when
+// they have a user ID.
 func announcementRecipientFromUser(user AudienceUser) (AnnouncementEmailRecipient, bool) {
 	if !user.Enabled {
 		return AnnouncementEmailRecipient{}, false
 	}
 
 	email := strings.TrimSpace(user.Email)
-	if email == "" {
+	parsedID, idErr := uuid.Parse(strings.TrimSpace(user.ID))
+	if email == "" && (idErr != nil || parsedID == uuid.Nil) {
 		return AnnouncementEmailRecipient{}, false
 	}
 
@@ -2011,8 +2119,8 @@ func announcementRecipientFromUser(user AudienceUser) (AnnouncementEmailRecipien
 		fullName = email
 	}
 
-	userID, err := uuid.Parse(strings.TrimSpace(user.ID))
-	if err != nil {
+	userID := parsedID
+	if idErr != nil {
 		userID = uuid.Nil
 	}
 
@@ -2035,7 +2143,7 @@ func uniqueAnnouncementRecipientsFromUsers(
 			continue
 		}
 
-		seen[strings.ToLower(recipient.Email)] = recipient
+		seen[audienceMemberKey(recipient)] = recipient
 	}
 
 	return announcementRecipientMapToSlice(seen)
@@ -2182,6 +2290,7 @@ func (s *Service) attachAnnouncementSMSDelivery(
 	ctx context.Context,
 	notification *Notification,
 	item Announcement,
+	audience []AnnouncementEmailRecipient,
 	scheduledAt *time.Time,
 ) (bool, error) {
 	if notification == nil {
@@ -2192,12 +2301,7 @@ func (s *Service) attachAnnouncementSMSDelivery(
 		return false, nil
 	}
 
-	emailRecipients, err := s.resolveAnnouncementEmailRecipients(ctx, item)
-	if err != nil {
-		return false, fmt.Errorf("resolve announcement sms audience: %w", err)
-	}
-
-	recipients, err := s.resolveAnnouncementSMSRecipients(ctx, emailRecipients)
+	recipients, err := s.resolveAnnouncementSMSRecipients(ctx, audience)
 	if err != nil {
 		return false, fmt.Errorf("resolve announcement sms recipients: %w", err)
 	}
@@ -2292,15 +2396,15 @@ func (s *Service) publishAnnouncementDeliveries(
 
 func (s *Service) resolveAnnouncementSMSRecipients(
 	ctx context.Context,
-	emailRecipients []AnnouncementEmailRecipient,
+	audience []AnnouncementEmailRecipient,
 ) ([]AnnouncementSMSRecipient, error) {
-	if len(emailRecipients) == 0 {
+	if len(audience) == 0 {
 		return nil, nil
 	}
 
-	userIDs := make([]uuid.UUID, 0, len(emailRecipients))
-	recipientByID := make(map[uuid.UUID]AnnouncementEmailRecipient, len(emailRecipients))
-	for _, recipient := range emailRecipients {
+	userIDs := make([]uuid.UUID, 0, len(audience))
+	recipientByID := make(map[uuid.UUID]AnnouncementEmailRecipient, len(audience))
+	for _, recipient := range audience {
 		if recipient.ID == uuid.Nil {
 			continue
 		}
@@ -2313,14 +2417,32 @@ func (s *Service) resolveAnnouncementSMSRecipients(
 		return nil, err
 	}
 
-	for i := range items {
-		if base, ok := recipientByID[items[i].ID]; ok {
-			items[i].Username = base.Username
-			items[i].FullName = base.FullName
+	// One message per person and per phone number.
+	out := make([]AnnouncementSMSRecipient, 0, len(items))
+	seenUsers := make(map[uuid.UUID]struct{}, len(items))
+	seenPhones := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		phone := strings.Join(strings.Fields(item.PhoneNumber), "")
+		if phone == "" {
+			continue
 		}
+		if _, dup := seenUsers[item.ID]; dup {
+			continue
+		}
+		if _, dup := seenPhones[phone]; dup {
+			continue
+		}
+		seenUsers[item.ID] = struct{}{}
+		seenPhones[phone] = struct{}{}
+		item.PhoneNumber = phone
+		if base, ok := recipientByID[item.ID]; ok {
+			item.Username = base.Username
+			item.FullName = base.FullName
+		}
+		out = append(out, item)
 	}
 
-	return items, nil
+	return out, nil
 }
 
 func (s *Service) announcementSMSMessage(

@@ -2,6 +2,7 @@ package announcements
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -996,23 +997,34 @@ func (h *httpHandler) DeleteAnnouncement(c *httpRequest) {
 		return
 	}
 
-	if err := h.announcementService.DeleteAnnouncement(c.Request.Context(), announcementID, userID); err != nil {
-		c.fail(http.StatusInternalServerError, "INTERNAL_ERROR", "failed to delete announcement")
+	recalled, err := h.announcementService.DeleteAnnouncement(c.Request.Context(), announcementID, userID)
+	if errors.Is(err, ErrAnnouncementNotFound) {
+		c.fail(http.StatusNotFound, "NOT_FOUND", "announcement not found")
 		return
 	}
-
-	if h.auditService != nil {
+	deleted := err == nil || errors.Is(err, ErrNotificationRecallFailed)
+	if deleted && h.auditService != nil {
 		_ = h.auditService.Log(
 			c.Request.Context(),
 			uuid.NullUUID{UUID: userID, Valid: true},
 			"ANNOUNCEMENT_DELETED",
 			map[string]any{
-				"announcement_id": announcementID.String(),
+				"announcement_id":        announcementID.String(),
+				"notifications_recalled": recalled,
+				"recall_failed":          err != nil,
 			},
 		)
 	}
+	if errors.Is(err, ErrNotificationRecallFailed) {
+		c.fail(http.StatusBadGateway, "RECALL_FAILED", "announcement deleted, but its queued notifications could not be withdrawn")
+		return
+	}
+	if err != nil {
+		c.fail(http.StatusInternalServerError, "INTERNAL_ERROR", "failed to delete announcement")
+		return
+	}
 
-	c.ok(http.StatusOK, MessageResponse{Message: "announcement deleted successfully"})
+	c.ok(http.StatusOK, MessageResponse{Message: fmt.Sprintf("announcement deleted; %d queued notifications withdrawn", recalled)})
 }
 
 func (h *httpHandler) UploadAnnouncementAttachment(c *httpRequest) {

@@ -20,12 +20,13 @@ func newTestService(repo Repository, ports ServicePorts) *Service {
 
 type audienceUsersFixture struct {
 	UserDirectory
-	users  []AudienceUser
-	byID   map[uuid.UUID]*AudienceUser
-	access []ClientAccess
-	ctx    context.Context
-	role   string
-	err    error
+	users     []AudienceUser
+	byID      map[uuid.UUID]*AudienceUser
+	access    []ClientAccess
+	ctx       context.Context
+	role      string
+	roleCalls int
+	err       error
 }
 
 func (f *audienceUsersFixture) ListUsers(ctx context.Context) ([]AudienceUser, error) {
@@ -39,6 +40,7 @@ func (f *audienceUsersFixture) GetUserByID(ctx context.Context, id uuid.UUID) (*
 func (f *audienceUsersFixture) GetUsersByRealmRole(ctx context.Context, role string) ([]AudienceUser, error) {
 	f.ctx = ctx
 	f.role = role
+	f.roleCalls++
 	return f.users, f.err
 }
 func (f *audienceUsersFixture) GetUserClientRoles(ctx context.Context, _ string) ([]ClientAccess, error) {
@@ -91,15 +93,21 @@ func TestAudiencePortsPreserveUserFilteringAndDeduplication(t *testing.T) {
 		{ID: uuid.NewString(), Enabled: true, Email: " "},
 	}}
 	svc := newTestService(nil, ServicePorts{Users: users})
-	recipients, err := svc.resolveAllUsersEmailRecipients(ctx)
-	if err != nil || len(recipients) != 1 || !strings.EqualFold(recipients[0].Email, "same@example.org") {
-		t.Fatalf("recipients=%+v error=%v", recipients, err)
+	// The audience is people: the enabled user without an email stays in it
+	// (SMS may reach them); email goes once per address.
+	audience, err := svc.resolveAllUsersEmailRecipients(ctx)
+	if err != nil || len(audience) != 3 {
+		t.Fatalf("audience=%+v error=%v", audience, err)
+	}
+	recipients := announcementEmailRecipients(audience)
+	if len(recipients) != 1 || !strings.EqualFold(recipients[0].Email, "same@example.org") {
+		t.Fatalf("recipients=%+v", recipients)
 	}
 	if users.ctx != ctx {
 		t.Fatal("request context not forwarded")
 	}
-	recipients, err = svc.resolveUsersByRealmRoles(ctx, []string{" ", " manager "})
-	if err != nil || len(recipients) != 1 || users.role != "manager" {
+	recipients, err = svc.resolveUsersByRealmRoles(ctx, []string{" ", " manager ", "Manager"})
+	if err != nil || len(announcementEmailRecipients(recipients)) != 1 || users.role != "manager" || users.roleCalls != 1 {
 		t.Fatalf("realm audience changed: %+v %v", recipients, err)
 	}
 	for _, access := range []ClientAccess{{ID: " CLIENT-UUID "}, {ClientID: "client-uuid"}} {

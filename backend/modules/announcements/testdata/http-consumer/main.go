@@ -255,6 +255,7 @@ func main() {
 	}
 	h.json("POST", base+"/archive", nil, 200)
 	h.json("DELETE", base, nil, 200)
+	h.json("DELETE", "/admin/announcements/"+uuid.NewString(), nil, 404)
 	h.json("POST", base+"/restore", nil, 200)
 
 	// Multipart and JSON use the same package-owned upload/cleanup policy.

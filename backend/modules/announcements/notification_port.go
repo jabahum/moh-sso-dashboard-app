@@ -79,6 +79,23 @@ type ServicePorts struct {
 	// Deprecated: no longer called. Publish and schedule requests cannot
 	// carry attachments; email uses the files uploaded to the announcement.
 	EmailAttachments EmailAttachmentNormalizer
+	// NotificationRecall (optional) withdraws an announcement's queued
+	// notifications when it is deleted.
+	NotificationRecall NotificationRecaller
+}
+
+// NotificationRecaller withdraws the email and SMS of an announcement that are
+// queued but not yet sent, and reports how many it withdrew. Without one,
+// deleting an announcement only stops notifications not yet queued.
+type NotificationRecaller interface {
+	RecallAnnouncementNotifications(ctx context.Context, announcementID uuid.UUID) (int, error)
+}
+
+// NotificationRecallFunc adapts a function to NotificationRecaller.
+type NotificationRecallFunc func(ctx context.Context, announcementID uuid.UUID) (int, error)
+
+func (f NotificationRecallFunc) RecallAnnouncementNotifications(ctx context.Context, announcementID uuid.UUID) (int, error) {
+	return f(ctx, announcementID)
 }
 
 type announcementEvent string
