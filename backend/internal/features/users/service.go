@@ -619,14 +619,6 @@ func (s *Service) announceEnabledChange(ctx context.Context, user models.User, e
 	s.notify(ctx, notification)
 }
 
-func (s *Service) ResetUserPassword(
-	ctx context.Context,
-	userID uuid.UUID,
-	adminID uuid.UUID,
-) error {
-	return s.SendUserPasswordResetEmail(ctx, userID, adminID)
-}
-
 func (s *Service) DeleteUser(
 	ctx context.Context,
 	id uuid.UUID,

@@ -92,30 +92,3 @@ func TestImportJobHTTPAccessPagingExportAndRetry(t *testing.T) {
 		t.Fatalf("retry replay %d %s", w.Code, w.Body.String())
 	}
 }
-
-func TestLegacyImportExecuteHTTPContract(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	repo := &importRepository{}
-	service := NewService(repo, nil)
-	req := ImportUsersRequest{CSV: validImport}
-	preview, err := service.PreviewUserImport(context.Background(), req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.ReviewToken = preview.ReviewToken
-	h := NewHandler(service, nil, nil)
-	router := gin.New()
-	router.POST("/execute", h.ImportUsers)
-	body, _ := json.Marshal(req)
-	r := httptest.NewRequest(http.MethodPost, "/execute", strings.NewReader(string(body)))
-	r.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, r)
-	var result struct {
-		Data ImportUsersResult `json:"data"`
-	}
-	_ = json.Unmarshal(w.Body.Bytes(), &result)
-	if w.Code != 200 || result.Data.Created != 1 || len(repo.writes) != 1 {
-		t.Fatalf("legacy execute %d %s", w.Code, w.Body.String())
-	}
-}

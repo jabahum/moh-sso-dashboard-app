@@ -8183,9 +8183,6 @@ components:
           type: boolean
         filename:
           type: string
-        offset:
-          format: int64
-          type: integer
         request_id:
           type: string
         review_token:
@@ -8196,12 +8193,7 @@ components:
         created:
           format: int64
           type: integer
-        done:
-          type: boolean
         failed:
-          format: int64
-          type: integer
-        next_offset:
           format: int64
           type: integer
         ready:
@@ -28395,98 +28387,6 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).AddUserClientRoles
       x-route-permissions:
         - users:roles:write
-  /api/v1/admin/users/{id}/enabled:
-    patch:
-      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
-      operationId: patch_api_v1_admin_users_id_enabled
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/users.setUserEnabledRequest'
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                properties:
-                  data:
-                    $ref: '#/components/schemas/users.setUserEnabledResponse'
-                  meta:
-                    properties:
-                      requestId:
-                        type: string
-                    type: object
-                  success:
-                    enum:
-                      - true
-                    type: boolean
-                required:
-                  - success
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Bad Request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Not Found
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Conflict
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Set User Enabled
-      tags:
-        - admin-users
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).SetUserEnabled
-      x-route-permissions:
-        - users:write
   /api/v1/admin/users/{id}/health-contexts:
     get:
       operationId: get_api_v1_admin_users_id_health-contexts
@@ -28835,67 +28735,6 @@ paths:
       tags:
         - admin-users
       x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).SendUserPasswordResetEmail
-      x-route-permissions:
-        - users:write
-  /api/v1/admin/users/{id}/reset-password:
-    post:
-      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
-      operationId: post_api_v1_admin_users_id_reset-password
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: No Content
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Bad Request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Not Found
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Reset User Password
-      tags:
-        - admin-users
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).ResetUserPassword
       x-route-permissions:
         - users:write
   /api/v1/admin/users/{id}/sessions:
@@ -29472,88 +29311,6 @@ paths:
       tags:
         - admin-users
       x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).RetryUserImportJob
-      x-route-permissions:
-        - users:write
-  /api/v1/admin/users/import/execute:
-    post:
-      description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'
-      operationId: post_api_v1_admin_users_import_execute
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/users.ImportUsersRequest'
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                properties:
-                  data:
-                    allOf:
-                      - $ref: '#/components/schemas/users.ImportUsersResult'
-                    nullable: true
-                  meta:
-                    properties:
-                      requestId:
-                        type: string
-                    type: object
-                  success:
-                    enum:
-                      - true
-                    type: boolean
-                required:
-                  - success
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Bad Request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Not Found
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "503":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Service Unavailable
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Import Users
-      tags:
-        - admin-users
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).ImportUsers
       x-route-permissions:
         - users:write
   /api/v1/admin/users/import/jobs:

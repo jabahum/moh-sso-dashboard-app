@@ -655,40 +655,6 @@ func (h *Handler) RemoveUserClientRoles(c *gin.Context) {
  * Reset User Password (ADMIN)
  * ========================================================= */
 
-func (h *Handler) ResetUserPassword(c *gin.Context) {
-	userID, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		response.Fail(c, http.StatusBadRequest, "INVALID_UUID", "Invalid user ID")
-		return
-	}
-
-	adminID, _ := uuid.Parse(c.GetString("user_id"))
-	if h.refuseAccountChange(c, userID, "") {
-		return
-	}
-
-	if err := h.service.ResetUserPassword(
-		c.Request.Context(),
-		userID,
-		adminID,
-	); err != nil {
-
-		h.audit(c, "user.password_reset_failed", map[string]interface{}{
-			"user_id": userID.String(),
-			"reason":  "request failed",
-		})
-
-		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to reset user password")
-		return
-	}
-
-	h.audit(c, "user.password_reset_success", map[string]interface{}{
-		"user_id": userID.String(),
-	})
-
-	c.Status(http.StatusNoContent)
-}
-
 func (h *Handler) SendUserOnboardingEmail(c *gin.Context) {
 	h.sendUserEmailAction(c, "user.onboarding_email", h.service.SendUserOnboardingEmail)
 }

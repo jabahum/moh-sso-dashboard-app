@@ -64,6 +64,7 @@ export interface UserSession {
 }
 
 export type UserImportRequest = {
+  /** @deprecated Only the removed synchronous import (import/execute) read it. */
   offset?: number;
   request_id?: string;
   filename?: string;
@@ -91,8 +92,10 @@ export type UserImportRow = {
   user_id?: string;
 };
 export type UserImportResult = {
-  done: boolean;
-  next_offset: number;
+  /** @deprecated Sent only by the removed synchronous import (import/execute). */
+  done?: boolean;
+  /** @deprecated Sent only by the removed synchronous import (import/execute). */
+  next_offset?: number;
   rows: UserImportRow[];
   ready: number;
   created: number;

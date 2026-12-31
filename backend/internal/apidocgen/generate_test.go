@@ -141,7 +141,7 @@ func TestUserImportContractIncludesReviewAndBatching(t *testing.T) {
 	if err := yaml.Unmarshal(generated, &spec); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/api/v1/admin/users/import/preview", "/api/v1/admin/users/import/execute"} {
+	for _, path := range []string{"/api/v1/admin/users/import/preview", "/api/v1/admin/users/import/jobs"} {
 		op := operation(t, spec, path, "post")
 		body := op["requestBody"].(object)["content"].(object)["application/json"].(object)["schema"].(object)
 		if body["$ref"] != "#/components/schemas/users.ImportUsersRequest" {

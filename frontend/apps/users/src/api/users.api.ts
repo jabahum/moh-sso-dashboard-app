@@ -493,7 +493,14 @@ export const {
   useEndUserSessionMutation,
   useSignOutUserMutation,
   useToggleUserMutation,
-  useGetUserClientRolesQuery,
-  useGetUserClientRolesForClientQuery,
-  useUpdateUserClientRolesMutation,
 } = usersApi;
+
+// Nothing in the portal calls these: roles are read and given through the
+// user access API in @moh-sso/rbac (useGetUserAccessProfileQuery,
+// useUpdateUserAccessMutation). Kept until the next major version.
+/** @deprecated Use the user access API in @moh-sso/rbac. */
+export const useGetUserClientRolesQuery = usersApi.useGetUserClientRolesQuery;
+/** @deprecated Use the user access API in @moh-sso/rbac. */
+export const useGetUserClientRolesForClientQuery = usersApi.useGetUserClientRolesForClientQuery;
+/** @deprecated Use the user access API in @moh-sso/rbac. */
+export const useUpdateUserClientRolesMutation = usersApi.useUpdateUserClientRolesMutation;

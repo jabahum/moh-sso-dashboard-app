@@ -352,12 +352,10 @@ Admin user routes:
 | `POST` | `/api/v1/admin/users` | `users:write` | Create Keycloak user. 400 `VALIDATION_FAILED` without a username or email; 409 `USER_EXISTS` when either is taken. |
 | `PUT` | `/api/v1/admin/users/:id` | `users:write` | Update user profile. 404 `USER_NOT_FOUND`; 409 `USER_EXISTS` when the new email belongs to another account. |
 | `DELETE` | `/api/v1/admin/users/:id` | `users:write` | Delete user. 404 `USER_NOT_FOUND`. |
-| `PATCH` | `/api/v1/admin/users/:id/enabled` | `users:write` | Enable or disable user. |
-| `PATCH` | `/api/v1/admin/users/:id/toggle` | `users:write` | Toggle enabled state. |
+| `PATCH` | `/api/v1/admin/users/:id/toggle` | `users:write` | Enable or disable user: `{enabled}`. |
 | `POST` | `/api/v1/admin/users/:id/onboarding-email` | `users:write` | Send onboarding email. |
 | `POST` | `/api/v1/admin/users/:id/verification-email` | `users:write` | Send verification email. |
 | `POST` | `/api/v1/admin/users/:id/password-reset` | `users:write` | Send password reset email. |
-| `POST` | `/api/v1/admin/users/:id/reset-password` | `users:write` | Reset password. |
 | `GET` | `/api/v1/admin/users/:id/client-roles` | `users:read` | List user roles grouped by client. |
 | `GET` | `/api/v1/admin/users/:id/clients/:clientID/roles` | `users:read` | List one user's roles for one client. |
 | `POST` | `/api/v1/admin/users/:id/clients/:clientID/roles` | `users:roles:write` | Add client roles to user. |
@@ -396,7 +394,7 @@ Add or remove client roles (`POST`/`DELETE /api/v1/admin/users/:id/clients/:clie
 }
 ```
 
-Set enabled state (`PATCH /api/v1/admin/users/:id/enabled`; `/toggle` takes the same body). `enabled` is required.
+Set enabled state (`PATCH /api/v1/admin/users/:id/toggle`). `enabled` is required. The duplicate `/enabled` and `/reset-password` routes were removed; use `/toggle` and `/password-reset`.
 
 ```json
 {

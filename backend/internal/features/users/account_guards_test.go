@@ -90,7 +90,6 @@ func TestUserWriteRoutesRefuseChangesToAdministrators(t *testing.T) {
 		{"disable", http.MethodPatch, "/users/" + admin.String() + "/toggle", `{"enabled":false}`, "ADMINISTRATOR_ACCOUNT"},
 		{"delete", http.MethodDelete, "/users/" + admin.String(), "", "ADMINISTRATOR_ACCOUNT"},
 		{"password reset email", http.MethodPost, "/users/" + admin.String() + "/password-reset", "", "ADMINISTRATOR_ACCOUNT"},
-		{"password reset", http.MethodPost, "/users/" + admin.String() + "/reset-password", "", "ADMINISTRATOR_ACCOUNT"},
 		{"remove an administrator's roles", http.MethodDelete, "/users/" + admin.String() + "/clients/clims/roles", roles("clims"), "ADMINISTRATOR_ACCOUNT"},
 		{"give the portal admin role", http.MethodPost, "/users/" + worker.String() + "/clients/dashboard-web/roles", roles("dashboard-web"), "PORTAL_CLIENT_ROLES"},
 		{"give realm-management roles", http.MethodPut, "/users/" + worker.String() + "/client-roles", roles("realm-management"), "PORTAL_CLIENT_ROLES"},
@@ -109,7 +108,6 @@ func TestUserWriteRoutesRefuseChangesToAdministrators(t *testing.T) {
 			router.DELETE("/users/:id", handler.DeleteUser)
 			router.PATCH("/users/:id/toggle", handler.SetUserEnabled)
 			router.POST("/users/:id/password-reset", handler.SendUserPasswordResetEmail)
-			router.POST("/users/:id/reset-password", handler.ResetUserPassword)
 			router.POST("/users/:id/clients/:clientID/roles", handler.AddUserClientRoles)
 			router.DELETE("/users/:id/clients/:clientID/roles", handler.RemoveUserClientRoles)
 			router.PUT("/users/:id/client-roles", handler.UpdateUserClientRoles)
