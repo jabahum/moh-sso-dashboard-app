@@ -66,3 +66,55 @@ func (c *KeyAdminClient) GetUserRoleMappings(ctx context.Context, userID string)
 	}
 	return realm, clients, nil
 }
+
+// GetUserClientRoleAssignments returns the client roles mapped directly to a
+// user, one entry per client with its internal ID, in a single request. It
+// reads the same mappings as GetUserClientRoles does for one client.
+func (c *KeyAdminClient) GetUserClientRoleAssignments(ctx context.Context, userID string) ([]UserClientRoleAssignment, error) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return nil, fmt.Errorf("userID is required")
+	}
+	res, err := c.GetWithContext(ctx, "users/"+url.PathEscape(userID)+"/role-mappings")
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		return nil, ErrUserNotFound
+	}
+	if res.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+		return nil, fmt.Errorf("get user role mappings failed [%d]: %s", res.StatusCode, string(body))
+	}
+	var mappings struct {
+		ClientMappings map[string]struct {
+			ID       string    `json:"id"`
+			Client   string    `json:"client"`
+			Mappings []RoleRep `json:"mappings"`
+		} `json:"clientMappings"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&mappings); err != nil {
+		return nil, fmt.Errorf("decode user role mappings: %w", err)
+	}
+	out := make([]UserClientRoleAssignment, 0, len(mappings.ClientMappings))
+	for key, client := range mappings.ClientMappings {
+		clientID := client.Client
+		if clientID == "" {
+			clientID = key
+		}
+		names := make([]string, 0, len(client.Mappings))
+		for _, role := range client.Mappings {
+			if strings.TrimSpace(role.Name) != "" {
+				names = append(names, role.Name)
+			}
+		}
+		if client.ID == "" || len(names) == 0 {
+			continue
+		}
+		sort.Strings(names)
+		out = append(out, UserClientRoleAssignment{Id: client.ID, ClientID: clientID, Roles: names})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ClientID < out[j].ClientID })
+	return out, nil
+}
