@@ -97,91 +97,34 @@ func TestImportRejectsMalformedOrUnboundedFiles(t *testing.T) {
 	}
 }
 
-func TestImportRequiresCurrentReviewAndDoesNotOverwrite(t *testing.T) {
+func TestImportRequiresCurrentReview(t *testing.T) {
 	repo := &importRepository{}
 	service := NewService(repo, nil)
-	req := ImportUsersRequest{CSV: validImport}
+	service.SetImportJobStore(newMemoryImportJobs())
+	req := ImportUsersRequest{CSV: validImport, RequestID: uuid.NewString()}
 	preview, err := service.PreviewUserImport(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = service.ImportUsers(context.Background(), req, uuid.New())
+	_, err = service.QueueUserImport(context.Background(), req, uuid.New())
 	var apiErr *apierror.APIError
-	if !errors.As(err, &apiErr) || apiErr.Code != "REVIEW_REQUIRED" || len(repo.writes) != 0 {
+	if !errors.As(err, &apiErr) || apiErr.Code != "REVIEW_REQUIRED" {
 		t.Fatalf("missing review: %v", err)
 	}
 	req.ReviewToken = preview.ReviewToken
-	original := req.CSV
-	req.CSV += "\n"
-	if _, err := service.ImportUsers(context.Background(), req, uuid.New()); err == nil || len(repo.writes) != 0 {
+	changed := req
+	changed.CSV += "\n"
+	if _, err := service.QueueUserImport(context.Background(), changed, uuid.New()); err == nil {
 		t.Fatal("changed file accepted without review")
 	}
-	req.CSV = original
 	disabled := false
-	req.Enabled = &disabled
-	if _, err := service.ImportUsers(context.Background(), req, uuid.New()); err == nil || len(repo.writes) != 0 {
-		t.Fatal("changed options accepted")
+	changed = req
+	changed.Enabled = &disabled
+	if _, err := service.QueueUserImport(context.Background(), changed, uuid.New()); err == nil {
+		t.Fatal("changed options accepted without review")
 	}
-	req.Enabled = nil
-	repo.users = append(repo.users, models.User{Username: "jane", Email: "jane@example.org"})
-	result, err := service.ImportUsers(context.Background(), req, uuid.New())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.Created != 1 || result.Skipped != 1 || len(repo.writes) != 1 || repo.writes[0].Username != "john" || repo.writes[0].EmailVerified || !repo.writes[0].Enabled {
-		t.Fatalf("unexpected import: %+v writes=%+v", result, repo.writes)
-	}
-	if _, err := service.ImportUsers(context.Background(), req, uuid.New()); err != nil || len(repo.writes) != 1 {
-		t.Fatal("replay created users")
-	}
-}
-
-func TestImportReportsPartialFailuresAndCanBePreviewedAgain(t *testing.T) {
-	repo := &importRepository{fail: "jane"}
-	service := NewService(repo, nil)
-	req := ImportUsersRequest{CSV: validImport}
-	preview, _ := service.PreviewUserImport(context.Background(), req)
-	req.ReviewToken = preview.ReviewToken
-	result, err := service.ImportUsers(context.Background(), req, uuid.New())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.Created != 0 || result.Failed != 1 || result.Rows[0].Status != "failed" || result.Done || result.NextOffset != 1 {
-		t.Fatalf("partial batch: %+v", result)
-	}
-	req.Offset = result.NextOffset
-	result, err = service.ImportUsers(context.Background(), req, uuid.New())
-	if err != nil || result.Created != 1 || !result.Done {
-		t.Fatalf("second batch: %+v %v", result, err)
-	}
-	preview, err = service.PreviewUserImport(context.Background(), req)
-	if err != nil || preview.Ready != 1 || preview.Skipped != 1 {
-		t.Fatalf("recovery preview: %+v %v", preview, err)
-	}
-	repo.listErr = errors.New("cannot load users")
-	if _, err := service.PreviewUserImport(context.Background(), req); err == nil {
-		t.Fatal("lookup failure must stop import")
-	}
-}
-
-func TestImportStopsNewWritesWhenRequestIsCancelled(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	repo := &importRepository{cancel: cancel}
-	service := NewService(repo, nil)
-	req := ImportUsersRequest{CSV: validImport}
-	preview, _ := service.PreviewUserImport(ctx, req)
-	req.ReviewToken = preview.ReviewToken
-	result, err := service.ImportUsers(ctx, req, uuid.New())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(repo.writes) != 1 || result.Created != 1 || result.Done {
-		t.Fatalf("first batch: %+v", result)
-	}
-	req.Offset = result.NextOffset
-	if _, err := service.ImportUsers(ctx, req, uuid.New()); err == nil || len(repo.writes) != 1 {
-		t.Fatal("cancelled batch performed a new write")
+	if _, err := service.QueueUserImport(context.Background(), req, uuid.New()); err != nil || len(repo.writes) != 0 {
+		t.Fatalf("reviewed import: %v, writes %d (queuing creates nothing)", err, len(repo.writes))
 	}
 }
 
@@ -235,7 +178,7 @@ func TestImportHTTPReviewContract(t *testing.T) {
 
 func TestImportRoutesRequireWritePermission(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	for _, path := range []string{"/admin/users/import/jobs", "/admin/users/import/preview", "/admin/users/import/execute", "/admin/users/import/" + uuid.NewString() + "/retry"} {
+	for _, path := range []string{"/admin/users/import/jobs", "/admin/users/import/preview", "/admin/users/import/" + uuid.NewString() + "/retry"} {
 		repo := &importRepository{}
 		router := gin.New()
 		router.Use(func(c *gin.Context) {
@@ -253,19 +196,26 @@ func TestImportRoutesRequireWritePermission(t *testing.T) {
 	}
 }
 
-func TestImportRejectsInvalidBatchOffsets(t *testing.T) {
-	repo := &importRepository{}
-	service := NewService(repo, nil)
-	req := ImportUsersRequest{CSV: validImport}
-	preview, err := service.PreviewUserImport(context.Background(), req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.ReviewToken = preview.ReviewToken
-	for _, offset := range []int{-1, 2, 1000} {
-		req.Offset = offset
-		if _, err := service.ImportUsers(context.Background(), req, uuid.New()); err == nil || len(repo.writes) != 0 {
-			t.Fatalf("accepted offset %d", offset)
+// The duplicate routes and the old synchronous import are gone: the portal
+// uses /toggle, /password-reset and the background import jobs.
+func TestRemovedUserRoutesAnswerNotFound(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set(authz.ContextKey, authz.Context{Permissions: []authz.Permission{authz.PermissionUsersWrite}})
+		c.Next()
+	})
+	RegisterAdminRoutes(router.Group("/admin"), NewHandler(NewService(&importRepository{}, nil), nil, nil), nil)
+	id := uuid.NewString()
+	for _, route := range []struct{ method, path string }{
+		{http.MethodPost, "/admin/users/import/execute"},
+		{http.MethodPatch, "/admin/users/" + id + "/enabled"},
+		{http.MethodPost, "/admin/users/" + id + "/reset-password"},
+	} {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(route.method, route.path, strings.NewReader(`{}`)))
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s %s: %d", route.method, route.path, w.Code)
 		}
 	}
 }

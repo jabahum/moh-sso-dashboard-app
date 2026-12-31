@@ -78,8 +78,8 @@ func TestStatusHandlerRequiresExplicitBooleanAndBlocksSelf(t *testing.T) {
 			repo := &statusRepository{user: models.User{ID: tc.target.String(), Enabled: true}}
 			handler := NewHandler(NewService(repo, nil), nil, nil)
 			router := gin.New()
-			router.PATCH("/users/:id/enabled", func(c *gin.Context) { c.Set("user_id", actor.String()); handler.SetUserEnabled(c) })
-			request := httptest.NewRequest(http.MethodPatch, "/users/"+tc.target.String()+"/enabled", strings.NewReader(tc.body))
+			router.PATCH("/users/:id/toggle", func(c *gin.Context) { c.Set("user_id", actor.String()); handler.SetUserEnabled(c) })
+			request := httptest.NewRequest(http.MethodPatch, "/users/"+tc.target.String()+"/toggle", strings.NewReader(tc.body))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, request)

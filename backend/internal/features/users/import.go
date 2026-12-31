@@ -18,7 +18,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/moh-sso-dashboard/internal/http/apierror"
 	"github.com/moh-sso-dashboard/internal/http/response"
-	"github.com/moh-sso-dashboard/internal/keycloak"
 )
 
 const maxImportBytes = 2 * 1024 * 1024
@@ -27,7 +26,6 @@ const maxImportRows = 2000
 type ImportUsersRequest struct {
 	RequestID     string `json:"request_id,omitempty"`
 	Filename      string `json:"filename,omitempty"`
-	Offset        int    `json:"offset,omitempty"`
 	CSV           string `json:"csv"`
 	Enabled       *bool  `json:"enabled,omitempty"`
 	EmailVerified *bool  `json:"email_verified,omitempty"`
@@ -46,8 +44,6 @@ type ImportUserRow struct {
 }
 
 type ImportUsersResult struct {
-	Done        bool            `json:"done"`
-	NextOffset  int             `json:"next_offset"`
 	Rows        []ImportUserRow `json:"rows"`
 	Ready       int             `json:"ready"`
 	Created     int             `json:"created"`
@@ -203,89 +199,8 @@ func importOptions(req ImportUsersRequest) (bool, bool) {
 	return enabled, verified
 }
 
-func (s *Service) ImportUsers(ctx context.Context, req ImportUsersRequest, actor uuid.UUID) (*ImportUsersResult, error) {
-	result, err := s.PreviewUserImport(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	if req.ReviewToken == "" || req.ReviewToken != result.ReviewToken {
-		return nil, apierror.New(409, "REVIEW_REQUIRED", "The file or options changed. Preview and review the import again")
-	}
-	if req.Offset < 0 || req.Offset >= len(result.Rows) {
-		return nil, importValidation("Invalid import offset")
-	}
-	// Bound each request to one creation under the HTTP server's write timeout.
-	// Leading skipped rows are returned with the same batch at no write cost.
-	end := req.Offset
-	for end < len(result.Rows) {
-		ready := result.Rows[end].Status == "ready"
-		end++
-		if ready {
-			break
-		}
-	}
-	total := len(result.Rows)
-	result.Rows = result.Rows[req.Offset:end]
-	result.NextOffset, result.Done = end, end == total
-	result.Skipped = 0
-	enabled, verified := importOptions(req)
-	result.ReviewToken, result.Ready = "", 0
-	for i := range result.Rows {
-		row := &result.Rows[i]
-		if row.Status != "ready" {
-			result.Skipped++
-			continue
-		}
-		if ctx.Err() != nil {
-			row.Status, row.Message = "not_processed", "Import interrupted. Preview the file again to check which accounts exist"
-			result.Failed++
-			continue
-		}
-		user, invite, createErr := s.CreateUserAndInvite(ctx, CreateUserRequest{Username: row.Username, Email: row.Email, FirstName: row.FirstName, LastName: row.LastName, Enabled: &enabled, EmailVerified: &verified}, actor)
-		if errors.Is(createErr, keycloak.ErrUserConflict) {
-			// Created elsewhere since the preview: the identity service refused a duplicate.
-			row.Status, row.Message = "exists", "An account with this username or email already exists; it will not be changed"
-			result.Skipped++
-			continue
-		}
-		if createErr != nil {
-			row.Status, row.Message = "failed", "Creation could not be confirmed. Preview again before retrying; the account may already exist"
-			result.Failed++
-			continue
-		}
-		row.Status, row.Message, row.UserID = "created", createdImportMessage(invite), user.ID
-		result.Created++
-	}
-	return result, nil
-}
-
 func (h *Handler) PreviewUserImport(c *gin.Context) { h.handleUserImport(c, true) }
 func (h *Handler) QueueUserImport(c *gin.Context)   { h.handleUserImport(c, false) }
-
-// ImportUsers preserves the synchronous batch API for older portal clients.
-func (h *Handler) ImportUsers(c *gin.Context) {
-	c.Header("Cache-Control", "no-store")
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, int64(maxImportBytes*6+1024))
-	var req ImportUsersRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Fail(c, 400, "VALIDATION_FAILED", "Invalid import request")
-		return
-	}
-	actor, _ := uuid.Parse(c.GetString("user_id"))
-	result, err := h.service.ImportUsers(c.Request.Context(), req, actor)
-	if err != nil {
-		h.importError(c, err)
-		return
-	}
-	h.invalidateUsersCache(c.Request.Context())
-	h.audit(c, "user.import_batch_completed", map[string]interface{}{"created": result.Created, "skipped": result.Skipped, "failed": result.Failed, "next_offset": result.NextOffset, "done": result.Done})
-	for _, row := range result.Rows {
-		if row.Status == "created" {
-			h.audit(c, "user.create_success", map[string]interface{}{"user_id": row.UserID, "source": "csv_import"})
-		}
-	}
-	response.OK(c, http.StatusOK, result)
-}
 
 func (h *Handler) handleUserImport(c *gin.Context, preview bool) {
 	c.Header("Cache-Control", "no-store")

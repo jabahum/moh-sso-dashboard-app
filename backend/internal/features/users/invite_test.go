@@ -83,26 +83,6 @@ func TestImportsEmailEachNewAccountOnce(t *testing.T) {
 			t.Fatalf("row message: %q", result.Rows[0].Message)
 		}
 	})
-	t.Run("batch API", func(t *testing.T) {
-		repo := &importRepository{}
-		service := NewService(repo, nil)
-		req := ImportUsersRequest{CSV: validImport}
-		preview, err := service.PreviewUserImport(context.Background(), req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.ReviewToken = preview.ReviewToken
-		for !preview.Done {
-			preview, err = service.ImportUsers(context.Background(), req, uuid.New())
-			if err != nil {
-				t.Fatal(err)
-			}
-			req.Offset = preview.NextOffset
-		}
-		if len(repo.writes) != 2 || len(repo.invites) != 2 {
-			t.Fatalf("created %d, emailed %d", len(repo.writes), len(repo.invites))
-		}
-	})
 }
 
 // enableRepository is an account that can be enabled and emailed.

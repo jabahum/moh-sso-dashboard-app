@@ -49,12 +49,10 @@ export const API = {
   },
   healthContexts: {
     mine: () => `${API_BASE}/me/health-contexts`,
-    explanation: (contextId: string) =>
-      `${API_BASE}/me/health-contexts/${contextId}/explanation`,
+    explanation: (contextId: string) => `${API_BASE}/me/health-contexts/${contextId}/explanation`,
     select: () => `${API_BASE}/me/health-contexts/select`,
     admin: () => `${API_BASE}/admin/health-contexts`,
-    userAssignments: (userId: string) =>
-      `${API_BASE}/admin/users/${userId}/health-contexts`,
+    userAssignments: (userId: string) => `${API_BASE}/admin/users/${userId}/health-contexts`,
     groupAssignments: (groupId: string) =>
       `${API_BASE}/admin/rbac/groups/${groupId}/health-contexts`,
   },
@@ -92,6 +90,7 @@ export const API = {
     create: () => `${API_BASE}/users`,
     delete: (id: string) => `${API_BASE}/users/${id}`,
     update: (id: string) => `${API_BASE}/users/${id}`,
+    /** @deprecated No such route; use API.admin.users.passwordResetEmail. */
     resetPassword: (id: string) => `${API_BASE}/users/${id}/reset-password`,
   },
 
@@ -176,11 +175,13 @@ export const API = {
       update: (id: string) => `${API_BASE}/admin/users/${id}`,
       delete: (id: string) => `${API_BASE}/admin/users/${id}`,
       toggle: (id: string) => `${API_BASE}/admin/users/${id}/toggle`,
+      /** @deprecated Route removed; use passwordResetEmail, which sends the same email. */
       resetPassword: (id: string) => `${API_BASE}/admin/users/${id}/reset-password`,
       passwordResetEmail: (id: string) => `${API_BASE}/admin/users/${id}/password-reset`,
 
       import: {
         preview: () => `${API_BASE}/admin/users/import/preview`,
+        /** @deprecated Route removed; queue a background job with POST import/jobs. */
         execute: () => `${API_BASE}/admin/users/import/execute`,
         job: (jobId: string) => `${API_BASE}/admin/users/import/${jobId}`,
         errorsCsv: (jobId: string) => `${API_BASE}/admin/users/import/${jobId}/errors.csv`,

@@ -20,6 +20,7 @@ API endpoints (JSON, authenticated admin routes):
 - `GET /api/v1/admin/users/import/:jobId?offset=0&limit=50`: metadata and paginated rows (maximum page size 100). Poll while queued or running.
 - `GET /api/v1/admin/users/import/:jobId/results.csv`: download all results.
 - `POST /api/v1/admin/users/import/:jobId/retry`: `{request_id}` queues only failed/not-processed rows from a terminal job.
-- `POST /api/v1/admin/users/import/execute`: retained for older clients; synchronous one-account batches with `offset`, `next_offset`, and `done`, limited to 120 requests per minute.
+
+The old synchronous `POST /api/v1/admin/users/import/execute` was removed; no portal release since 1.28.0 called it. Queue a job instead.
 
 Deployment requires database migration **000069** before the updated backend starts. The `user-import` worker starts with the regular backend worker group and participates in worker health reporting. The core-only profile does not run background workers. Uploaded account fields and row outcomes remain in the import tables for job history; the raw CSV is not retained. Creation outcomes and job summaries are audited. No passwords are generated or stored by this importer.
