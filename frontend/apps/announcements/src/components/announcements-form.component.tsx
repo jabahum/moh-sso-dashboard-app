@@ -71,6 +71,8 @@ interface AnnouncementFormProps {
   ) => Promise<void> | void;
   onCancel?: () => void;
   submitLabel?: string;
+  /** Changing the status (publishing, scheduling) needs the publish permission. */
+  canPublish?: boolean;
 }
 
 const initialForm: AnnouncementFormValues = {
@@ -145,11 +147,13 @@ export function AnnouncementForm({
   onSubmit,
   onCancel,
   submitLabel,
+  canPublish = false,
 }: AnnouncementFormProps) {
   const toast = useToast();
   const formId = useId();
   const healthContexts = useAvailableHealthContexts();
   const [form, setForm] = useState<AnnouncementFormValues>(normalizeInitialValues(initialValues));
+  const initialStatus = mode === "edit" ? normalizeInitialValues(initialValues).status : undefined;
   const {
     data: systems = [],
     isLoading: systemsLoading,
@@ -616,12 +620,17 @@ export function AnnouncementForm({
             id="announcement-status"
             labelText="Status"
             value={form.status}
+            disabled={!canPublish}
+            helperText={
+              canPublish ? undefined : "Publishing and scheduling need the publish permission."
+            }
             onChange={(e) => updateForm("status", e.target.value as AnnouncementStatus)}
           >
             <SelectItem value="DRAFT" text="Draft" />
             <SelectItem value="SCHEDULED" text="Scheduled" />
             <SelectItem value="PUBLISHED" text="Published" />
-            <SelectItem value="ARCHIVED" text="Archived" />
+            {/* Archiving is its own action; only an archived announcement shows it. */}
+            {initialStatus === "ARCHIVED" ? <SelectItem value="ARCHIVED" text="Archived" /> : null}
           </Select>
           <div className="moh-panel-field-pair">
             <div>

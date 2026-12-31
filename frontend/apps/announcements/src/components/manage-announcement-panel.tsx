@@ -7,7 +7,7 @@ import { useCreateAnnouncementMutation, useUpdateAnnouncementMutation } from "..
 
 import { AnnouncementForm } from "./announcements-form.component";
 import { AnnouncementAttachments } from "./announcement-attachments.component";
-import { useToast } from "@moh-sso/framework";
+import { PERMISSIONS, useAuthorization, useToast } from "@moh-sso/framework";
 import "./announcements.components.scss";
 
 function apiErrorMessage(error: unknown): string | null {
@@ -30,6 +30,8 @@ export function ManageAnnouncementsPanel({
   onSuccess,
   onCancel,
 }: ManageAnnouncementsPanelProps) {
+  const { can } = useAuthorization();
+  const canPublish = can(PERMISSIONS.announcementsPublish);
   const toast = useToast();
 
   const [createAnnouncement, createState] = useCreateAnnouncementMutation();
@@ -87,6 +89,7 @@ export function ManageAnnouncementsPanel({
 
         <AnnouncementForm
           mode={mode}
+          canPublish={canPublish}
           initialValues={announcement}
           isSubmitting={isSubmitting}
           onSubmit={handleSubmit}

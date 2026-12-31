@@ -15,7 +15,7 @@ import {
   Bullhorn,
   Headset,
 } from "@carbon/react/icons";
-import { Button, Link, SkeletonText, Tag, Tile } from "@carbon/react";
+import { Button, InlineNotification, Link, SkeletonText, Tag, Tile } from "@carbon/react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
@@ -584,6 +584,9 @@ export default function NewsFeedPage() {
   const shouldShowRefreshing = isFetchingAnnouncements && announcements.length > 0;
 
   const hasError = publicQuery.isError && myQuery.isError && announcements.length === 0;
+  // The public list still shows, but announcements meant for this person
+  // (their role, group, unit, …) are missing: say so rather than hide it.
+  const missingTargeted = isAuthenticated && myQuery.isError && !hasError;
 
   const isEmpty =
     !isLoadingAnnouncements &&
@@ -635,7 +638,17 @@ export default function NewsFeedPage() {
             />
           )}
 
-          {isEmpty && <EmptyFeed />}
+          {missingTargeted && (
+            <InlineNotification
+              kind="warning"
+              lowContrast
+              hideCloseButton
+              title="Some announcements could not be loaded."
+              subtitle="Announcements for your role, team or unit are missing. Try again shortly."
+            />
+          )}
+
+          {isEmpty && !missingTargeted && <EmptyFeed />}
 
           {!hasError && !shouldShowInitialLoading && pinnedAnnouncements.length > 0 && (
             <FeedSection title="Pinned Announcements" icon={Pin} count={pinnedAnnouncements.length}>

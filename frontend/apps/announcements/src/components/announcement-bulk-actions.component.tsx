@@ -9,6 +9,8 @@ type BulkAction = "publish" | "draft" | "archive" | "pin" | "unpin" | "delete" |
 
 type AnnouncementBulkActionsProps = {
   announcements: Announcement[];
+  canWrite: boolean;
+  canPublish: boolean;
   loadingAction: BulkAction;
   onCancel: () => void;
   onPublish: () => void;
@@ -21,6 +23,8 @@ type AnnouncementBulkActionsProps = {
 
 export function AnnouncementBulkActions({
   announcements,
+  canWrite,
+  canPublish,
   loadingAction,
   onCancel,
   onPublish,
@@ -40,49 +44,61 @@ export function AnnouncementBulkActions({
       busy={busy}
       busyLabel="Processing…"
     >
-      <TableBatchAction
-        renderIcon={Send}
-        iconDescription="Publish"
-        disabled={busy}
-        onClick={onPublish}
-      >
-        Publish
-      </TableBatchAction>
-      <TableBatchAction
-        renderIcon={Edit}
-        iconDescription="Move to draft"
-        disabled={busy}
-        onClick={onMoveToDraft}
-      >
-        Move to draft
-      </TableBatchAction>
-      <TableBatchAction renderIcon={Pin} iconDescription="Pin" disabled={busy} onClick={onPin}>
-        Pin
-      </TableBatchAction>
-      <TableBatchAction
-        renderIcon={PinFilled}
-        iconDescription="Unpin"
-        disabled={busy}
-        onClick={onUnpin}
-      >
-        Unpin
-      </TableBatchAction>
-      <TableBatchAction
-        renderIcon={Archive}
-        iconDescription="Archive"
-        disabled={busy}
-        onClick={onArchive}
-      >
-        Archive
-      </TableBatchAction>
-      <TableBatchAction
-        renderIcon={TrashCan}
-        iconDescription="Delete"
-        disabled={busy}
-        onClick={onDelete}
-      >
-        Delete
-      </TableBatchAction>
+      {canPublish && (
+        <>
+          <TableBatchAction
+            renderIcon={Send}
+            iconDescription="Publish"
+            disabled={busy}
+            onClick={onPublish}
+          >
+            Publish
+          </TableBatchAction>
+          <TableBatchAction
+            renderIcon={Edit}
+            iconDescription="Move to draft"
+            disabled={busy}
+            onClick={onMoveToDraft}
+          >
+            Move to draft
+          </TableBatchAction>
+        </>
+      )}
+      {canWrite && (
+        <>
+          <TableBatchAction renderIcon={Pin} iconDescription="Pin" disabled={busy} onClick={onPin}>
+            Pin
+          </TableBatchAction>
+          <TableBatchAction
+            renderIcon={PinFilled}
+            iconDescription="Unpin"
+            disabled={busy}
+            onClick={onUnpin}
+          >
+            Unpin
+          </TableBatchAction>
+        </>
+      )}
+      {canPublish && (
+        <TableBatchAction
+          renderIcon={Archive}
+          iconDescription="Archive"
+          disabled={busy}
+          onClick={onArchive}
+        >
+          Archive
+        </TableBatchAction>
+      )}
+      {canWrite && (
+        <TableBatchAction
+          renderIcon={TrashCan}
+          iconDescription="Delete"
+          disabled={busy}
+          onClick={onDelete}
+        >
+          Delete
+        </TableBatchAction>
+      )}
     </TableBulkActions>
   );
 }
