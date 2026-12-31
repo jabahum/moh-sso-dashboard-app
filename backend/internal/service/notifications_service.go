@@ -16,6 +16,7 @@ import (
 	"github.com/moh-sso-dashboard/internal/cache"
 	"github.com/moh-sso-dashboard/internal/config"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
+	emailutil "github.com/moh-sso-dashboard/internal/email"
 	"github.com/moh-sso-dashboard/internal/model"
 	notificationAdmin "github.com/moh-sso-dashboard/internal/repository/notification_admin"
 	notificationDeliveryRepository "github.com/moh-sso-dashboard/internal/repository/notification_delivery"
@@ -118,6 +119,7 @@ type notificationsService struct {
 	notificationDeliveryRepo    notificationDeliveryRepository.NotificationDeliveryRepository
 	notificationPreferencesRepo notificationPreferencesRepository.NotificationPreferencesRepository
 	publisher                   *cache.NotificationPublisher
+	attachmentBlobs             emailutil.AttachmentBlobs
 	loginFailures               *loginFailureTracker
 	adminRepo                   notificationAdmin.Repository
 	ruleCache                   *notificationRuleCache
@@ -198,20 +200,47 @@ func (s *notificationsService) Notify(
 	}
 	deliveries = s.applyQuietHours(ctx, severity, deliveries)
 
-	for _, delivery := range deliveries {
-		if err := s.createNotificationDelivery(ctx, n.ID, delivery); err != nil {
-			log.Printf(
-				"failed to create notification delivery notification_id=%s channel=%s error=%v",
-				n.ID,
-				delivery.Channel,
-				err,
-			)
-
-			continue
-		}
+	if err := s.storeNotificationDeliveries(ctx, n.ID, deliveries); err != nil {
+		return nil, err
 	}
 
 	return n, nil
+}
+
+// storeNotificationDeliveries queues every delivery of one notification in a
+// single transaction, so a large audience is queued in full or not at all and
+// a failure reaches the caller instead of being logged and skipped. Each
+// attachment file is stored once and the deliveries refer to it.
+func (s *notificationsService) storeNotificationDeliveries(
+	ctx context.Context,
+	notificationID uuid.UUID,
+	deliveries []model.NotificationDeliveryRequest,
+) error {
+	if s.notificationDeliveryRepo == nil || len(deliveries) == 0 {
+		return nil
+	}
+	deliveries, err := emailutil.StoreDeliveryAttachments(ctx, s.attachmentBlobs, deliveries)
+	if err != nil {
+		return fmt.Errorf("store notification attachments: %w", err)
+	}
+	rows := make([]notificationDeliveryRepository.NewDelivery, 0, len(deliveries))
+	for _, delivery := range deliveries {
+		row, err := newDeliveryRow(delivery)
+		if err != nil {
+			return err
+		}
+		rows = append(rows, row)
+	}
+	if err := s.notificationDeliveryRepo.CreateBatch(ctx, notificationID, rows); err != nil {
+		return fmt.Errorf("queue notification deliveries: %w", err)
+	}
+	return nil
+}
+
+// SetAttachmentBlobs makes deliveries refer to stored attachment files
+// instead of each carrying a copy; nil keeps the copies.
+func (s *notificationsService) SetAttachmentBlobs(blobs emailutil.AttachmentBlobs) {
+	s.attachmentBlobs = blobs
 }
 
 func (s *notificationsService) ListNotificationDeliveries(
@@ -861,40 +890,34 @@ func normalizeNotificationDeliveries(
 	}
 }
 
-func (s *notificationsService) createNotificationDelivery(
-	ctx context.Context,
-	notificationID uuid.UUID,
-	delivery model.NotificationDeliveryRequest,
-) error {
-	if s.notificationDeliveryRepo == nil {
-		return nil
-	}
-
+func newDeliveryRow(delivery model.NotificationDeliveryRequest) (notificationDeliveryRepository.NewDelivery, error) {
 	if delivery.Channel == "" {
-		return errors.New("notification delivery channel is required")
+		return notificationDeliveryRepository.NewDelivery{}, errors.New("notification delivery channel is required")
 	}
 
 	recipient, err := marshalMapToNullRawMessage(delivery.Recipient)
 	if err != nil {
-		return fmt.Errorf("marshal delivery recipient: %w", err)
+		return notificationDeliveryRepository.NewDelivery{}, fmt.Errorf("marshal delivery recipient: %w", err)
 	}
 
 	templateData, err := marshalMapToNullRawMessage(delivery.TemplateData)
 	if err != nil {
-		return fmt.Errorf("marshal delivery template data: %w", err)
+		return notificationDeliveryRepository.NewDelivery{}, fmt.Errorf("marshal delivery template data: %w", err)
 	}
 
 	payloadMap := delivery.Payload
 	if len(delivery.Attachments) > 0 {
-		if payloadMap == nil {
-			payloadMap = map[string]any{}
+		copied := make(map[string]any, len(payloadMap)+1)
+		for key, value := range payloadMap {
+			copied[key] = value
 		}
-		payloadMap["attachments"] = delivery.Attachments
+		copied["attachments"] = delivery.Attachments
+		payloadMap = copied
 	}
 
 	payload, err := marshalMapToNullRawMessage(payloadMap)
 	if err != nil {
-		return fmt.Errorf("marshal delivery payload: %w", err)
+		return notificationDeliveryRepository.NewDelivery{}, fmt.Errorf("marshal delivery payload: %w", err)
 	}
 
 	maxAttempts := delivery.MaxAttempts
@@ -902,53 +925,25 @@ func (s *notificationsService) createNotificationDelivery(
 		maxAttempts = 5
 	}
 
-	created, err := s.notificationDeliveryRepo.Create(
-		ctx,
-		db.CreateNotificationDeliveryParams{
-			NotificationID: notificationID,
-			Channel:        string(delivery.Channel),
-			Recipient:      recipient,
-			TemplateName: sql.NullString{
-				String: strings.TrimSpace(delivery.TemplateName),
-				Valid:  strings.TrimSpace(delivery.TemplateName) != "",
-			},
-			TemplateData: templateData,
-			Payload:      payload,
-			ScheduledAt: sql.NullTime{
-				Time:  derefTime(delivery.ScheduledAt),
-				Valid: delivery.ScheduledAt != nil,
-			},
-			DeliveryStatus: sql.NullString{
-				String: string(model.NotificationDeliveryPending),
-				Valid:  true,
-			},
-			DeliveryMaxAttempts: sql.NullInt32{
-				Int32: maxAttempts,
-				Valid: true,
-			},
-		},
-	)
-	if err != nil {
-		return fmt.Errorf("create notification delivery: %w", err)
+	row := notificationDeliveryRepository.NewDelivery{
+		Channel:      string(delivery.Channel),
+		Status:       string(model.NotificationDeliveryPending),
+		Recipient:    recipient,
+		TemplateName: strings.TrimSpace(delivery.TemplateName),
+		TemplateData: templateData,
+		Payload:      payload,
+		ScheduledAt:  sql.NullTime{Time: derefTime(delivery.ScheduledAt), Valid: delivery.ScheduledAt != nil},
+		MaxAttempts:  maxAttempts,
 	}
-
 	// An in-app notification is delivered once it is stored: the bell reads
 	// it from the notifications table. No worker claims in_app deliveries, so
-	// record the delivery as sent here instead of leaving it pending forever.
+	// store the delivery as sent instead of leaving it pending forever.
 	if delivery.Channel == model.NotificationChannelInApp {
-		if err := s.notificationDeliveryRepo.MarkSentWithProvider(
-			ctx,
-			notificationDeliveryRepository.MarkSentWithProviderParams{
-				ID:             created.ID,
-				Provider:       sql.NullString{String: InAppDeliveryProvider, Valid: true},
-				ProviderStatus: sql.NullString{String: "STORED", Valid: true},
-			},
-		); err != nil {
-			return fmt.Errorf("mark in-app notification delivery sent: %w", err)
-		}
+		row.Status = string(model.NotificationDeliverySent)
+		row.Provider = InAppDeliveryProvider
+		row.ProviderStatus = "STORED"
 	}
-
-	return nil
+	return row, nil
 }
 
 // InAppDeliveryProvider names the provider of in-app deliveries: the portal's

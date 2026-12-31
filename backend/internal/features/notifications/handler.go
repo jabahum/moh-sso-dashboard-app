@@ -54,6 +54,8 @@ func (h *Handler) Notify(c *gin.Context) {
 		return
 	}
 
+	dropStoredFileReferences(&input)
+
 	n, err := h.NotificationsSvc.Notify(c.Request.Context(), input)
 	if errors.Is(err, service.ErrInvalidNotificationAudience) {
 		response.Fail(c, http.StatusBadRequest, "VALIDATION_FAILED", err.Error())
@@ -610,4 +612,14 @@ func signedInEmail(c *gin.Context) string {
 		}
 	}
 	return ""
+}
+
+// dropStoredFileReferences clears blob_id from request attachments: a stored
+// file is referenced only by the portal itself, never named by a caller.
+func dropStoredFileReferences(input *model.Notification) {
+	for i := range input.Deliveries {
+		for j := range input.Deliveries[i].Attachments {
+			input.Deliveries[i].Attachments[j].BlobID = ""
+		}
+	}
 }

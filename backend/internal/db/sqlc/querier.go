@@ -112,6 +112,7 @@ type Querier interface {
 	GetDocumentTemplateColumnByKey(ctx context.Context, arg GetDocumentTemplateColumnByKeyParams) (DocumentTemplateColumn, error)
 	GetDocumentTemplateSheetByCode(ctx context.Context, arg GetDocumentTemplateSheetByCodeParams) (DocumentTemplateSheet, error)
 	GetDocumentTemplateSheetByID(ctx context.Context, id uuid.UUID) (DocumentTemplateSheet, error)
+	GetEmailAttachmentBlob(ctx context.Context, id string) ([]byte, error)
 	GetEmailOutboxByID(ctx context.Context, id uuid.UUID) (EmailOutbox, error)
 	GetEpiWeekByID(ctx context.Context, id uuid.UUID) (EpiWeek, error)
 	GetEpiWeekByYearWeek(ctx context.Context, arg GetEpiWeekByYearWeekParams) (EpiWeek, error)
@@ -269,6 +270,7 @@ type Querier interface {
 	MarkSurveillanceImportRawRowFailed(ctx context.Context, arg MarkSurveillanceImportRawRowFailedParams) error
 	MarkSurveillanceImportRawRowProcessed(ctx context.Context, id uuid.UUID) error
 	NotificationEmailDisabledFor(ctx context.Context, email string) (bool, error)
+	PutEmailAttachmentBlob(ctx context.Context, arg PutEmailAttachmentBlobParams) error
 	// Include the current event name and historical login events; require an explicit failure.
 	RecentFailedSignIns(ctx context.Context, arg RecentFailedSignInsParams) ([]RecentFailedSignInsRow, error)
 	// Create a local row for a first sign-in; retain existing profile/access fields.

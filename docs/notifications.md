@@ -66,6 +66,13 @@ to people with `notifications:read`.
 - `sms`: processed by the notification SMS delivery worker.
 - `webhook`: reserved for future integrations; no worker processes it.
 
+All the deliveries of one notification are stored in a single transaction: a notification to
+thousands of people is queued in full or not at all, and a failure is returned to the caller
+instead of being logged and skipped. Email attachments are stored once, by content, in
+`email_attachment_blobs`; deliveries and email outbox rows carry only a `blob_id` reference, and
+the bytes are read when the email is sent. A `blob_id` is set by the portal only: the email API
+does not accept one.
+
 Both delivery workers run only when `NOTIFICATION_DELIVERY_WORKER_ENABLED=true` (the default) and
 the backend is not running in core-only mode; the SMS worker additionally requires
 `SMS_ENABLED=true`. They poll every `NOTIFICATION_DELIVERY_WORKER_INTERVAL` (default `3s`) and claim

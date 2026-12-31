@@ -269,6 +269,7 @@ func stripAttachmentBytes(in []model.Attachment) []model.Attachment {
 			ContentType: a.ContentType,
 			Path:        a.Path,
 			DataBase64:  a.DataBase64,
+			BlobID:      a.BlobID,
 			Inline:      a.Inline,
 			ContentID:   a.ContentID,
 		})

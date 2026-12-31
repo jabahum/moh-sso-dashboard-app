@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	emailutil "github.com/moh-sso-dashboard/internal/email"
 	"net/url"
 	"strings"
 
@@ -94,6 +95,7 @@ func buildServices(deps serviceDependencies) services {
 	if err != nil {
 		deps.Logger.Fatal("Failed to initialize SMTP service: ", err)
 	}
+	smtpService.SetAttachmentBlobs(deps.Store)
 
 	queueService, err := service.NewQueueService(deps.Repositories.Email, deps.Logger)
 	if err != nil {
@@ -145,6 +147,12 @@ func buildServices(deps serviceDependencies) services {
 		deps.Repositories.NotificationPreferences,
 		publisher,
 	)
+	// Announcement email to thousands of people stores each attachment once.
+	if withBlobs, ok := notificationsService.(interface {
+		SetAttachmentBlobs(emailutil.AttachmentBlobs)
+	}); ok {
+		withBlobs.SetAttachmentBlobs(deps.Store)
+	}
 	if deps.Repositories.NotificationAdmin != nil {
 		notificationsService.SetAdminRepository(deps.Repositories.NotificationAdmin)
 	}

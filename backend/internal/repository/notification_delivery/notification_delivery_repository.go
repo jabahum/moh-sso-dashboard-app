@@ -9,6 +9,21 @@ import (
 	"github.com/sqlc-dev/pqtype"
 )
 
+// NewDelivery is one delivery to store with CreateBatch. A delivery stored
+// as SENT (in-app ones) gets sent_at set at once.
+type NewDelivery struct {
+	Channel        string
+	Status         string
+	Recipient      pqtype.NullRawMessage
+	TemplateName   string
+	TemplateData   pqtype.NullRawMessage
+	Payload        pqtype.NullRawMessage
+	ScheduledAt    sql.NullTime
+	MaxAttempts    int32
+	Provider       string
+	ProviderStatus string
+}
+
 type MarkSentWithProviderParams struct {
 	ID                uuid.UUID
 	Provider          sql.NullString
@@ -19,6 +34,9 @@ type MarkSentWithProviderParams struct {
 
 type NotificationDeliveryRepository interface {
 	Create(ctx context.Context, arg db.CreateNotificationDeliveryParams) (db.NotificationDelivery, error)
+	// CreateBatch stores all of a notification's deliveries in one
+	// transaction: either every delivery is queued or none is.
+	CreateBatch(ctx context.Context, notificationID uuid.UUID, deliveries []NewDelivery) error
 
 	ListByNotificationID(ctx context.Context, notificationID uuid.UUID) ([]db.NotificationDelivery, error)
 	GetByID(ctx context.Context, id uuid.UUID) (db.NotificationDelivery, error)

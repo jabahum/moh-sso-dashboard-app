@@ -448,36 +448,38 @@ type Alert struct {
 }
 
 type Announcement struct {
-	ID                      uuid.UUID                `json:"id"`
-	Title                   string                   `json:"title"`
-	Message                 string                   `json:"message"`
-	Summary                 sql.NullString           `json:"summary"`
-	Level                   AnnouncementLevel        `json:"level"`
-	Tag                     sql.NullString           `json:"tag"`
-	LinkUrl                 sql.NullString           `json:"link_url"`
-	Priority                int32                    `json:"priority"`
-	IsPinned                bool                     `json:"is_pinned"`
-	Status                  AnnouncementStatus       `json:"status"`
-	PublishAt               sql.NullTime             `json:"publish_at"`
-	ExpiresAt               sql.NullTime             `json:"expires_at"`
-	AudienceType            AnnouncementAudienceType `json:"audience_type"`
-	CreatedBy               uuid.UUID                `json:"created_by"`
-	UpdatedBy               uuid.NullUUID            `json:"updated_by"`
-	PublishedBy             uuid.NullUUID            `json:"published_by"`
-	ArchivedBy              uuid.NullUUID            `json:"archived_by"`
-	CreatedAt               time.Time                `json:"created_at"`
-	UpdatedAt               time.Time                `json:"updated_at"`
-	PublishedAt             sql.NullTime             `json:"published_at"`
-	ArchivedAt              sql.NullTime             `json:"archived_at"`
-	DeletedAt               sql.NullTime             `json:"deleted_at"`
-	DeletedBy               uuid.NullUUID            `json:"deleted_by"`
-	Version                 int32                    `json:"version"`
-	NotifyByEmail           bool                     `json:"notify_by_email"`
-	EmailNotificationSentAt sql.NullTime             `json:"email_notification_sent_at"`
-	LinkLabel               sql.NullString           `json:"link_label"`
-	NotifyBySms             bool                     `json:"notify_by_sms"`
-	SmsMessage              sql.NullString           `json:"sms_message"`
-	SmsNotificationQueuedAt sql.NullTime             `json:"sms_notification_queued_at"`
+	ID                       uuid.UUID                `json:"id"`
+	Title                    string                   `json:"title"`
+	Message                  string                   `json:"message"`
+	Summary                  sql.NullString           `json:"summary"`
+	Level                    AnnouncementLevel        `json:"level"`
+	Tag                      sql.NullString           `json:"tag"`
+	LinkUrl                  sql.NullString           `json:"link_url"`
+	Priority                 int32                    `json:"priority"`
+	IsPinned                 bool                     `json:"is_pinned"`
+	Status                   AnnouncementStatus       `json:"status"`
+	PublishAt                sql.NullTime             `json:"publish_at"`
+	ExpiresAt                sql.NullTime             `json:"expires_at"`
+	AudienceType             AnnouncementAudienceType `json:"audience_type"`
+	CreatedBy                uuid.UUID                `json:"created_by"`
+	UpdatedBy                uuid.NullUUID            `json:"updated_by"`
+	PublishedBy              uuid.NullUUID            `json:"published_by"`
+	ArchivedBy               uuid.NullUUID            `json:"archived_by"`
+	CreatedAt                time.Time                `json:"created_at"`
+	UpdatedAt                time.Time                `json:"updated_at"`
+	PublishedAt              sql.NullTime             `json:"published_at"`
+	ArchivedAt               sql.NullTime             `json:"archived_at"`
+	DeletedAt                sql.NullTime             `json:"deleted_at"`
+	DeletedBy                uuid.NullUUID            `json:"deleted_by"`
+	Version                  int32                    `json:"version"`
+	NotifyByEmail            bool                     `json:"notify_by_email"`
+	EmailNotificationSentAt  sql.NullTime             `json:"email_notification_sent_at"`
+	LinkLabel                sql.NullString           `json:"link_label"`
+	NotifyBySms              bool                     `json:"notify_by_sms"`
+	SmsMessage               sql.NullString           `json:"sms_message"`
+	SmsNotificationQueuedAt  sql.NullTime             `json:"sms_notification_queued_at"`
+	NotificationLeaseUntil   sql.NullTime             `json:"notification_lease_until"`
+	EmailAttachmentsExcluded bool                     `json:"email_attachments_excluded"`
 }
 
 type AnnouncementAttachment struct {
@@ -706,6 +708,13 @@ type DocumentTemplateSheet struct {
 	CreatedAt             time.Time       `json:"created_at"`
 	UpdatedAt             time.Time       `json:"updated_at"`
 	ArchivedAt            sql.NullTime    `json:"archived_at"`
+}
+
+type EmailAttachmentBlob struct {
+	ID        string    `json:"id"`
+	Data      []byte    `json:"data"`
+	SizeBytes int64     `json:"size_bytes"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type EmailOutbox struct {

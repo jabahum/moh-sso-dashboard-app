@@ -3,12 +3,16 @@ package service
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/moh-sso-dashboard/internal/config"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
+	emailutil "github.com/moh-sso-dashboard/internal/email"
 	"github.com/moh-sso-dashboard/internal/model"
 	notificationDeliveryRepository "github.com/moh-sso-dashboard/internal/repository/notification_delivery"
 	notificationsRepo "github.com/moh-sso-dashboard/internal/repository/notifications"
@@ -22,6 +26,24 @@ type fakeNotificationDeliveryRepo struct {
 	retryParams db.MarkNotificationDeliveryRetryParams
 	cancelledID uuid.UUID
 	sent        []notificationDeliveryRepository.MarkSentWithProviderParams
+	batches     [][]notificationDeliveryRepository.NewDelivery
+	batchErr    error
+}
+
+func (f *fakeNotificationDeliveryRepo) CreateBatch(_ context.Context, notificationID uuid.UUID, rows []notificationDeliveryRepository.NewDelivery) error {
+	if f.batchErr != nil {
+		return f.batchErr
+	}
+	f.batches = append(f.batches, rows)
+	for _, row := range rows {
+		f.created = append(f.created, db.NotificationDelivery{
+			ID: uuid.New(), NotificationID: notificationID, Channel: row.Channel, Status: row.Status,
+			Recipient: row.Recipient, Payload: row.Payload, MaxAttempts: row.MaxAttempts, ScheduledAt: row.ScheduledAt,
+			Provider:       sql.NullString{String: row.Provider, Valid: row.Provider != ""},
+			ProviderStatus: sql.NullString{String: row.ProviderStatus, Valid: row.ProviderStatus != ""},
+		})
+	}
+	return nil
 }
 
 func (f *fakeNotificationDeliveryRepo) Create(_ context.Context, arg db.CreateNotificationDeliveryParams) (db.NotificationDelivery, error) {
@@ -289,7 +311,7 @@ func TestCancelNotificationDeliveryMarksCancelled(t *testing.T) {
 	}
 }
 
-func TestNotifyMarksInAppDeliverySentAndLeavesOtherChannelsPending(t *testing.T) {
+func TestNotifyStoresInAppDeliverySentAndLeavesOtherChannelsPending(t *testing.T) {
 	notifications := &fakeNotificationsRepo{}
 	deliveries := &fakeNotificationDeliveryRepo{}
 	svc := NewNotificationsService(
@@ -300,33 +322,87 @@ func TestNotifyMarksInAppDeliverySentAndLeavesOtherChannelsPending(t *testing.T)
 		nil,
 	)
 
-	// One in-app and one SMS delivery.
+	// One in-app and one SMS delivery, queued together.
 	if _, err := svc.QueueTestSMS(context.Background(), "+256700000000", "hello"); err != nil {
 		t.Fatalf("queue test sms: %v", err)
 	}
-	if len(deliveries.sent) != 1 {
-		t.Fatalf("expected only the in-app delivery to be marked sent, got %d", len(deliveries.sent))
+	if len(deliveries.batches) != 1 || len(deliveries.batches[0]) != 2 {
+		t.Fatalf("expected one batch of two deliveries, got %+v", deliveries.batches)
 	}
-	var inApp db.NotificationDelivery
 	for _, created := range deliveries.created {
-		if created.Channel == string(model.NotificationChannelInApp) {
-			inApp = created
+		switch created.Channel {
+		case string(model.NotificationChannelInApp):
+			if created.Status != string(model.NotificationDeliverySent) || created.Provider.String != InAppDeliveryProvider || created.ProviderStatus.String != "STORED" {
+				t.Fatalf("in-app delivery not stored as sent: %+v", created)
+			}
+		default:
+			if created.Status != string(model.NotificationDeliveryPending) || created.Provider.Valid {
+				t.Fatalf("%s delivery not left pending: %+v", created.Channel, created)
+			}
 		}
 	}
-	marked := deliveries.sent[0]
-	if marked.ID != inApp.ID {
-		t.Fatalf("marked delivery %s, want in-app delivery %s", marked.ID, inApp.ID)
-	}
-	if marked.Provider.String != InAppDeliveryProvider || marked.ProviderStatus.String != "STORED" {
-		t.Fatalf("unexpected provider fields: %+v", marked)
-	}
 
-	// The default delivery (no explicit deliveries) is in-app and is marked too.
-	deliveries.sent = nil
+	// The default delivery (no explicit deliveries) is in-app and stored as sent.
+	deliveries.created = nil
 	if _, err := svc.Notify(context.Background(), model.Notification{Type: "INFO", Title: "t", Message: "m", TargetRole: "admin"}); err != nil {
 		t.Fatalf("notify: %v", err)
 	}
-	if len(deliveries.sent) != 1 {
-		t.Fatalf("expected the default in-app delivery to be marked sent, got %d", len(deliveries.sent))
+	if len(deliveries.created) != 1 || deliveries.created[0].Status != string(model.NotificationDeliverySent) {
+		t.Fatalf("expected the default in-app delivery stored as sent, got %+v", deliveries.created)
+	}
+}
+
+// A failed queue is reported to the caller, not logged and skipped.
+func TestNotifyReportsFailedDeliveryQueue(t *testing.T) {
+	deliveries := &fakeNotificationDeliveryRepo{batchErr: errors.New("db down")}
+	svc := NewNotificationsService(&config.Config{}, &fakeNotificationsRepo{}, deliveries, nil, nil)
+	if _, err := svc.Notify(context.Background(), model.Notification{Type: "INFO", Title: "t", Message: "m", TargetRole: "admin"}); err == nil {
+		t.Fatal("a failed delivery queue must be returned")
+	}
+}
+
+// fakeBlobs is an in-memory attachment store.
+type fakeBlobs struct{ puts map[string][]byte }
+
+func (f *fakeBlobs) PutEmailAttachmentBlob(_ context.Context, arg db.PutEmailAttachmentBlobParams) error {
+	if f.puts == nil {
+		f.puts = map[string][]byte{}
+	}
+	f.puts[arg.ID] = arg.Data
+	return nil
+}
+func (f *fakeBlobs) GetEmailAttachmentBlob(_ context.Context, id string) ([]byte, error) {
+	return f.puts[id], nil
+}
+
+// Deliveries to many people that share a file store it once and carry only
+// a reference to it.
+func TestNotifyStoresSharedAttachmentsOnce(t *testing.T) {
+	deliveries := &fakeNotificationDeliveryRepo{}
+	svc := NewNotificationsService(&config.Config{}, &fakeNotificationsRepo{}, deliveries, nil, nil)
+	blobs := &fakeBlobs{}
+	svc.(interface {
+		SetAttachmentBlobs(emailutil.AttachmentBlobs)
+	}).SetAttachmentBlobs(blobs)
+	file := model.Attachment{FileName: "notice.pdf", ContentType: "application/pdf", DataBase64: "JVBERi0xLjQ="}
+	notification := model.Notification{Type: "ANNOUNCEMENT_PUBLISHED", Title: "t", Message: "m", TargetRole: "admin"}
+	for i := 0; i < 3; i++ {
+		notification.Deliveries = append(notification.Deliveries, model.NotificationDeliveryRequest{
+			Channel:     model.NotificationChannelEmail,
+			Recipient:   map[string]any{"email": fmt.Sprintf("p%d@example.org", i)},
+			Attachments: []model.Attachment{file},
+		})
+	}
+	if _, err := svc.Notify(context.Background(), notification); err != nil {
+		t.Fatal(err)
+	}
+	if len(blobs.puts) != 1 {
+		t.Fatalf("stored %d copies of one file", len(blobs.puts))
+	}
+	for _, created := range deliveries.created {
+		body := string(created.Payload.RawMessage)
+		if strings.Contains(body, "data_base64") || !strings.Contains(body, `"blob_id"`) {
+			t.Fatalf("delivery carries the file instead of a reference: %s", body)
+		}
 	}
 }
