@@ -348,10 +348,10 @@ Admin user routes:
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/admin/users` | `users:read` | List users. |
-| `GET` | `/api/v1/admin/users/:id` | `users:read` | Get user. |
-| `POST` | `/api/v1/admin/users` | `users:write` | Create Keycloak user. |
-| `PUT` | `/api/v1/admin/users/:id` | `users:write` | Update user profile. |
-| `DELETE` | `/api/v1/admin/users/:id` | `users:write` | Delete user. |
+| `GET` | `/api/v1/admin/users/:id` | `users:read` | Get user. 404 `USER_NOT_FOUND` only when Keycloak has no such account; an identity-service failure is 500. |
+| `POST` | `/api/v1/admin/users` | `users:write` | Create Keycloak user. 400 `VALIDATION_FAILED` without a username or email; 409 `USER_EXISTS` when either is taken. |
+| `PUT` | `/api/v1/admin/users/:id` | `users:write` | Update user profile. 404 `USER_NOT_FOUND`; 409 `USER_EXISTS` when the new email belongs to another account. |
+| `DELETE` | `/api/v1/admin/users/:id` | `users:write` | Delete user. 404 `USER_NOT_FOUND`. |
 | `PATCH` | `/api/v1/admin/users/:id/enabled` | `users:write` | Enable or disable user. |
 | `PATCH` | `/api/v1/admin/users/:id/toggle` | `users:write` | Toggle enabled state. |
 | `POST` | `/api/v1/admin/users/:id/onboarding-email` | `users:write` | Send onboarding email. |
