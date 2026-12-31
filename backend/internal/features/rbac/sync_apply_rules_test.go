@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/moh-sso-dashboard/internal/authz"
+	systemrbac "github.com/moh-sso-dashboard/internal/features/system_rbac"
 )
 
 // syncRulesRepository records which systems a sync writes and whether it
@@ -98,5 +99,47 @@ func TestApplyingASyncNeedsRolesWrite(t *testing.T) {
 	router.ServeHTTP(res, req)
 	if res.Code != http.StatusForbidden {
 		t.Fatalf("%d %s", res.Code, res.Body.String())
+	}
+}
+
+// rolesSeenRepository already holds pilot_access and records role writes.
+type rolesSeenRepository struct {
+	*syncRulesRepository
+	roleWrites []string
+}
+
+func (r *rolesSeenRepository) ListSystemRoles(_ context.Context, clientID string) ([]SystemRole, error) {
+	if clientID == "pilot" {
+		return []SystemRole{{ClientID: "pilot", Name: "pilot_access", Enabled: false}}, nil
+	}
+	return nil, nil
+}
+func (r *rolesSeenRepository) UpsertSystemRole(_ context.Context, clientID string, input RoleInput) (SystemRole, error) {
+	r.roleWrites = append(r.roleWrites, clientID+"/"+input.Name)
+	return SystemRole{ID: input.Name, ClientID: clientID, Name: input.Name}, nil
+}
+
+// At startup a realm export adds only roles new to the portal, like the live
+// sync: a role an administrator switched off stays off. From the console it
+// applies every role.
+func TestAStartupRealmExportLeavesExistingRolesAlone(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ctx  context.Context
+		want int
+	}{
+		{"startup", systemrbac.WithStartupDiscovery(context.Background()), 2},
+		{"console", context.Background(), 3},
+	} {
+		repo := &rolesSeenRepository{syncRulesRepository: &syncRulesRepository{testRBACRepository: newTestRBACRepository()}}
+		if _, err := NewService(repo).ApplyRealmExportSync(tc.ctx, exportWith("")); err != nil {
+			t.Fatal(err)
+		}
+		if len(repo.roleWrites) != tc.want {
+			t.Fatalf("%s: role writes %v, want %d", tc.name, repo.roleWrites, tc.want)
+		}
+		if tc.name == "startup" && strings.Contains(strings.Join(repo.roleWrites, ","), "pilot/pilot_access") {
+			t.Fatalf("startup rewrote an existing role: %v", repo.roleWrites)
+		}
 	}
 }

@@ -513,3 +513,34 @@ test("A deleted application shows a message instead of loading forever", async (
   await expect(main.getByText("Application no longer exists")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("The Systems page opens applications and registration in this workspace", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const pilot = { ...alerts, clientId: "pilot", displayName: "Pilot Reports" };
+  await page.route(`${API}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/ssobackend/api/v1", "");
+    const ok = (data) => route.fulfill({ json: { success: true, data } });
+    if (path === "/auth/me") return ok({ user: admin });
+    if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/rbac/systems") return ok([alerts, pilot]);
+    if (path === "/admin/rbac/systems/alerts") return ok(alerts);
+    if (path === "/admin/rbac/systems/pilot") return ok(pilot);
+    return ok([]);
+  });
+  await page.goto("/admin/systems");
+  const main = page.locator("#main-content");
+  await main
+    .getByRole("row", { name: /Pilot Reports/ })
+    .getByRole("button", { name: "Manage" })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/rbac$/);
+  await expect(main.getByRole("combobox").first()).toHaveValue("Pilot Reports (pilot)");
+
+  await page.goto("/admin/systems");
+  await main.getByRole("button", { name: "Add system", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/admin\/rbac$/);
+  await expect(main.getByText("New application", { exact: true }).first()).toBeVisible();
+  await expect(main.getByRole("textbox", { name: "Client ID", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

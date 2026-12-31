@@ -67,7 +67,7 @@ Suspension requires a new configuration/validation/approval/activation cycle bef
 
 ### API and administration
 
-Use **Register application** on `/admin/rbac` (or **Add system** on `/admin/systems`), enter metadata, save, configure the system's roles/access roles, then advance through the lifecycle panel. Both register a new application only: a client ID that is already registered is refused (`409`), never overwritten. Side navigation starts off, since it needs navigation entries. Save ownership, launch, environment, navigation, or integration changes before requesting validation. Those changes invalidate existing validation/approval, including for active applications, and return the application to `configured` with access disabled. Edits to suspended or retired applications do not restore access.
+Use **Register application** on `/admin/rbac`, enter metadata, save, configure the system's roles/access roles, then advance through the lifecycle panel. **Add system** and **Manage** on `/admin/systems` open the same form, and links of the form `/admin/rbac?app=<clientId>` or `/admin/rbac?register=1` open it from elsewhere. It registers a new application only: a client ID that is already registered is refused (`409`), never overwritten. Side navigation starts off, since it needs navigation entries. Save ownership, launch, environment, navigation, or integration changes before requesting validation. Those changes invalidate existing validation/approval, including for active applications, and return the application to `configured` with access disabled. Edits to suspended or retired applications do not restore access.
 
 Endpoints, relative to `/api/v1/admin/rbac`:
 
