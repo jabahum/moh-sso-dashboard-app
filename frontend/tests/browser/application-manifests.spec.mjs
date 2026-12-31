@@ -124,8 +124,19 @@ for (const width of [1280, 390]) {
       const path = new URL(request.url()).pathname;
       let data = [];
       if (path.endsWith("/auth/me")) data = { user: admin };
-      else if (path.endsWith("/admin/rbac/systems/health-bi") && request.method() === "PUT") {
+      else if (path.endsWith("/admin/rbac/systems") && request.method() === "POST") {
         writes.push(request.postDataJSON());
+        if (writes.at(-1).clientId === "clims")
+          return route.fulfill({
+            status: 409,
+            json: {
+              success: false,
+              error: {
+                code: "APPLICATION_EXISTS",
+                message: "An application with this client ID is already registered",
+              },
+            },
+          });
         if (writes.length === 1)
           return route.fulfill({
             status: 500,
@@ -148,8 +159,13 @@ for (const width of [1280, 390]) {
     ).toBeVisible();
     await expectPinnedPanelActions(panel);
     expect(writes).toHaveLength(0);
-    await panel.getByRole("textbox", { name: "Client ID", exact: true }).fill("health-bi");
+    // A client ID that is taken is refused, not overwritten.
+    await panel.getByRole("textbox", { name: "Client ID", exact: true }).fill("clims");
     await panel.getByRole("textbox", { name: "Display name", exact: true }).fill("Health BI");
+    await panel.getByRole("button", { name: "Add system", exact: true }).click();
+    await expect(panel.getByRole("alert").filter({ hasText: "already registered" })).toBeVisible();
+    expect(writes.splice(0)).toHaveLength(1);
+    await panel.getByRole("textbox", { name: "Client ID", exact: true }).fill("health-bi");
     await panel.getByRole("button", { name: "Add system", exact: true }).click();
     await expect(
       panel.getByRole("alert").filter({ hasText: "Registry temporarily unavailable" }),
@@ -163,6 +179,7 @@ for (const width of [1280, 390]) {
     expect(writes).toHaveLength(2);
     expect(writes[1]).toEqual(writes[0]);
     expect(writes[1]).toMatchObject({
+      clientId: "health-bi",
       displayName: "Health BI",
       launchUrl: "/",
       systemType: "platform",

@@ -170,7 +170,8 @@ export function toDraft(system?: RbacSystem): SystemDraft {
     navigation: system?.navigation ?? "",
     systemType: system?.systemType ?? "platform",
     displayInLauncher: system?.displayInLauncher ?? true,
-    displayInSideNav: system?.displayInSideNav ?? true,
+    // Off for a new application: side navigation needs navigation entries.
+    displayInSideNav: system?.displayInSideNav ?? false,
     launchMode: system?.launchMode ?? "internal",
     railPlacement: system?.railPlacement || "auto",
     enabled: system?.enabled ?? true,

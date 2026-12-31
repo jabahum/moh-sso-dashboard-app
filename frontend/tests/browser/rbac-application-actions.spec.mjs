@@ -440,3 +440,22 @@ test("A group is duplicated with its grants and opened", async ({ page }) => {
   ]);
   expect(errors).toEqual([]);
 });
+
+test("A new application registers with the form's defaults", async ({ page }) => {
+  const { errors, requests, main } = await rbacPage(page, ({ request, path }) => {
+    if (path === "/admin/rbac/systems" && request.method() === "POST")
+      return {
+        data: { ...request.postDataJSON(), lifecycleStatus: "draft", roles: [], accessRoles: [] },
+      };
+  });
+  await main.getByRole("button", { name: "Register application" }).click();
+  await main.getByRole("textbox", { name: "Client ID", exact: true }).fill("lab-reports");
+  await main.getByRole("textbox", { name: "Display name", exact: true }).fill("Lab Reports");
+  await main.getByRole("button", { name: "Register application" }).click();
+  await expect.poll(() => requests.filter((r) => r.method === "POST").length).toBe(1);
+  const [registration] = requests.filter((r) => r.method === "POST");
+  expect(registration.path).toBe("/admin/rbac/systems");
+  // Side navigation needs navigation entries, so a new application starts without it.
+  expect(registration.body).toMatchObject({ clientId: "lab-reports", displayInSideNav: false });
+  expect(errors).toEqual([]);
+});

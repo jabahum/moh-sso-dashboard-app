@@ -36,6 +36,7 @@ import {
   rbacApi,
   useGetRbacSystemQuery,
   useListRbacSystemsQuery,
+  useRegisterRbacSystemMutation,
   useUpdateRbacSystemMutation,
 } from "@moh-sso/rbac/api";
 import type { RbacSystem, UpsertRbacSystemPayload } from "@moh-sso/rbac/types";
@@ -833,7 +834,9 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
 
 function CreateSystemPanel({ onClose }: { onClose: () => void }) {
   const toast = useToast();
-  const [updateSystem, { isLoading: saving }] = useUpdateRbacSystemMutation();
+  // Register, never update: a client ID that is already taken is refused
+  // instead of overwriting that application's settings.
+  const [registerSystem, { isLoading: saving }] = useRegisterRbacSystemMutation();
   const [clientId, setClientId] = useState("");
   const [draft, setDraft] = useState<SystemDraft>({
     displayName: "",
@@ -888,8 +891,11 @@ function CreateSystemPanel({ onClose }: { onClose: () => void }) {
     }
     setValidationError("");
     try {
-      await updateSystem({ clientId: normalizedClientID, data: draft }).unwrap();
-      toast.success("System added", `${draft.displayName} was added to the registry.`);
+      await registerSystem({ ...draft, clientId: normalizedClientID }).unwrap();
+      toast.success(
+        "System registered",
+        `${draft.displayName} is registered. Finish its setup and activate it on Admin → RBAC.`,
+      );
       onClose();
     } catch (error) {
       const message = getApiErrorMessage(error, "Unable to add system.");
