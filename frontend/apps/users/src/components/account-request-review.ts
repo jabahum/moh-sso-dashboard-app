@@ -9,6 +9,16 @@ type System = {
 };
 
 /**
+ * The roles an application starts with when it is chosen for someone: its
+ * enabled roles that let them open it, or else its first enabled role.
+ */
+export function startingRoles(system: Pick<System, "accessRoles" | "roles">): string[] {
+  const enabled = system.roles.filter((role) => role.enabled).map((role) => role.name);
+  const opening = system.accessRoles.filter((role) => enabled.includes(role));
+  return opening.length > 0 ? opening : enabled.slice(0, 1);
+}
+
+/**
  * The roles a reviewer starts from: for each application asked for that can be
  * given, the enabled roles that open it (or its first enabled role).
  */
@@ -20,9 +30,7 @@ export function initialApplications(
   for (const clientId of requested) {
     const system = systems.find((s) => s.clientId === clientId);
     if (!system) continue;
-    const enabled = system.roles.filter((role) => role.enabled).map((role) => role.name);
-    const opening = system.accessRoles.filter((role) => enabled.includes(role));
-    const roles = opening.length > 0 ? opening : enabled.slice(0, 1);
+    const roles = startingRoles(system);
     if (roles.length > 0) out[clientId] = roles;
   }
   return out;

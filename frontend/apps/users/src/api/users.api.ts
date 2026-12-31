@@ -38,8 +38,6 @@ type CreateUserRequest = {
   phone_number?: string;
   job_title?: string;
   organisation?: string;
-  realm_roles?: string[];
-  client_roles?: Record<string, string[]>;
   send_invite?: boolean;
 };
 
@@ -69,8 +67,6 @@ const toCreateUserRequest = (payload: CreateUserPayload): CreateUserRequest => (
   phone_number: payload.phoneNumber,
   job_title: payload.jobTitle,
   organisation: payload.organisation,
-  realm_roles: payload.realmRoles,
-  client_roles: payload.clientRoles,
   send_invite: payload.sendInvite,
 });
 
@@ -83,8 +79,6 @@ const toUpdateUserRequest = (payload: Partial<CreateUserPayload>): UpdateUserReq
   phone_number: payload.phoneNumber,
   job_title: payload.jobTitle,
   organisation: payload.organisation,
-  realm_roles: payload.realmRoles,
-  client_roles: payload.clientRoles,
 });
 
 /** Cache tag of the whole-realm user list (listUsers). */

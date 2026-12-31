@@ -24,23 +24,21 @@ var errSelfDisable = apierror.New(http.StatusForbidden, "SELF_DISABLE_FORBIDDEN"
 var errSelfDelete = apierror.New(http.StatusForbidden, "SELF_DELETE_FORBIDDEN", "You cannot delete your own account")
 
 type CreateUserRequest struct {
-	Username         string `json:"username"`
-	Email            string `json:"email"`
-	FirstName        string `json:"first_name,omitempty"`
-	LastName         string `json:"last_name,omitempty"`
-	FullName         string `json:"full_name,omitempty"`
-	Enabled          *bool  `json:"enabled,omitempty"`
-	EmailVerified    *bool  `json:"email_verified,omitempty"`
-	RequirePwdChange *bool  `json:"require_pwd_change,omitempty"`
-	Password         string `json:"password,omitempty"`
+	Username      string `json:"username"`
+	Email         string `json:"email"`
+	FirstName     string `json:"first_name,omitempty"`
+	LastName      string `json:"last_name,omitempty"`
+	FullName      string `json:"full_name,omitempty"`
+	Enabled       *bool  `json:"enabled,omitempty"`
+	EmailVerified *bool  `json:"email_verified,omitempty"`
 	// SendInvite: nil (left out) or true emails the person a link to verify
-	// their email and set a password; false sends nothing.
-	SendInvite   *bool               `json:"send_invite,omitempty"`
-	RealmRoles   []string            `json:"realm_roles,omitempty"`
-	ClientRoles  map[string][]string `json:"client_roles,omitempty"`
-	PhoneNumber  string              `json:"phone_number,omitempty"`
-	JobTitle     string              `json:"job_title,omitempty"`
-	Organisation string              `json:"organisation,omitempty"`
+	// their email and set a password; false sends nothing. There is no
+	// password field: people set their own through that link. Roles are given
+	// separately, through the user access endpoints.
+	SendInvite   *bool  `json:"send_invite,omitempty"`
+	PhoneNumber  string `json:"phone_number,omitempty"`
+	JobTitle     string `json:"job_title,omitempty"`
+	Organisation string `json:"organisation,omitempty"`
 }
 
 type UpdateUserRequest struct {
@@ -252,15 +250,6 @@ func (s *Service) sendNewUserInvite(ctx context.Context, userID string) string {
 	return InviteSent
 }
 
-func (s *Service) CreateUser(
-	ctx context.Context,
-	req CreateUserRequest,
-	adminID uuid.UUID,
-) (*models.User, error) {
-	user, _, err := s.CreateUserAndInvite(ctx, req, adminID)
-	return user, err
-}
-
 // CreateUserAndInvite creates the account and, unless the request says not to,
 // emails the onboarding link once. It returns the email's outcome.
 func (s *Service) CreateUserAndInvite(
@@ -347,31 +336,19 @@ func (s *Service) CreateUserAndInvite(
 		TargetRole: "admin",
 		UserID:     user.ID,
 		Metadata: utils.MustJSON(map[string]any{
-			"user_id":            user.ID,
-			"username":           user.Username,
-			"email":              user.Email,
-			"first_name":         user.FirstName,
-			"last_name":          user.LastName,
-			"enabled":            user.Enabled,
-			"email_verified":     user.EmailVerified,
-			"onboarding_email":   invite,
-			"require_pwd_change": req.RequirePwdChange != nil && *req.RequirePwdChange,
-			"realm_roles":        req.RealmRoles,
-			"client_roles":       req.ClientRoles,
-			"admin_id":           adminID.String(),
+			"user_id":          user.ID,
+			"username":         user.Username,
+			"email":            user.Email,
+			"first_name":       user.FirstName,
+			"last_name":        user.LastName,
+			"enabled":          user.Enabled,
+			"email_verified":   user.EmailVerified,
+			"onboarding_email": invite,
+			"admin_id":         adminID.String(),
 		}),
 	})
 
 	return user, invite, nil
-}
-
-func (s *Service) UpdateUser(
-	ctx context.Context,
-	req UpdateUserRequest,
-	adminID uuid.UUID,
-) (*models.User, error) {
-	user, _, err := s.UpdateUserAndInvite(ctx, req, adminID)
-	return user, err
 }
 
 // UpdateUserAndInvite updates the account and, when it enables an account
@@ -495,16 +472,6 @@ func profileChanged(before, after models.User) bool {
 		before.FirstName != after.FirstName || before.LastName != after.LastName ||
 		before.EmailVerified != after.EmailVerified || before.PhoneNumber != after.PhoneNumber ||
 		before.JobTitle != after.JobTitle || before.Organisation != after.Organisation
-}
-
-func (s *Service) SetUserEnabled(
-	ctx context.Context,
-	userID uuid.UUID,
-	enabled bool,
-	adminID uuid.UUID,
-) error {
-	_, err := s.SetUserEnabledAndInvite(ctx, userID, enabled, adminID)
-	return err
 }
 
 // SetUserEnabledAndInvite enables or disables the account. Enabling an account

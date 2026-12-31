@@ -13,6 +13,7 @@ import { useGetUserAccessProfileQuery, useUpdateUserAccessMutation } from "@moh-
 import type { RbacPermission, RbacUserAccessProfile } from "@moh-sso/rbac/types";
 import { usePanelActions, FormInlineAlert, useToast } from "@moh-sso/framework";
 import "../user-components.scss";
+import { getApiErrorMessage } from "../api-error";
 
 type Props = { userId: string; userLabel?: string };
 type Selection = { realmRoles: string[]; clientRoles: Record<string, string[]> };
@@ -484,34 +485,4 @@ function InheritedSourceList({ sources }: { sources: InheritedSource[] }) {
       ))}
     </div>
   );
-}
-
-function getApiErrorMessage(error: unknown, fallback: string): string {
-  if (!error || typeof error !== "object") {
-    return fallback;
-  }
-
-  const maybeError = error as {
-    data?: {
-      message?: unknown;
-      error?: {
-        message?: unknown;
-      };
-    };
-    error?: unknown;
-  };
-
-  if (typeof maybeError.data?.message === "string") {
-    return maybeError.data.message;
-  }
-
-  if (typeof maybeError.data?.error?.message === "string") {
-    return maybeError.data.error.message;
-  }
-
-  if (typeof maybeError.error === "string") {
-    return maybeError.error;
-  }
-
-  return fallback;
 }

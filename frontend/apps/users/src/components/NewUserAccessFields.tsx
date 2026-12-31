@@ -2,6 +2,7 @@ import { Checkbox, ComboBox, FilterableMultiSelect, MultiSelect, Stack } from "@
 import { useDeferredValue, useMemo, useState } from "react";
 import { useListHealthContextsQuery } from "@moh-sso/rbac/api";
 import type { HealthContextNode, RbacAssignableSystemAccess } from "@moh-sso/rbac/types";
+import { startingRoles } from "./account-request-review";
 
 type Item = { id: string; text: string };
 
@@ -38,13 +39,7 @@ export function ApplicationAccessFields({
       const system = systems.find((s) => s.clientId === item.id);
       if (!system) continue;
       // A newly chosen application starts with the roles that let them open it.
-      const enabled = system.roles.filter((role) => role.enabled).map((role) => role.name);
-      const opening = system.accessRoles.filter((role) => enabled.includes(role));
-      next[item.id] = value[item.id]?.length
-        ? value[item.id]
-        : opening.length > 0
-          ? opening
-          : enabled.slice(0, 1);
+      next[item.id] = value[item.id]?.length ? value[item.id] : startingRoles(system);
     }
     onChange(next);
   };

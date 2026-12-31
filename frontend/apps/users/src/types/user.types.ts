@@ -31,7 +31,13 @@ export interface CreateUserPayload {
   phoneNumber?: string;
   jobTitle?: string;
   organisation?: string;
+  /**
+   * @deprecated Never applied: the server ignores roles sent with a create or
+   * update. Give access through the user access API (useUpdateUserAccessMutation
+   * in @moh-sso/rbac). Kept so existing callers still compile.
+   */
   realmRoles?: string[];
+  /** @deprecated Never applied; see realmRoles. */
   clientRoles?: Record<string, string[]>;
   /** Creating only: false skips the email to set a password; left out sends it. */
   sendInvite?: boolean;

@@ -40,13 +40,13 @@ func TestAccountChangesBecomePortalEvents(t *testing.T) {
 	service := NewService(repo, nil)
 	service.SetAccountEventHook(hook)
 
-	if err := service.SetUserEnabled(ctx, user, false, admin); err != nil {
+	if _, err := service.SetUserEnabledAndInvite(ctx, user, false, admin); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.SetUserEnabled(ctx, user, false, admin); err != nil { // no change, no event
+	if _, err := service.SetUserEnabledAndInvite(ctx, user, false, admin); err != nil { // no change, no event
 		t.Fatal(err)
 	}
-	if err := service.SetUserEnabled(ctx, user, true, admin); err != nil {
+	if _, err := service.SetUserEnabledAndInvite(ctx, user, true, admin); err != nil {
 		t.Fatal(err)
 	}
 	if err := service.DeleteUser(ctx, user, admin); err != nil {
@@ -64,7 +64,7 @@ func TestAccountChangesBecomePortalEvents(t *testing.T) {
 	// A person who uses no application produces no account event.
 	hook.events, hook.applications, hook.repo = nil, nil, nil
 	repo.user.Enabled = true
-	if err := service.SetUserEnabled(ctx, user, false, admin); err != nil || len(hook.events) != 0 {
+	if _, err := service.SetUserEnabledAndInvite(ctx, user, false, admin); err != nil || len(hook.events) != 0 {
 		t.Fatalf("no applications: %v %v", hook.events, err)
 	}
 }

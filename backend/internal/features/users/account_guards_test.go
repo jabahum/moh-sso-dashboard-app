@@ -194,7 +194,7 @@ func TestChangingTheEmailClearsVerification(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			id := uuid.New()
 			repo := &statusRepository{user: models.User{ID: id.String(), Username: "worker", Email: "worker@example.invalid", Enabled: true, EmailVerified: true}}
-			user, err := NewService(repo, nil).UpdateUser(context.Background(), UpdateUserRequest{ID: id.String(), Email: tc.email, EmailVerified: &verified}, uuid.New())
+			user, _, err := NewService(repo, nil).UpdateUserAndInvite(context.Background(), UpdateUserRequest{ID: id.String(), Email: tc.email, EmailVerified: &verified}, uuid.New())
 			if err != nil || user.EmailVerified != tc.want {
 				t.Fatalf("emailVerified = %v (err %v), want %v", user != nil && user.EmailVerified, err, tc.want)
 			}

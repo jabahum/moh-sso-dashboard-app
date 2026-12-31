@@ -47,7 +47,7 @@ func (r *profileRepository) UpdateUser(user *models.User) error {
 func TestCreateUserNormalisesContactAndWorkDetails(t *testing.T) {
 	repo := &profileRepository{}
 	service := NewService(repo, nil)
-	_, err := service.CreateUser(context.Background(), CreateUserRequest{
+	_, _, err := service.CreateUserAndInvite(context.Background(), CreateUserRequest{
 		Username:     "ada",
 		Email:        "ada@example.org",
 		PhoneNumber:  "0772 123 456",
@@ -70,7 +70,7 @@ func TestCreateUserRejectsBadDetailsAsValidationErrors(t *testing.T) {
 		"control char": {Organisation: "MoH\u0007"},
 	} {
 		req.Username, req.Email = "ada", "ada@example.org"
-		_, err := service.CreateUser(context.Background(), req, uuid.New())
+		_, _, err := service.CreateUserAndInvite(context.Background(), req, uuid.New())
 		var apiErr *apierror.APIError
 		if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusBadRequest {
 			t.Fatalf("%s: err = %v", name, err)
@@ -85,7 +85,7 @@ func TestUpdateUserKeepsOmittedDetailsAndClearsEmptyOnes(t *testing.T) {
 	}}
 	service := NewService(repo, nil)
 	empty, title := "", "Data Manager"
-	if _, err := service.UpdateUser(context.Background(), UpdateUserRequest{
+	if _, _, err := service.UpdateUserAndInvite(context.Background(), UpdateUserRequest{
 		ID:           uuid.NewString(),
 		JobTitle:     &title,
 		Organisation: &empty,

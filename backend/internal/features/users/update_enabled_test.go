@@ -36,7 +36,7 @@ func TestEditingEnabledAnnouncesLikeTheToggle(t *testing.T) {
 		t.Helper()
 		hook.events, notes.sent = nil, nil
 		req.ID = user.String()
-		if _, err := service.UpdateUser(ctx, req, admin); err != nil {
+		if _, _, err := service.UpdateUserAndInvite(ctx, req, admin); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if got := strings.Join(hook.events, "|"); got != wantEvents {
