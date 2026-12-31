@@ -12,6 +12,41 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 MODULE_PATH = 'github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements'
 
+MIGRATIONS = ROOT / 'backend/internal/db/migrations'
+# The portal migrations that build the Announcements tables, applied in order
+# on top of the host stand-ins in schema.sql, so the checks run against the
+# real schema.
+ANNOUNCEMENT_MIGRATIONS = [
+    '000006_create_announcements_schema',
+    '000025_add_announcement_email_notification_columns',
+    '000028_create_announcement_attachments',
+    '000029_add_announcement_link_label',
+    '000036_add_announcement_sms_notification_columns',
+    '000039_add_announcement_group_audience',
+    '000058_add_announcement_health_context_audience',
+    '000087_announcement_delivery_and_attachment_blobs',
+    '000090_announcement_times_with_time_zone',
+]
+# Migrations that mention announcements but change only host tables.
+HOST_ONLY_MIGRATIONS = {
+    '000082_portal_event_secrets_and_announcements': 'platform event log',
+    '000088_notifications_announcement_index': 'notifications index',
+}
+
+
+def announcement_migrations():
+    """The migrations to apply, refusing any announcement migration that is
+    in neither list, so a new one cannot be left out of these checks."""
+    mentioned = sorted(path.name[:-len('.up.sql')] for path in MIGRATIONS.glob('*.up.sql')
+                       if 'announcement' in path.read_text().lower())
+    unknown = [name for name in mentioned
+               if name not in ANNOUNCEMENT_MIGRATIONS and name not in HOST_ONLY_MIGRATIONS]
+    if unknown:
+        raise RuntimeError('add these migrations to ANNOUNCEMENT_MIGRATIONS or HOST_ONLY_MIGRATIONS: '
+                           + ', '.join(unknown))
+    return [MIGRATIONS / (name + '.up.sql') for name in ANNOUNCEMENT_MIGRATIONS]
+
+
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, capture_output=True, text=True, **kwargs)
 
@@ -35,6 +70,8 @@ def main(consumer_source='testdata/postgres-consumer/main.go'):
         else:
             raise RuntimeError('Disposable PostgreSQL did not become ready')
         sql = (ROOT / 'backend/modules/announcements/testdata/postgres-consumer/schema.sql').read_text()
+        sql += '\n'.join(migration.read_text() for migration in announcement_migrations())
+        sql += (ROOT / 'backend/modules/announcements/testdata/postgres-consumer/fixtures.sql').read_text()
         run('docker', 'exec', '-i', name, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', input=sql)
         bindings = json.loads(run('docker', 'inspect', name).stdout)[0]['NetworkSettings']['Ports']['5432/tcp']
         port = bindings[0]['HostPort']

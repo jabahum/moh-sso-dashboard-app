@@ -69,12 +69,6 @@ func (p *deliveryRecorder) Publish(_ context.Context, item Notification) error {
 	return nil
 }
 
-type rejectingNormalizer struct{}
-
-func (rejectingNormalizer) NormalizeAttachments([]Attachment) ([]Attachment, error) {
-	return nil, errors.New("attachment type not allowed")
-}
-
 func emailAnnouncement() Announcement {
 	return Announcement{ID: uuid.New(), Title: "Outage", Status: AnnouncementStatusDRAFT,
 		AudienceType: AnnouncementAudienceTypeALLUSERS, NotifyByEmail: true}

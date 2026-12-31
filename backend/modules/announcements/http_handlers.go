@@ -189,6 +189,19 @@ func (h *httpHandler) adminAnnouncementResponses(ctx *httpRequest, items []annou
 // feeds, which carry no internal fields.
 func (h *httpHandler) feedAnnouncementResponses(ctx *httpRequest, items []announcement) []FeedAnnouncementResponse {
 	res := make([]FeedAnnouncementResponse, len(items))
+	if batch, ok := h.announcementService.repo.(AttachmentBatchLister); ok && len(items) > 0 {
+		ids := make([]uuid.UUID, len(items))
+		for i, item := range items {
+			ids[i] = item.ID
+		}
+		byAnnouncement, err := batch.ListAttachmentsForAnnouncements(ctx.Request.Context(), ids)
+		if err == nil {
+			for i, item := range items {
+				res[i] = toFeedAnnouncementResponse(item, byAnnouncement[item.ID])
+			}
+			return res
+		}
+	}
 	for i, item := range items {
 		attachments, err := h.announcementService.ListAttachments(ctx.Request.Context(), item.ID)
 		if err != nil {
@@ -322,6 +335,11 @@ func (h *httpHandler) CreateAnnouncement(c *httpRequest) {
 		return
 	}
 
+	// Without an audience the announcement would go to everyone.
+	if strings.TrimSpace(req.AudienceType) == "" {
+		c.fail(http.StatusBadRequest, "BAD_REQUEST", "audience_type is required")
+		return
+	}
 	// Creation only needs write permission, so a non-draft status must not be
 	// inserted directly: that skipped the publish permission and the publish
 	// lifecycle (published_at/by, email and SMS). Insert a draft, then run the
@@ -344,6 +362,10 @@ func (h *httpHandler) CreateAnnouncement(c *httpRequest) {
 		}
 	default:
 		c.fail(http.StatusBadRequest, "BAD_REQUEST", "status must be DRAFT, SCHEDULED or PUBLISHED when creating an announcement")
+		return
+	}
+	if msg := scheduleProblem(announcementStatusValue(req.Status), publishAt, expiresAt); msg != "" {
+		c.fail(http.StatusBadRequest, "BAD_REQUEST", msg)
 		return
 	}
 
@@ -638,6 +660,16 @@ func (h *httpHandler) UpdateAnnouncement(c *httpRequest) {
 			c.reject(err)
 			return
 		}
+	}
+	effectiveStatus := current.Status
+	if targetStatus != "" {
+		effectiveStatus = targetStatus
+	}
+	// An edit that leaves an announcement scheduled without a publish time, or
+	// expiring before it goes out, would leave it stuck as scheduled.
+	if msg := scheduleProblem(effectiveStatus, publishAt, expiresAt); msg != "" {
+		c.fail(http.StatusBadRequest, "BAD_REQUEST", msg)
+		return
 	}
 
 	clientIDs, userIDs, groupIDs, healthContextIDs, ok := parseAnnouncementAudienceSelection(
@@ -1419,3 +1451,15 @@ func (h *httpHandler) ListAnnouncementsForClient(c *httpRequest) { h.listVisible
 func (h *httpHandler) ListAnnouncementsForRole(c *httpRequest)   { h.listVisible(c) }
 func (h *httpHandler) ListAnnouncementsForUser(c *httpRequest)   { h.listVisible(c) }
 func (h *httpHandler) ListMyAnnouncements(c *httpRequest)        { h.listVisible(c) }
+
+// scheduleProblem explains why these times cannot go with this status, or
+// returns "" when they can.
+func scheduleProblem(status AnnouncementStatus, publishAt, expiresAt sql.NullTime) string {
+	if status == AnnouncementStatusSCHEDULED && !publishAt.Valid {
+		return "publish_at is required to schedule an announcement"
+	}
+	if publishAt.Valid && expiresAt.Valid && !expiresAt.Time.After(publishAt.Time) {
+		return "expires_at must be after publish_at"
+	}
+	return ""
+}

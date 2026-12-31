@@ -8,6 +8,25 @@ Version `v0.3.0` is the current release under
 dependency with reviewed checksums; integrations upgrade independently.
 Local/unversioned consumers report `dev`.
 
+`v0.8.0` changes from `v0.7.0`:
+
+- Feeds are filtered in the database: one query (`FeedCandidateLister`,
+  implemented by the PostgreSQL repository) matches everyone, admin, user, role
+  and client audiences and any role or client selector, in the stored order
+  (pinned, then priority). Only group and health-context announcements are
+  checked against the host, and their members are reused for one minute, so a
+  membership change shows in feeds within a minute. Attachments for a feed page
+  load in one query (`AttachmentBatchLister`). Other repositories keep the
+  previous behaviour.
+- Create needs `audience_type` (400 without it) instead of reaching everyone.
+- Create and update refuse an expiry that is not after the publish time, and an
+  update that would leave an announcement scheduled without a publish time.
+- Unticking SMS clears the SMS text.
+- Unused mappers and test helpers removed.
+- The PostgreSQL package check now runs against the portal's migrations rather
+  than a copy of them, and fails when a new announcement migration is not
+  listed.
+
 `v0.7.0` changes from `v0.6.0`:
 
 - Related links must be `https://` or `http://` web addresses, `mailto:`

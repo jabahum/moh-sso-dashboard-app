@@ -238,7 +238,6 @@ func TestJSONRequiredFieldsAndBodyLimit(t *testing.T) {
 type audiencePageRepo struct {
 	Repository
 	rows []Announcement
-	user uuid.UUID
 }
 
 func (r audiencePageRepo) ListActivePublished(_ context.Context, p ListActivePublishedAnnouncementsParams) ([]Announcement, error) {

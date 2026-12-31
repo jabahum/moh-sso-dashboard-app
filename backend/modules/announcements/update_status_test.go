@@ -72,7 +72,7 @@ func updateModule(t *testing.T, repo *updateRepo, canPublish bool) *Module {
 }
 
 func putStatus(id uuid.UUID, status string) *http.Request {
-	body := `{"title":"Edited","message":"Body","level":"INFO","audience_type":"ALL_USERS","status":"` + status + `"}`
+	body := `{"title":"Edited","message":"Body","level":"INFO","audience_type":"ALL_USERS","publish_at":"2099-01-01T08:00:00Z","status":"` + status + `"}`
 	req := httptest.NewRequest(http.MethodPut, "/admin/announcements/"+id.String(), strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	return req
@@ -134,7 +134,10 @@ func TestUpdateRejectsScheduleWithoutPublishAt(t *testing.T) {
 	id := uuid.New()
 	repo := &updateRepo{item: Announcement{ID: id, Status: AnnouncementStatusDRAFT}}
 	w := httptest.NewRecorder()
-	updateModule(t, repo, true).ServeHTTP(w, putStatus(id, "SCHEDULED"))
+	req := httptest.NewRequest(http.MethodPut, "/admin/announcements/"+id.String(),
+		strings.NewReader(`{"title":"T","message":"B","audience_type":"ALL_USERS","status":"SCHEDULED"}`))
+	req.Header.Set("Content-Type", "application/json")
+	updateModule(t, repo, true).ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || repo.updates != 0 {
 		t.Fatalf("got %d, updates=%d", w.Code, repo.updates)
 	}
@@ -205,5 +208,24 @@ func TestRestoringALiveAnnouncementNeedsPublishPermission(t *testing.T) {
 	plain := &updateRepo{}
 	if w := restoreAs(t, plain, false, id); w.Code != http.StatusForbidden {
 		t.Fatalf("restore without a status reader: got %d", w.Code)
+	}
+}
+
+// PUT replaces the whole announcement, so it must keep a scheduled one
+// schedulable: a publish time, and an expiry after it.
+func TestUpdateKeepsScheduledAnnouncementsValid(t *testing.T) {
+	id := uuid.New()
+	for name, body := range map[string]string{
+		"no publish time":           `{"title":"T","message":"B","audience_type":"ALL_USERS"}`,
+		"expires before publishing": `{"title":"T","message":"B","audience_type":"ALL_USERS","publish_at":"2099-01-02T08:00:00Z","expires_at":"2099-01-01T08:00:00Z"}`,
+	} {
+		repo := &updateRepo{item: Announcement{ID: id, Status: AnnouncementStatusSCHEDULED}}
+		req := httptest.NewRequest(http.MethodPut, "/admin/announcements/"+id.String(), strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		updateModule(t, repo, true).ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest || repo.updates != 0 {
+			t.Fatalf("%s: got %d updates=%d", name, w.Code, repo.updates)
+		}
 	}
 }
