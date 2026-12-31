@@ -44,7 +44,7 @@ func TestALockedRequestCannotBeDecided(t *testing.T) {
 	if _, err := f.service.ApproveAccountRequest(ctx, request.ID, approval(), uuid.New()); !errors.Is(err, ErrAccountRequestBusy) {
 		t.Fatalf("approve while held: %v", err)
 	}
-	if _, err := f.service.RejectAccountRequest(ctx, request.ID, "", uuid.New()); !errors.Is(err, ErrAccountRequestBusy) {
+	if _, err := f.service.RejectAccountRequest(ctx, request.ID, "", true, uuid.New()); !errors.Is(err, ErrAccountRequestBusy) {
 		t.Fatalf("reject while held: %v", err)
 	}
 	if len(f.repo.writes) != 0 || f.store.requests[0].Status != AccountRequestPending {

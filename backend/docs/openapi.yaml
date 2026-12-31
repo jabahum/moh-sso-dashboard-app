@@ -8340,6 +8340,9 @@ components:
       type: object
     users.rejectAccountRequestInput:
       properties:
+        email_applicant:
+          nullable: true
+          type: boolean
         note:
           type: string
       type: object

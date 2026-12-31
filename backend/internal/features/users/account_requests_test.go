@@ -431,7 +431,7 @@ func TestApprovingCreatesTheAccountWithItsApplicationsAndEmailsTheLink(t *testin
 	if _, err := f.service.ApproveAccountRequest(context.Background(), request.ID, approval(), reviewer); !errors.Is(err, ErrAccountRequestDecided) {
 		t.Fatalf("approve twice: %v", err)
 	}
-	if _, err := f.service.RejectAccountRequest(context.Background(), request.ID, "", reviewer); !errors.Is(err, ErrAccountRequestDecided) {
+	if _, err := f.service.RejectAccountRequest(context.Background(), request.ID, "", true, reviewer); !errors.Is(err, ErrAccountRequestDecided) {
 		t.Fatalf("reject after approval: %v", err)
 	}
 	if len(f.repo.writes) != 1 {
@@ -492,11 +492,29 @@ func TestApprovalReportsWhatWasLeftUndoneOnceTheAccountExists(t *testing.T) {
 	}
 }
 
+// A reviewer can reject a request that looks made up without emailing the
+// address on it; the admins' record says so.
+func TestRejectingWithoutEmailingTheAddress(t *testing.T) {
+	f := newAccountRequestFixture()
+	request := submitted(t, f)
+	before := len(f.notes.sent)
+	if _, err := f.service.RejectAccountRequest(context.Background(), request.ID, "", false, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.notes.sent) != before+1 {
+		t.Fatalf("%d new notices, want the admins' one", len(f.notes.sent)-before)
+	}
+	last := f.notes.sent[len(f.notes.sent)-1]
+	if len(last.Deliveries) != 0 || !strings.Contains(last.Message, "they were not emailed") {
+		t.Fatalf("notice: %+v", last)
+	}
+}
+
 func TestRejectingRecordsTheNoteAndCreatesNothing(t *testing.T) {
 	f := newAccountRequestFixture()
 	request := submitted(t, f)
 	reviewer := uuid.New()
-	rejected, err := f.service.RejectAccountRequest(context.Background(), request.ID, " Ask your supervisor first ", reviewer)
+	rejected, err := f.service.RejectAccountRequest(context.Background(), request.ID, " Ask your supervisor first ", true, reviewer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,11 +535,28 @@ func TestRejectingRecordsTheNoteAndCreatesNothing(t *testing.T) {
 		!strings.Contains(email.TemplateData["Message"].(string), "Ask your supervisor first") {
 		t.Fatalf("rejection email: %+v", email)
 	}
+	// Anyone can type an address into the public form, so the email repeats
+	// nothing the requester wrote but the address, and says what to do if the
+	// reader never asked.
+	request2 := validAccountRequest()
+	for _, typed := range []string{strings.TrimSpace(request2.FirstName), strings.TrimSpace(request2.LastName)} {
+		for key, value := range email.TemplateData {
+			if text, ok := value.(string); ok && strings.Contains(text, typed) {
+				t.Fatalf("email %s repeats the typed name: %q", key, text)
+			}
+		}
+		if name, _ := email.Recipient["name"].(string); strings.Contains(name, typed) {
+			t.Fatalf("recipient name repeats the typed name: %q", name)
+		}
+	}
+	if !strings.Contains(email.TemplateData["Message"].(string), "If you did not, you can ignore this email") {
+		t.Fatalf("no word for someone who never asked: %q", email.TemplateData["Message"])
+	}
 	// Once rejected, the same address can ask again.
 	if err := f.service.SubmitAccountRequest(context.Background(), validAccountRequest()); err != nil || len(f.store.requests) != 2 {
 		t.Fatalf("asking again: %v (%d)", err, len(f.store.requests))
 	}
-	if _, err := f.service.RejectAccountRequest(context.Background(), uuid.NewString(), "", reviewer); !errors.Is(err, ErrAccountRequestNotFound) {
+	if _, err := f.service.RejectAccountRequest(context.Background(), uuid.NewString(), "", true, reviewer); !errors.Is(err, ErrAccountRequestNotFound) {
 		t.Fatalf("unknown request: %v", err)
 	}
 }

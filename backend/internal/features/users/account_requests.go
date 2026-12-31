@@ -246,8 +246,9 @@ func (s *Service) SubmitAccountRequest(ctx context.Context, input AccountRequest
 			"applications":       request.Applications,
 		}),
 	}
-	// Someone is waiting for an account, so admins are also emailed: once for
-	// the first request in an hour, so a burst of requests sends one email.
+	// Admins hear about the first request in an hour, in the portal and by
+	// email, so a burst of requests (or a script) does not bury them. Later
+	// ones wait in Users → Account requests, whose count shows them.
 	recent, err := s.accountRequests.PendingSince(ctx, time.Now().Add(-accountRequestEmailGap), request.ID)
 	if err == nil && recent == 0 {
 		s.attachAdminEmailDelivery(
@@ -272,8 +273,8 @@ func (s *Service) SubmitAccountRequest(ctx context.Context, input AccountRequest
 				),
 			},
 		)
+		s.notify(ctx, notification)
 	}
-	s.notify(ctx, notification)
 	if err := s.accountRequests.DeleteDecidedBefore(ctx, time.Now().Add(-accountRequestRetention)); err != nil {
 		log.Printf("WARN: old account requests were not deleted: %v", err)
 	}
@@ -592,7 +593,10 @@ func (s *Service) accountGrants(ctx context.Context, chosen map[string][]string)
 
 // RejectAccountRequest records the decision and emails the person who asked;
 // no account is created.
-func (s *Service) RejectAccountRequest(ctx context.Context, id, note string, actorID uuid.UUID) (*AccountRequest, error) {
+// RejectAccountRequest records the decision. emailApplicant tells the address
+// on the request; a reviewer turns it off for a request that looks made up,
+// since anyone can type someone else's email into the public form.
+func (s *Service) RejectAccountRequest(ctx context.Context, id, note string, emailApplicant bool, actorID uuid.UUID) (*AccountRequest, error) {
 	if err := s.accountRequestsReady(); err != nil {
 		return nil, err
 	}
@@ -609,45 +613,54 @@ func (s *Service) RejectAccountRequest(ctx context.Context, id, note string, act
 	if err != nil {
 		return nil, err
 	}
-	s.notifyAccountRequestRejected(ctx, *decided)
+	s.notifyAccountRequestRejected(ctx, *decided, emailApplicant)
 	return decided, nil
 }
 
-// notifyAccountRequestRejected emails the person who asked, with the
-// reviewer's note, so they are not left waiting. They have no account, so the
-// only in-portal record goes to the user administrators who review requests.
-func (s *Service) notifyAccountRequestRejected(ctx context.Context, request AccountRequest) {
+// notifyAccountRequestRejected tells the user administrators who review
+// requests and, unless the reviewer chose not to, emails the address on the
+// request with the reviewer's note so the person is not left waiting.
+//
+// The email uses nothing the requester typed but the address: the form is
+// public, so the name could be anyone's words sent under the portal's name.
+func (s *Service) notifyAccountRequestRejected(ctx context.Context, request AccountRequest, emailApplicant bool) {
 	email := strings.TrimSpace(request.Email)
-	if email == "" {
-		return
-	}
+	emailApplicant = emailApplicant && email != ""
 	name := strings.TrimSpace(request.FirstName + " " + request.LastName)
 	t := models.AccountRequestRejected
-	told := fmt.Sprintf("Your request for a %s account was not approved.", s.platformName())
+	told := fmt.Sprintf("A request for a %s account was made with this email address, and it was not approved.", s.platformName())
 	if request.DecisionNote != "" {
 		told += " Note from the reviewer: " + request.DecisionNote
 	}
-	told += " You can send a new request from the portal's sign-in page."
+	told += " If you asked for it, you can send a new request from the portal's sign-in page. If you did not, you can ignore this email: no account was created."
+	admins := fmt.Sprintf("%s's account request was not approved; they were told by email", name)
+	if !emailApplicant {
+		admins = fmt.Sprintf("%s's account request was not approved; they were not emailed", name)
+	}
 	portal := ""
 	if s.cfg != nil {
 		portal = strings.TrimSpace(s.cfg.FrontendBaseURL)
 	}
-	s.notify(ctx, models.Notification{
+	notification := models.Notification{
 		Type:       string(t),
 		Title:      t.Title(),
 		Severity:   t.Severity(),
-		Message:    fmt.Sprintf("%s's account request was not approved; they were told by email", name),
+		Message:    admins,
 		TargetRole: "admin",
 		Metadata: utils.MustJSON(map[string]any{
 			"account_request_id": request.ID,
 			"organisation":       request.Organisation,
+			"applicant_emailed":  emailApplicant,
 		}),
-		Deliveries: []models.NotificationDeliveryRequest{{
+	}
+	if emailApplicant {
+		notification.Deliveries = []models.NotificationDeliveryRequest{{
 			Channel:      models.NotificationChannelEmail,
-			Recipient:    map[string]any{"name": name, "email": email},
+			Recipient:    map[string]any{"email": email},
 			TemplateName: "notification",
 			TemplateData: map[string]any{
-				"Name":        name,
+				// Not the name on the request; see above.
+				"Name":        "there",
 				"Platform":    s.platformName(),
 				"Subject":     t.Title(),
 				"Heading":     t.Title(),
@@ -657,6 +670,7 @@ func (s *Service) notifyAccountRequestRejected(ctx context.Context, request Acco
 			},
 			Payload:     map[string]any{"subject": t.Title(), "text_body": told},
 			MaxAttempts: 5,
-		}},
-	})
+		}}
+	}
+	s.notify(ctx, notification)
 }

@@ -19,9 +19,9 @@ func emailed(notification models.Notification) bool {
 	return false
 }
 
-// A burst of requests sends admins one email; each request still gets its
-// in-app notification. After a quiet hour the next request is emailed again.
-func TestAccountRequestEmailsAreSentOncePerHour(t *testing.T) {
+// A burst of requests tells admins once, in the portal and by email; the rest
+// wait in the request list. After a quiet hour the next request is told again.
+func TestAccountRequestNoticesAreSentOncePerHour(t *testing.T) {
 	ctx := context.Background()
 	f := newAccountRequestFixture()
 	cfg := &config.Config{}
@@ -34,11 +34,8 @@ func TestAccountRequestEmailsAreSentOncePerHour(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(f.notes.sent) != 3 {
-		t.Fatalf("%d notifications, want one per request", len(f.notes.sent))
-	}
-	if !emailed(f.notes.sent[0]) || emailed(f.notes.sent[1]) || emailed(f.notes.sent[2]) {
-		t.Fatal("only the first request of the hour is emailed")
+	if len(f.notes.sent) != 1 || !emailed(f.notes.sent[0]) || len(f.store.requests) != 3 {
+		t.Fatalf("%d notices for 3 stored requests, want one, emailed", len(f.notes.sent))
 	}
 
 	for _, request := range f.store.requests {
@@ -49,8 +46,8 @@ func TestAccountRequestEmailsAreSentOncePerHour(t *testing.T) {
 	if err := f.service.SubmitAccountRequest(ctx, later); err != nil {
 		t.Fatal(err)
 	}
-	if !emailed(f.notes.sent[3]) {
-		t.Fatal("a request after a quiet hour was not emailed")
+	if len(f.notes.sent) != 2 || !emailed(f.notes.sent[1]) {
+		t.Fatal("a request after a quiet hour was not told")
 	}
 }
 

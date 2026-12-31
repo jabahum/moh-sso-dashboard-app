@@ -21,14 +21,14 @@ The request form replaces the Ministry's Google access form and asks the same qu
 
 Applications every account already gets (reports, documents, the issue tracker) are not offered.
 
-Nothing is created when someone sends the form. Administrators get a notification in the portal for each request, and an email to `SYSTEM_ADMIN_EMAIL` with the answers for the first request in an hour (later ones in that hour are in the portal only). The request waits under **Admin → Users → Account requests** for anyone with `users:write`; the button shows how many are waiting. **Review** shows the answers and prefills:
+Nothing is created when someone sends the form. Administrators are told about the first request in an hour: a notification in the portal and an email to `SYSTEM_ADMIN_EMAIL` with the answers. Later requests in that hour are not announced one by one; they wait in the list, and its button shows how many. The request waits under **Admin → Users → Account requests** for anyone with `users:write`; the button shows how many are waiting. **Review** shows the answers and prefills:
 - the **username**, from the part of the email before the @;
 - the **work area**, when the district matches a district or city in health contexts;
 - each application asked for, with the role that opens it.
 
 Change any of them, then:
 - **Approve and create account** (also needs `users:roles:write`) creates the enabled account with the person's details, gives the application roles and work area, and sends the one email to set a password, as in step 1. If the account cannot be created (for example the username or email is taken), the request stays waiting and says why. If a later step fails (a role, the work area or the email), the account still exists, the request is approved, and the message lists what to finish by hand.
-- **Reject** keeps the note with the decision and creates nothing.
+- **Reject** keeps the note with the decision and creates nothing. Unless you untick **email the decision to this address**, the address on the request is emailed the decision and your note. The email does not repeat the name typed on the form and tells anyone who never asked to ignore it. Untick it for a request that looks made up: the form is public, so anyone can type someone else's email.
 
 The form answers the same way whether or not an email address already has a request waiting, so it cannot be used to find out who has asked. Each email address can have one waiting request. The form accepts 5 sends a minute from one IP address.
 
