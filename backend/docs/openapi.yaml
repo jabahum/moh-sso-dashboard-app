@@ -4118,6 +4118,13 @@ components:
         version:
           type: string
       type: object
+    notifications.ConfirmPhoneVerificationRequest:
+      properties:
+        code:
+          type: string
+      required:
+        - code
+      type: object
     notifications.CountResponse:
       properties:
         count:
@@ -7096,6 +7103,17 @@ components:
           nullable: true
           type: string
         updated_by:
+          type: string
+      type: object
+    service.PhoneVerificationSent:
+      properties:
+        expires_at:
+          format: date-time
+          type: string
+        resend_after:
+          format: date-time
+          type: string
+        sent_to:
           type: string
       type: object
     sessions.SessionResponse:
@@ -40743,6 +40761,172 @@ paths:
       tags:
         - notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).UpdateNotificationPreferences
+  /api/v1/notifications/preferences/phone/verification:
+    post:
+      operationId: post_api_v1_notifications_preferences_phone_verification
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/service.PhoneVerificationSent'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Gateway
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Send Phone Verification Code
+      tags:
+        - notifications
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).SendPhoneVerificationCode
+  /api/v1/notifications/preferences/phone/verify:
+    post:
+      operationId: post_api_v1_notifications_preferences_phone_verify
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/notifications.ConfirmPhoneVerificationRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/notifications.NotificationPreferencesResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Gateway
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Confirm Phone Verification Code
+      tags:
+        - notifications
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).ConfirmPhoneVerificationCode
   /api/v1/platform/access-requests/{id}:
     get:
       description: 'Returns an access request the calling application filed under its own ID: status pending, approved, rejected or cancelled, and when it was decided. Requires access-requests:write. Another application''s request answers 404.'

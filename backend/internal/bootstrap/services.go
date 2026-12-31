@@ -37,6 +37,7 @@ type services struct {
 	SMTP                    worker.EmailSender
 	SMS                     service.SMSService
 	Notifications           service.NotificationsService
+	PhoneVerification       *service.PhoneVerificationService
 	Auth                    service.AuthService
 	Audit                   *service.AuditService
 	StorageLocations        storagelocationfeature.Service
@@ -313,11 +314,17 @@ func buildServices(deps serviceDependencies) services {
 	emailFeatureService.SetHealthContextService(healthContextService)
 
 	return services{
-		Email:                   emailService,
-		EmailFeature:            emailFeatureService,
-		SMTP:                    smtpService,
-		SMS:                     smsService,
-		Notifications:           notificationsService,
+		Email:         emailService,
+		EmailFeature:  emailFeatureService,
+		SMTP:          smtpService,
+		SMS:           smsService,
+		Notifications: notificationsService,
+		PhoneVerification: service.NewPhoneVerificationService(
+			deps.Repositories.NotificationPreferences,
+			deps.Repositories.PhoneVerification,
+			smsService,
+			deps.Config.Notification.PlatformName,
+		),
 		Auth:                    authService,
 		Audit:                   auditService,
 		StorageLocations:        storageLocationService,

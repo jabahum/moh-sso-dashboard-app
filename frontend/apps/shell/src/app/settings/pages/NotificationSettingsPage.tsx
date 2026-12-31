@@ -3,9 +3,19 @@ import { Button, Checkbox, InlineNotification, TextInput, Tile } from "@carbon/r
 import { Notification, Save } from "@carbon/react/icons";
 
 import {
+  type PhoneVerificationSent,
+  useConfirmPhoneVerificationCodeMutation,
   useGetNotificationPreferencesQuery,
+  useSendPhoneVerificationCodeMutation,
   useUpdateNotificationPreferencesMutation,
 } from "@/app/api/notifications.api";
+
+function apiErrorMessage(error: unknown): string | undefined {
+  const data = (error as { data?: { error?: { message?: unknown }; message?: unknown } })?.data;
+  if (typeof data?.error?.message === "string") return data.error.message;
+  if (typeof data?.message === "string") return data.message;
+  return undefined;
+}
 
 export default function NotificationSettingsPage() {
   const { data: notificationPreferences, isLoading: preferencesLoading } =
@@ -18,6 +28,49 @@ export default function NotificationSettingsPage() {
   const [quietHoursStart, setQuietHoursStart] = useState("");
   const [quietHoursEnd, setQuietHoursEnd] = useState("");
   const [saved, setSaved] = useState(false);
+  const [
+    sendPhoneVerificationCode,
+    { isLoading: codeSending, error: sendError, reset: resetSend },
+  ] = useSendPhoneVerificationCodeMutation();
+  const [confirmPhoneVerificationCode, { isLoading: codeChecking, error: confirmError }] =
+    useConfirmPhoneVerificationCodeMutation();
+  const [codeSent, setCodeSent] = useState<PhoneVerificationSent | null>(null);
+  const [code, setCode] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+
+  // Tick while waiting to allow a resend, so the button enables on time.
+  useEffect(() => {
+    if (!codeSent) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [codeSent]);
+
+  const savedPhone = notificationPreferences?.phone_number ?? "";
+  const phoneVerified = Boolean(notificationPreferences?.phone_verified);
+  const phoneEdited = phoneNumber.trim() !== savedPhone.trim();
+  const resendWait = codeSent
+    ? Math.max(0, Math.ceil((Date.parse(codeSent.resend_after) - now) / 1000))
+    : 0;
+
+  const sendCode = async () => {
+    try {
+      setCodeSent(await sendPhoneVerificationCode().unwrap());
+      setCode("");
+    } catch {
+      // The error is shown below.
+    }
+  };
+
+  const confirmCode = async () => {
+    try {
+      await confirmPhoneVerificationCode({ code: code.trim() }).unwrap();
+      setCodeSent(null);
+      setCode("");
+      resetSend();
+    } catch {
+      // The error is shown below.
+    }
+  };
 
   useEffect(() => {
     if (!notificationPreferences) {
@@ -113,22 +166,91 @@ export default function NotificationSettingsPage() {
             still arrive straight away. Times are in East Africa Time.
           </p>
 
-          {notificationPreferences?.phone_verified ? (
+          {savedPhone && !phoneEdited && phoneVerified ? (
             <InlineNotification
               kind="success"
               lowContrast
               hideCloseButton
               title="Phone verified"
-              subtitle="SMS delivery is allowed for this number."
+              subtitle="Announcement and notification SMS can reach this number."
             />
-          ) : smsEnabled ? (
+          ) : null}
+
+          {savedPhone && phoneEdited ? (
             <InlineNotification
-              kind="warning"
+              kind="info"
               lowContrast
               hideCloseButton
-              title="Phone verification pending"
-              subtitle="SMS can be configured now. Verification can be enforced before production sends."
+              title="Save to change your number"
+              subtitle="A new number needs verifying before SMS reaches it."
             />
+          ) : null}
+
+          {savedPhone && !phoneEdited && !phoneVerified ? (
+            <div className="settings-phone-verification" aria-live="polite">
+              <InlineNotification
+                kind="warning"
+                lowContrast
+                hideCloseButton
+                title="Verify your number to get SMS"
+                subtitle={
+                  codeSent
+                    ? `We sent a 6-digit code to ${codeSent.sent_to}. It expires in 10 minutes.`
+                    : "We will send a 6-digit code to this number. Until you verify it, messages reach you by email only."
+                }
+              />
+
+              {codeSent ? (
+                <div className="settings-form-grid">
+                  <TextInput
+                    id="settings-notification-phone-code"
+                    labelText="Verification code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={code}
+                    disabled={codeChecking}
+                    onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+                  />
+                </div>
+              ) : null}
+
+              <div className="settings-card__actions">
+                {codeSent ? (
+                  <Button
+                    kind="primary"
+                    size="sm"
+                    disabled={code.length !== 6 || codeChecking}
+                    onClick={confirmCode}
+                  >
+                    Verify
+                  </Button>
+                ) : null}
+                <Button
+                  kind={codeSent ? "ghost" : "secondary"}
+                  size="sm"
+                  disabled={codeSending || resendWait > 0}
+                  onClick={sendCode}
+                >
+                  {codeSent
+                    ? resendWait > 0
+                      ? `Send a new code in ${resendWait}s`
+                      : "Send a new code"
+                    : "Send code"}
+                </Button>
+              </div>
+
+              {sendError || confirmError ? (
+                <InlineNotification
+                  kind="error"
+                  lowContrast
+                  title={sendError ? "Code not sent" : "Not verified"}
+                  subtitle={
+                    apiErrorMessage(sendError ?? confirmError) ?? "Something went wrong; try again."
+                  }
+                />
+              ) : null}
+            </div>
           ) : null}
 
           {preferencesError ? (

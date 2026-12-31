@@ -129,6 +129,22 @@ they end, so the worker sends it then. Critical notifications are sent straight 
 deliveries the sender already scheduled. Quiet hours are matched by the email address saved with
 the person's preferences; a failed lookup sends the email rather than holding it.
 
+### Phone verification
+
+SMS reaches only phone numbers their owner has verified. In Settings → Notifications, after saving a
+number, the person asks for a code (`POST /api/v1/notifications/preferences/phone/verification`)
+and enters it (`POST /api/v1/notifications/preferences/phone/verify` with `{"code":"123456"}`).
+
+- The code has 6 digits, expires after 10 minutes and allows 5 wrong tries; then a new one is
+  needed. Only a hash of it is stored (`phone_verification_codes`).
+- A new code can be sent after 60 seconds, at most 5 times an hour (`429` with `Retry-After`
+  otherwise). A failed send still counts.
+- Saving a different number clears the verification. A code sent before the number changed is
+  refused.
+- Without SMS configured (`SMS_ENABLED`), the endpoints answer `503` and nobody can verify.
+- Announcement SMS (announcements module v0.7.0 and later) skips numbers that are not verified;
+  those people still get the email.
+
 ### Retention
 
 The `notification-retention` worker deletes notifications older than `NOTIFICATION_RETENTION_DAYS`
@@ -212,6 +228,7 @@ The backend records audit events for:
 - SMS retry by worker
 - SMS failure by worker
 - announcement publish/schedule with SMS queue metadata
+- phone verification code sent (`PHONE_VERIFICATION_SENT`) and phone verified (`PHONE_VERIFIED`)
 
 Audit metadata intentionally excludes full SMS body content and phone numbers.
 

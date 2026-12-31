@@ -41,6 +41,8 @@ func RegisterProtectedRoutes(protected *gin.RouterGroup, handler *Handler) {
 	{
 		notifications.GET("/preferences", handler.GetNotificationPreferences)
 		notifications.PUT("/preferences", handler.UpdateNotificationPreferences)
+		notifications.POST("/preferences/phone/verification", handler.SendPhoneVerificationCode)
+		notifications.POST("/preferences/phone/verify", handler.ConfirmPhoneVerificationCode)
 	}
 
 	// The signed-in person's own notifications. Anyone signed in can read

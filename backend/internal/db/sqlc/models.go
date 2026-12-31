@@ -1398,6 +1398,17 @@ type NotificationUserState struct {
 	UpdatedAt      time.Time    `json:"updated_at"`
 }
 
+type PhoneVerificationCode struct {
+	UserID          string    `json:"user_id"`
+	PhoneNumber     string    `json:"phone_number"`
+	CodeHash        string    `json:"code_hash"`
+	ExpiresAt       time.Time `json:"expires_at"`
+	Attempts        int32     `json:"attempts"`
+	SentAt          time.Time `json:"sent_at"`
+	SendCount       int32     `json:"send_count"`
+	WindowStartedAt time.Time `json:"window_started_at"`
+}
+
 type Process struct {
 	ID          uuid.UUID      `json:"id"`
 	DocumentID  uuid.UUID      `json:"document_id"`

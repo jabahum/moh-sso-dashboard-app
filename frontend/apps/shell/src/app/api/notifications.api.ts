@@ -14,6 +14,13 @@ import type {
 
 import { baseApi } from "@moh-sso/api";
 
+/** A verification code just sent to the person's saved phone number. */
+export type PhoneVerificationSent = {
+  sent_to: string;
+  expires_at: string;
+  resend_after: string;
+};
+
 type ApiEnvelope<T> = {
   success: boolean;
   data: T;
@@ -341,6 +348,26 @@ export const notificationsApi = baseApi.injectEndpoints({
 
       invalidatesTags: [{ type: "Notification", id: "PREFERENCES" }],
     }),
+
+    sendPhoneVerificationCode: builder.mutation<PhoneVerificationSent, void>({
+      query: () => ({
+        url: `${API.notifications.preferences()}/phone/verification`,
+        method: "POST",
+        credentials: "include",
+      }),
+      transformResponse: (res: ApiEnvelope<PhoneVerificationSent>) => res.data,
+    }),
+
+    confirmPhoneVerificationCode: builder.mutation<NotificationPreferences, { code: string }>({
+      query: (body) => ({
+        url: `${API.notifications.preferences()}/phone/verify`,
+        method: "POST",
+        body,
+        credentials: "include",
+      }),
+      transformResponse: (res: ApiEnvelope<NotificationPreferences>) => res.data,
+      invalidatesTags: [{ type: "Notification", id: "PREFERENCES" }],
+    }),
   }),
 });
 
@@ -363,4 +390,6 @@ export const {
   useSendTestSMSMutation,
   useGetNotificationPreferencesQuery,
   useUpdateNotificationPreferencesMutation,
+  useSendPhoneVerificationCodeMutation,
+  useConfirmPhoneVerificationCodeMutation,
 } = notificationsApi;

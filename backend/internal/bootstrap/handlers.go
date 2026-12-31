@@ -107,6 +107,7 @@ func buildHandlers(deps handlerDependencies) handlers {
 		}
 	}
 	notificationsHandler := notificationsfeature.NewHandler(deps.Services.Notifications, deps.Services.Audit)
+	notificationsHandler.PhoneVerification = deps.Services.PhoneVerification
 
 	documentHandler := documentsfeature.NewHandler(
 		deps.Services.Documents,

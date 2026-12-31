@@ -20,6 +20,8 @@ import (
 type Handler struct {
 	NotificationsSvc service.NotificationsService
 	auditService     *service.AuditService
+	// PhoneVerification (optional) confirms people's phone numbers by SMS code.
+	PhoneVerification *service.PhoneVerificationService
 }
 
 func NewHandler(

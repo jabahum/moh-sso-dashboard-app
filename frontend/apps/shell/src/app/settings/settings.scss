@@ -151,6 +151,16 @@
   margin-top: 1rem;
 }
 
+.settings-phone-verification {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  .settings-card__actions {
+    margin-top: 0;
+  }
+}
+
 .settings-form-grid,
 .settings-card-grid {
   display: grid;
