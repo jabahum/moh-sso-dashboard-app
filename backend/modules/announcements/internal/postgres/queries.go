@@ -2129,6 +2129,18 @@ WHERE id = $1
 RETURNING id, title, message, summary, level, tag, link_url, priority, is_pinned, status, publish_at, expires_at, audience_type, created_by, updated_by, published_by, archived_by, created_at, updated_at, published_at, archived_at, deleted_at, deleted_by, version, notify_by_email, email_notification_sent_at, link_label, notify_by_sms, sms_message, sms_notification_queued_at
 `
 
+const getAnnouncementStatusAnyState = `-- name: GetAnnouncementStatusAnyState :one
+SELECT status FROM announcements WHERE id = $1
+`
+
+// GetAnnouncementStatusAnyState reads an announcement's status whether or not
+// it is deleted.
+func (q *Queries) GetAnnouncementStatusAnyState(ctx context.Context, id uuid.UUID) (AnnouncementStatus, error) {
+	var status AnnouncementStatus
+	err := q.db.QueryRowContext(ctx, getAnnouncementStatusAnyState, id).Scan(&status)
+	return status, err
+}
+
 const restoreAnnouncement = `-- name: RestoreAnnouncement :one
 UPDATE announcements
 SET

@@ -11,6 +11,7 @@ import (
 type persistenceAdapter struct{ queries *announcementsRepository }
 
 var _ Repository = (*persistenceAdapter)(nil)
+var _ DeletedStatusReader = (*persistenceAdapter)(nil)
 
 func (a *persistenceAdapter) Create(ctx context.Context, params CreateAnnouncementParams) (Announcement, error) {
 	value, err := a.queries.Create(ctx, toSQLCreateAnnouncementParams(params))
@@ -91,6 +92,12 @@ func (a *persistenceAdapter) SoftDeleteAttachment(ctx context.Context, params So
 
 func (a *persistenceAdapter) SoftDelete(ctx context.Context, id uuid.UUID, deletedBy uuid.UUID) error {
 	return a.queries.SoftDelete(ctx, id, deletedBy)
+}
+
+// StatusIncludingDeleted implements DeletedStatusReader.
+func (a *persistenceAdapter) StatusIncludingDeleted(ctx context.Context, id uuid.UUID) (AnnouncementStatus, error) {
+	status, err := a.queries.StatusIncludingDeleted(ctx, id)
+	return AnnouncementStatus(status), err
 }
 
 func (a *persistenceAdapter) Restore(ctx context.Context, id uuid.UUID, updatedBy uuid.UUID) (Announcement, error) {

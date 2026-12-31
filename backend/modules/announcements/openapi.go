@@ -83,7 +83,9 @@ func (m *Module) OpenAPI() []byte {
 			"tags":        []string{ID}, "parameters": params, "responses": responses,
 			"x-admin-required": route.admin, "x-go-handler": ModulePath + ".(*Module).ServeHTTP",
 		}
-		if route.permission != "" {
+		if route.permission == signedInOnly {
+			operation["x-signed-in-only"] = true
+		} else if route.permission != "" {
 			operation["x-route-permissions"] = []string{route.permission}
 		} else {
 			operation["security"] = []any{}

@@ -272,6 +272,10 @@ func (r *announcementsRepository) SoftDelete(
 	return nil
 }
 
+func (r *announcementsRepository) StatusIncludingDeleted(ctx context.Context, id uuid.UUID) (db.AnnouncementStatus, error) {
+	return r.db.GetAnnouncementStatusAnyState(ctx, id)
+}
+
 func (r *announcementsRepository) Restore(
 	ctx context.Context,
 	id uuid.UUID,

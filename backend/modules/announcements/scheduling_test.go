@@ -252,3 +252,32 @@ func TestPublishRejectsRequestAttachments(t *testing.T) {
 		t.Fatalf("expected ErrPublishAttachmentsUnsupported and no publish, got %v (%d)", err, len(repo.published))
 	}
 }
+
+type recordingAudit struct{ entries []map[string]any }
+
+func (a *recordingAudit) Log(_ context.Context, actor uuid.NullUUID, action string, details map[string]any) error {
+	a.entries = append(a.entries, map[string]any{"actor": actor, "action": action, "details": details})
+	return nil
+}
+
+func TestScheduledPublishIsAudited(t *testing.T) {
+	id, author := uuid.New(), uuid.New()
+	repo := &schedulingRepository{due: []Announcement{{ID: id, Title: "Clinic hours",
+		Status: AnnouncementStatusPUBLISHED, PublishedBy: uuid.NullUUID{UUID: author, Valid: true}}}}
+	audit := &recordingAudit{}
+	core := NewServiceWithSettings(repo, ServicePorts{Notifications: &recordingPublisher{}}, &Settings{})
+	core.audit = audit
+
+	if _, err := core.PublishDueScheduled(context.Background(), 10); err != nil {
+		t.Fatal(err)
+	}
+	if len(audit.entries) != 1 {
+		t.Fatalf("expected one audit entry, got %+v", audit.entries)
+	}
+	entry := audit.entries[0]
+	details := entry["details"].(map[string]any)
+	if entry["action"] != "ANNOUNCEMENT_PUBLISHED" || entry["actor"].(uuid.NullUUID).UUID != author ||
+		details["announcement_id"] != id.String() || details["scheduled"] != true {
+		t.Fatalf("unexpected audit entry %+v", entry)
+	}
+}

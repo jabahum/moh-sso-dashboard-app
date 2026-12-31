@@ -97,6 +97,7 @@ func NewModule(deps Dependencies) (*Module, error) {
 		}
 	}
 	service := NewServiceWithSettings(repo, deps.Ports, deps.Settings)
+	service.audit = deps.Audit
 	h := newHTTPHandler(service, deps.Audit)
 	m := &Module{mux: http.NewServeMux(), service: service}
 	for _, endpoint := range endpoints(h) {
@@ -130,9 +131,11 @@ func NewModule(deps Dependencies) (*Module, error) {
 						return
 					}
 				}
-				if err := deps.AuthorizeAny(r, endpoint.permission); err != nil {
-					c.reject(err)
-					return
+				if endpoint.permission != signedInOnly {
+					if err := deps.AuthorizeAny(r, endpoint.permission); err != nil {
+						c.reject(err)
+						return
+					}
 				}
 				if endpoint.policy != "" {
 					limit := WriteLimit
