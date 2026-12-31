@@ -179,7 +179,8 @@ test.describe("Audit", () => {
       .filter({ has: page.getByText(username, { exact: true }) })
       .locator("button.cds--overflow-menu")
       .click();
-    await expect(page.getByRole("menuitem", { name: "Edit user", exact: true })).toBeVisible();
+    // Offered to readers too; Edit user needs users:write.
+    await expect(page.getByRole("menuitem", { name: "Manage roles", exact: true })).toBeVisible();
   };
 
   test("an auditor sees a user's recent activity from the row menu", async ({ page }) => {

@@ -36,7 +36,7 @@ export function ResetPasswordModal({
       <p className="user-confirm-modal__description">
         {email
           ? `A password reset email will be sent to ${email}.`
-          : "The user will be required to set a new password on next login."}
+          : "They have no email address, so no reset link can be sent. Add one with Edit user first."}
       </p>
 
       {loading && <InlineLoading description="Sending password reset…" />}
@@ -46,7 +46,7 @@ export function ResetPasswordModal({
           Cancel
         </Button>
 
-        <Button kind="danger" onClick={handleConfirm} disabled={loading}>
+        <Button kind="danger" onClick={handleConfirm} disabled={loading || !email}>
           Reset password
         </Button>
       </div>
