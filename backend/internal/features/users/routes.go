@@ -39,6 +39,8 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 	}
 
 	users := admin.Group("/users")
+	// Role changes here change who can open which application.
+	users.Use(authz.InvalidateAccessOnWrite())
 	emailActionLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.UsersEmailActionPolicy())
 	passwordActionLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.UsersPasswordActionPolicy())
 	{

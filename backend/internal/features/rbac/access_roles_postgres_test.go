@@ -167,3 +167,81 @@ func TestRemovingTheLastTwoAccessRolesAtOnceKeepsOne(t *testing.T) {
 		}
 	}
 }
+
+// One query lists every enabled application's working access roles; a
+// switched-off role or application is left out.
+func TestListWorkingAccessRoles(t *testing.T) {
+	db := migratedRegistry(t)
+	ctx := context.Background()
+	service := NewService(NewRepository(db))
+	for _, app := range []string{"clims", "legacy"} {
+		if _, err := db.Exec(`INSERT INTO ihp_systems (client_id, display_name, enabled, lifecycle_status) VALUES ($1, $1, TRUE, 'active')`, app); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"clims_access", "clims_lab"} {
+		if _, err := service.CreateSystemRole(ctx, "clims", RoleInput{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+		if err := service.AddSystemAccessRole(ctx, "clims", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Exec(`UPDATE ihp_system_roles SET enabled = FALSE WHERE role_name = 'clims_lab'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO ihp_system_access_roles (system_id, role_name) SELECT id, 'legacy_access' FROM ihp_systems WHERE client_id = 'legacy'`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := NewRepository(db).ListWorkingAccessRoles(ctx)
+	if err != nil || len(got) != 2 || len(got["clims"]) != 1 || got["clims"][0] != "clims_access" || got["legacy"][0] != "legacy_access" {
+		t.Fatalf("working access roles %v %v", got, err)
+	}
+	if _, err := db.Exec(`UPDATE ihp_systems SET enabled = FALSE WHERE client_id = 'legacy'`); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := NewRepository(db).ListWorkingAccessRoles(ctx); len(got) != 1 {
+		t.Fatalf("a switched-off application is listed: %v", got)
+	}
+}
+
+// An application's roles come back with their own permissions and how widely
+// each permission is used, loaded together.
+func TestSystemRolesCarryTheirPermissions(t *testing.T) {
+	db := migratedRegistry(t)
+	ctx := context.Background()
+	repo := NewRepository(db)
+	service := NewService(repo)
+	if _, err := db.Exec(`INSERT INTO ihp_systems (client_id, display_name) VALUES ('reports', 'Reports'), ('other', 'Other');
+		INSERT INTO ihp_permissions (permission_key) VALUES ('reports:read'), ('reports:write')`); err != nil {
+		t.Fatal(err)
+	}
+	viewer, _ := service.CreateSystemRole(ctx, "reports", RoleInput{Name: "viewer"})
+	editor, _ := service.CreateSystemRole(ctx, "reports", RoleInput{Name: "editor"})
+	empty, _ := service.CreateSystemRole(ctx, "reports", RoleInput{Name: "empty"})
+	other, _ := service.CreateSystemRole(ctx, "other", RoleInput{Name: "other_reader"})
+	for _, grant := range [][2]string{{viewer.ID, "reports:read"}, {editor.ID, "reports:read"}, {editor.ID, "reports:write"}, {other.ID, "reports:read"}} {
+		if err := repo.AssignSystemRolePermission(ctx, grant[0], grant[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	detail, err := repo.GetSystem(ctx, "reports")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string][]string{}
+	for _, role := range detail.Roles {
+		if role.Permissions == nil {
+			t.Fatalf("%s has nil permissions", role.Name)
+		}
+		for _, permission := range role.Permissions {
+			keys[role.Name] = append(keys[role.Name], permission.Key)
+			if permission.Key == "reports:read" && permission.SystemRoleUsageCount != 3 {
+				t.Fatalf("reports:read is used by 3 roles, got %d", permission.SystemRoleUsageCount)
+			}
+		}
+	}
+	if len(keys["viewer"]) != 1 || len(keys["editor"]) != 2 || len(keys[empty.Name]) != 0 {
+		t.Fatalf("role permissions %v", keys)
+	}
+}

@@ -97,22 +97,11 @@ func (s *Service) ListApplicationUserIDs(ctx context.Context, clientID string, r
 // the given direct client roles or their enabled portal groups' roles. Used
 // after an account changes, to tell only the applications concerned.
 func (s *Service) ApplicationsForUser(ctx context.Context, userID string, directClientRoles map[string][]string) ([]string, error) {
-	systems, err := s.repository.ListSystems(ctx)
+	// One query for every application; a failure is returned, not skipped, so
+	// an application is never quietly left out of an account event.
+	access, err := s.repository.ListWorkingAccessRoles(ctx)
 	if err != nil {
 		return nil, err
-	}
-	access := map[string][]string{}
-	for _, system := range systems {
-		if !system.Enabled {
-			continue
-		}
-		detail, err := s.repository.GetSystem(ctx, system.ClientID)
-		if err != nil {
-			continue
-		}
-		for _, role := range detail.AccessRoles {
-			access[system.ClientID] = append(access[system.ClientID], normalize(role))
-		}
 	}
 	found := map[string]bool{}
 	for clientID, roles := range directClientRoles {

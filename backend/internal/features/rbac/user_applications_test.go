@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/moh-sso-dashboard/internal/authz"
 	"github.com/moh-sso-dashboard/internal/keycloak"
 )
 
@@ -32,6 +33,27 @@ func (r *applicationsRepository) GetSystem(_ context.Context, clientID string) (
 		}
 	}
 	return SystemDetail{}, errors.New("not found")
+}
+
+func (r *applicationsRepository) ListWorkingAccessRoles(context.Context) (map[string][]string, error) {
+	out := map[string][]string{}
+	for _, detail := range r.systems {
+		if !detail.Enabled {
+			continue
+		}
+		disabled := map[string]bool{}
+		for _, role := range detail.Roles {
+			if !role.Enabled {
+				disabled[role.Name] = true
+			}
+		}
+		for _, role := range detail.AccessRoles {
+			if !disabled[role] {
+				out[detail.ClientID] = append(out[detail.ClientID], normalize(role))
+			}
+		}
+	}
+	return out, nil
 }
 
 func (r *applicationsRepository) ListGroups(context.Context) ([]Group, error) { return r.groups, nil }
@@ -107,6 +129,12 @@ func TestListUserApplications(t *testing.T) {
 	}
 
 	keycloak.err = errors.New("keycloak down")
+	// Within the cache time the list is reused without asking Keycloak again.
+	if again, err := service.ListUserApplications(context.Background()); err != nil || !reflect.DeepEqual(again.Users, wantUsers) {
+		t.Fatalf("cached list not reused: %+v %v", again.Users, err)
+	}
+	// After an access change the list is rebuilt, and a failure is reported.
+	authz.InvalidateCachedAccess()
 	if _, err := service.ListUserApplications(context.Background()); err == nil {
 		t.Fatal("a Keycloak failure must not return a partial list")
 	}

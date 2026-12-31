@@ -30,6 +30,7 @@ var (
 )
 
 type Service struct {
+	userApps            userApplicationsCache
 	manifestEnvironment string
 	manifestModules     []module.Info
 	repository          Repository

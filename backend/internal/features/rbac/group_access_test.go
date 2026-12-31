@@ -460,6 +460,9 @@ func (r *testRBACRepository) RemoveSystemAccessRole(context.Context, string, str
 func (r *testRBACRepository) PermissionExists(_ context.Context, permissionKey string) (bool, error) {
 	return permissionKey == "documents:read" || permissionKey == "data_quality:read", nil
 }
+func (r *testRBACRepository) ListWorkingAccessRoles(context.Context) (map[string][]string, error) {
+	return map[string][]string{"data-statistics": {"data-statistics_access", "document_viewer"}}, nil
+}
 func (r *testRBACRepository) GetSystemRole(context.Context, string) (SystemRole, error) {
 	return SystemRole{}, nil
 }

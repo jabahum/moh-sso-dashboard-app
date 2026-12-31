@@ -3,6 +3,7 @@ package authz
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/mohuganda/moh-sso-dashboard/backend/core"
 )
@@ -98,6 +99,9 @@ func ResolveAccess(
 
 	access, err := core.ResolveAuthorization(ctx, NewCoreAuthorizationResolver(resolver), core.Identity{RealmRoles: realmRoles, ClientRoles: clientRoles})
 	if err != nil {
+		// The request goes on with no permissions; say why, or it looks like a
+		// user who was never granted anything.
+		slog.WarnContext(ctx, "resolving permissions failed; continuing with none", "error", err)
 		return ResolvedAccess{}
 	}
 
