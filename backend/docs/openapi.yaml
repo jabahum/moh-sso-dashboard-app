@@ -3652,6 +3652,8 @@ components:
       type: object
     model.Attachment:
       properties:
+        blob_id:
+          type: string
         content_id:
           type: string
         content_type:

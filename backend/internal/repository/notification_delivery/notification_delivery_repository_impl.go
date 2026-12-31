@@ -4,10 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
 	logger "github.com/moh-sso-dashboard/internal/log"
+	"github.com/sqlc-dev/pqtype"
 )
 
 type notificationDeliveryRepository struct {
@@ -57,6 +60,73 @@ func (r *notificationDeliveryRepository) Create(
 	)
 
 	return delivery, nil
+}
+
+// deliveryBatchSize bounds the rows one INSERT carries.
+const deliveryBatchSize = 500
+
+func (r *notificationDeliveryRepository) CreateBatch(ctx context.Context, notificationID uuid.UUID, deliveries []NewDelivery) error {
+	if len(deliveries) == 0 {
+		return nil
+	}
+	if r.db == nil {
+		return fmt.Errorf("notification delivery repository has no database")
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin delivery batch: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for start := 0; start < len(deliveries); start += deliveryBatchSize {
+		end := min(start+deliveryBatchSize, len(deliveries))
+		if err := insertDeliveryRows(ctx, tx, notificationID, deliveries[start:end]); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit delivery batch: %w", err)
+	}
+	return nil
+}
+
+func insertDeliveryRows(ctx context.Context, tx *sql.Tx, notificationID uuid.UUID, rows []NewDelivery) error {
+	n := len(rows)
+	channels, statuses := make([]string, n), make([]string, n)
+	recipients, templateNames, templateData, payloads := make([]string, n), make([]string, n), make([]string, n), make([]string, n)
+	scheduled, providers, providerStatuses := make([]string, n), make([]string, n), make([]string, n)
+	maxAttempts := make([]int64, n)
+	raw := func(value pqtype.NullRawMessage) string {
+		if !value.Valid {
+			return ""
+		}
+		return string(value.RawMessage)
+	}
+	for i, row := range rows {
+		channels[i], statuses[i] = row.Channel, row.Status
+		recipients[i], templateNames[i], templateData[i], payloads[i] = raw(row.Recipient), row.TemplateName, raw(row.TemplateData), raw(row.Payload)
+		if row.ScheduledAt.Valid {
+			scheduled[i] = row.ScheduledAt.Time.UTC().Format(time.RFC3339Nano)
+		}
+		providers[i], providerStatuses[i] = row.Provider, row.ProviderStatus
+		maxAttempts[i] = int64(row.MaxAttempts)
+	}
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO notification_deliveries (
+			notification_id, channel, status, recipient, template_name, template_data, payload,
+			scheduled_at, attempts, max_attempts, sent_at, provider, provider_status
+		)
+		SELECT $1, d.channel, d.status, NULLIF(d.recipient, '')::jsonb, NULLIF(d.template_name, ''),
+		       NULLIF(d.template_data, '')::jsonb, NULLIF(d.payload, '')::jsonb,
+		       NULLIF(d.scheduled_at, '')::timestamptz, 0, d.max_attempts,
+		       CASE WHEN d.status = 'SENT' THEN now() END, NULLIF(d.provider, ''), NULLIF(d.provider_status, '')
+		FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::int[], $10::text[], $11::text[])
+		     AS d(channel, status, recipient, template_name, template_data, payload, scheduled_at, max_attempts, provider, provider_status)
+	`, notificationID, pq.Array(channels), pq.Array(statuses), pq.Array(recipients), pq.Array(templateNames),
+		pq.Array(templateData), pq.Array(payloads), pq.Array(scheduled), pq.Array(maxAttempts), pq.Array(providers), pq.Array(providerStatuses))
+	if err != nil {
+		return fmt.Errorf("insert notification deliveries: %w", err)
+	}
+	return nil
 }
 
 func (r *notificationDeliveryRepository) ListByNotificationID(

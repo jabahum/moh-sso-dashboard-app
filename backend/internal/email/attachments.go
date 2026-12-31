@@ -77,6 +77,13 @@ func normalizeAttachment(att model.Attachment, allowed map[string]bool, maxBytes
 
 	hasPath := att.Path != ""
 	hasData := len(att.Data) > 0 || att.DataBase64 != ""
+	att.BlobID = strings.TrimSpace(att.BlobID)
+	if att.BlobID != "" && !hasPath && !hasData {
+		// A file the portal stored itself, size-checked when it was
+		// uploaded; its bytes are loaded only to send.
+		return att, nil
+	}
+	att.BlobID = ""
 	if hasPath == hasData {
 		return model.Attachment{}, fmt.Errorf("provide exactly one of path or data_base64")
 	}

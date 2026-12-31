@@ -21,6 +21,12 @@ type SMTPService struct {
 	account   SMTPAccount
 	templates *TemplateManager
 	logger    *logger.Logger
+	blobs     emailutil.AttachmentBlobs
+}
+
+// SetAttachmentBlobs lets Send read attachments stored once by reference.
+func (s *SMTPService) SetAttachmentBlobs(blobs emailutil.AttachmentBlobs) {
+	s.blobs = blobs
 }
 
 func NewSMTPService(
@@ -93,7 +99,17 @@ func (s *SMTPService) Send(ctx context.Context, msg model.Message) (sendErr erro
 		return fmt.Errorf("validate email message: %w", err)
 	}
 
-	attachments, err := emailutil.NormalizeAttachments(s.cfg, msg.Attachments)
+	loaded, err := emailutil.LoadAttachmentBlobs(ctx, s.blobs, msg.Attachments)
+	if err != nil {
+		s.logger.Error(
+			"email attachment could not be loaded",
+			"error", safeLogError(err),
+			"subject", logSubject,
+		)
+
+		return fmt.Errorf("load email attachments: %w", err)
+	}
+	attachments, err := emailutil.NormalizeAttachments(s.cfg, loaded)
 	if err != nil {
 		s.logger.Error(
 			"email attachment validation failed",

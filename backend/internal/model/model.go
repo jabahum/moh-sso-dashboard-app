@@ -655,6 +655,12 @@ type Attachment struct {
 	// DataBase64 is persisted through queues/outbox and decoded before send.
 	DataBase64 string `json:"data_base64,omitempty"`
 
+	// BlobID names a file stored once in email_attachment_blobs (the SHA-256
+	// of its bytes). Deliveries and outbox rows carry it instead of the
+	// bytes, which are loaded only to send. It is set by the portal itself,
+	// never taken from a request.
+	BlobID string `json:"blob_id,omitempty"`
+
 	// Optional inline image support
 	Inline    bool   `json:"inline,omitempty"`
 	ContentID string `json:"content_id,omitempty"`

@@ -4,6 +4,7 @@ package bootstrap
 // It contains no Announcements routes, DTOs, SQL or feature policy.
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -38,7 +39,8 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 		}
 		out := make([]models.Attachment, len(items))
 		for i, item := range items {
-			out[i] = models.Attachment(item)
+			out[i] = models.Attachment{FileName: item.FileName, ContentType: item.ContentType, Path: item.Path,
+				Data: item.Data, DataBase64: item.DataBase64, Inline: item.Inline, ContentID: item.ContentID}
 		}
 		return out
 	}
@@ -116,6 +118,12 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 						return &out, nil
 					}
 					item, err := users.GetUserByID(id)
+					if errors.Is(err, keycloak.ErrUserNotFound) {
+						// Someone deleted from Keycloak is simply no longer in the
+						// audience; one stale member must not stop everyone
+						// else's email and SMS.
+						return nil, nil
+					}
 					if item == nil {
 						return nil, err
 					}
@@ -187,7 +195,8 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 				}
 				out := make([]a.Attachment, len(normalized))
 				for i, item := range normalized {
-					out[i] = a.Attachment(item)
+					out[i] = a.Attachment{FileName: item.FileName, ContentType: item.ContentType, Path: item.Path,
+						Data: item.Data, DataBase64: item.DataBase64, Inline: item.Inline, ContentID: item.ContentID}
 				}
 				return out, err
 			}),
