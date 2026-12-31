@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	systemrbac "github.com/moh-sso-dashboard/internal/features/system_rbac"
 	"strings"
 )
@@ -159,7 +160,11 @@ func upsertSystemTx(ctx context.Context, tx *sql.Tx, input UpsertSystemInput) (S
 			contract_version = EXCLUDED.contract_version,
 			enabled = $18,
 			sort_order = EXCLUDED.sort_order,
-			metadata = `+systemrbac.MetadataMergeSQL+`,
+			metadata = CASE WHEN $26::text[] IS NULL THEN `+systemrbac.MetadataMergeSQL+`
+				ELSE (COALESCE(ihp_systems.metadata, '{}'::jsonb) - $26::text[]) ||
+				     (SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb)
+				      FROM jsonb_each(EXCLUDED.metadata) WHERE value <> '""'::jsonb)
+			END,
 			updated_at = now()
         WHERE NOT $23::boolean AND NOT $24::boolean
 		RETURNING id::text, client_id, display_name, COALESCE(description, ''), COALESCE(icon, ''),
@@ -168,7 +173,7 @@ func upsertSystemTx(ctx context.Context, tx *sql.Tx, input UpsertSystemInput) (S
 		          COALESCE(documentation_url, ''), COALESCE(environment, ''), COALESCE(criticality, ''),
 		          COALESCE(metadata->>'navigation', ''), COALESCE(metadata->>'authenticatedLaunchUrl', ''), COALESCE(metadata->>'railPlacement', ''), system_type, display_in_launcher,
 		          display_in_sidenav, launch_mode, enabled, sort_order, lifecycle_status, integration_type, contract_version
-	`, input.ClientID, input.DisplayName, input.Description, input.Icon, input.LaunchURL, input.Category, input.OwnerTeam, input.OwnerName, input.OwnerEmail, input.SupportURL, input.DocumentationURL, input.Environment, input.Criticality, input.SystemType, *input.DisplayInLauncher, *input.DisplayInSideNav, input.LaunchMode, enabled, input.SortOrder, metadata, input.IntegrationType, input.ContractVersion, input.RegisterOnly, systemrbac.IsStartupDiscovery(ctx), lifecycleManaged).Scan(
+	`, input.ClientID, input.DisplayName, input.Description, input.Icon, input.LaunchURL, input.Category, input.OwnerTeam, input.OwnerName, input.OwnerEmail, input.SupportURL, input.DocumentationURL, input.Environment, input.Criticality, input.SystemType, *input.DisplayInLauncher, *input.DisplayInSideNav, input.LaunchMode, enabled, input.SortOrder, metadata, input.IntegrationType, input.ContractVersion, input.RegisterOnly, systemrbac.IsStartupDiscovery(ctx), lifecycleManaged, clearableMetadata(input.ClearableMetadata)).Scan(
 		&system.ID,
 		&system.ClientID,
 		&system.DisplayName,
@@ -449,6 +454,31 @@ func (r *postgresRepository) RemoveSystemRolePermission(ctx context.Context, rol
 		  AND p.permission_key = $2
 	`, roleID, permissionKey)
 	return err
+}
+
+// ChangeSystemRolePermissions grants and takes away permissions in one
+// transaction: all of them are saved or none.
+func (r *postgresRepository) ChangeSystemRolePermissions(ctx context.Context, roleID string, assign, remove []string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO ihp_system_role_permissions (system_role_id, permission_id)
+		SELECT $1::uuid, id FROM ihp_permissions WHERE permission_key = ANY($2::text[])
+		ON CONFLICT DO NOTHING
+	`, roleID, pq.Array(assign)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM ihp_system_role_permissions srp
+		USING ihp_permissions p
+		WHERE srp.permission_id = p.id AND srp.system_role_id = $1::uuid AND p.permission_key = ANY($2::text[])
+	`, roleID, pq.Array(remove)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (r *postgresRepository) ListRealmRolePermissions(ctx context.Context) ([]RealmRolePermissionGroup, error) {
@@ -1427,4 +1457,13 @@ func (c jsonColumn) Scan(src any) error {
 		return fmt.Errorf("scan JSON column: unsupported type %T", src)
 	}
 	return nil
+}
+
+// clearableMetadata is NULL for callers that did not say which metadata keys
+// they sent, so the merge keeps stored values they left empty.
+func clearableMetadata(keys []string) any {
+	if keys == nil {
+		return nil
+	}
+	return pq.Array(keys)
 }

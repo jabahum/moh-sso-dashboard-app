@@ -520,6 +520,7 @@ Deleting a system together with its Keycloak client also needs `clients:write`
 | `GET` | `/roles/:roleId/usage` | `rbac:read` | Show role usage. |
 | `POST` | `/roles/:roleId/copy-permissions` | `rbac:permissions:write` | Copy permissions from another role. |
 | `POST` | `/roles/:roleId/permissions` | `rbac:permissions:write` | Assign permission to role. |
+| `PUT` | `/roles/:roleId/permissions` | `rbac:permissions:write` | Grant and remove several permissions in one transaction (at most 500 changes). |
 | `DELETE` | `/roles/:roleId/permissions/:permissionKey` | `rbac:permissions:write` | Remove permission from role. |
 | `GET` | `/groups` | `rbac:read` | List synced Keycloak/RBAC groups. |
 | `POST` | `/groups` | `rbac:roles:write` | Create or update a portal group mapping. |
@@ -612,6 +613,11 @@ also accepts launcher and integration fields such as `displayInLauncher`,
 }
 ```
 
+`navigation` and `authenticatedLaunchUrl` are cleared when sent empty and kept
+when left out. A live system goes back to `configured`, switched off, when its
+launch, ownership, support, environment, type, integration or navigation
+settings change; the rail placement and other display settings do not.
+
 Create a system role (`POST /systems/:clientId/roles`) or update role metadata (`PUT /roles/:roleId`):
 
 ```json
@@ -629,6 +635,17 @@ Assign a permission to a role or realm role (`POST /roles/:roleId/permissions`,
 ```json
 {
   "permissionKey": "report_browser:read"
+}
+```
+
+Grant and remove several of a role's permissions at once (`PUT /roles/:roleId/permissions`).
+All are saved, or none (an unknown permission refuses the whole request); each
+change is audited on its own. Returns the role.
+
+```json
+{
+  "assign": ["report_browser:read", "report_browser:export"],
+  "remove": ["report_browser:admin"]
 }
 ```
 

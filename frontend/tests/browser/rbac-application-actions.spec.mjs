@@ -459,3 +459,57 @@ test("A new application registers with the form's defaults", async ({ page }) =>
   expect(registration.body).toMatchObject({ clientId: "lab-reports", displayInSideNav: false });
   expect(errors).toEqual([]);
 });
+
+test("A role's permission changes are saved in one request", async ({ page }) => {
+  const role = {
+    id: "role-1",
+    clientId: "alerts",
+    name: "alerts_viewer",
+    enabled: true,
+    permissions: [{ key: "alerts:read" }],
+  };
+  const permissions = Array.from({ length: 25 }, (_, n) => ({
+    key: `alerts:p${n}`,
+    description: `Permission ${n}`,
+  }));
+  const { errors, requests, main } = await rbacPage(page, ({ request, path }) => {
+    if (path === "/admin/rbac/systems/alerts") return { data: { ...alerts, roles: [role] } };
+    if (path === "/admin/rbac/permissions")
+      return { data: [{ key: "alerts:read" }, ...permissions] };
+    if (path === "/admin/rbac/roles/role-1/permissions" && request.method() === "PUT")
+      return {
+        data: { ...role, permissions: request.postDataJSON().assign.map((key) => ({ key })) },
+      };
+  });
+  await main.getByRole("tab", { name: "System roles" }).click();
+  await main
+    .getByRole("button", { name: /alerts_viewer/ })
+    .first()
+    .click();
+  // 26 changes: more than the per-request limit allowed one by one.
+  await main.getByRole("checkbox", { name: /Select all in/ }).check({ force: true });
+  await main.getByRole("checkbox", { name: /alerts:read$/ }).uncheck({ force: true });
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Permissions saved")).toBeVisible();
+  const writes = requests.filter((r) => r.path.startsWith("/admin/rbac/roles/"));
+  expect(writes).toHaveLength(1);
+  expect(writes[0].method).toBe("PUT");
+  expect(writes[0].body.assign).toHaveLength(25);
+  expect(writes[0].body.remove).toEqual(["alerts:read"]);
+  expect(errors).toEqual([]);
+});
+
+test("A deleted application shows a message instead of loading forever", async ({ page }) => {
+  let deleted = false;
+  const { errors, main } = await rbacPage(page, ({ path }) => {
+    if (deleted && path === "/admin/rbac/systems/alerts")
+      return {
+        status: 404,
+        json: { success: false, error: { code: "NOT_FOUND", message: "not found" } },
+      };
+  });
+  deleted = true;
+  await page.reload();
+  await expect(main.getByText("Application no longer exists")).toBeVisible();
+  expect(errors).toEqual([]);
+});

@@ -513,6 +513,75 @@ func (s *Service) AssignSystemRolePermission(ctx context.Context, roleID string,
 	return s.recordAudit(ctx, "system_role.permission_assigned", "system-role", roleID, role.ClientID, role.Name, permissionKey, nil)
 }
 
+// maxPermissionChanges bounds one save of a role's permissions.
+const maxPermissionChanges = 500
+
+// ChangeSystemRolePermissions saves a set of grants and removals for one role
+// in a single request and transaction, so a large edit is not cut short by the
+// per-request rate limit or left half applied. Each change is audited as if
+// made alone.
+func (s *Service) ChangeSystemRolePermissions(ctx context.Context, roleID string, input RolePermissionChanges) (SystemRole, error) {
+	roleID = strings.TrimSpace(roleID)
+	clean := func(keys []string) ([]string, error) {
+		out := make([]string, 0, len(keys))
+		seen := map[string]bool{}
+		for _, key := range keys {
+			key = strings.TrimSpace(key)
+			if key == "" {
+				return nil, fmt.Errorf("%w: permission keys cannot be empty", ErrInvalidInput)
+			}
+			if !seen[key] {
+				seen[key] = true
+				out = append(out, key)
+			}
+		}
+		return out, nil
+	}
+	assign, err := clean(input.Assign)
+	if err != nil {
+		return SystemRole{}, err
+	}
+	remove, err := clean(input.Remove)
+	if err != nil {
+		return SystemRole{}, err
+	}
+	if roleID == "" || len(assign)+len(remove) == 0 {
+		return SystemRole{}, fmt.Errorf("%w: roleId and at least one change are required", ErrInvalidInput)
+	}
+	if len(assign)+len(remove) > maxPermissionChanges {
+		return SystemRole{}, fmt.Errorf("%w: at most %d permission changes per save", ErrInvalidInput, maxPermissionChanges)
+	}
+	for _, key := range assign {
+		if slices.Contains(remove, key) {
+			return SystemRole{}, fmt.Errorf("%w: %s is both granted and removed", ErrInvalidInput, key)
+		}
+		if err := s.requirePermission(ctx, key); err != nil {
+			return SystemRole{}, fmt.Errorf("%w: %s", err, key)
+		}
+	}
+	role, err := s.repository.GetSystemRole(ctx, roleID)
+	if err != nil {
+		return SystemRole{}, err
+	}
+	if role.ServiceOnly && len(assign) > 0 {
+		return SystemRole{}, ErrServiceOnlyRole
+	}
+	if err := s.repository.ChangeSystemRolePermissions(ctx, roleID, assign, remove); err != nil {
+		return SystemRole{}, err
+	}
+	for _, key := range assign {
+		if err := s.recordAudit(ctx, "system_role.permission_assigned", "system-role", roleID, role.ClientID, role.Name, key, nil); err != nil {
+			return SystemRole{}, err
+		}
+	}
+	for _, key := range remove {
+		if err := s.recordAudit(ctx, "system_role.permission_removed", "system-role", roleID, role.ClientID, role.Name, key, nil); err != nil {
+			return SystemRole{}, err
+		}
+	}
+	return s.repository.GetSystemRole(ctx, roleID)
+}
+
 func (s *Service) RemoveSystemRolePermission(ctx context.Context, roleID string, permissionKey string) error {
 	roleID = strings.TrimSpace(roleID)
 	permissionKey = strings.TrimSpace(permissionKey)

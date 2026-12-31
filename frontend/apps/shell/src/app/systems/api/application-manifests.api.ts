@@ -86,6 +86,8 @@ const api = baseApi.injectEndpoints({
           ? [
               { type: "RbacSystem", id: "LIST" },
               { type: "RbacSystem", id: result.manifest.metadata.id },
+              // Home and the app rail list what the signed-in user can open.
+              "Auth",
             ]
           : [],
     }),

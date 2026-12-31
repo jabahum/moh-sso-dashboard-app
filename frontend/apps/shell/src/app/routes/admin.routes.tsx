@@ -75,7 +75,7 @@ export const adminRoutes = (
       path="systems"
       element={
         <AdminRoute>
-          <PermissionRoute anyOf={[PERMISSIONS.systemsRead, PERMISSIONS.rbacRead]}>
+          <PermissionRoute permission={PERMISSIONS.rbacRead}>
             <SystemsPage />
           </PermissionRoute>
         </AdminRoute>

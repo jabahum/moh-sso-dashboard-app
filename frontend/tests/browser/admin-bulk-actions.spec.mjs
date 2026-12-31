@@ -122,6 +122,52 @@ test("systems bulk disable saves each system's full details with only enabled ch
   await expect(main.locator("tbody input[type=checkbox]:checked")).toHaveCount(0);
 });
 
+test("systems bulk enable reports the systems that stay off", async ({ page }) => {
+  // "reports" is active and switches on; "pilot" is still under review and the
+  // server keeps it off.
+  const details = {
+    reports: { clientId: "reports", displayName: "Reports", lifecycleStatus: "active" },
+    pilot: { clientId: "pilot", displayName: "Pilot", lifecycleStatus: "configured" },
+  };
+  for (const detail of Object.values(details))
+    Object.assign(detail, {
+      systemType: "platform",
+      launchMode: "internal",
+      enabled: false,
+      roles: [],
+      accessRoles: [],
+    });
+  await page.route(`${API}/**`, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const fulfill = (data) => route.fulfill({ json: { success: true, data } });
+    if (path.endsWith("/auth/me")) return fulfill({ user: admin });
+    if (path.includes("unread")) return fulfill({ count: 0 });
+    if (path.endsWith("/admin/rbac/systems")) return fulfill(Object.values(details));
+    const id = path.match(/\/admin\/rbac\/systems\/([^/]+)$/)?.[1];
+    if (id && request.method() === "PUT") {
+      const body = request.postDataJSON();
+      details[id] = {
+        ...details[id],
+        ...body,
+        enabled: details[id].lifecycleStatus === "active" && body.enabled,
+      };
+      return fulfill(details[id]);
+    }
+    if (id) return fulfill(details[id]);
+    return fulfill([]);
+  });
+  await page.goto("/admin/systems");
+  const main = page.locator("#main-content");
+  await expect(main.getByText("Pilot", { exact: true })).toBeVisible();
+  await main.locator("thead label.cds--checkbox-label").click();
+  const bar = page.getByRole("group", { name: "System bulk actions" });
+  await bar.getByRole("button", { name: "Enable", exact: true }).click();
+  await expect(page.getByText("Some systems stay off")).toBeVisible();
+  await expect(page.getByText(/1 system\(s\) enabled\. 1 are not active yet/)).toBeVisible();
+  await expect(page.getByText("Systems enabled", { exact: true })).toHaveCount(0);
+});
+
 test("deliveries bulk retry only retries rows the row menu allows", async ({ page }) => {
   const deliveries = [
     { id: "failed-1", status: "FAILED", recipient: { email: "a@example.invalid" } },

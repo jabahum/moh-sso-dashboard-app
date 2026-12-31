@@ -193,10 +193,11 @@ export default function SystemsPage() {
         );
         try {
           const detail = await request.unwrap();
-          await updateSystem({
+          const saved = await updateSystem({
             clientId: system.clientId,
             data: { ...toDraft(detail), enabled },
           }).unwrap();
+          return saved.enabled === enabled;
         } finally {
           request.unsubscribe();
         }
@@ -204,8 +205,17 @@ export default function SystemsPage() {
     );
     setBulkAction(null);
     const failed = results.filter((result) => result.status === "rejected").length;
-    const done = targets.length - failed;
-    if (failed > 0) {
+    // An application under review stays off until it is activated, whatever is saved.
+    const stayedOff = results.filter(
+      (result) => result.status === "fulfilled" && !result.value,
+    ).length;
+    const done = targets.length - failed - stayedOff;
+    if (stayedOff > 0 && failed === 0) {
+      toast.warning(
+        "Some systems stay off",
+        `${done} system(s) enabled. ${stayedOff} are not active yet and stay off until they are activated on Admin → RBAC.`,
+      );
+    } else if (failed > 0) {
       toast.error(
         enabled ? "Enable failed" : "Disable failed",
         `${done} of ${targets.length} system(s) updated; ${failed} could not be saved.`,
@@ -572,8 +582,15 @@ function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => v
     }
     setValidationError("");
     try {
-      await updateSystem({ clientId, data: currentDraft }).unwrap();
-      toast.success("System updated", `${currentDraft.displayName} was saved.`);
+      const saved = await updateSystem({ clientId, data: currentDraft }).unwrap();
+      if (system?.enabled && !saved.enabled) {
+        toast.warning(
+          "System saved; switched off",
+          `${saved.displayName} is back in "${saved.lifecycleStatus}" and stays off until it is validated, approved and activated again on Admin → RBAC.`,
+        );
+      } else {
+        toast.success("System updated", `${currentDraft.displayName} was saved.`);
+      }
       onClose();
     } catch (err) {
       const message = getApiErrorMessage(err, "Unable to update system.");

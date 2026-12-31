@@ -248,6 +248,19 @@ export const rbacApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, { clientId }) => [{ type: "RbacSystem", id: clientId }],
     }),
+    /** Saves a set of permission grants and removals for a role in one request. */
+    changeSystemRolePermissions: builder.mutation<
+      RbacSystemRole,
+      { roleId: string; clientId: string; assign: string[]; remove: string[] }
+    >({
+      query: ({ roleId, assign, remove }) => ({
+        url: `${base}/roles/${encodeURIComponent(roleId)}/permissions`,
+        method: "PUT",
+        body: { assign, remove },
+      }),
+      transformResponse: (res: ApiEnvelope<RbacSystemRole>) => res.data,
+      invalidatesTags: (_result, _error, { clientId }) => [{ type: "RbacSystem", id: clientId }],
+    }),
     removeSystemRolePermission: builder.mutation<
       void,
       { roleId: string; clientId: string; permissionKey: string }
@@ -695,6 +708,7 @@ export const {
   useAssignGroupSystemRoleMutation,
   useAssignRealmRolePermissionMutation,
   useAssignSystemRolePermissionMutation,
+  useChangeSystemRolePermissionsMutation,
   useBulkAssignPermissionMutation,
   useBulkRemovePermissionMutation,
   useCopyRolePermissionsMutation,

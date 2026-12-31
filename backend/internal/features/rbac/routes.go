@@ -61,6 +61,7 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 		rbac.POST("/roles/:roleId/copy-permissions", middleware.RequirePermission(authz.PermissionRBACPermissionsWrite), bulkWriteLimit, handler.CopyPermissions)
 
 		rbac.POST("/roles/:roleId/permissions", middleware.RequirePermission(authz.PermissionRBACPermissionsWrite), sensitiveWriteLimit, handler.AssignSystemRolePermission)
+		rbac.PUT("/roles/:roleId/permissions", middleware.RequirePermission(authz.PermissionRBACPermissionsWrite), sensitiveWriteLimit, handler.ChangeSystemRolePermissions)
 		rbac.DELETE("/roles/:roleId/permissions/:permissionKey", middleware.RequirePermission(authz.PermissionRBACPermissionsWrite), sensitiveWriteLimit, handler.RemoveSystemRolePermission)
 
 		rbac.GET("/realm-roles", middleware.RequirePermission(authz.PermissionRBACRead), handler.ListRealmRolePermissions)

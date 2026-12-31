@@ -5,6 +5,7 @@ import { PermissionGuard, PERMISSIONS, useToast } from "@moh-sso/framework";
 
 import {
   useAssignSystemRolePermissionMutation,
+  useChangeSystemRolePermissionsMutation,
   useCreateSystemRoleMutation,
   useDeleteSystemRoleMutation,
   usePreviewRbacChangeMutation,
@@ -36,6 +37,7 @@ export function SystemRolesPanel({
   const [previewChange] = usePreviewRbacChangeMutation();
   const [assignPermission] = useAssignSystemRolePermissionMutation();
   const [removePermission] = useRemoveSystemRolePermissionMutation();
+  const [changePermissions] = useChangeSystemRolePermissionsMutation();
 
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [roleName, setRoleName] = useState("");
@@ -265,6 +267,14 @@ export function SystemRolesPanel({
                     roleId: selectedRole.id,
                     clientId: selectedRole.clientId,
                     permissionKey,
+                  }).unwrap()
+                }
+                onApply={(assign, remove) =>
+                  changePermissions({
+                    roleId: selectedRole.id,
+                    clientId: selectedRole.clientId,
+                    assign,
+                    remove,
                   }).unwrap()
                 }
               />

@@ -99,7 +99,9 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     path: "/admin/systems",
     icon: Application,
     group: "identity",
-    requiredAnyPermissions: [PERMISSIONS.systemsRead, PERMISSIONS.rbacRead],
+    // The page lists the registry, which needs rbac:read; systems:read only
+    // lets a user see the applications they can open.
+    requiredPermission: PERMISSIONS.rbacRead,
   },
   {
     id: "announcements",

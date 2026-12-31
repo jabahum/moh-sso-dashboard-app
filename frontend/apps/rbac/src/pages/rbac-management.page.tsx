@@ -126,7 +126,12 @@ function RbacWorkspace() {
   const categories = useMemo(() => groupPermissions(permissions), [permissions]);
 
   const activeClientId = registering ? "" : selectedClientId || systems[0]?.clientId || "";
-  const { currentData: system, isFetching: systemLoading } = useGetRbacSystemQuery(activeClientId, {
+  const {
+    currentData: system,
+    isFetching: systemLoading,
+    error: systemError,
+    refetch: refetchSystem,
+  } = useGetRbacSystemQuery(activeClientId, {
     skip: !activeClientId,
   });
   const selectedSystem = systems.find((item) => item.clientId === activeClientId) ?? null;
@@ -193,6 +198,35 @@ function RbacWorkspace() {
           No applications are registered yet.
           {canWriteSystems ? " Use “Register application” to add one." : ""}
         </p>
+      );
+    }
+    if (!system && systemError && !systemLoading) {
+      // Deleted elsewhere, or the details could not be loaded: never spin forever.
+      const gone = "status" in systemError && systemError.status === 404;
+      return (
+        <>
+          <InlineNotification
+            kind={gone ? "warning" : "error"}
+            title={gone ? "Application no longer exists" : "Unable to load the application"}
+            subtitle={
+              gone
+                ? `“${activeClientId}” was deleted. Choose another application.`
+                : "Try loading its details again."
+            }
+            hideCloseButton
+          />
+          <Button
+            kind="ghost"
+            onClick={() => {
+              if (gone) {
+                setSelectedClientId("");
+                void refetchSystems();
+              } else void refetchSystem();
+            }}
+          >
+            {gone ? "Show another application" : "Retry"}
+          </Button>
+        </>
       );
     }
     if (!system) return <InlineLoading description="Loading application details..." />;

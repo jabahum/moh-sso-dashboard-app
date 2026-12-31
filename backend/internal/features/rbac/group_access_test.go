@@ -388,6 +388,9 @@ func (r *testRBACRepository) AssignSystemRolePermission(context.Context, string,
 func (r *testRBACRepository) RemoveSystemRolePermission(context.Context, string, string) error {
 	return nil
 }
+func (r *testRBACRepository) ChangeSystemRolePermissions(context.Context, string, []string, []string) error {
+	return nil
+}
 func (r *testRBACRepository) ListRealmRolePermissions(context.Context) ([]RealmRolePermissionGroup, error) {
 	return []RealmRolePermissionGroup{{
 		RealmRole: "data_officer",

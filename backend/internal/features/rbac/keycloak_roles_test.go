@@ -182,3 +182,17 @@ func TestCreateKeycloakAccessRolesAcceptsARoleThatAlreadyExists(t *testing.T) {
 		t.Fatalf("status %+v", status)
 	}
 }
+
+// Keycloak role names keep their case; portal ones are lowercase. The same
+// name in another case is the same role, not a missing one to create again.
+func TestKeycloakRolesMatchWithoutRegardToCase(t *testing.T) {
+	service, repo, roles := newKeycloakRolesTest("configured", map[string][]string{"pilot": {"Pilot_Access"}})
+	repo.accessRoleNames = []string{"pilot_access"}
+	status, err := service.CreateKeycloakAccessRoles(context.Background(), "pilot", "admin")
+	if err != nil || len(status.CreatedRoles) != 0 || !status.Ready() {
+		t.Fatalf("status %+v %v", status, err)
+	}
+	if !slices.Equal(roles.clients["pilot"], []string{"Pilot_Access"}) {
+		t.Fatalf("a second role was created: %v", roles.clients["pilot"])
+	}
+}

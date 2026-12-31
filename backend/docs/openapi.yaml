@@ -6080,6 +6080,17 @@ components:
           nullable: true
           type: boolean
       type: object
+    rbac.RolePermissionChanges:
+      properties:
+        assign:
+          items:
+            type: string
+          type: array
+        remove:
+          items:
+            type: string
+          type: array
+      type: object
     rbac.RoleTemplate:
       properties:
         description:
@@ -25567,6 +25578,103 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/rbac.(*Handler).AssignSystemRolePermission
       x-route-permissions:
         - rbac:permissions:write
+    put:
+      description: 'Explicit route permission: rbac:permissions:write. Additional group/system access checks may apply.'
+      operationId: put_api_v1_admin_rbac_roles_roleId_permissions
+      parameters:
+        - in: path
+          name: roleId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/rbac.RolePermissionChanges'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/rbac.SystemRole'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Conflict
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Gateway
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: Change System Role Permissions
+      tags:
+        - admin-rbac
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/rbac.(*Handler).ChangeSystemRolePermissions
+      x-route-permissions:
+        - rbac:permissions:write
   /api/v1/admin/rbac/roles/{roleId}/permissions/{permissionKey}:
     delete:
       description: 'Explicit route permission: rbac:permissions:write. Additional group/system access checks may apply.'
@@ -26379,12 +26487,6 @@ paths:
           required: true
           schema:
             type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/rbac.UpsertSystemInput'
-        required: true
       responses:
         "200":
           content:
