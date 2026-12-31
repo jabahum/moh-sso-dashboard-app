@@ -23,6 +23,39 @@ type Service struct {
 	settings         *Settings
 	emailAttachments EmailAttachmentNormalizer
 	recall           NotificationRecaller
+	audit            AuditRecorder
+}
+
+// DeletedStatusReader is implemented by repositories that can read an
+// announcement's status after it is deleted. Restore uses it to tell a draft
+// from a live announcement; without it, every restore needs the publish
+// permission.
+type DeletedStatusReader interface {
+	StatusIncludingDeleted(ctx context.Context, id uuid.UUID) (AnnouncementStatus, error)
+}
+
+// announcementReachesPeople reports whether an announcement in this status is
+// live or will go live (and send its notifications) on its own.
+func announcementReachesPeople(status AnnouncementStatus) bool {
+	return status == AnnouncementStatusPUBLISHED || status == AnnouncementStatusSCHEDULED
+}
+
+// RestoreNeedsPublish reports whether restoring the deleted announcement would
+// bring back something live or scheduled, which needs the publish permission.
+// It returns ErrAnnouncementNotFound when there is no such announcement.
+func (s *Service) RestoreNeedsPublish(ctx context.Context, id uuid.UUID) (bool, error) {
+	reader, ok := s.repo.(DeletedStatusReader)
+	if !ok {
+		return true, nil
+	}
+	status, err := reader.StatusIncludingDeleted(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, ErrAnnouncementNotFound
+	}
+	if err != nil {
+		return true, fmt.Errorf("read announcement status: %w", err)
+	}
+	return announcementReachesPeople(status), nil
 }
 
 type AnnouncementEmailOptions struct {
@@ -1047,6 +1080,18 @@ func (s *Service) PublishDueScheduled(ctx context.Context, limit int32) (int, er
 	items, err := s.repo.ClaimDueScheduled(ctx, limit)
 	if err != nil {
 		return 0, fmt.Errorf("claim due scheduled announcements: %w", err)
+	}
+
+	// Scheduled publishes have no request; record them like a manual publish,
+	// attributed to whoever last saved the announcement.
+	if s.audit != nil {
+		for _, item := range items {
+			_ = s.audit.Log(ctx, item.PublishedBy, "ANNOUNCEMENT_PUBLISHED", map[string]any{
+				"announcement_id": item.ID.String(),
+				"title":           item.Title,
+				"scheduled":       true,
+			})
+		}
 	}
 
 	// Claiming made their notifications due; send them now rather than on

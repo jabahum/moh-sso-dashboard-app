@@ -8,6 +8,27 @@ Version `v0.3.0` is the current release under
 dependency with reviewed checksums; integrations upgrade independently.
 Local/unversioned consumers report `dev`.
 
+`v0.6.0` changes from `v0.5.0`:
+
+- Editing a scheduled or published announcement needs
+  `announcements:publish`, as changing its status already did: the edit
+  changes what people receive. Drafts and archived announcements still need
+  only `announcements:write`.
+- Restoring a deleted announcement that was scheduled or published needs
+  `announcements:publish`; restoring an unknown announcement returns 404. The
+  check reads the deleted announcement's status through the new optional
+  `DeletedStatusReader`, which the PostgreSQL repository implements; with a
+  repository that does not, every restore needs `announcements:publish`.
+- The feed routes (`/announcements/me`, `/user`, `/role/{role_name}`,
+  `/client/{client_id}` and the attachment download) need only a signed-in
+  user, not `announcements:read`: they return only announcements aimed at the
+  caller. OpenAPI marks them `x-signed-in-only`. Admin routes are unchanged.
+- Scheduled publishes are recorded in the audit log as
+  `ANNOUNCEMENT_PUBLISHED` (with `scheduled: true`), attributed to whoever last
+  saved the announcement.
+- An update request without `audience_type` is rejected before the
+  announcement is read.
+
 `v0.5.0` changes from `v0.4.0`:
 
 - Audiences are resolved as people, not email addresses. SMS reaches members

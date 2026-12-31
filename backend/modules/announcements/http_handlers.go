@@ -1,6 +1,7 @@
 package announcements
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -581,15 +582,24 @@ func (h *httpHandler) UpdateAnnouncement(c *httpRequest) {
 		return
 	}
 
-	// A status change is a lifecycle action, which needs the publish
-	// permission; check it before writing anything.
+	// PUT replaces the whole announcement. Defaulting a missing audience_type
+	// to ALL_USERS would silently widen a targeted announcement to everyone.
+	if strings.TrimSpace(req.AudienceType) == "" {
+		c.fail(http.StatusBadRequest, "BAD_REQUEST", "audience_type is required")
+		return
+	}
+
+	// A status change is a lifecycle action, and editing an announcement that
+	// is live or scheduled changes what people receive; both need the publish
+	// permission. Check before writing anything.
+	current, err := h.announcementService.GetAnnouncementByID(c.Request.Context(), announcementID)
+	if err != nil {
+		c.fail(http.StatusNotFound, "NOT_FOUND", "announcement not found")
+		return
+	}
+	needsPublish := announcementReachesPeople(current.Status)
 	targetStatus := AnnouncementStatus("")
 	if req.Status != nil && strings.TrimSpace(*req.Status) != "" {
-		current, err := h.announcementService.GetAnnouncementByID(c.Request.Context(), announcementID)
-		if err != nil {
-			c.fail(http.StatusNotFound, "NOT_FOUND", "announcement not found")
-			return
-		}
 		requested := announcementStatusValue(*req.Status)
 		switch requested {
 		case AnnouncementStatusDRAFT, AnnouncementStatusPUBLISHED, AnnouncementStatusSCHEDULED, AnnouncementStatusARCHIVED:
@@ -598,14 +608,7 @@ func (h *httpHandler) UpdateAnnouncement(c *httpRequest) {
 			return
 		}
 		if requested != current.Status {
-			if c.authorize == nil {
-				c.reject(ErrForbidden)
-				return
-			}
-			if err := c.authorize(PublishPermission); err != nil {
-				c.reject(err)
-				return
-			}
+			needsPublish = true
 			if requested == AnnouncementStatusSCHEDULED && !publishAt.Valid {
 				c.fail(http.StatusBadRequest, "BAD_REQUEST", "publish_at is required to schedule an announcement")
 				return
@@ -613,12 +616,15 @@ func (h *httpHandler) UpdateAnnouncement(c *httpRequest) {
 			targetStatus = requested
 		}
 	}
-
-	// PUT replaces the whole announcement. Defaulting a missing audience_type
-	// to ALL_USERS would silently widen a targeted announcement to everyone.
-	if strings.TrimSpace(req.AudienceType) == "" {
-		c.fail(http.StatusBadRequest, "BAD_REQUEST", "audience_type is required")
-		return
+	if needsPublish {
+		if c.authorize == nil {
+			c.reject(ErrForbidden)
+			return
+		}
+		if err := c.authorize(PublishPermission); err != nil {
+			c.reject(err)
+			return
+		}
 	}
 
 	clientIDs, userIDs, groupIDs, healthContextIDs, ok := parseAnnouncementAudienceSelection(
@@ -965,7 +971,33 @@ func (h *httpHandler) RestoreAnnouncement(c *httpRequest) {
 		return
 	}
 
+	// Restoring a live or scheduled announcement puts it back in front of
+	// people (and a scheduled one will send), so it needs the publish permission.
+	needsPublish, err := h.announcementService.RestoreNeedsPublish(c.Request.Context(), announcementID)
+	if errors.Is(err, ErrAnnouncementNotFound) {
+		c.fail(http.StatusNotFound, "NOT_FOUND", "announcement not found")
+		return
+	}
+	if err != nil {
+		c.fail(http.StatusInternalServerError, "INTERNAL_ERROR", "failed to restore announcement")
+		return
+	}
+	if needsPublish {
+		if c.authorize == nil {
+			c.reject(ErrForbidden)
+			return
+		}
+		if err := c.authorize(PublishPermission); err != nil {
+			c.reject(err)
+			return
+		}
+	}
+
 	item, err := h.announcementService.RestoreAnnouncement(c.Request.Context(), announcementID, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		c.fail(http.StatusNotFound, "NOT_FOUND", "announcement not found")
+		return
+	}
 	if err != nil {
 		c.fail(http.StatusInternalServerError, "INTERNAL_ERROR", "failed to restore announcement")
 		return

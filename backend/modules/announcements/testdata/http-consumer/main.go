@@ -281,6 +281,11 @@ func main() {
 	}
 	h.request("GET", "/announcements/"+private+"/attachments/"+privateAttachment+"/download", nil, "", 404)
 	h.json("GET", "/announcements/me?role=admin", nil, 403)
+	// Any signed-in user reads their own feed; the admin list still needs a permission.
+	h.who = identity{actor: a.Actor{UserID: actor}}
+	h.json("GET", "/announcements/me", nil, 200)
+	h.json("GET", "/admin/announcements", nil, 403)
+	h.who = identity{actor: a.Actor{UserID: actor}, permissions: []string{a.ReadPermission}}
 	h.json("GET", "/announcements/client/"+client.String(), nil, 403)
 	h.who = full
 	own := h.create("OWN-MARKER", "SPECIFIC_USERS", map[string]any{"status": "PUBLISHED", "user_ids": []string{actor.String()}})

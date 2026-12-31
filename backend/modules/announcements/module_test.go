@@ -60,6 +60,9 @@ func TestAllPrivateRoutesDenyBeforeBodyOrRepository(t *testing.T) {
 					d.Actor = func(*http.Request) (Actor, error) { return Actor{}, nil }
 					want = 401
 				case "permission":
+					if route.permission == signedInOnly {
+						return
+					}
 					d.AuthorizeAny = func(*http.Request, ...string) error { return ErrForbidden }
 				case "admin":
 					if !route.admin {
@@ -67,6 +70,9 @@ func TestAllPrivateRoutesDenyBeforeBodyOrRepository(t *testing.T) {
 					}
 					d.RequireAdmin = func(*http.Request) error { return ErrForbidden }
 				case "unavailable":
+					if route.permission == signedInOnly {
+						return
+					}
 					d.AuthorizeAny = func(*http.Request, ...string) error { return errors.New("offline") }
 					want = 503
 				}

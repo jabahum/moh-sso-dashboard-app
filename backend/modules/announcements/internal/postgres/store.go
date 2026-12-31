@@ -89,6 +89,7 @@ type Querier interface {
 	MarkAnnouncementSMSNotificationQueued(ctx context.Context, id uuid.UUID) (Announcement, error)
 	PublishAnnouncementNow(ctx context.Context, arg PublishAnnouncementNowParams) (Announcement, error)
 	RestoreAnnouncement(ctx context.Context, arg RestoreAnnouncementParams) (Announcement, error)
+	GetAnnouncementStatusAnyState(ctx context.Context, id uuid.UUID) (AnnouncementStatus, error)
 	ScheduleAnnouncement(ctx context.Context, arg ScheduleAnnouncementParams) (Announcement, error)
 	SearchAnnouncementsAdmin(ctx context.Context, arg SearchAnnouncementsAdminParams) ([]Announcement, error)
 	SetAnnouncementPinned(ctx context.Context, arg SetAnnouncementPinnedParams) (Announcement, error)

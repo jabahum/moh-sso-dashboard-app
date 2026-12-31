@@ -7,15 +7,19 @@ type endpoint struct {
 	serve              func(*httpRequest)
 }
 
+// signedInOnly marks routes any signed-in user may call: they return only the
+// announcements aimed at the caller, so they need no permission.
+const signedInOnly = "\x00signed-in"
+
 func endpoints(h *httpHandler) []endpoint {
 	return []endpoint{
 		{"GET", "/announcements/public", false, "", "", h.ListPublicAnnouncements},
 		{"GET", "/announcements/active", false, "", "", h.ListActivePublishedAnnouncements},
-		{"GET", "/announcements/{id}/attachments/{attachmentId}/download", false, ReadPermission, "", h.DownloadAnnouncementAttachment},
-		{"GET", "/announcements/me", false, ReadPermission, "", h.ListMyAnnouncements},
-		{"GET", "/announcements/user", false, ReadPermission, "", h.ListAnnouncementsForUser},
-		{"GET", "/announcements/role/{role_name}", false, ReadPermission, "", h.ListAnnouncementsForRole},
-		{"GET", "/announcements/client/{client_id}", false, ReadPermission, "", h.ListAnnouncementsForClient},
+		{"GET", "/announcements/{id}/attachments/{attachmentId}/download", false, signedInOnly, "", h.DownloadAnnouncementAttachment},
+		{"GET", "/announcements/me", false, signedInOnly, "", h.ListMyAnnouncements},
+		{"GET", "/announcements/user", false, signedInOnly, "", h.ListAnnouncementsForUser},
+		{"GET", "/announcements/role/{role_name}", false, signedInOnly, "", h.ListAnnouncementsForRole},
+		{"GET", "/announcements/client/{client_id}", false, signedInOnly, "", h.ListAnnouncementsForClient},
 		{"GET", "/admin/announcements", true, ReadPermission, "", h.ListAnnouncementsAdmin},
 		{"GET", "/admin/announcements/stats", true, ReadPermission, "", h.GetAnnouncementStats},
 		{"POST", "/admin/announcements/audience-preview", true, WritePermission, "", h.PreviewAnnouncementAudience},

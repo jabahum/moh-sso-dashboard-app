@@ -1,3 +1,8 @@
 {
-  "releases": {}
+  "releases": {
+    "announcements": {
+      "version": "v0.6.0",
+      "notes": "Editing a scheduled or published announcement, or restoring a deleted one that was scheduled or published, needs announcements:publish; drafts and archived announcements still need only announcements:write. Restoring an unknown announcement returns 404. New optional DeletedStatusReader, implemented by the PostgreSQL repository. Scheduled publishes are recorded in the audit log as ANNOUNCEMENT_PUBLISHED with scheduled: true. The feed routes (/announcements/me, /user, /role, /client and the attachment download) need only a signed-in user, since they return only announcements aimed at the caller; OpenAPI marks them x-signed-in-only."
+    }
+  }
 }
