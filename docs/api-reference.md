@@ -545,7 +545,7 @@ Deleting a system together with its Keycloak client also needs `clients:write`
 | `GET` | `/drift` | `rbac:read` | Get Keycloak/portal drift report. |
 | `POST` | `/drift/realm-export` | `rbac:read` | Generate drift from an uploaded realm export. |
 | `POST` | `/sync/preview` | `rbac:read` | Preview sync changes. |
-| `POST` | `/sync/apply` | `rbac:write` | Apply sync changes. |
+| `POST` | `/sync/apply` | `rbac:write`, `rbac:roles:write` | Apply sync changes. |
 | `GET` | `/export` | `rbac:read` | Export RBAC seed data. |
 | `POST` | `/import/preview` | `rbac:read` | Preview seed/import changes. |
 | `POST` | `/import/apply` | `rbac:write` | Apply seed/import changes. |
@@ -640,6 +640,11 @@ Preview or apply RBAC sync from a realm export (`POST /sync/preview`, `POST /syn
   "realmExport": {}
 }
 ```
+
+Applying replaces a group's members only when the export has a `users` array
+(a Keycloak partial export has none, so its groups keep their members).
+Applications imported from a manifest and the portal's protected clients are
+not rewritten by any sync; the protected clients' roles still sync.
 
 Simulate access (`POST /simulate`):
 

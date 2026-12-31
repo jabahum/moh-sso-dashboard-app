@@ -172,7 +172,7 @@ func TestApplicationManifestNavigationAndStartupPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := NewService(repo)
-	if preserve, err := service.skipManifestStartup(startup, manifest.Metadata.ID); err != nil || !preserve {
+	if preserve, err := service.skipManifestManaged(startup, manifest.Metadata.ID); err != nil || !preserve {
 		t.Fatalf("discovery would overwrite manifest: %t %v", preserve, err)
 	}
 	current, err := repo.GetSystem(ctx, manifest.Metadata.ID)

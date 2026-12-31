@@ -63,6 +63,10 @@ type discoveredGroup struct {
 	ClientRoles map[string][]string
 	Permissions []string
 	Members     []GroupMember
+	// MembersKnown: the source listed users, so Members is the whole
+	// membership. A Keycloak partial export lists none; its groups keep the
+	// members they have.
+	MembersKnown bool
 }
 
 type discoveredRBAC struct {
@@ -138,7 +142,7 @@ func (s *Service) ApplyRealmExportSync(ctx context.Context, payload []byte) (Syn
 
 	response := SyncApplyResponse{Preview: preview}
 	for _, system := range discovered.Systems {
-		preserve, err := s.skipManifestStartup(ctx, system.ClientID)
+		preserve, err := s.skipManifestManaged(ctx, system.ClientID)
 		if err != nil {
 			return SyncApplyResponse{}, err
 		}
@@ -146,7 +150,11 @@ func (s *Service) ApplyRealmExportSync(ctx context.Context, payload []byte) (Syn
 			continue
 		}
 		enabled := system.Enabled
-		if _, err := s.UpsertSystem(ctx, UpsertSystemInput{
+		// The portal's own applications keep their settings: a sync cannot
+		// switch them off or retype them (their roles still sync).
+		if s.isProtectedApplication(system.ClientID) {
+			enabled = true
+		} else if _, err := s.UpsertSystem(ctx, UpsertSystemInput{
 			LifecycleManaged:       system.LifecycleManaged,
 			ClientID:               system.ClientID,
 			DisplayName:            system.DisplayName,
@@ -222,8 +230,10 @@ func (s *Service) applyDiscoveredGroups(ctx context.Context, groups []discovered
 			return synced, err
 		}
 
-		if err := s.repository.ReplaceGroupMembers(ctx, group.ID, discovered.Members); err != nil {
-			return synced, err
+		if discovered.MembersKnown {
+			if err := s.repository.ReplaceGroupMembers(ctx, group.ID, discovered.Members); err != nil {
+				return synced, err
+			}
 		}
 		for _, roleName := range discovered.RealmRoles {
 			if err := s.repository.AssignGroupRealmRole(ctx, group.ID, roleName); err != nil {
@@ -415,6 +425,9 @@ func parseRealmExport(payload []byte, knownSystems ...map[string]bool) (discover
 	}
 
 	discovered.Groups = discoverRealmExportGroups(export.Groups, export.Users)
+	for i := range discovered.Groups {
+		discovered.Groups[i].MembersKnown = export.Users != nil
+	}
 
 	return discovered, nil
 }

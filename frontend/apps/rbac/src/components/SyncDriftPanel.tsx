@@ -104,7 +104,7 @@ export function SyncDriftPanel({ onSynced }: SyncDriftPanelProps) {
         <TextArea
           id="rbac-realm-export"
           labelText="Keycloak realm-export.json"
-          helperText="Paste a realm export to preview or apply a system/role sync. Permissions stay unmapped until assigned."
+          helperText="Paste a realm export to preview or apply a system/role sync. Permissions stay unmapped until assigned. Group members change only when the export includes users; applications imported from a manifest, and the portal's own, are left as they are."
           value={realmExportText}
           rows={8}
           onChange={(event) => setRealmExportText(event.target.value)}
@@ -113,15 +113,18 @@ export function SyncDriftPanel({ onSynced }: SyncDriftPanelProps) {
           <Button disabled={!hasRealmExport || previewing} onClick={handlePreview}>
             Preview sync
           </Button>
+          {/* Applying can grant roles and change group members, so it needs both. */}
           <PermissionGuard permission={PERMISSIONS.rbacWrite}>
-            <Button
-              disabled={!hasRealmExport || applying}
-              kind="primary"
-              renderIcon={Save}
-              onClick={handleApply}
-            >
-              Apply sync
-            </Button>
+            <PermissionGuard permission={PERMISSIONS.rbacRolesWrite}>
+              <Button
+                disabled={!hasRealmExport || applying}
+                kind="primary"
+                renderIcon={Save}
+                onClick={handleApply}
+              >
+                Apply sync
+              </Button>
+            </PermissionGuard>
           </PermissionGuard>
         </div>
       </div>

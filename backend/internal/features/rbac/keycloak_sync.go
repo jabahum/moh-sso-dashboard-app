@@ -466,7 +466,7 @@ func (s *Service) previewDiscoveredSync(ctx context.Context, source string, disc
 func (s *Service) applyDiscoveredSync(ctx context.Context, preview SyncPreviewResponse, discovered discoveredRBAC, source string) (SyncApplyResponse, error) {
 	response := SyncApplyResponse{Preview: preview}
 	for _, system := range discovered.Systems {
-		preserve, err := s.skipManifestStartup(ctx, system.ClientID)
+		preserve, err := s.skipManifestManaged(ctx, system.ClientID)
 		if err != nil {
 			return SyncApplyResponse{}, err
 		}
@@ -474,7 +474,11 @@ func (s *Service) applyDiscoveredSync(ctx context.Context, preview SyncPreviewRe
 			continue
 		}
 		enabled := system.Enabled
-		if _, err := s.UpsertSystem(ctx, UpsertSystemInput{
+		// The portal's own applications keep their settings: a sync cannot
+		// switch them off or retype them (their roles still sync).
+		if s.isProtectedApplication(system.ClientID) {
+			enabled = true
+		} else if _, err := s.UpsertSystem(ctx, UpsertSystemInput{
 			LifecycleManaged:       system.LifecycleManaged,
 			ClientID:               system.ClientID,
 			DisplayName:            system.DisplayName,
