@@ -170,13 +170,18 @@ export default function UsersPage() {
     refetchOnMountOrArgChange: true,
   });
 
+  // Polled only while one of the admin's imports is queued or running.
+  // Queuing or retrying an import refetches this list (IMPORT-JOBS), which
+  // starts the polling; it stops once every job has finished.
+  const [importsActive, setImportsActive] = useState(false);
   const { data: importJobs = [] } = useListUserImportJobsQuery(undefined, {
     skip: !canWriteUsers,
-    pollingInterval: 5000,
+    pollingInterval: importsActive ? 5000 : 0,
     skipPollingIfUnfocused: true,
   });
   const previousImports = useRef(new Map<string, string>());
   useEffect(() => {
+    setImportsActive(importJobs.some((job) => ["queued", "running"].includes(job.status)));
     const completed = importJobs.some(
       (job) =>
         ["queued", "running"].includes(previousImports.current.get(job.id) ?? "") &&
