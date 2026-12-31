@@ -205,3 +205,37 @@ FROM email_outbox e
 WHERE e.metadata ? 'delivery_id'
   AND e.metadata->>'delivery_id' = ANY(sqlc.arg(delivery_ids)::text[])
 ORDER BY e.metadata->>'delivery_id', e.created_at DESC;
+
+-- name: RecallAnnouncementDeliveries :one
+-- Withdraws the email and SMS of a deleted announcement that are not sent
+-- yet: queued deliveries are cancelled, and emails already handed to the
+-- outbox but not yet picked up are cancelled there. Deliveries a worker is
+-- sending right now are left alone. Returns how many were withdrawn.
+WITH targets AS (
+  SELECT d.id
+  FROM notification_deliveries d
+  JOIN notifications n ON n.id = d.notification_id
+  WHERE n.metadata ? 'announcement_id'
+    AND n.metadata->>'announcement_id' = sqlc.arg(announcement_id)::text
+    AND n.type = 'ANNOUNCEMENT_PUBLISHED'
+    AND d.channel IN ('email', 'sms')
+),
+cancelled AS (
+  UPDATE notification_deliveries
+  SET status = 'CANCELLED', locked_at = NULL, updated_at = now()
+  WHERE id IN (SELECT id FROM targets)
+    AND status IN ('PENDING', 'RETRY')
+  RETURNING id
+),
+outbox AS (
+  UPDATE email_outbox
+  SET status = 'CANCELLED',
+      last_error = 'Withdrawn: the announcement was deleted',
+      locked_at = NULL,
+      updated_at = now()
+  WHERE metadata ? 'delivery_id'
+    AND metadata->>'delivery_id' IN (SELECT id::text FROM targets)
+    AND status IN ('PENDING', 'RETRYING')
+  RETURNING id
+)
+SELECT ((SELECT count(*) FROM cancelled) + (SELECT count(*) FROM outbox))::bigint AS withdrawn;

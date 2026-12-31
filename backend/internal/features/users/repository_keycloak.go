@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,6 +25,10 @@ type userRepository struct {
 	config         *config.Config
 	db             db.Store
 	logger         *logger.Logger
+
+	roleUsersMu sync.Mutex
+	roleUsers   []models.User
+	roleUsersAt time.Time
 }
 
 func NewUserRepository(
@@ -545,9 +550,13 @@ func (r *userRepository) GetUsersByRealmRole(
 		return nil, fmt.Errorf("user repository is not configured")
 	}
 
-	// The realm list carries no roles, so Keycloak is asked who holds the
-	// role, and the list supplies their details.
+	// The realm list carries no roles, so Keycloak is asked who effectively
+	// holds the role (as in their tokens), and the list supplies their
+	// details. A role that does not exist has nobody in it.
 	holderIDs, err := r.keycloakClient.RealmRoleHolderIDs(ctx, roleName)
+	if errors.Is(err, keycloak.ErrRoleNotFound) {
+		return []models.User{}, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("users with realm role %s: %w", roleName, err)
 	}
@@ -555,28 +564,42 @@ func (r *userRepository) GetUsersByRealmRole(
 	for _, id := range holderIDs {
 		holders[id] = struct{}{}
 	}
-	users, err := r.ListUsers()
+	users, err := r.roleLookupUsers(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list users for realm role lookup: %w", err)
 	}
 
+	// People without an email address are kept: SMS may still reach them.
 	result := make([]models.User, 0)
-
 	for _, user := range users {
 		if !user.Enabled {
 			continue
 		}
-
-		if strings.TrimSpace(user.Email) == "" {
-			continue
-		}
-
 		if _, ok := holders[user.ID]; ok {
 			result = append(result, user)
 		}
 	}
 
 	return result, nil
+}
+
+// roleLookupUserTTL is how long role lookups reuse one listing of every user,
+// so an audience of several roles (or several lookups in a row) lists the
+// realm once instead of once per role.
+const roleLookupUserTTL = 30 * time.Second
+
+func (r *userRepository) roleLookupUsers(ctx context.Context) ([]models.User, error) {
+	r.roleUsersMu.Lock()
+	defer r.roleUsersMu.Unlock()
+	if r.roleUsers != nil && time.Since(r.roleUsersAt) < roleLookupUserTTL {
+		return r.roleUsers, nil
+	}
+	users, err := r.ListUsersWithContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	r.roleUsers, r.roleUsersAt = users, time.Now()
+	return users, nil
 }
 
 func (r *userRepository) AddUserRealmRoles(

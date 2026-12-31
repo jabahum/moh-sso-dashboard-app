@@ -16,7 +16,9 @@ import (
 )
 
 // The realm user list carries no roles; holders come from Keycloak's role
-// membership, directly or through a group, and must be enabled with an email.
+// membership, directly or through a group, and must be enabled. A holder
+// without an email address stays (SMS may reach them); an unknown role has
+// nobody in it rather than failing.
 func TestUsersByRealmRoleIncludeDirectAndGroupHolders(t *testing.T) {
 	user := func(id string, enabled bool, email string) map[string]any {
 		return map[string]any{"id": id, "username": id, "email": email, "enabled": enabled}
@@ -26,9 +28,13 @@ func TestUsersByRealmRoleIncludeDirectAndGroupHolders(t *testing.T) {
 		switch {
 		case r.URL.Path == "/realms/test/protocol/openid-connect/token":
 			write(map[string]any{"access_token": "fixture", "expires_in": 300})
-		case r.URL.Path == "/admin/realms/test/roles/surveillance/users":
-			write([]map[string]any{{"id": "direct"}, {"id": "disabled"}})
-		case r.URL.Path == "/admin/realms/test/roles/surveillance/groups":
+		case r.URL.Path == "/admin/realms/test/roles":
+			write([]map[string]any{{"id": "r1", "name": "Surveillance"}})
+		case r.URL.Path == "/admin/realms/test/roles/Surveillance/users":
+			write([]map[string]any{{"id": "direct"}, {"id": "disabled"}, {"id": "no-email"}})
+		case r.URL.Path == "/admin/realms/test/groups/district-team/children":
+			write([]any{})
+		case r.URL.Path == "/admin/realms/test/roles/Surveillance/groups":
 			write([]map[string]any{{"id": "district-team"}})
 		case r.URL.Path == "/admin/realms/test/groups/district-team/members":
 			if r.URL.Query().Get("first") != "0" {
@@ -37,7 +43,7 @@ func TestUsersByRealmRoleIncludeDirectAndGroupHolders(t *testing.T) {
 			}
 			write([]map[string]any{user("in-group", true, "group@example.invalid"), user("direct", true, "direct@example.invalid")})
 		case r.URL.Path == "/admin/realms/test/users/count":
-			write(4)
+			write(5)
 		case r.URL.Path == "/admin/realms/test/users":
 			if r.URL.Query().Get("first") != "" && r.URL.Query().Get("first") != "0" {
 				write([]any{})
@@ -48,6 +54,7 @@ func TestUsersByRealmRoleIncludeDirectAndGroupHolders(t *testing.T) {
 				user("in-group", true, "group@example.invalid"),
 				user("disabled", false, "off@example.invalid"),
 				user("other", true, "other@example.invalid"),
+				user("no-email", true, ""),
 			})
 		default:
 			t.Errorf("unexpected request %s", r.URL)
@@ -65,8 +72,12 @@ func TestUsersByRealmRoleIncludeDirectAndGroupHolders(t *testing.T) {
 		ids = append(ids, u.ID)
 	}
 	sort.Strings(ids)
-	if strings.Join(ids, ",") != "direct,in-group" {
-		t.Fatalf("audience %v, want direct and in-group", ids)
+	if strings.Join(ids, ",") != "direct,in-group,no-email" {
+		t.Fatalf("audience %v, want direct, in-group and no-email", ids)
+	}
+	none, err := repo.GetUsersByRealmRole(context.Background(), "retired-role")
+	if err != nil || len(none) != 0 {
+		t.Fatalf("unknown role: %v %v", none, err)
 	}
 }
 

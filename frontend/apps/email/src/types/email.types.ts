@@ -46,7 +46,7 @@ export type EmailRecipientPreviewResponse = {
   recipients?: EmailAddress[];
 };
 
-export type EmailStatus = "PENDING" | "PROCESSING" | "SENT" | "FAILED" | "RETRYING";
+export type EmailStatus = "PENDING" | "PROCESSING" | "SENT" | "FAILED" | "RETRYING" | "CANCELLED";
 
 export type EmailMessage = {
   id?: string;

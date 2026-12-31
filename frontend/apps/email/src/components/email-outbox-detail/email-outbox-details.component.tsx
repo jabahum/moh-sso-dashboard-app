@@ -169,6 +169,8 @@ function getStatusTagType(status?: string) {
       return "blue";
     case "RETRYING":
       return "magenta";
+    case "CANCELLED":
+      return "warm-gray";
     case "PENDING":
       return "gray";
     default:

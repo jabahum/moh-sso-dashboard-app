@@ -590,3 +590,45 @@ func (q *Queries) MarkNotificationDeliverySent(ctx context.Context, id uuid.UUID
 	_, err := q.db.ExecContext(ctx, markNotificationDeliverySent, id)
 	return err
 }
+
+const recallAnnouncementDeliveries = `-- name: RecallAnnouncementDeliveries :one
+WITH targets AS (
+  SELECT d.id
+  FROM notification_deliveries d
+  JOIN notifications n ON n.id = d.notification_id
+  WHERE n.metadata ? 'announcement_id'
+    AND n.metadata->>'announcement_id' = $1::text
+    AND n.type = 'ANNOUNCEMENT_PUBLISHED'
+    AND d.channel IN ('email', 'sms')
+),
+cancelled AS (
+  UPDATE notification_deliveries
+  SET status = 'CANCELLED', locked_at = NULL, updated_at = now()
+  WHERE id IN (SELECT id FROM targets)
+    AND status IN ('PENDING', 'RETRY')
+  RETURNING id
+),
+outbox AS (
+  UPDATE email_outbox
+  SET status = 'CANCELLED',
+      last_error = 'Withdrawn: the announcement was deleted',
+      locked_at = NULL,
+      updated_at = now()
+  WHERE metadata ? 'delivery_id'
+    AND metadata->>'delivery_id' IN (SELECT id::text FROM targets)
+    AND status IN ('PENDING', 'RETRYING')
+  RETURNING id
+)
+SELECT ((SELECT count(*) FROM cancelled) + (SELECT count(*) FROM outbox))::bigint AS withdrawn
+`
+
+// Withdraws the email and SMS of a deleted announcement that are not sent
+// yet: queued deliveries are cancelled, and emails already handed to the
+// outbox but not yet picked up are cancelled there. Deliveries a worker is
+// sending right now are left alone. Returns how many were withdrawn.
+func (q *Queries) RecallAnnouncementDeliveries(ctx context.Context, announcementID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, recallAnnouncementDeliveries, announcementID)
+	var withdrawn int64
+	err := row.Scan(&withdrawn)
+	return withdrawn, err
+}

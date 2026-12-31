@@ -73,6 +73,10 @@ func (f *fakeNotificationDeliveryRepo) Create(_ context.Context, arg db.CreateNo
 	return delivery, nil
 }
 
+func (f *fakeNotificationDeliveryRepo) RecallAnnouncement(context.Context, uuid.UUID) (int64, error) {
+	return 0, nil
+}
+
 func (f *fakeNotificationDeliveryRepo) ListByNotificationID(context.Context, uuid.UUID) ([]db.NotificationDelivery, error) {
 	return nil, nil
 }

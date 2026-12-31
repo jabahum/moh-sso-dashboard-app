@@ -147,13 +147,17 @@ Manual QA:
 
 Groups can also be used as message audiences after they have been synced into portal RBAC.
 
-Announcements support a `SPECIFIC_GROUPS` audience type. Admins select one or more synced RBAC groups, and the backend resolves the current group members when the announcement is published or scheduled. The resolver:
+Announcements support a `SPECIFIC_GROUPS` audience type. Admins select one or more synced RBAC groups, and the backend resolves the current group members when the announcement is published. The resolver:
 
 - reads members from the synced RBAC group membership cache
 - looks up users through the users repository where possible
-- skips disabled users and users without email addresses
-- deduplicates recipients by email address
-- sends or queues email only when the announcement email notification flag is enabled
+- skips disabled users
+- treats the audience as people: email goes once per email address to members who have one, and SMS (when enabled) goes to every member with SMS turned on and a phone number, including members without an email address, once per person and phone number
+- sends email or SMS only when the announcement's email or SMS flag is enabled
+
+Role audiences (`SPECIFIC_ROLES`, and `ADMINS_ONLY`, which means `admin` or `super_admin`) reach the same people by email and SMS as see the announcement in the portal: everyone whose token carries the role, whether it is assigned directly, through a group or any of its subgroups, or through a composite role that includes it. Role names match regardless of capitalisation, and a role that no longer exists in Keycloak simply has nobody in it. Role lookups reuse one listing of users for 30 seconds.
+
+Deleting an announcement withdraws its email and SMS that have not been sent yet, including emails still waiting in the email outbox (shown as `CANCELLED`). Messages already sent, or being sent at that moment, cannot be recalled.
 
 Direct admin email also supports group recipients. Admins can select groups instead of manually entering every address. The backend expands selected group IDs or group paths into email recipients before sending or queueing the message.
 

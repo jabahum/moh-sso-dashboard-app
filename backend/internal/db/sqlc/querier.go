@@ -271,6 +271,11 @@ type Querier interface {
 	MarkSurveillanceImportRawRowProcessed(ctx context.Context, id uuid.UUID) error
 	NotificationEmailDisabledFor(ctx context.Context, email string) (bool, error)
 	PutEmailAttachmentBlob(ctx context.Context, arg PutEmailAttachmentBlobParams) error
+	// Withdraws the email and SMS of a deleted announcement that are not sent
+	// yet: queued deliveries are cancelled, and emails already handed to the
+	// outbox but not yet picked up are cancelled there. Deliveries a worker is
+	// sending right now are left alone. Returns how many were withdrawn.
+	RecallAnnouncementDeliveries(ctx context.Context, announcementID string) (int64, error)
 	// Include the current event name and historical login events; require an explicit failure.
 	RecentFailedSignIns(ctx context.Context, arg RecentFailedSignInsParams) ([]RecentFailedSignInsRow, error)
 	// Create a local row for a first sign-in; retain existing profile/access fields.

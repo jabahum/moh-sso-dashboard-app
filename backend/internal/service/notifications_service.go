@@ -36,6 +36,9 @@ const (
 
 type NotificationsService interface {
 	Notify(ctx context.Context, notification model.Notification) (*model.Notification, error)
+	// RecallAnnouncementNotifications withdraws a deleted announcement's email
+	// and SMS that are not sent yet and returns how many it withdrew.
+	RecallAnnouncementNotifications(ctx context.Context, announcementID uuid.UUID) (int, error)
 	NotifyLoginFailed(ctx context.Context, clientID, ip, userAgent string, err error)
 	NotifySuspiciousLogin(ctx context.Context, ip, userAgent string)
 	NotifyTokenRefreshFailed(ctx context.Context, ip, userAgent string)
@@ -235,6 +238,14 @@ func (s *notificationsService) storeNotificationDeliveries(
 		return fmt.Errorf("queue notification deliveries: %w", err)
 	}
 	return nil
+}
+
+func (s *notificationsService) RecallAnnouncementNotifications(ctx context.Context, announcementID uuid.UUID) (int, error) {
+	if s.notificationDeliveryRepo == nil {
+		return 0, nil
+	}
+	withdrawn, err := s.notificationDeliveryRepo.RecallAnnouncement(ctx, announcementID)
+	return int(withdrawn), err
 }
 
 // SetAttachmentBlobs makes deliveries refer to stored attachment files
