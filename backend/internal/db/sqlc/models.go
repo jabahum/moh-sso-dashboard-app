@@ -478,7 +478,7 @@ type Announcement struct {
 	NotifyBySms              bool                     `json:"notify_by_sms"`
 	SmsMessage               sql.NullString           `json:"sms_message"`
 	SmsNotificationQueuedAt  sql.NullTime             `json:"sms_notification_queued_at"`
-	NotificationLeaseUntil   sql.NullTime             `json:"notification_lease_until"`
+	NotificationsDueAt       sql.NullTime             `json:"notifications_due_at"`
 	EmailAttachmentsExcluded bool                     `json:"email_attachments_excluded"`
 }
 
