@@ -22,7 +22,13 @@ import type { User } from "../types";
 import { getApiErrorMessage } from "./api-error";
 import { mergeAccess, withDefaultWorkArea } from "./new-user-details";
 import { WorkAreaComboBox } from "./NewUserAccessFields";
-import { areaName, enableInvites, forEachLimited, nameList } from "./user-directory";
+import {
+  areaName,
+  enableInvites,
+  forEachLimited,
+  nameList,
+  waitForRateLimit,
+} from "./user-directory";
 import "./user-components.scss";
 
 export type BulkUserTask = "application" | "workArea" | "invite" | "enable" | "disable";
@@ -52,6 +58,13 @@ type Props = {
 /** Requests run a few at a time, so a large selection does not flood the server. */
 const CONCURRENT = 4;
 
+/**
+ * Changes the server accepts per minute for these tasks (backend ratelimit:
+ * RBACSensitiveWritePolicy and UsersEmailActionPolicy). Past it the dialog
+ * waits for the next minute.
+ */
+const PER_MINUTE: Partial<Record<BulkUserTask, number>> = { application: 20, invite: 20 };
+
 type Item = { id: string; text: string };
 
 /** Bulk changes for the selected people: one dialog per task. */
@@ -59,6 +72,8 @@ export function UserBulkModal({ task, users, currentUserId, onClose, onFinished 
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  /** When a pause for the server's rate limit ends. */
+  const [pausedUntil, setPausedUntil] = useState<number | null>(null);
 
   // Grant application
   const { data: assignable, isLoading: loadingApps } = useGetAssignableUserAccessQuery(undefined, {
@@ -104,6 +119,7 @@ export function UserBulkModal({ task, users, currentUserId, onClose, onFinished 
     setIncludeBelow(true);
     setError(null);
     setProgress(0);
+    setPausedUntil(null);
   }, [task]);
 
   const chooseApplication = (next: RbacAssignableSystemAccess | null) => {
@@ -130,15 +146,8 @@ export function UserBulkModal({ task, users, currentUserId, onClose, onFinished 
     setRunning(true);
     setError(null);
     setProgress(0);
+    setPausedUntil(null);
     let finished = 0;
-    const step = async (work: () => Promise<void>) => {
-      try {
-        await work();
-      } finally {
-        finished += 1;
-        setProgress(finished);
-      }
-    };
 
     const toggling = task === "enable" || task === "disable";
     const targets =
@@ -147,8 +156,11 @@ export function UserBulkModal({ task, users, currentUserId, onClose, onFinished 
     const invites: { username: string; onboardingEmail?: string }[] = [];
     let summary = "";
 
-    const result = await forEachLimited(targets, CONCURRENT, (user) =>
-      step(async () => {
+    const result = await forEachLimited(
+      targets,
+      CONCURRENT,
+      async (user) => {
+        setPausedUntil(null);
         if (task === "application") {
           const profile = await loadAccess(user.id).unwrap();
           if (!profile.directAccess) throw new Error("Their current access could not be read.");
@@ -168,7 +180,15 @@ export function UserBulkModal({ task, users, currentUserId, onClose, onFinished 
         } else {
           await sendEmail({ id: user.id, kind: "onboarding" }).unwrap();
         }
-      }),
+      },
+      {
+        pauseAfter: waitForRateLimit,
+        onPause: setPausedUntil,
+        onSettled: () => {
+          finished += 1;
+          setProgress(finished);
+        },
+      },
     );
 
     if (task === "application") summary = `Gave ${system?.displayName || clientId} to`;
@@ -192,6 +212,7 @@ export function UserBulkModal({ task, users, currentUserId, onClose, onFinished 
     }
 
     setRunning(false);
+    setPausedUntil(null);
     onFinished({
       task,
       summary,
@@ -238,6 +259,9 @@ export function UserBulkModal({ task, users, currentUserId, onClose, onFinished 
       : task === "enable" || task === "disable"
         ? toChange.length
         : users.length;
+
+  const perMinute = task ? PER_MINUTE[task] : undefined;
+  const slow = perMinute !== undefined && total > perMinute;
 
   const roleItems: Item[] = (system?.roles ?? [])
     .filter((role) => role.enabled)
@@ -360,6 +384,24 @@ export function UserBulkModal({ task, users, currentUserId, onClose, onFinished 
           </>
         )}
 
+        {slow && !running && (
+          <InlineNotification
+            kind="info"
+            lowContrast
+            hideCloseButton
+            title="This takes a few minutes"
+            subtitle={`The server accepts ${perMinute} of these changes a minute, so ${total} people take about ${Math.ceil(total / perMinute)} minutes. Keep this dialog open until it finishes.`}
+          />
+        )}
+        {running && pausedUntil !== null && (
+          <InlineNotification
+            kind="info"
+            lowContrast
+            hideCloseButton
+            title="Waiting for the server"
+            subtitle={`It accepts ${perMinute ?? "only a few"} of these changes a minute. Continuing at ${new Date(pausedUntil).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}; keep this dialog open.`}
+          />
+        )}
         {running && (
           <ProgressBar
             label={`${progress} of ${total} done`}

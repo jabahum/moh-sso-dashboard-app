@@ -3,6 +3,7 @@ package ratelimit
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -28,13 +29,31 @@ func TestLimitsHoldWhileRedisIsDown(t *testing.T) {
 	})
 
 	codes := []int{}
+	retryAfter := ""
 	for range 3 {
 		res := httptest.NewRecorder()
 		router.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/login", nil))
 		codes = append(codes, res.Code)
+		retryAfter = res.Header().Get("Retry-After")
 	}
 	if codes[0] != http.StatusNoContent || codes[1] != http.StatusNoContent || codes[2] != http.StatusTooManyRequests {
 		t.Fatalf("codes %v, want 204 204 429", codes)
+	}
+	// The refusal says when to try again: the rest of the one-minute window.
+	if seconds, err := strconv.Atoi(retryAfter); err != nil || seconds < 1 || seconds > 60 {
+		t.Fatalf("Retry-After %q, want 1-60 seconds", retryAfter)
+	}
+}
+
+func TestRetryAfterRoundsUpToWholeSeconds(t *testing.T) {
+	now := time.Now()
+	for _, c := range []struct {
+		reset time.Duration
+		want  int
+	}{{59500 * time.Millisecond, 60}, {time.Second, 1}, {0, 1}, {-time.Second, 1}} {
+		if got := retryAfterSeconds(now.Add(c.reset), now); got != c.want {
+			t.Errorf("reset in %v: %d, want %d", c.reset, got, c.want)
+		}
 	}
 }
 
