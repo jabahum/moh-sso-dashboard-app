@@ -121,8 +121,10 @@ func (w *ImportWorker) process(ctx context.Context, job *UserImportJob, owner st
 		return w.finish(ctx, job, owner, "failed", "Unable to check existing users. Retry failed rows when the identity service is available.")
 	}
 	usernames, emails := map[string]bool{}, map[string]bool{}
+	byUsername := map[string]models.User{}
 	for _, user := range existing {
 		usernames[strings.ToLower(user.Username)] = true
+		byUsername[strings.ToLower(user.Username)] = user
 		if user.Email != "" {
 			emails[strings.ToLower(user.Email)] = true
 		}
@@ -139,6 +141,18 @@ func (w *ImportWorker) process(ctx context.Context, job *UserImportJob, owner st
 			return err
 		}
 		if usernames[strings.ToLower(row.Username)] || emails[strings.ToLower(row.Email)] {
+			if user, ok := interruptedCreate(row, byUsername); ok {
+				// A previous run created this account and stopped (restart,
+				// deploy, lost lease) before saving the result: finish it.
+				row.Status, row.Message, row.UserID = "created", createdImportMessage(w.inviteImported(ctx, job, user.ID)), user.ID
+				if err = store.SaveRow(ctx, job.ID, owner, row); err != nil {
+					return err
+				}
+				if w.Service.importObserver != nil {
+					w.Service.importObserver(ctx, job, &row)
+				}
+				continue
+			}
 			row.Status, row.Message = "exists", "Account already exists; no changes or additional onboarding emails were requested"
 			if err = store.SaveRow(ctx, job.ID, owner, row); err != nil {
 				return err
@@ -172,15 +186,7 @@ func (w *ImportWorker) process(ctx context.Context, job *UserImportJob, owner st
 			row.Status, row.Message = "failed", "Creation could not be confirmed. Retry failed rows to check whether the account already exists."
 			failures++
 		} else {
-			// Keycloak refuses to email a disabled account; enabling it later
-			// sends the link (inviteOnEnable).
-			invite := InviteDeferred
-			if job.Enabled {
-				inviteCtx, stopInvite := context.WithTimeout(ctx, time.Minute)
-				invite = w.Service.sendNewUserInvite(inviteCtx, id)
-				stopInvite()
-			}
-			row.Status, row.Message, row.UserID = "created", createdImportMessage(invite), id
+			row.Status, row.Message, row.UserID = "created", createdImportMessage(w.inviteImported(ctx, job, id)), id
 			usernames[strings.ToLower(row.Username)], emails[strings.ToLower(row.Email)] = true, true
 			failures = 0
 		}
@@ -196,6 +202,34 @@ func (w *ImportWorker) process(ctx context.Context, job *UserImportJob, owner st
 	}
 	return w.finish(ctx, job, owner, "completed", "")
 }
+
+// interruptedCreate finds the account a previous run created for a row it
+// left "processing": same username and email, and no password set yet. An
+// account someone has already set up, or one that matches only partly, is
+// reported as existing.
+func interruptedCreate(row ImportUserRow, byUsername map[string]models.User) (models.User, bool) {
+	if row.Status != "processing" {
+		return models.User{}, false
+	}
+	user, ok := byUsername[strings.ToLower(row.Username)]
+	if !ok || user.ID == "" || !user.RequirePwdChange || !strings.EqualFold(user.Email, row.Email) {
+		return models.User{}, false
+	}
+	return user, true
+}
+
+// inviteImported emails a new account its link to set a password. Keycloak
+// refuses to email a disabled account; enabling it later sends the link
+// (inviteOnEnable).
+func (w *ImportWorker) inviteImported(ctx context.Context, job *UserImportJob, userID string) string {
+	if !job.Enabled {
+		return InviteDeferred
+	}
+	inviteCtx, stop := context.WithTimeout(ctx, time.Minute)
+	defer stop()
+	return w.Service.sendNewUserInvite(inviteCtx, userID)
+}
+
 func (w *ImportWorker) finish(ctx context.Context, job *UserImportJob, owner, status, message string) error {
 	if err := w.Service.importJobs.Finish(ctx, job.ID, owner, status, message); err != nil {
 		return err

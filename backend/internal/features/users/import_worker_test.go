@@ -238,6 +238,63 @@ func TestWorkerDefersInvitesForDisabledAccounts(t *testing.T) {
 	}
 }
 
+// A restart between creating an account and saving the row: the next run
+// finds the account it made (same username and email, password never set)
+// and finishes the row as created, with the email, instead of "already
+// existed" and no email.
+func TestWorkerFinishesARowARestartInterrupted(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		enabled bool
+		pending bool
+		email   string
+		status  string
+		invites int
+	}{
+		{"created by the interrupted run", true, true, "", "created", 1},
+		{"created disabled by the interrupted run", false, true, "", "created", 0},
+		{"already set up by its owner", true, false, "", "exists", 0},
+		{"another account with that username", true, true, "someone.else@example.org", "exists", 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			repo := &importRepository{}
+			store := newMemoryImportJobs()
+			service, job, _ := queueTestImport(t, repo, store, validImport)
+			store.jobs[job.ID].Enabled = c.enabled
+			first := store.jobs[job.ID].Rows[0]
+			first.Status = "processing"
+			store.jobs[job.ID].Rows[0] = first
+			store.jobs[job.ID].Status = "running"
+			email := first.Email
+			if c.email != "" {
+				email = c.email
+			}
+			made := models.User{ID: uuid.NewString(), Username: first.Username, Email: email, RequirePwdChange: c.pending}
+			repo.users = append(repo.users, made)
+			if worked, err := (&ImportWorker{Service: service}).RunOnce(context.Background()); err != nil || !worked {
+				t.Fatalf("worker: %v %v", worked, err)
+			}
+			result, _ := store.Get(context.Background(), job.ActorID, job.ID, 0, 2000)
+			row := result.Rows[0]
+			if result.Status != "completed" || row.Status != c.status || len(repo.writes) != 1 || repo.writes[0].Username == first.Username {
+				t.Fatalf("row %+v writes=%+v", row, repo.writes)
+			}
+			sentTo := 0
+			for _, id := range repo.invites {
+				if id == made.ID {
+					sentTo++
+				}
+			}
+			if sentTo != c.invites {
+				t.Fatalf("emailed the account %d times, want %d", sentTo, c.invites)
+			}
+			if c.status == "created" && row.UserID != made.ID {
+				t.Fatalf("row user %q, want %q", row.UserID, made.ID)
+			}
+		})
+	}
+}
+
 func TestWorkerStopsOnIdentityOutageAndKeepsRowsRetryable(t *testing.T) {
 	repo := &importRepository{}
 	store := newMemoryImportJobs()
