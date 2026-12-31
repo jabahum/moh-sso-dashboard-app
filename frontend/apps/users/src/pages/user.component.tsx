@@ -771,20 +771,24 @@ export default function UsersPage() {
                                         ),
                                       });
                                     }}
-                                    onEdit={() => {
-                                      openPanel({
-                                        title: "Edit user",
-                                        content: (
-                                          <UserFormPanel
-                                            key={`edit-user-${user.id}`}
-                                            mode="edit"
-                                            initialUser={user}
-                                            onSuccess={closePanel}
-                                          />
-                                        ),
-                                        size: "md",
-                                      });
-                                    }}
+                                    onEdit={
+                                      canWriteUsers
+                                        ? () => {
+                                            openPanel({
+                                              title: "Edit user",
+                                              content: (
+                                                <UserFormPanel
+                                                  key={`edit-user-${user.id}`}
+                                                  mode="edit"
+                                                  initialUser={user}
+                                                  onSuccess={closePanel}
+                                                />
+                                              ),
+                                              size: "md",
+                                            });
+                                          }
+                                        : undefined
+                                    }
                                     onManageRoles={() => {
                                       openPanel({
                                         title: "Roles and access",
@@ -811,46 +815,51 @@ export default function UsersPage() {
                                         ),
                                       });
                                     }}
-                                    onToggleStatus={() => {
-                                      const isEnabled = user.enabled ?? user.isActive ?? false;
+                                    onToggleStatus={
+                                      canWriteUsers
+                                        ? () => {
+                                            const isEnabled =
+                                              user.enabled ?? user.isActive ?? false;
 
-                                      openEnableUserModal({
-                                        username: user.username,
-                                        enabled: isEnabled,
-                                        onConfirm: async () => {
-                                          try {
-                                            const result = await toggleUser({
-                                              id: user.id,
-                                              enabled: !isEnabled,
-                                            }).unwrap();
+                                            openEnableUserModal({
+                                              username: user.username,
+                                              enabled: isEnabled,
+                                              onConfirm: async () => {
+                                                try {
+                                                  const result = await toggleUser({
+                                                    id: user.id,
+                                                    enabled: !isEnabled,
+                                                  }).unwrap();
 
-                                            if (result.onboardingEmail === "failed") {
-                                              toast.warning({
-                                                title: "User updated",
-                                                subtitle: `${user.username} enabled, but the email to set a password could not be sent; resend it from their actions.`,
-                                                timeout: 0,
-                                              });
-                                            } else {
-                                              toast.success({
-                                                title: "User updated",
-                                                subtitle:
-                                                  result.onboardingEmail === "sent"
-                                                    ? `${user.username} enabled and emailed a link to set their password.`
-                                                    : `${user.username} ${isEnabled ? "disabled" : "enabled"}.`,
-                                              });
-                                            }
-                                          } catch (err) {
-                                            toast.error({
-                                              title: "Update failed",
-                                              subtitle: getApiErrorMessage(
-                                                err,
-                                                `Failed to update ${user.username}.`,
-                                              ),
+                                                  if (result.onboardingEmail === "failed") {
+                                                    toast.warning({
+                                                      title: "User updated",
+                                                      subtitle: `${user.username} enabled, but the email to set a password could not be sent; resend it from their actions.`,
+                                                      timeout: 0,
+                                                    });
+                                                  } else {
+                                                    toast.success({
+                                                      title: "User updated",
+                                                      subtitle:
+                                                        result.onboardingEmail === "sent"
+                                                          ? `${user.username} enabled and emailed a link to set their password.`
+                                                          : `${user.username} ${isEnabled ? "disabled" : "enabled"}.`,
+                                                    });
+                                                  }
+                                                } catch (err) {
+                                                  toast.error({
+                                                    title: "Update failed",
+                                                    subtitle: getApiErrorMessage(
+                                                      err,
+                                                      `Failed to update ${user.username}.`,
+                                                    ),
+                                                  });
+                                                }
+                                              },
                                             });
                                           }
-                                        },
-                                      });
-                                    }}
+                                        : undefined
+                                    }
                                     onSendEmail={
                                       canWriteUsers
                                         ? (kind) => void handleSendEmail(user, kind)
@@ -859,32 +868,36 @@ export default function UsersPage() {
                                     onDelete={
                                       canWriteUsers ? () => setUserToDelete(user) : undefined
                                     }
-                                    onResetPassword={() => {
-                                      openResetPasswordModal({
-                                        username: user.username,
-                                        email: user.email,
-                                        onConfirm: async () => {
-                                          try {
-                                            await resetUserPassword(user.id).unwrap();
+                                    onResetPassword={
+                                      canWriteUsers
+                                        ? () => {
+                                            openResetPasswordModal({
+                                              username: user.username,
+                                              email: user.email,
+                                              onConfirm: async () => {
+                                                try {
+                                                  await resetUserPassword(user.id).unwrap();
 
-                                            toast.success({
-                                              title: "Password reset sent",
-                                              subtitle: user.email
-                                                ? `Reset email sent to ${user.email}.`
-                                                : `Password reset started for ${user.username}.`,
-                                            });
-                                          } catch (err) {
-                                            toast.error({
-                                              title: "Password reset failed",
-                                              subtitle: getApiErrorMessage(
-                                                err,
-                                                `Failed to reset password for ${user.username}.`,
-                                              ),
+                                                  toast.success({
+                                                    title: "Password reset sent",
+                                                    subtitle: user.email
+                                                      ? `Reset email sent to ${user.email}.`
+                                                      : `Password reset started for ${user.username}.`,
+                                                  });
+                                                } catch (err) {
+                                                  toast.error({
+                                                    title: "Password reset failed",
+                                                    subtitle: getApiErrorMessage(
+                                                      err,
+                                                      `Failed to reset password for ${user.username}.`,
+                                                    ),
+                                                  });
+                                                }
+                                              },
                                             });
                                           }
-                                        },
-                                      });
-                                    }}
+                                        : undefined
+                                    }
                                   />
                                 </RowActionsCell>
                               );
