@@ -244,7 +244,7 @@ jobs:
         env:
           MOH_REGISTRY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
         run: |
-          go test -race ./internal/features/rbac -run 'TestApplicationManifest|TestConcurrentApplicationManifest|TestApplicationRegistryPostgres'
+          go test -race ./internal/features/rbac -run 'TestApplicationManifest|TestConcurrentApplicationManifest|TestApplicationRegistryPostgres|TestAccessRolesFollowTheirSystemRoles|TestAnAccessRoleWithoutASystemRoleStillOpens|TestRemovingTheLastTwoAccessRolesAtOnceKeepsOne'
           go test ./internal/repository/email -run TestEmailOutboxPostgres
 
       - name: Surveillance import normalization

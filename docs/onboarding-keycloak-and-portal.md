@@ -159,6 +159,12 @@ already has. Map permissions to `partners_portal_access` on **Admin → RBAC →
 
 A manifest import never changes role permissions.
 
+An access role opens the application only while its system role is enabled:
+switching the role off, or deleting it, closes the application to everyone who
+holds it. The portal refuses to remove, switch off or delete the last access
+role that still opens an application, and a role's name can't be changed
+(Keycloak and tokens carry it): create a role with the new name instead.
+
 ### 7. Grant the role · Keycloak
 
 **Admin → Users**, open the user, **Roles and access**, then under **Application

@@ -410,13 +410,20 @@ func (r *postgresRepository) UpdateSystemRole(ctx context.Context, roleID string
 	return role, err
 }
 
+// DeleteSystemRole deletes the role and, if it was an access role, that too:
+// an access role left behind would keep opening the application.
 func (r *postgresRepository) DeleteSystemRole(ctx context.Context, roleID string) error {
-	result, err := r.db.ExecContext(ctx, `DELETE FROM ihp_system_roles WHERE id = $1::uuid`, roleID)
-	if err != nil {
-		return err
-	}
-	affected, err := result.RowsAffected()
-	if err == nil && affected == 0 {
+	var deleted int
+	err := r.db.QueryRowContext(ctx, `
+		WITH gone AS (
+			DELETE FROM ihp_system_roles WHERE id = $1::uuid RETURNING system_id, role_name
+		), cleared AS (
+			DELETE FROM ihp_system_access_roles ar USING gone
+			WHERE ar.system_id = gone.system_id AND ar.role_name = gone.role_name
+		)
+		SELECT COUNT(*) FROM gone
+	`, roleID).Scan(&deleted)
+	if err == nil && deleted == 0 {
 		return sql.ErrNoRows
 	}
 	return err
@@ -768,37 +775,65 @@ func (r *postgresRepository) RemoveGroupSystemRole(ctx context.Context, groupID 
 	return err
 }
 
+// AddSystemAccessRole adds an access role; sql.ErrNoRows when the system
+// does not exist. Adding one it already has changes nothing.
 func (r *postgresRepository) AddSystemAccessRole(ctx context.Context, clientID string, roleName string) error {
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO ihp_system_access_roles (system_id, role_name)
-		SELECT id, $2
-		FROM ihp_systems
-		WHERE client_id = $1
-		ON CONFLICT DO NOTHING
-	`, clientID, roleName)
-	return err
-}
-
-func (r *postgresRepository) RemoveSystemAccessRole(ctx context.Context, clientID string, roleName string) error {
-	_, err := r.db.ExecContext(ctx, `
-		DELETE FROM ihp_system_access_roles sar
-		USING ihp_systems s
-		WHERE sar.system_id = s.id
-		  AND s.client_id = $1
-		  AND sar.role_name = $2
-	`, clientID, roleName)
-	return err
-}
-
-func (r *postgresRepository) CountSystemAccessRoles(ctx context.Context, clientID string) (int, error) {
-	var count int
+	var systemFound bool
 	err := r.db.QueryRowContext(ctx, `
-		SELECT COUNT(*)
-		FROM ihp_system_access_roles sar
-		JOIN ihp_systems s ON s.id = sar.system_id
-		WHERE s.client_id = $1
-	`, clientID).Scan(&count)
-	return count, err
+		WITH sys AS (SELECT id FROM ihp_systems WHERE client_id = $1),
+		added AS (
+			INSERT INTO ihp_system_access_roles (system_id, role_name)
+			SELECT id, $2 FROM sys
+			ON CONFLICT DO NOTHING
+		)
+		SELECT EXISTS (SELECT 1 FROM sys)
+	`, clientID, roleName).Scan(&systemFound)
+	if err == nil && !systemFound {
+		return sql.ErrNoRows
+	}
+	return err
+}
+
+// RemoveSystemAccessRole removes an access role: sql.ErrNoRows when the
+// system has no such access role, ErrLastAccessRole (unless force) when no
+// other working access role would be left. The system row is locked first,
+// so two administrators removing the last two at once cannot both succeed.
+func (r *postgresRepository) RemoveSystemAccessRole(ctx context.Context, clientID string, roleName string, force bool) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var systemID string
+	if err := tx.QueryRowContext(ctx, `SELECT id::text FROM ihp_systems WHERE client_id = $1 FOR UPDATE`, clientID).Scan(&systemID); err != nil {
+		return err
+	}
+	if !force {
+		var others int
+		if err := tx.QueryRowContext(ctx, `
+			SELECT COUNT(*) FROM ihp_system_access_roles ar
+			WHERE ar.system_id = $1::uuid AND ar.role_name <> $2
+			  AND NOT EXISTS (
+				SELECT 1 FROM ihp_system_roles off
+				WHERE off.system_id = ar.system_id AND off.role_name = ar.role_name AND NOT off.enabled)
+		`, systemID, roleName).Scan(&others); err != nil {
+			return err
+		}
+		if others == 0 {
+			return ErrLastAccessRole
+		}
+	}
+	result, err := tx.ExecContext(ctx, `DELETE FROM ihp_system_access_roles WHERE system_id = $1::uuid AND role_name = $2`, systemID, roleName)
+	if err != nil {
+		return err
+	}
+	if removed, err := result.RowsAffected(); err != nil || removed == 0 {
+		if err == nil {
+			err = sql.ErrNoRows
+		}
+		return err
+	}
+	return tx.Commit()
 }
 
 func (r *postgresRepository) PermissionExists(ctx context.Context, permissionKey string) (bool, error) {

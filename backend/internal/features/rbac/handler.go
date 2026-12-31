@@ -869,7 +869,7 @@ func writeError(c *gin.Context, err error, code string) {
 	case errors.Is(err, ErrPermissionMissing):
 		response.Fail(c, http.StatusBadRequest, "UNKNOWN_PERMISSION", "unknown permission")
 	case errors.Is(err, ErrLastAccessRole):
-		response.Fail(c, http.StatusConflict, "LAST_ACCESS_ROLE", "last access role cannot be removed")
+		response.Fail(c, http.StatusConflict, "LAST_ACCESS_ROLE", "the application needs at least one working access role: add another before removing, switching off or deleting this one")
 	case errors.Is(err, sql.ErrNoRows):
 		response.Fail(c, http.StatusNotFound, "NOT_FOUND", "not found")
 	default:

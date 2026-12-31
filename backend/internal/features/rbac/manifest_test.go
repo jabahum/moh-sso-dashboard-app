@@ -201,6 +201,10 @@ func TestApplicationManifestLaunchConfig(t *testing.T) {
 		"long value":    strings.Replace(microfrontend, configLine, "      banner: "+strings.Repeat("x", maxManifestConfigValue+1)+"\n", 1),
 		"api URL":       strings.Replace(microfrontend, "apiBaseUrl: https://reports.example.org/api", "apiBaseUrl: javascript:alert(1)", 1),
 		"api URL query": strings.Replace(microfrontend, "apiBaseUrl: https://reports.example.org/api", "apiBaseUrl: https://reports.example.org/api?x=1", 1),
+		// The shell switches stylesheets under assetsBaseUrl on and off; a
+		// portal path would switch off the portal's own.
+		"assets path":   strings.Replace(microfrontend, configLine, "      assetsBaseUrl: /assets/\n", 1),
+		"other URL key": strings.Replace(microfrontend, configLine, "      keycloakUrl: javascript:alert(1)\n", 1),
 		"too many":      strings.Replace(microfrontend, configLine, tooMany, 1),
 	} {
 		if document == microfrontend {

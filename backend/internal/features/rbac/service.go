@@ -433,11 +433,26 @@ func (s *Service) UpdateSystemRole(ctx context.Context, roleID string, input Rol
 	if roleID == "" || input.Name == "" {
 		return SystemRole{}, fmt.Errorf("%w: roleId and role name are required", ErrInvalidInput)
 	}
-	if input.ServiceOnly != nil && *input.ServiceOnly {
-		current, err := s.repository.GetSystemRole(ctx, roleID)
+	current, err := s.repository.GetSystemRole(ctx, roleID)
+	if err != nil {
+		return SystemRole{}, err
+	}
+	// Tokens, access roles and Keycloak carry the role by name, so renaming
+	// it here would quietly break all three. Create a new role instead.
+	if input.Name != current.Name {
+		return SystemRole{}, fmt.Errorf("%w: a role's name cannot change; create a role with the new name", ErrInvalidInput)
+	}
+	// A switched-off role no longer opens the application: keep one that does.
+	if current.Enabled && input.Enabled != nil && !*input.Enabled {
+		system, err := s.repository.GetSystem(ctx, current.ClientID)
 		if err != nil {
 			return SystemRole{}, err
 		}
+		if lastWorkingAccessRole(system, current.Name) {
+			return SystemRole{}, ErrLastAccessRole
+		}
+	}
+	if input.ServiceOnly != nil && *input.ServiceOnly {
 		if !current.ServiceOnly && len(current.Permissions) > 0 {
 			return SystemRole{}, fmt.Errorf("%w: remove the role's permissions before marking it service-only", ErrInvalidInput)
 		}
@@ -457,7 +472,19 @@ func (s *Service) DeleteSystemRole(ctx context.Context, roleID string) error {
 	if roleID == "" {
 		return fmt.Errorf("%w: roleId is required", ErrInvalidInput)
 	}
-	role, _ := s.repository.GetSystemRole(ctx, roleID)
+	role, err := s.repository.GetSystemRole(ctx, roleID)
+	if err != nil {
+		return err
+	}
+	// Deleting a role deletes its access role too; never the last one that
+	// opens the application.
+	system, err := s.repository.GetSystem(ctx, role.ClientID)
+	if err != nil {
+		return err
+	}
+	if lastWorkingAccessRole(system, role.Name) {
+		return ErrLastAccessRole
+	}
 	if err := s.repository.DeleteSystemRole(ctx, roleID); err != nil {
 		return err
 	}
@@ -929,16 +956,7 @@ func (s *Service) RemoveSystemAccessRole(ctx context.Context, clientID string, r
 	if clientID == "" || roleName == "" {
 		return fmt.Errorf("%w: clientId and roleName are required", ErrInvalidInput)
 	}
-	if !force {
-		count, err := s.repository.CountSystemAccessRoles(ctx, clientID)
-		if err != nil {
-			return err
-		}
-		if count <= 1 {
-			return ErrLastAccessRole
-		}
-	}
-	if err := s.repository.RemoveSystemAccessRole(ctx, clientID, roleName); err != nil {
+	if err := s.repository.RemoveSystemAccessRole(ctx, clientID, roleName, force); err != nil {
 		return err
 	}
 	return s.recordAudit(ctx, "system.access_role_removed", "system", clientID, clientID, roleName, "", map[string]any{"force": force})
@@ -1802,10 +1820,10 @@ func validateOptionalURL(field string, value string) error {
 		return nil
 	}
 	parsed, err := url.Parse(value)
-	if err == nil && parsed.Scheme != "" && parsed.Host != "" {
+	if err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != "" && parsed.User == nil {
 		return nil
 	}
-	return fmt.Errorf("%w: %s must be an absolute URL or root-relative path", ErrInvalidInput, field)
+	return fmt.Errorf("%w: %s must be an http(s) URL or root-relative path", ErrInvalidInput, field)
 }
 
 // effectiveAccessLookupPath stands in for the user ID when the effective
@@ -2172,4 +2190,26 @@ func (s *Service) IsServiceOnlyRole(ctx context.Context, clientID string, roleNa
 		return false, err
 	}
 	return false, nil
+}
+
+// lastWorkingAccessRole reports whether roleName is an access role of the
+// system and no other access role would still open it (one whose system role
+// is switched off does not).
+func lastWorkingAccessRole(system SystemDetail, roleName string) bool {
+	disabled := map[string]bool{}
+	for _, role := range system.Roles {
+		if !role.Enabled {
+			disabled[role.Name] = true
+		}
+	}
+	isAccessRole, others := false, 0
+	for _, accessRole := range system.AccessRoles {
+		switch {
+		case accessRole == roleName:
+			isAccessRole = true
+		case !disabled[accessRole]:
+			others++
+		}
+	}
+	return isAccessRole && others == 0
 }

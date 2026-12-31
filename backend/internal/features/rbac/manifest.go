@@ -141,9 +141,11 @@ func validateManifestConfig(config map[string]string, environment string) error 
 		if len(value) > maxManifestConfigValue || strings.ContainsAny(value, "\x00\r\n\t") {
 			return fmt.Errorf("launch.config value for %q must be one line of at most %d bytes", key, maxManifestConfigValue)
 		}
-		if key == "apiBaseUrl" {
+		// Every URL setting (apiBaseUrl, assetsBaseUrl, keycloakUrl, …): the
+		// shell loads from and switches stylesheets off by these.
+		if strings.HasSuffix(key, "Url") {
 			if err := manifestURL(value, environment); err != nil {
-				return fmt.Errorf("launch.config.apiBaseUrl: %w", err)
+				return fmt.Errorf("launch.config.%s: %w", key, err)
 			}
 		}
 	}

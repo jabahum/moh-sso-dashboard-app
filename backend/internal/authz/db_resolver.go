@@ -272,6 +272,9 @@ func (r *DBResolver) listAccessibleSystems(
 				FROM ihp_system_access_roles ar
 				WHERE ar.system_id = s.id
 				  AND ar.role_name = ANY($2::text[])
+				  AND NOT EXISTS (
+					SELECT 1 FROM ihp_system_roles off
+					WHERE off.system_id = s.id AND off.role_name = ar.role_name AND NOT off.enabled)
 				ORDER BY ar.role_name ASC
 			)::text[] AS roles
 		FROM ihp_systems s
@@ -279,6 +282,11 @@ func (r *DBResolver) listAccessibleSystems(
 		WHERE s.client_id = $1
 		  AND s.enabled = TRUE
 		  AND ar.role_name = ANY($2::text[])
+		  -- Switching the system role off stops it opening the application,
+		  -- as it already does for access through a realm role.
+		  AND NOT EXISTS (
+			SELECT 1 FROM ihp_system_roles off
+			WHERE off.system_id = s.id AND off.role_name = ar.role_name AND NOT off.enabled)
 		ORDER BY s.display_name ASC
 	`, clientID, pq.Array(roles))
 	if err != nil {
