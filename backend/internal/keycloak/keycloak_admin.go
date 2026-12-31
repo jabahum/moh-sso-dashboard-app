@@ -1444,6 +1444,12 @@ func (c *KeyAdminClient) UpdateUser(user *model.User) error {
 
 	if res.StatusCode != http.StatusNoContent {
 		body, _ := io.ReadAll(res.Body)
+		switch res.StatusCode {
+		case http.StatusConflict:
+			return fmt.Errorf("%w: %s", ErrUserConflict, string(body))
+		case http.StatusNotFound:
+			return ErrUserNotFound
+		}
 		return fmt.Errorf("failed to update user in keycloak: %s", string(body))
 	}
 
@@ -1462,6 +1468,9 @@ func (c *KeyAdminClient) DeleteUser(userID string) error {
 	}
 	defer res.Body.Close()
 
+	if res.StatusCode == http.StatusNotFound {
+		return ErrUserNotFound
+	}
 	if res.StatusCode != http.StatusNoContent {
 		body, _ := io.ReadAll(res.Body)
 		return fmt.Errorf("failed to delete user in keycloak: %s", string(body))

@@ -283,11 +283,11 @@ func (s *Service) CreateUserAndInvite(
 	req.FullName = strings.TrimSpace(req.FullName)
 
 	if req.Username == "" {
-		return nil, "", errors.New("username is required")
+		return nil, "", apierror.New(http.StatusBadRequest, "VALIDATION_FAILED", "Username is required")
 	}
 
 	if req.Email == "" {
-		return nil, "", errors.New("email is required")
+		return nil, "", apierror.New(http.StatusBadRequest, "VALIDATION_FAILED", "Email is required")
 	}
 
 	enabled := true

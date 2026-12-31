@@ -82,17 +82,7 @@ func (h *Handler) CreateUser(c *gin.Context) {
 			"reason":   "request failed",
 		})
 
-		var apiErr *apierror.APIError
-		if errors.As(err, &apiErr) {
-			response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
-			return
-		}
-		if errors.Is(err, keycloak.ErrUserConflict) {
-			response.Fail(c, http.StatusConflict, "USER_EXISTS", "An account with this username or email already exists")
-			return
-		}
-
-		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to create user")
+		failUserRequest(c, err, "Failed to create user")
 		return
 	}
 
@@ -136,7 +126,7 @@ func (h *Handler) GetUser(c *gin.Context) {
 			"user_id": id,
 		})
 
-		response.Fail(c, http.StatusNotFound, "USER_NOT_FOUND", "User not found")
+		failUserRequest(c, err, "Could not load the user. Try again.")
 		return
 	}
 
@@ -234,13 +224,7 @@ func (h *Handler) DeleteUser(c *gin.Context) {
 			"reason":  "request failed",
 		})
 
-		var apiErr *apierror.APIError
-		if errors.As(err, &apiErr) {
-			response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
-			return
-		}
-
-		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to delete user")
+		failUserRequest(c, err, "Failed to delete user")
 		return
 	}
 
@@ -288,13 +272,7 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 			"reason":  "request failed",
 		})
 
-		var apiErr *apierror.APIError
-		if errors.As(err, &apiErr) {
-			response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
-			return
-		}
-
-		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to update user")
+		failUserRequest(c, err, "Failed to update user")
 		return
 	}
 
@@ -802,18 +780,7 @@ func (h *Handler) SetUserEnabled(c *gin.Context) {
 			"enabled": body.Enabled,
 			"reason":  "request failed",
 		})
-		var apiErr *apierror.APIError
-		if errors.As(err, &apiErr) {
-			response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
-			return
-		}
-
-		response.Fail(
-			c,
-			http.StatusInternalServerError,
-			"INTERNAL_ERROR",
-			"Failed to update user status",
-		)
+		failUserRequest(c, err, "Failed to update user status")
 		return
 	}
 
@@ -890,6 +857,24 @@ func (h *Handler) invalidateUsersCache(ctx context.Context) {
 // refuseAccountChange answers and returns true when the caller may not change
 // this account (see Service.CheckAccountChange). clientID is set for role
 // changes.
+// failUserRequest answers a failed user request: the service's own API
+// errors as they are, 404 for an account Keycloak does not have, 409 for a
+// username or email another account has, and 500 with fallback for anything
+// else, an identity-service outage included.
+func failUserRequest(c *gin.Context, err error, fallback string) {
+	var apiErr *apierror.APIError
+	switch {
+	case errors.As(err, &apiErr):
+		response.Fail(c, apiErr.HTTPStatus, apiErr.Code, apiErr.Message)
+	case errors.Is(err, keycloak.ErrUserNotFound):
+		response.Fail(c, http.StatusNotFound, "USER_NOT_FOUND", "User not found")
+	case errors.Is(err, keycloak.ErrUserConflict):
+		response.Fail(c, http.StatusConflict, "USER_EXISTS", "An account with this username or email already exists")
+	default:
+		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", fallback)
+	}
+}
+
 func (h *Handler) refuseAccountChange(c *gin.Context, targetID uuid.UUID, clientID string) bool {
 	actorID, _ := uuid.Parse(c.GetString("user_id"))
 	authContext, _ := authz.FromGin(c)
@@ -905,6 +890,8 @@ func (h *Handler) refuseAccountChange(c *gin.Context, targetID uuid.UUID, client
 		response.Fail(c, http.StatusForbidden, "PORTAL_CLIENT_ROLES", "Only a full administrator can change roles of the portal's own or Keycloak's built-in clients.")
 	case errors.Is(err, ErrOwnRoles):
 		response.Fail(c, http.StatusForbidden, "OWN_ROLES", "Only a full administrator can change their own roles.")
+	case errors.Is(err, keycloak.ErrUserNotFound):
+		response.Fail(c, http.StatusNotFound, "USER_NOT_FOUND", "User not found")
 	default:
 		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Could not check the account. Try again.")
 	}
