@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,10 +21,37 @@ type schedulingRepository struct {
 	published []uuid.UUID
 	due       []Announcement
 	claimed   int32
+	// pending holds published announcements whose notifications are due.
+	pending   []Announcement
+	completed []uuid.UUID
 }
 
-func (r *schedulingRepository) GetByID(context.Context, uuid.UUID) (Announcement, error) {
+func (r *schedulingRepository) GetByID(_ context.Context, id uuid.UUID) (Announcement, error) {
+	for _, item := range r.pending {
+		if item.ID == id {
+			return item, nil
+		}
+	}
 	return r.current, nil
+}
+
+func (r *schedulingRepository) SetEmailAttachmentsExcluded(context.Context, uuid.UUID, bool) error {
+	return nil
+}
+
+func (r *schedulingRepository) ClaimDueNotifications(_ context.Context, limit int32, _ time.Duration) ([]DueNotification, error) {
+	var due []DueNotification
+	for _, item := range r.pending {
+		if !slices.Contains(r.completed, item.ID) && int32(len(due)) < limit {
+			due = append(due, DueNotification{ID: item.ID})
+		}
+	}
+	return due, nil
+}
+
+func (r *schedulingRepository) CompleteNotifications(_ context.Context, id uuid.UUID, _, _ bool) (Announcement, error) {
+	r.completed = append(r.completed, id)
+	return r.GetByID(context.Background(), id)
 }
 
 func (r *schedulingRepository) Schedule(_ context.Context, params ScheduleAnnouncementParams) (Announcement, error) {
@@ -38,6 +66,7 @@ func (r *schedulingRepository) PublishNow(_ context.Context, id, _ uuid.UUID) (A
 	r.published = append(r.published, id)
 	item := r.current
 	item.Status = AnnouncementStatusPUBLISHED
+	r.pending = append(r.pending, item)
 	return item, nil
 }
 
@@ -45,6 +74,7 @@ func (r *schedulingRepository) ClaimDueScheduled(_ context.Context, limit int32)
 	r.claimed = limit
 	due := r.due
 	r.due = nil
+	r.pending = append(r.pending, due...)
 	return due, nil
 }
 
@@ -176,5 +206,49 @@ func TestRunScheduledPublisherStopsOnCancel(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("publisher did not stop after cancel")
+	}
+}
+
+// Publishing only changes the status; the sender queues the notice once, and
+// publishing an announcement that is already published does nothing.
+func TestPublishLeavesSendingToTheSender(t *testing.T) {
+	id := uuid.New()
+	repo := &schedulingRepository{current: Announcement{ID: id, Title: "Clinic", Status: AnnouncementStatusDRAFT}}
+	publisher := &recordingPublisher{}
+	core := NewServiceWithSettings(repo, ServicePorts{Notifications: publisher}, nil)
+
+	if _, err := core.PublishAnnouncementNow(context.Background(), id, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.published) != 1 || len(publisher.items) != 0 {
+		t.Fatalf("publish queued in the request: published=%d queued=%d", len(repo.published), len(publisher.items))
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := core.SendDueNotifications(context.Background(), 10); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(publisher.items) != 1 || len(repo.completed) != 1 {
+		t.Fatalf("expected one notice: queued=%d completed=%d", len(publisher.items), len(repo.completed))
+	}
+
+	repo.current.Status = AnnouncementStatusPUBLISHED
+	if _, err := core.PublishAnnouncementNow(context.Background(), id, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.published) != 1 {
+		t.Fatal("publishing a published announcement published it again")
+	}
+}
+
+func TestPublishRejectsRequestAttachments(t *testing.T) {
+	id := uuid.New()
+	repo := &schedulingRepository{current: Announcement{ID: id, Status: AnnouncementStatusDRAFT}}
+	core := NewServiceWithSettings(repo, ServicePorts{}, nil)
+	_, err := core.PublishAnnouncementNow(context.Background(), id, uuid.New(), AnnouncementEmailOptions{
+		Attachments: []Attachment{{FileName: "a.pdf", DataBase64: "YQ=="}}, IncludeAttachmentsInEmail: true,
+	})
+	if !errors.Is(err, ErrPublishAttachmentsUnsupported) || len(repo.published) != 0 {
+		t.Fatalf("expected ErrPublishAttachmentsUnsupported and no publish, got %v (%d)", err, len(repo.published))
 	}
 }

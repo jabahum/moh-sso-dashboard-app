@@ -104,6 +104,28 @@ func main() {
 	check(len(claimed) == 1 && claimed[0].ID == due.ID && claimed[0].Status == a.AnnouncementStatusPUBLISHED &&
 		claimed[0].PublishedAt.Valid && claimed[0].PublishedBy == by, "claim due scheduled")
 	check(len(must(r.ClaimDueScheduled(ctx, 10))) == 0, "due announcement claimed twice")
+
+	// Publishing makes notifications due. A claim leases them, so a second
+	// claim gets nothing; completing records the queued channels and ends it;
+	// a lease that runs out makes the announcement due again.
+	_, err = r.PublishNow(ctx, item.ID, actor)
+	check(errors.Is(err, sql.ErrNoRows), "published announcement published again")
+	ok(r.SetEmailAttachmentsExcluded(ctx, item.ID, true))
+	pending := must(r.ClaimDueNotifications(ctx, 10, time.Minute))
+	check(len(pending) == 2, "publish and scheduled publish make notifications due")
+	for _, claim := range pending {
+		check(claim.EmailAttachmentsExcluded == (claim.ID == item.ID), "attachment exclusion")
+	}
+	check(len(must(r.ClaimDueNotifications(ctx, 10, time.Minute))) == 0, "leased notifications claimed twice")
+	done := must(r.CompleteNotifications(ctx, item.ID, true, false))
+	check(done.EmailNotificationSentAt.Valid && !done.SmsNotificationQueuedAt.Valid, "completed channels")
+	_, err = pool.ExecContext(ctx, `UPDATE announcements SET notifications_due_at = now() - interval '1 second' WHERE id = $1`, due.ID)
+	ok(err)
+	again := must(r.ClaimDueNotifications(ctx, 10, time.Minute))
+	check(len(again) == 1 && again[0].ID == due.ID, "ended lease not claimed again")
+	_, err = pool.ExecContext(ctx, `UPDATE announcements SET notifications_due_at = now() - interval '1 second', published_at = now() - interval '2 days' WHERE id = $1`, due.ID)
+	ok(err)
+	check(len(must(r.ClaimDueNotifications(ctx, 10, time.Minute))) == 0, "notifications sent for a day-old publish")
 	// Remove the scheduling fixtures so the list and count checks below are unaffected.
 	ok(r.SoftDelete(ctx, due.ID, actor))
 	ok(r.SoftDelete(ctx, future.ID, actor))

@@ -316,8 +316,9 @@ Links and attachments:
 
 - `link_url` can be a root-relative portal path (for example `/apps/news`) or absolute URL. When it is set, the email template and News & Updates UI use `link_label` as the call-to-action text, falling back to a generic label.
 - Persistent attachments are stored as announcement assets and returned with `download_url`.
-- Transient email attachments must provide exactly one of `path` or `data_base64`.
+- Publish and schedule requests do not accept `attachments` (400); upload files to the announcement instead. A publish request may send `include_attachments_in_email: false` to leave them out of the email.
 - When an announcement is published with email delivery, persistent attachments marked `include_in_email` are attached to the email and also rendered as secure download links in the template.
+- Publishing returns once the status has changed. The admin notice, email and SMS are queued by the announcements worker within about a minute, once per publish, and a failed send is retried for up to a day. Publishing an announcement that is already published changes nothing.
 
 ## Users
 

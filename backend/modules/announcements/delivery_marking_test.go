@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -12,8 +13,10 @@ type markingRepo struct {
 	Repository
 	item        Announcement
 	published   int
-	emailMarked int
 	snapshots   int
+	due         bool
+	completed   int
+	emailQueued bool
 }
 
 func (r *markingRepo) GetByID(context.Context, uuid.UUID) (Announcement, error) {
@@ -21,6 +24,7 @@ func (r *markingRepo) GetByID(context.Context, uuid.UUID) (Announcement, error) 
 }
 func (r *markingRepo) PublishNow(context.Context, uuid.UUID, uuid.UUID) (Announcement, error) {
 	r.published++
+	r.due = true
 	r.item.Status = AnnouncementStatusPUBLISHED
 	return r.item, nil
 }
@@ -28,9 +32,20 @@ func (r *markingRepo) SaveAudienceSnapshot(context.Context, uuid.UUID, string, [
 	r.snapshots++
 	return nil
 }
-func (r *markingRepo) MarkEmailNotificationSent(context.Context, uuid.UUID) (Announcement, error) {
-	r.emailMarked++
-	r.item.EmailNotificationSentAt.Valid = true
+func (r *markingRepo) SetEmailAttachmentsExcluded(context.Context, uuid.UUID, bool) error {
+	return nil
+}
+func (r *markingRepo) ClaimDueNotifications(context.Context, int32, time.Duration) ([]DueNotification, error) {
+	if !r.due {
+		return nil, nil
+	}
+	return []DueNotification{{ID: r.item.ID}}, nil
+}
+func (r *markingRepo) CompleteNotifications(_ context.Context, _ uuid.UUID, emailQueued, _ bool) (Announcement, error) {
+	r.completed++
+	r.due = false
+	r.emailQueued = emailQueued
+	r.item.EmailNotificationSentAt.Valid = emailQueued
 	return r.item, nil
 }
 
@@ -70,22 +85,24 @@ func TestEmailMarkedOnlyAfterPublisherAcceptsIt(t *testing.T) {
 	publisher := &failingPublisher{}
 	core := NewServiceWithSettings(repo, ServicePorts{Users: oneUser{}, Notifications: publisher}, nil)
 
-	item, err := core.PublishAnnouncementNow(context.Background(), repo.item.ID, uuid.New())
-	if err != nil {
-		t.Fatalf("publisher failure must stay best effort: %v", err)
-	}
-	if publisher.calls != 1 || repo.emailMarked != 0 || item.EmailNotificationSentAt.Valid {
-		t.Fatalf("email marked sent although it was never handed off: calls=%d marked=%d", publisher.calls, repo.emailMarked)
-	}
-
-	// With the publisher back, publishing again sends and marks the email.
-	ok := &deliveryRecorder{}
-	core = NewServiceWithSettings(repo, ServicePorts{Users: oneUser{}, Notifications: ok}, nil)
 	if _, err := core.PublishAnnouncementNow(context.Background(), repo.item.ID, uuid.New()); err != nil {
 		t.Fatal(err)
 	}
-	if len(ok.items) != 1 || repo.emailMarked != 1 {
-		t.Fatalf("retry did not resend: notifications=%d marked=%d", len(ok.items), repo.emailMarked)
+	if _, err := core.SendDueNotifications(context.Background(), 10); err == nil {
+		t.Fatal("a publisher failure must be returned so the send is retried")
+	}
+	if publisher.calls != 1 || repo.completed != 0 {
+		t.Fatalf("email recorded as sent although it was never handed off: calls=%d completed=%d", publisher.calls, repo.completed)
+	}
+
+	// The claim was not completed, so the next run sends and records it.
+	ok := &deliveryRecorder{}
+	core = NewServiceWithSettings(repo, ServicePorts{Users: oneUser{}, Notifications: ok}, nil)
+	if _, err := core.SendDueNotifications(context.Background(), 10); err != nil {
+		t.Fatal(err)
+	}
+	if len(ok.items) != 1 || repo.completed != 1 || !repo.emailQueued {
+		t.Fatalf("retry did not resend: notifications=%d completed=%d", len(ok.items), repo.completed)
 	}
 	hasEmail := false
 	for _, delivery := range ok.items[0].Deliveries {
@@ -94,19 +111,9 @@ func TestEmailMarkedOnlyAfterPublisherAcceptsIt(t *testing.T) {
 	if !hasEmail {
 		t.Fatal("retry notification carried no email delivery")
 	}
-}
 
-func TestRejectedRequestAttachmentChangesNothing(t *testing.T) {
-	repo := &markingRepo{item: emailAnnouncement()}
-	core := NewServiceWithSettings(repo, ServicePorts{Users: oneUser{}, EmailAttachments: rejectingNormalizer{}, Notifications: &deliveryRecorder{}}, nil)
-
-	_, err := core.PublishAnnouncementNow(context.Background(), repo.item.ID, uuid.New(), AnnouncementEmailOptions{
-		Attachments: []Attachment{{FileName: "a.exe", DataBase64: "YQ=="}}, IncludeAttachmentsInEmail: true,
-	})
-	if !errors.Is(err, ErrInvalidEmailAttachments) {
-		t.Fatalf("expected ErrInvalidEmailAttachments, got %v", err)
-	}
-	if repo.published != 0 || repo.snapshots != 0 {
-		t.Fatalf("announcement changed despite rejected attachment: published=%d snapshots=%d", repo.published, repo.snapshots)
+	// Once completed, nothing is due and nothing is sent again.
+	if _, err := core.SendDueNotifications(context.Background(), 10); err != nil || len(ok.items) != 1 {
+		t.Fatalf("sent twice: %d %v", len(ok.items), err)
 	}
 }

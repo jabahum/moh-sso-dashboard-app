@@ -2,6 +2,7 @@ package announcements
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -184,6 +185,24 @@ func (a *persistenceAdapter) ClaimDueScheduled(ctx context.Context, limit int32)
 		result[i] = fromSQLAnnouncement(item)
 	}
 	return result, err
+}
+
+func (a *persistenceAdapter) ClaimDueNotifications(ctx context.Context, limit int32, lease time.Duration) ([]DueNotification, error) {
+	value, err := a.queries.ClaimDueNotifications(ctx, limit, lease)
+	result := make([]DueNotification, len(value))
+	for i, item := range value {
+		result[i] = DueNotification{ID: item.ID, EmailAttachmentsExcluded: item.EmailAttachmentsExcluded}
+	}
+	return result, err
+}
+
+func (a *persistenceAdapter) CompleteNotifications(ctx context.Context, id uuid.UUID, emailQueued, smsQueued bool) (Announcement, error) {
+	value, err := a.queries.CompleteNotifications(ctx, id, emailQueued, smsQueued)
+	return fromSQLAnnouncement(value), err
+}
+
+func (a *persistenceAdapter) SetEmailAttachmentsExcluded(ctx context.Context, id uuid.UUID, excluded bool) error {
+	return a.queries.SetEmailAttachmentsExcluded(ctx, id, excluded)
 }
 
 func (a *persistenceAdapter) PublishNow(ctx context.Context, id uuid.UUID, publishedBy uuid.UUID) (Announcement, error) {

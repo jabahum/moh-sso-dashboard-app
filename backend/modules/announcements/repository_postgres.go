@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -429,6 +430,38 @@ func (r *announcementsRepository) ClaimDueScheduled(
 	}
 
 	return items, nil
+}
+
+func (r *announcementsRepository) ClaimDueNotifications(
+	ctx context.Context,
+	limit int32,
+	lease time.Duration,
+) ([]db.DueAnnouncementNotification, error) {
+	items, err := r.db.ClaimDueAnnouncementNotifications(ctx, limit, lease.Seconds())
+	if err != nil {
+		return nil, fmt.Errorf("claim due announcement notifications: %w", err)
+	}
+	return items, nil
+}
+
+func (r *announcementsRepository) CompleteNotifications(
+	ctx context.Context,
+	id uuid.UUID,
+	emailQueued bool,
+	smsQueued bool,
+) (db.Announcement, error) {
+	item, err := r.db.CompleteAnnouncementNotifications(ctx, id, emailQueued, smsQueued)
+	if err != nil {
+		return db.Announcement{}, fmt.Errorf("complete announcement notifications: %w", err)
+	}
+	return item, nil
+}
+
+func (r *announcementsRepository) SetEmailAttachmentsExcluded(ctx context.Context, id uuid.UUID, excluded bool) error {
+	if err := r.db.SetAnnouncementEmailAttachmentsExcluded(ctx, id, excluded); err != nil {
+		return fmt.Errorf("set announcement email attachments excluded: %w", err)
+	}
+	return nil
 }
 
 func (r *announcementsRepository) PublishNow(

@@ -35,6 +35,9 @@ func (r *createRepo) PublishNow(_ context.Context, id, actor uuid.UUID) (Announc
 	r.published = append(r.published, id)
 	return Announcement{ID: id, Status: AnnouncementStatusPUBLISHED, PublishedBy: uuid.NullUUID{UUID: actor, Valid: true}}, nil
 }
+func (r *createRepo) SetEmailAttachmentsExcluded(context.Context, uuid.UUID, bool) error {
+	return nil
+}
 func (r *createRepo) ListClientAudience(context.Context, uuid.UUID) ([]uuid.UUID, error) {
 	return nil, errNoAudience
 }

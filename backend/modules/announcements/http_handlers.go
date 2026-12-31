@@ -789,8 +789,8 @@ func (h *httpHandler) PublishAnnouncementNow(c *httpRequest) {
 		c.fail(http.StatusConflict, "ANNOUNCEMENT_EXPIRED", "announcement has expired; update expires_at before publishing")
 		return
 	}
-	if errors.Is(err, ErrInvalidEmailAttachments) {
-		c.fail(http.StatusBadRequest, "BAD_REQUEST", "one or more email attachments were rejected")
+	if errors.Is(err, ErrPublishAttachmentsUnsupported) {
+		c.fail(http.StatusBadRequest, "BAD_REQUEST", "publish requests cannot carry attachments; upload them to the announcement")
 		return
 	}
 	if err != nil {

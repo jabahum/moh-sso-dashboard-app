@@ -2,6 +2,7 @@ package announcements
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -99,6 +100,18 @@ type AnnouncementRepository interface {
 	// whose publish_at has passed (and that have not expired) to PUBLISHED and
 	// returns them. Concurrent callers never claim the same announcement.
 	ClaimDueScheduled(ctx context.Context, limit int32) ([]Announcement, error)
+
+	// ClaimDueNotifications leases up to limit published announcements whose
+	// notifications are due (publishing makes them due) for lease. Concurrent
+	// callers never claim the same announcement; a claim that is not completed
+	// becomes due again when the lease ends.
+	ClaimDueNotifications(ctx context.Context, limit int32, lease time.Duration) ([]DueNotification, error)
+	// CompleteNotifications records the channels that were queued and ends
+	// the claim, so the announcement is not sent again.
+	CompleteNotifications(ctx context.Context, id uuid.UUID, emailQueued, smsQueued bool) (Announcement, error)
+	// SetEmailAttachmentsExcluded records whether the publish asked for the
+	// announcement's attachments to be left out of its email.
+	SetEmailAttachmentsExcluded(ctx context.Context, id uuid.UUID, excluded bool) error
 	Draft(
 		ctx context.Context,
 		params DraftAnnouncementParams,
@@ -266,3 +279,9 @@ type AnnouncementRepository interface {
 }
 
 type Repository = AnnouncementRepository
+
+// DueNotification is a published announcement whose notifications are due.
+type DueNotification struct {
+	ID                       uuid.UUID
+	EmailAttachmentsExcluded bool
+}

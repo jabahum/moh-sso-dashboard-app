@@ -819,6 +819,16 @@ var ErrScheduleAttachmentsUnsupported = errors.New("schedule requests cannot car
 // attachment policy rejected. Nothing is changed when it is returned.
 var ErrInvalidEmailAttachments = errors.New("invalid announcement email attachments")
 
+// ErrPublishAttachmentsUnsupported is returned when a publish request carries
+// email attachments. Notifications are sent in the background after the
+// publish, using the attachments uploaded to the announcement.
+var ErrPublishAttachmentsUnsupported = errors.New("publish requests cannot carry email attachments; upload them to the announcement")
+
+// PublishAnnouncementNow publishes an announcement. Its admin notice, email
+// and SMS are queued by the background sender (SendDueNotifications, run by
+// RunScheduledPublisher), not by this call, so a large audience never holds
+// up the request and a failed send is retried. Publishing an announcement
+// that is already published changes nothing and returns it as it is.
 func (s *Service) PublishAnnouncementNow(
 	ctx context.Context,
 	id uuid.UUID,
@@ -837,27 +847,74 @@ func (s *Service) PublishAnnouncementNow(
 		return Announcement{}, errors.New("announcement id is required")
 	}
 
+	includeAttachments := true
+	for _, option := range options {
+		if len(option.Attachments) > 0 || len(option.AttachmentLinks) > 0 {
+			return Announcement{}, ErrPublishAttachmentsUnsupported
+		}
+		includeAttachments = option.IncludeAttachmentsInEmail
+	}
+
 	current, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return Announcement{}, fmt.Errorf("get announcement: %w", err)
+	}
+	if current.Status == AnnouncementStatusPUBLISHED {
+		return current, nil
 	}
 	if current.ExpiresAt.Valid && !current.ExpiresAt.Time.After(time.Now()) {
 		return Announcement{}, ErrAnnouncementExpired
 	}
 
-	// Validate request attachments before changing state, so a bad attachment
-	// fails the request without leaving a half-notified published announcement.
-	emailOptions, err := s.normalizeAnnouncementEmailOptions(options...)
-	if err != nil {
-		return Announcement{}, fmt.Errorf("%w: %w", ErrInvalidEmailAttachments, err)
+	if err := s.repo.SetEmailAttachmentsExcluded(ctx, id, !includeAttachments); err != nil {
+		return Announcement{}, err
 	}
-
 	item, err := s.repo.PublishNow(ctx, id, publishedBy)
+	if errors.Is(err, sql.ErrNoRows) {
+		// Published by a concurrent request in the meantime.
+		return s.repo.GetByID(ctx, id)
+	}
 	if err != nil {
 		return Announcement{}, fmt.Errorf("publish announcement: %w", err)
 	}
 
-	return s.notifyAnnouncementPublished(ctx, item, publishedBy, emailOptions)
+	return item, nil
+}
+
+// NotificationLease is how long the sender holds an announcement while it
+// queues its notifications. A send that fails is retried once it ends.
+const NotificationLease = 15 * time.Minute
+
+// SendDueNotifications queues the admin notice, email and SMS of up to limit
+// published announcements whose notifications are due. Each announcement is
+// claimed first, so several replicas can run it at once without sending
+// twice; one whose send fails is retried after NotificationLease, for up to a
+// day after it was published. It returns how many announcements it claimed.
+func (s *Service) SendDueNotifications(ctx context.Context, limit int32) (int, error) {
+	if s == nil || s.repo == nil {
+		return 0, errors.New("announcement service is nil")
+	}
+	if limit <= 0 {
+		limit = DefaultScheduledPublishBatch
+	}
+
+	due, err := s.repo.ClaimDueNotifications(ctx, limit, NotificationLease)
+	if err != nil {
+		return 0, fmt.Errorf("claim due announcement notifications: %w", err)
+	}
+
+	var errs []error
+	for _, claim := range due {
+		item, err := s.repo.GetByID(ctx, claim.ID)
+		if err == nil {
+			_, err = s.notifyAnnouncementPublished(ctx, item, item.PublishedBy.UUID, AnnouncementEmailOptions{IncludeAttachmentsInEmail: !claim.EmailAttachmentsExcluded})
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("send notifications for announcement %s: %w", claim.ID, err))
+		}
+	}
+
+	return len(due), errors.Join(errs...)
 }
 
 // notifyAnnouncementPublished queues the admin notice plus any audience email
@@ -925,10 +982,10 @@ func (s *Service) notifyAnnouncementPublished(
 const DefaultScheduledPublishBatch int32 = 50
 
 // PublishDueScheduled publishes SCHEDULED announcements whose publish time has
-// passed and sends their email/SMS notifications, which are deliberately not
-// queued at schedule time. Each announcement is claimed atomically, so several
-// replicas can run this concurrently without double-publishing. It returns
-// how many announcements were published.
+// passed, then sends the notifications that are due (SendDueNotifications),
+// which are deliberately not queued at schedule time. Each announcement is
+// claimed atomically, so several replicas can run this concurrently without
+// double-publishing. It returns how many announcements were published.
 func (s *Service) PublishDueScheduled(ctx context.Context, limit int32) (int, error) {
 	if s == nil || s.repo == nil {
 		return 0, errors.New("announcement service is nil")
@@ -942,19 +999,17 @@ func (s *Service) PublishDueScheduled(ctx context.Context, limit int32) (int, er
 		return 0, fmt.Errorf("claim due scheduled announcements: %w", err)
 	}
 
-	var errs []error
-	for _, item := range items {
-		// Defaults include the attachments uploaded to the announcement.
-		if _, err := s.notifyAnnouncementPublished(ctx, item, item.PublishedBy.UUID, AnnouncementEmailOptions{IncludeAttachmentsInEmail: true}); err != nil {
-			errs = append(errs, fmt.Errorf("notify scheduled announcement %s: %w", item.ID, err))
-		}
+	// Claiming made their notifications due; send them now rather than on
+	// the next tick.
+	if _, err := s.SendDueNotifications(ctx, limit); err != nil {
+		return len(items), err
 	}
 
-	return len(items), errors.Join(errs...)
+	return len(items), nil
 }
 
-// RunScheduledPublisher calls PublishDueScheduled every interval until ctx is
-// cancelled. Hosts run it in a goroutine; onError (optional) receives failures.
+// RunScheduledPublisher calls PublishDueScheduled and SendDueNotifications
+// every interval until ctx is cancelled. Hosts run it in a goroutine; onError (optional) receives failures.
 func (s *Service) RunScheduledPublisher(ctx context.Context, interval time.Duration, onError func(error)) {
 	if interval <= 0 {
 		interval = time.Minute
@@ -967,8 +1022,14 @@ func (s *Service) RunScheduledPublisher(ctx context.Context, interval time.Durat
 			if err != nil && onError != nil {
 				onError(err)
 			}
+			// Announcements published now are due too.
+			sent, sendErr := s.SendDueNotifications(ctx, DefaultScheduledPublishBatch)
+			if sendErr != nil && onError != nil {
+				onError(sendErr)
+			}
 			// Drain a backlog without waiting a full interval per batch.
-			if err != nil || published < int(DefaultScheduledPublishBatch) || ctx.Err() != nil {
+			if err != nil || sendErr != nil || ctx.Err() != nil ||
+				(published < int(DefaultScheduledPublishBatch) && sent < int(DefaultScheduledPublishBatch)) {
 				break
 			}
 		}
@@ -2207,30 +2268,26 @@ func (s *Service) publishAnnouncementDeliveries(
 	emailQueued bool,
 	smsQueued bool,
 ) (Announcement, error) {
-	if s == nil || s.notifications == nil {
+	if s == nil {
 		return item, nil
+	}
+	if s.notifications == nil {
+		// Nothing can be queued without a publisher; end the claim instead of
+		// retrying for a day.
+		return s.repo.CompleteNotifications(ctx, item.ID, false, false)
 	}
 	if strings.TrimSpace(notification.TargetRole) == "" {
 		notification.TargetRole = "admin"
 	}
+	// A failure is returned, so the claim stays and the send is retried.
 	if err := s.notifications.Publish(ctx, notification); err != nil {
-		return item, nil
+		return item, fmt.Errorf("queue announcement notifications: %w", err)
 	}
-	if smsQueued {
-		marked, err := s.repo.MarkSMSNotificationQueued(ctx, item.ID)
-		if err != nil {
-			return item, fmt.Errorf("mark announcement sms notification queued: %w", err)
-		}
-		item = marked
+	marked, err := s.repo.CompleteNotifications(ctx, item.ID, emailQueued, smsQueued)
+	if err != nil {
+		return item, fmt.Errorf("record announcement notifications queued: %w", err)
 	}
-	if emailQueued {
-		marked, err := s.repo.MarkEmailNotificationSent(ctx, item.ID)
-		if err != nil {
-			return item, fmt.Errorf("mark announcement email notification sent: %w", err)
-		}
-		item = marked
-	}
-	return item, nil
+	return marked, nil
 }
 
 func (s *Service) resolveAnnouncementSMSRecipients(
@@ -2439,28 +2496,6 @@ func (s *Service) announcementAttachmentDownloadURL(
 		announcementID.String(),
 		attachmentID.String(),
 	)
-}
-
-func (s *Service) normalizeAnnouncementEmailOptions(options ...AnnouncementEmailOptions) (AnnouncementEmailOptions, error) {
-	out := AnnouncementEmailOptions{IncludeAttachmentsInEmail: true}
-	if len(options) > 0 {
-		out = options[0]
-		if len(out.Attachments) > 0 && !out.IncludeAttachmentsInEmail {
-			return out, nil
-		}
-	}
-	if len(out.Attachments) == 0 {
-		return out, nil
-	}
-	if s.emailAttachments == nil {
-		return AnnouncementEmailOptions{}, errors.New("email attachment normalizer is required")
-	}
-	attachments, err := s.emailAttachments.NormalizeAttachments(out.Attachments)
-	if err != nil {
-		return AnnouncementEmailOptions{}, fmt.Errorf("validate announcement email attachments: %w", err)
-	}
-	out.Attachments = attachments
-	return out, nil
 }
 
 func (s *Service) attachAdminEmailDelivery(
