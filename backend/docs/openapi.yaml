@@ -30222,8 +30222,7 @@ paths:
         - announcements
       x-admin-required: false
       x-go-handler: github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements.(*Module).ServeHTTP
-      x-route-permissions:
-        - announcements:read
+      x-signed-in-only: true
   /api/v1/announcements/active:
     get:
       operationId: announcements_get_announcements_active
@@ -30559,8 +30558,7 @@ paths:
         - announcements
       x-admin-required: false
       x-go-handler: github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements.(*Module).ServeHTTP
-      x-route-permissions:
-        - announcements:read
+      x-signed-in-only: true
   /api/v1/announcements/me:
     get:
       operationId: announcements_get_announcements_me
@@ -30733,8 +30731,7 @@ paths:
         - announcements
       x-admin-required: false
       x-go-handler: github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements.(*Module).ServeHTTP
-      x-route-permissions:
-        - announcements:read
+      x-signed-in-only: true
   /api/v1/announcements/public:
     get:
       operationId: announcements_get_announcements_public
@@ -31069,8 +31066,7 @@ paths:
         - announcements
       x-admin-required: false
       x-go-handler: github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements.(*Module).ServeHTTP
-      x-route-permissions:
-        - announcements:read
+      x-signed-in-only: true
   /api/v1/announcements/user:
     get:
       operationId: announcements_get_announcements_user
@@ -31235,8 +31231,7 @@ paths:
         - announcements
       x-admin-required: false
       x-go-handler: github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements.(*Module).ServeHTTP
-      x-route-permissions:
-        - announcements:read
+      x-signed-in-only: true
   /api/v1/application-statuses:
     get:
       description: 'For the signed-in person''s app tiles: the latest status each active, enabled application reported about itself (operational, degraded or down, with its message), or unknown when its last report is older than 15 minutes. Applications that never reported are left out.'
