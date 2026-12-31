@@ -4,7 +4,7 @@
   "backend": {
     "modules": {
       "admin-units": "v0.2.0",
-      "announcements": "v0.3.0",
+      "announcements": "v0.4.0",
       "audit": "v0.3.0",
       "geojson": "v0.2.0",
       "metrics": "v0.2.0",
