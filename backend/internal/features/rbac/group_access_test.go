@@ -451,11 +451,8 @@ func (r *testRBACRepository) RemoveGroupSystemRole(context.Context, string, stri
 	return nil
 }
 func (r *testRBACRepository) AddSystemAccessRole(context.Context, string, string) error { return nil }
-func (r *testRBACRepository) RemoveSystemAccessRole(context.Context, string, string) error {
+func (r *testRBACRepository) RemoveSystemAccessRole(context.Context, string, string, bool) error {
 	return nil
-}
-func (r *testRBACRepository) CountSystemAccessRoles(context.Context, string) (int, error) {
-	return 1, nil
 }
 func (r *testRBACRepository) PermissionExists(_ context.Context, permissionKey string) (bool, error) {
 	return permissionKey == "documents:read" || permissionKey == "data_quality:read", nil

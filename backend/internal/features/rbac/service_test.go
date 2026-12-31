@@ -125,6 +125,15 @@ func TestValidateOptionalURLAcceptsRootRelativeSupportLinks(t *testing.T) {
 	}
 }
 
+// Support and documentation links are shown to people: only web links.
+func TestValidateOptionalURLRefusesScriptAndOtherSchemes(t *testing.T) {
+	for _, value := range []string{"javascript://x/%0Aalert(1)", "data://x/text", "ftp://files.example.org/a", "https://user:pw@example.org", "//evil.example"} {
+		if err := validateOptionalURL("supportUrl", value); err == nil {
+			t.Fatalf("validateOptionalURL(%q) accepted it", value)
+		}
+	}
+}
+
 func TestKeycloakClientURLResolvesPortalRelativeLaunchURL(t *testing.T) {
 	service := NewService(nil)
 	service.SetFrontendBaseURL("http://localhost:3000")

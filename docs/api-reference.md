@@ -504,8 +504,8 @@ Deleting a system together with its Keycloak client also needs `clients:write`
 | `GET` | `/systems/:clientId/roles` | `rbac:read` | List system roles. |
 | `POST` | `/systems/:clientId/roles` | `rbac:roles:write` | Create system role. |
 | `POST` | `/systems/:clientId/roles/from-template` | `rbac:roles:write`, `rbac:permissions:write` | Create a new role with the template's permissions. `409 ROLE_EXISTS` if the role name is taken: a template never changes an existing role. |
-| `POST` | `/systems/:clientId/access-roles` | `rbac:roles:write` | Add access role. |
-| `DELETE` | `/systems/:clientId/access-roles/:roleName` | `rbac:roles:write` | Remove access role. |
+| `POST` | `/systems/:clientId/access-roles` | `rbac:roles:write` | Add access role (404 if the application doesn't exist). |
+| `DELETE` | `/systems/:clientId/access-roles/:roleName` | `rbac:roles:write` | Remove access role (404 if it isn't one; `?force=true` allows removing the last). |
 | `POST` | `/application-manifests/validate` | Admin, plus `rbac:read`, `rbac:write`, and `rbac:roles:write` | Validate an application manifest. |
 | `POST` | `/application-manifests/preview` | Admin, plus `rbac:read`, `rbac:write`, and `rbac:roles:write` | Preview the changes an application manifest would make. |
 | `POST` | `/application-manifests/import` | Admin, plus `rbac:read`, `rbac:write`, and `rbac:roles:write` | Import an application manifest. |
@@ -515,8 +515,8 @@ Deleting a system together with its Keycloak client also needs `clients:write`
 | `GET` | `/realm-roles/:realmRole/usage` | `rbac:read` | Show realm role usage. |
 | `POST` | `/realm-roles/:realmRole/permissions` | `rbac:permissions:write` | Assign permission to realm role. |
 | `DELETE` | `/realm-roles/:realmRole/permissions/:permissionKey` | `rbac:permissions:write` | Remove permission from realm role. |
-| `PUT` | `/roles/:roleId` | `rbac:roles:write` | Update role metadata. |
-| `DELETE` | `/roles/:roleId` | `rbac:roles:write` | Delete role. |
+| `PUT` | `/roles/:roleId` | `rbac:roles:write` | Update role metadata (the name can't change). |
+| `DELETE` | `/roles/:roleId` | `rbac:roles:write` | Delete role, and its access role if it is one. |
 | `GET` | `/roles/:roleId/usage` | `rbac:read` | Show role usage. |
 | `POST` | `/roles/:roleId/copy-permissions` | `rbac:permissions:write` | Copy permissions from another role. |
 | `POST` | `/roles/:roleId/permissions` | `rbac:permissions:write` | Assign permission to role. |

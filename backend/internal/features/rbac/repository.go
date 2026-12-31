@@ -39,8 +39,7 @@ type Repository interface {
 	RemoveGroupSystemRole(ctx context.Context, groupID string, clientID string, roleName string) error
 
 	AddSystemAccessRole(ctx context.Context, clientID string, roleName string) error
-	RemoveSystemAccessRole(ctx context.Context, clientID string, roleName string) error
-	CountSystemAccessRoles(ctx context.Context, clientID string) (int, error)
+	RemoveSystemAccessRole(ctx context.Context, clientID string, roleName string, force bool) error
 	PermissionExists(ctx context.Context, permissionKey string) (bool, error)
 	GetSystemRole(ctx context.Context, roleID string) (SystemRole, error)
 	ListAuditEvents(ctx context.Context, filter AuditFilter) ([]AuditEvent, error)
