@@ -214,6 +214,30 @@ func TestBackgroundWorkerPersistsResultsAndResumesAfterRestart(t *testing.T) {
 		t.Fatal("another actor could read the job")
 	}
 }
+func TestWorkerDefersInvitesForDisabledAccounts(t *testing.T) {
+	repo := &importRepository{}
+	store := newMemoryImportJobs()
+	service, job, _ := queueTestImport(t, repo, store, validImport)
+	store.jobs[job.ID].Enabled = false
+	if worked, err := (&ImportWorker{Service: service}).RunOnce(context.Background()); err != nil || !worked {
+		t.Fatalf("worker: %v %v", worked, err)
+	}
+	result, _ := store.Get(context.Background(), job.ActorID, job.ID, 0, 2000)
+	if result.Status != "completed" || result.Created == 0 || result.Failed != 0 || len(repo.invites) != 0 {
+		t.Fatalf("disabled import: %+v invites=%v", result, repo.invites)
+	}
+	for _, row := range result.Rows {
+		if row.Status == "created" && row.Message != createdImportMessage(InviteDeferred) {
+			t.Fatalf("row %d says %q", row.Row, row.Message)
+		}
+	}
+	for _, user := range repo.writes {
+		if user.Enabled {
+			t.Fatalf("%s was created enabled", user.Username)
+		}
+	}
+}
+
 func TestWorkerStopsOnIdentityOutageAndKeepsRowsRetryable(t *testing.T) {
 	repo := &importRepository{}
 	store := newMemoryImportJobs()
