@@ -247,7 +247,7 @@ These registry fields are not manifest fields. Import sets them as follows.
 | `navigation` | The `spec.navigation` list as JSON, or empty when absent. |
 | `authenticatedLaunchUrl`, `sortOrder` | Kept from the existing entry on update; empty/zero on create. |
 | `documentationUrl`, `criticality` | Not settable from a manifest. An update writes them empty, clearing any value set on Admin → RBAC. |
-| `railPlacement` | Not a manifest field. A new application starts as `auto`, and an administrator chooses the rail section on Admin → Systems. Re-imports keep the choice. See [Where the application appears](platform-onboarding.md#64-choose-where-it-appears-rail-and-side-panel). |
+| `railPlacement` | Not a manifest field. A new application starts as `auto`, and an administrator chooses the rail section in the application's settings on Admin → RBAC. Re-imports keep the choice. See [Where the application appears](platform-onboarding.md#64-choose-where-it-appears-rail-and-side-panel). |
 
 The whole manifest is also stored in the entry's metadata under
 `applicationManifest`.
@@ -349,7 +349,7 @@ roles created by import satisfy this.
 - Removing a role from `spec.access.roles` removes it from the access gate. The
   local system role and its permissions remain.
 - Removing `spec.navigation` clears the navigation and turns off side navigation.
-- The rail placement chosen on Admin → Systems is kept.
+- The rail placement chosen on Admin → RBAC is kept.
 - Existing role-to-permission mappings are never changed by import.
 
 ### Audit records

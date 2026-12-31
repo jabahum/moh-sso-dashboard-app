@@ -428,8 +428,7 @@ access roles, with no code or deployment. Two things decide how it shows up: the
 
 **The rail.** It lists Home, then the main applications, an extensions section,
 **More apps**, then Admin and Help. Choose the application's section with
-**Application rail**, on Admin → Systems or in the application's settings on
-Admin → RBAC (`railPlacement` in the systems API, RBAC seed and export files):
+**Application rail**, in the application's settings on Admin → RBAC (`railPlacement` in the systems API, RBAC seed and export files):
 
 | Application rail     | Value        | Where the application shows                                                    |
 | -------------------- | ------------ | ------------------------------------------------------------------------------ |
@@ -464,8 +463,7 @@ or an external system, opens without the panel.
 
 **Keeping the application's own navigation.** To drop the portal's panel and let the
 application show its own menu, set `sideNavigation: false` under `spec` in its
-manifest, or turn off **Show in the side navigation** (Admin → Systems, or the
-application's settings on Admin → RBAC).
+manifest, or turn off **Show in the side navigation** (the application's settings on Admin → RBAC).
 - The application keeps its place in the rail, and its pages stay stored.
 - The portal shows no panel and passes a hosted module no `navigation` prop.
 - A module such as CLIMS then shows its own top bar and sidebar.

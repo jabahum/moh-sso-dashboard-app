@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Button,
   ComboBox,
@@ -110,8 +110,11 @@ function RbacWorkspace() {
   const [portalSection, setPortalSection] = useState<PortalSection>("realm-roles");
   // Sections stay mounted once opened, so their filters and results survive tab switches.
   const [opened, setOpened] = useState<Set<string>>(() => new Set(["settings"]));
-  const [selectedClientId, setSelectedClientId] = useState("");
-  const [registering, setRegistering] = useState(false);
+  // Other pages link here: ?app=<clientId> opens that application, and
+  // ?register=1 opens the registration form.
+  const [deepLink] = useState(readDeepLink);
+  const [selectedClientId, setSelectedClientId] = useState(deepLink.app);
+  const [registering, setRegistering] = useState(deepLink.register && canWriteSystems);
   const [duplicating, setDuplicating] = useState(false);
   const [exporting, setExporting] = useState(false);
   const toast = useToast();
@@ -135,6 +138,10 @@ function RbacWorkspace() {
     skip: !activeClientId,
   });
   const selectedSystem = systems.find((item) => item.clientId === activeClientId) ?? null;
+
+  useEffect(() => {
+    if (deepLink.app || deepLink.register) clearDeepLink();
+  }, [deepLink]);
 
   const open = (section: string) =>
     setOpened((current) => (current.has(section) ? current : new Set(current).add(section)));
@@ -494,5 +501,23 @@ function RbacWorkspace() {
         }}
       />
     </div>
+  );
+}
+
+function readDeepLink(): { app: string; register: boolean } {
+  const params = new URLSearchParams(globalThis.location?.search ?? "");
+  return { app: params.get("app")?.trim() ?? "", register: params.get("register") === "1" };
+}
+
+// The link has done its job once read: drop it so a reload or a later choice
+// is not sent back to it. The router's history entry is kept as it is.
+function clearDeepLink() {
+  const url = new URL(globalThis.location.href);
+  url.searchParams.delete("app");
+  url.searchParams.delete("register");
+  globalThis.history.replaceState(
+    globalThis.history.state,
+    "",
+    url.pathname + url.search + url.hash,
   );
 }

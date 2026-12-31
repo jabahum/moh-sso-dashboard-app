@@ -1,14 +1,8 @@
 import {
   Button,
-  ContentSwitcher,
   DataTable,
   Dropdown,
-  Form,
-  FormGroup,
-  InlineLoading,
   Search,
-  Select,
-  SelectItem,
   Stack,
   Table,
   TableBatchAction,
@@ -20,31 +14,21 @@ import {
   TableSelectAll,
   TableSelectRow,
   Tag,
-  TextArea,
-  TextInput,
-  Toggle,
-  Switch,
 } from "@carbon/react";
 import { Add, CheckmarkOutline, Launch, Misuse } from "@carbon/react/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { selectIsAdmin, useAuthorization } from "@moh-sso/auth";
 import type { AppDispatch } from "@moh-sso/state";
 import { ApplicationManifestPanel } from "../components/application-manifest-panel";
 
-import {
-  rbacApi,
-  useGetRbacSystemQuery,
-  useListRbacSystemsQuery,
-  useRegisterRbacSystemMutation,
-  useUpdateRbacSystemMutation,
-} from "@moh-sso/rbac/api";
+import { rbacApi, useListRbacSystemsQuery, useUpdateRbacSystemMutation } from "@moh-sso/rbac/api";
 import type { RbacSystem, UpsertRbacSystemPayload } from "@moh-sso/rbac/types";
 import {
   DataTablePagination,
   DataTableShell,
   ErrorState,
-  usePanelActions,
   formatCodeLabel,
   RowActionsCell,
   StatTile,
@@ -85,48 +69,14 @@ const TYPE_FILTER_OPTIONS: { id: TypeFilter; label: string }[] = [
 ];
 
 // Rail placement is declared here, not taken from @moh-sso/rbac/types, so the
-// shell builds against the published package as well as the workspace.
+// shell builds against the published package as well as the workspace. The
+// bulk actions send it back unchanged with the rest of the settings.
 type RailPlacement = "auto" | "main" | "extensions" | "more" | "hidden";
-
-const RAIL_PLACEMENTS: Array<{ value: RailPlacement; text: string }> = [
-  { value: "auto", text: "Automatic" },
-  { value: "main", text: "Main applications" },
-  { value: "extensions", text: "Extensions section" },
-  { value: "more", text: "Under More apps" },
-  { value: "hidden", text: "Hidden from the rail" },
-];
-
-const RAIL_PLACEMENT_HELP =
-  "Automatic: portal applications with pages and external systems go with the main applications, manifest imports in the extensions section.";
 
 type SystemDraft = UpsertRbacSystemPayload & {
   enabled: boolean;
   railPlacement: RailPlacement;
 };
-
-function RailPlacementSelect({
-  id,
-  value,
-  onChange,
-}: {
-  id: string;
-  value: RailPlacement;
-  onChange: (value: RailPlacement) => void;
-}) {
-  return (
-    <Select
-      id={id}
-      labelText="Application rail"
-      helperText={RAIL_PLACEMENT_HELP}
-      value={value}
-      onChange={(event) => onChange(event.target.value as RailPlacement)}
-    >
-      {RAIL_PLACEMENTS.map((placement) => (
-        <SelectItem key={placement.value} value={placement.value} text={placement.text} />
-      ))}
-    </Select>
-  );
-}
 
 function toDraft(system: RbacSystem): SystemDraft {
   return {
@@ -164,7 +114,8 @@ export default function SystemsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
-  const { openPanel, closePanel } = useHeaderPanel();
+  const { openPanel } = useHeaderPanel();
+  const navigate = useNavigate();
   const toast = useToast();
   const dispatch = useDispatch<AppDispatch>();
   const [updateSystem] = useUpdateRbacSystemMutation();
@@ -278,12 +229,8 @@ export default function SystemsPage() {
     setTypeFilter("all");
   };
 
-  const openAddSystemPanel = () =>
-    openPanel({
-      title: "Add system",
-      size: "md",
-      content: <CreateSystemPanel onClose={closePanel} />,
-    });
+  // Systems are registered and edited in one place: the Admin → RBAC workspace.
+  const openAddSystemPanel = () => navigate("/admin/rbac?register=1");
 
   return (
     <DataTableShell
@@ -515,18 +462,11 @@ export default function SystemsPage() {
                                     size="sm"
                                     kind="ghost"
                                     renderIcon={Launch}
-                                    onClick={() => {
-                                      openPanel({
-                                        title: `System: ${system.displayName || system.clientId}`,
-                                        size: "md",
-                                        content: (
-                                          <SystemPanel
-                                            clientId={system.clientId}
-                                            onClose={closePanel}
-                                          />
-                                        ),
-                                      });
-                                    }}
+                                    onClick={() =>
+                                      navigate(
+                                        `/admin/rbac?app=${encodeURIComponent(system.clientId)}`,
+                                      )
+                                    }
                                   >
                                     Manage
                                   </Button>
@@ -558,549 +498,6 @@ export default function SystemsPage() {
       )}
     </DataTableShell>
   );
-}
-
-function SystemPanel({ clientId, onClose }: { clientId: string; onClose: () => void }) {
-  const toast = useToast();
-  const { data: system, isLoading, isError, error } = useGetRbacSystemQuery(clientId);
-  const [updateSystem, { isLoading: saving }] = useUpdateRbacSystemMutation();
-  const [draft, setDraft] = useState<SystemDraft | null>(null);
-  const [validationError, setValidationError] = useState("");
-
-  const currentDraft = draft ?? (system ? toDraft(system) : null);
-
-  const updateField = <K extends keyof SystemDraft>(key: K, value: SystemDraft[K]) => {
-    if (currentDraft) setDraft({ ...currentDraft, [key]: value });
-  };
-
-  const handleSave = async () => {
-    if (!currentDraft) return;
-    const validation = validateSystemDraft(currentDraft);
-    if (validation) {
-      setValidationError(validation);
-      return;
-    }
-    setValidationError("");
-    try {
-      const saved = await updateSystem({ clientId, data: currentDraft }).unwrap();
-      if (system?.enabled && !saved.enabled) {
-        toast.warning(
-          "System saved; switched off",
-          `${saved.displayName} is back in "${saved.lifecycleStatus}" and stays off until it is validated, approved and activated again on Admin → RBAC.`,
-        );
-      } else {
-        toast.success("System updated", `${currentDraft.displayName} was saved.`);
-      }
-      onClose();
-    } catch (err) {
-      const message = getApiErrorMessage(err, "Unable to update system.");
-      setValidationError(message);
-      toast.error("Save failed", message);
-    }
-  };
-
-  usePanelActions(
-    <>
-      {validationError && (
-        <p role="alert" className="system-panel__validation-error">
-          {validationError}
-        </p>
-      )}
-      <div className="moh-panel-actions__buttons">
-        <Button kind="secondary" disabled={saving} onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" form="edit-system-form" disabled={saving}>
-          {saving ? "Saving..." : "Save system"}
-        </Button>
-      </div>
-    </>,
-    { active: !isLoading && !isError && !!system && !!currentDraft },
-  );
-
-  if (isLoading) {
-    return <InlineLoading description="Loading system..." />;
-  }
-
-  if (isError || !system || !currentDraft) {
-    return (
-      <ErrorState
-        title="Unable to load system"
-        description={getApiErrorMessage(error, "Check RBAC sync and try again.")}
-      />
-    );
-  }
-
-  return (
-    <Form
-      id="edit-system-form"
-      className="system-panel moh-panel-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!saving) void handleSave();
-      }}
-    >
-      <Stack gap={6}>
-        <FormGroup legendText="System">
-          <Stack gap={5}>
-            <TextInput
-              id="system-client-id"
-              labelText="Client ID"
-              value={system.clientId}
-              disabled
-            />
-            <TextInput
-              id="system-display-name"
-              labelText="Display name"
-              value={currentDraft.displayName}
-              onChange={(event) => updateField("displayName", event.target.value)}
-            />
-            <TextArea
-              id="system-description"
-              labelText="Description"
-              value={currentDraft.description}
-              onChange={(event) => updateField("description", event.target.value)}
-            />
-            <div className="moh-panel-choice">
-              <span className="cds--label">Type</span>
-              <ContentSwitcher
-                aria-label="System type"
-                selectedIndex={currentDraft.systemType === "external" ? 1 : 0}
-                onChange={({ index }) => {
-                  const external = index === 1;
-                  setDraft({
-                    ...currentDraft,
-                    systemType: external ? "external" : "platform",
-                    launchMode: external ? "new_tab" : "internal",
-                    displayInSideNav: external ? false : currentDraft.displayInSideNav,
-                    navigation: external ? "" : currentDraft.navigation,
-                  });
-                }}
-              >
-                <Switch name="platform" text="Platform" />
-                <Switch name="external" text="External" />
-              </ContentSwitcher>
-              <p className="moh-panel-section__description">
-                Platform: a page inside the portal, under /apps. External: a separate site the
-                portal links to.
-              </p>
-            </div>
-            <Toggle
-              id="system-enabled"
-              labelText="Enabled"
-              toggled={currentDraft.enabled}
-              onToggle={(enabled) => updateField("enabled", enabled)}
-            />
-          </Stack>
-        </FormGroup>
-
-        <FormGroup legendText="Launch">
-          <Stack gap={5}>
-            <TextInput
-              id="system-launch-url"
-              labelText="Launch URL"
-              value={currentDraft.launchUrl}
-              onChange={(event) => updateField("launchUrl", event.target.value)}
-            />
-            <TextInput
-              id="system-authenticated-launch-url"
-              labelText="Authenticated launch URL"
-              helperText="Optional backend login URL used when another application launches this system."
-              value={currentDraft.authenticatedLaunchUrl ?? ""}
-              onChange={(event) => updateField("authenticatedLaunchUrl", event.target.value)}
-            />
-            {currentDraft.systemType === "external" && (
-              <Select
-                id="system-launch-mode"
-                labelText="Launch mode"
-                value={currentDraft.launchMode}
-                onChange={(event) =>
-                  updateField("launchMode", event.target.value as "new_tab" | "same_tab")
-                }
-              >
-                <SelectItem value="new_tab" text="Open in a new tab" />
-                <SelectItem value="same_tab" text="Open in the current tab" />
-              </Select>
-            )}
-          </Stack>
-        </FormGroup>
-
-        <FormGroup legendText="Where it appears">
-          <Stack gap={5}>
-            <RailPlacementSelect
-              id="system-rail-placement"
-              value={currentDraft.railPlacement}
-              onChange={(value) => updateField("railPlacement", value)}
-            />
-            <Toggle
-              id="system-display-launcher"
-              labelText="Display in application launcher"
-              toggled={currentDraft.displayInLauncher}
-              onToggle={(value) => updateField("displayInLauncher", value)}
-            />
-            {currentDraft.systemType === "platform" && (
-              <>
-                <Toggle
-                  id="system-display-sidenav"
-                  labelText="Display in side navigation"
-                  toggled={currentDraft.displayInSideNav}
-                  onToggle={(value) => updateField("displayInSideNav", value)}
-                />
-                {currentDraft.displayInSideNav && (
-                  <TextArea
-                    id="system-navigation"
-                    labelText="Navigation JSON"
-                    value={currentDraft.navigation}
-                    onChange={(event) => updateField("navigation", event.target.value)}
-                  />
-                )}
-              </>
-            )}
-            <div className="moh-panel-field-pair">
-              <TextInput
-                id="system-category"
-                labelText="Category"
-                value={currentDraft.category}
-                onChange={(event) => updateField("category", event.target.value)}
-              />
-              <TextInput
-                id="system-icon"
-                labelText="Icon"
-                value={currentDraft.icon}
-                onChange={(event) => updateField("icon", event.target.value)}
-              />
-            </div>
-          </Stack>
-        </FormGroup>
-
-        <FormGroup legendText="Operations">
-          <Stack gap={5}>
-            <div className="moh-panel-field-pair">
-              <TextInput
-                id="system-environment"
-                labelText="Environment"
-                value={currentDraft.environment}
-                onChange={(event) => updateField("environment", event.target.value)}
-              />
-              <TextInput
-                id="system-criticality"
-                labelText="Criticality"
-                value={currentDraft.criticality}
-                onChange={(event) => updateField("criticality", event.target.value)}
-              />
-            </div>
-          </Stack>
-        </FormGroup>
-
-        <FormGroup legendText="Ownership">
-          <Stack gap={4}>
-            <TextInput
-              id="system-owner-team"
-              labelText="Owner team"
-              value={currentDraft.ownerTeam}
-              onChange={(event) => updateField("ownerTeam", event.target.value)}
-            />
-            <div className="moh-panel-field-pair">
-              <TextInput
-                id="system-owner-name"
-                labelText="Owner name"
-                value={currentDraft.ownerName}
-                onChange={(event) => updateField("ownerName", event.target.value)}
-              />
-              <TextInput
-                id="system-owner-email"
-                labelText="Owner email"
-                value={currentDraft.ownerEmail}
-                onChange={(event) => updateField("ownerEmail", event.target.value)}
-              />
-            </div>
-            <TextInput
-              id="system-support-url"
-              labelText="Support URL"
-              value={currentDraft.supportUrl}
-              onChange={(event) => updateField("supportUrl", event.target.value)}
-            />
-            <TextInput
-              id="system-documentation-url"
-              labelText="Documentation URL"
-              value={currentDraft.documentationUrl}
-              onChange={(event) => updateField("documentationUrl", event.target.value)}
-            />
-          </Stack>
-        </FormGroup>
-
-        <FormGroup legendText="Access roles">
-          <StatTileGroup label="RBAC mapping totals">
-            <StatTile label="System roles" value={system.roles.length} />
-            <StatTile label="Access roles" value={system.accessRoles.length} />
-          </StatTileGroup>
-
-          <div className="system-panel__tags">
-            {system.accessRoles.map((role) => (
-              <Tag key={role} type="cyan">
-                {role}
-              </Tag>
-            ))}
-            {system.accessRoles.length === 0 && <span>No access roles configured.</span>}
-          </div>
-        </FormGroup>
-      </Stack>
-    </Form>
-  );
-}
-
-function CreateSystemPanel({ onClose }: { onClose: () => void }) {
-  const toast = useToast();
-  // Register, never update: a client ID that is already taken is refused
-  // instead of overwriting that application's settings.
-  const [registerSystem, { isLoading: saving }] = useRegisterRbacSystemMutation();
-  const [clientId, setClientId] = useState("");
-  const [draft, setDraft] = useState<SystemDraft>({
-    displayName: "",
-    description: "",
-    icon: "application",
-    launchUrl: "/",
-    authenticatedLaunchUrl: "",
-    category: "platform",
-    ownerTeam: "",
-    ownerName: "",
-    ownerEmail: "",
-    supportUrl: "",
-    documentationUrl: "",
-    environment: "",
-    criticality: "",
-    navigation: "",
-    systemType: "platform",
-    displayInLauncher: true,
-    displayInSideNav: false,
-    launchMode: "internal",
-    railPlacement: "auto",
-    enabled: true,
-    sortOrder: 0,
-  });
-  const [validationError, setValidationError] = useState("");
-
-  const setSystemType = (external: boolean) => {
-    setDraft((current) => ({
-      ...current,
-      systemType: external ? "external" : "platform",
-      launchMode: external ? "new_tab" : "internal",
-      displayInSideNav: false,
-      navigation: "",
-      launchUrl: external ? "https://" : "/",
-    }));
-  };
-
-  const handleCreate = async () => {
-    const normalizedClientID = clientId.trim();
-    if (!normalizedClientID || !/^[a-z0-9][a-z0-9-]*$/.test(normalizedClientID)) {
-      setValidationError("Client ID must use lowercase letters, numbers, and hyphens.");
-      return;
-    }
-    if (!draft.displayName.trim()) {
-      setValidationError("Display name is required.");
-      return;
-    }
-    const validation = validateSystemDraft(draft);
-    if (validation) {
-      setValidationError(validation);
-      return;
-    }
-    setValidationError("");
-    try {
-      await registerSystem({ ...draft, clientId: normalizedClientID }).unwrap();
-      toast.success(
-        "System registered",
-        `${draft.displayName} is registered. Finish its setup and activate it on Admin → RBAC.`,
-      );
-      onClose();
-    } catch (error) {
-      const message = getApiErrorMessage(error, "Unable to add system.");
-      setValidationError(message);
-      toast.error("Create failed", message);
-    }
-  };
-
-  usePanelActions(
-    <>
-      {validationError && (
-        <p role="alert" className="system-panel__validation-error">
-          {validationError}
-        </p>
-      )}
-      <div className="moh-panel-actions__buttons">
-        <Button kind="secondary" disabled={saving} onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" form="create-system-form" disabled={saving}>
-          {saving ? "Adding..." : "Add system"}
-        </Button>
-      </div>
-    </>,
-  );
-
-  return (
-    <Form
-      id="create-system-form"
-      className="system-panel moh-panel-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!saving) void handleCreate();
-      }}
-    >
-      <Stack gap={6}>
-        <p className="moh-panel-intro">
-          Register a Keycloak client as a portal system, then choose how it opens and where people
-          find it.
-        </p>
-
-        <FormGroup legendText="System">
-          <Stack gap={5}>
-            <TextInput
-              id="new-system-client-id"
-              labelText="Client ID"
-              helperText="The Keycloak client this system signs in with."
-              value={clientId}
-              onChange={(event) => setClientId(event.target.value)}
-            />
-            <TextInput
-              id="new-system-display-name"
-              labelText="Display name"
-              value={draft.displayName}
-              onChange={(event) => setDraft({ ...draft, displayName: event.target.value })}
-            />
-            <div className="moh-panel-choice">
-              <span className="cds--label">Type</span>
-              <ContentSwitcher
-                aria-label="System type"
-                selectedIndex={draft.systemType === "external" ? 1 : 0}
-                onChange={({ index }) => setSystemType(index === 1)}
-              >
-                <Switch name="platform" text="Platform" />
-                <Switch name="external" text="External" />
-              </ContentSwitcher>
-              <p className="moh-panel-section__description">
-                Platform: a page inside the portal, under /apps. External: a separate site the
-                portal links to.
-              </p>
-            </div>
-          </Stack>
-        </FormGroup>
-
-        <FormGroup legendText="Launch">
-          <Stack gap={5}>
-            <TextInput
-              id="new-system-launch-url"
-              labelText="Launch URL"
-              value={draft.launchUrl}
-              onChange={(event) => setDraft({ ...draft, launchUrl: event.target.value })}
-            />
-            <TextInput
-              id="new-system-authenticated-launch-url"
-              labelText="Authenticated launch URL"
-              helperText="Optional backend login URL used for cross-application SSO."
-              value={draft.authenticatedLaunchUrl ?? ""}
-              onChange={(event) =>
-                setDraft({ ...draft, authenticatedLaunchUrl: event.target.value })
-              }
-            />
-            {draft.systemType === "external" && (
-              <Select
-                id="new-system-launch-mode"
-                labelText="Launch mode"
-                value={draft.launchMode}
-                onChange={(event) =>
-                  setDraft({ ...draft, launchMode: event.target.value as "new_tab" | "same_tab" })
-                }
-              >
-                <SelectItem value="new_tab" text="Open in a new tab" />
-                <SelectItem value="same_tab" text="Open in the current tab" />
-              </Select>
-            )}
-          </Stack>
-        </FormGroup>
-
-        <FormGroup legendText="Where it appears">
-          <Stack gap={5}>
-            <RailPlacementSelect
-              id="new-system-rail-placement"
-              value={draft.railPlacement}
-              onChange={(value) => setDraft({ ...draft, railPlacement: value })}
-            />
-            <Toggle
-              id="new-system-display-launcher"
-              labelText="Display in application launcher"
-              toggled={draft.displayInLauncher}
-              onToggle={(value) => setDraft({ ...draft, displayInLauncher: value })}
-            />
-            {draft.systemType === "platform" && (
-              <>
-                <Toggle
-                  id="new-system-display-sidenav"
-                  labelText="Display in side navigation"
-                  toggled={draft.displayInSideNav}
-                  onToggle={(value) => setDraft({ ...draft, displayInSideNav: value })}
-                />
-                {draft.displayInSideNav && (
-                  <TextArea
-                    id="new-system-navigation"
-                    labelText="Navigation JSON"
-                    value={draft.navigation}
-                    onChange={(event) => setDraft({ ...draft, navigation: event.target.value })}
-                  />
-                )}
-              </>
-            )}
-          </Stack>
-        </FormGroup>
-      </Stack>
-    </Form>
-  );
-}
-
-function validateSystemDraft(draft: SystemDraft): string {
-  const authenticatedLaunchUrl = draft.authenticatedLaunchUrl?.trim();
-  if (
-    authenticatedLaunchUrl &&
-    !authenticatedLaunchUrl.startsWith("/api/v1/auth/launch") &&
-    !isSafeAbsoluteURL(authenticatedLaunchUrl)
-  ) {
-    return "Authenticated launch URL must use /api/v1/auth/launch or a safe absolute HTTP or HTTPS URL.";
-  }
-
-  if (draft.systemType === "platform") {
-    if (draft.launchMode !== "internal") return "Platform systems must use internal launch mode.";
-    // "/" is the portal itself; legacy /portal paths are still accepted.
-    if (draft.launchUrl && !/^\/(?:$|(?:apps|portal)(?:\/|$))/.test(draft.launchUrl)) {
-      return "Platform launch URLs must be / or begin with /apps.";
-    }
-    if (draft.displayInSideNav) {
-      try {
-        const items = JSON.parse(draft.navigation || "[]");
-        if (!Array.isArray(items) || items.length === 0) throw new Error("empty");
-      } catch {
-        return "Side navigation requires a non-empty navigation JSON array.";
-      }
-    }
-    return "";
-  }
-
-  if (draft.displayInSideNav || (draft.navigation ?? "").trim()) {
-    return "External systems cannot define portal side navigation.";
-  }
-  if (!isSafeAbsoluteURL(draft.launchUrl ?? "")) {
-    return "External launch URLs must be safe absolute HTTP or HTTPS URLs.";
-  }
-  return "";
-}
-
-function isSafeAbsoluteURL(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
-  } catch {
-    return false;
-  }
 }
 
 function getCriticalityTag(criticality?: string) {

@@ -139,75 +139,17 @@ func (s *Service) ApplyRealmExportSync(ctx context.Context, payload []byte) (Syn
 	if err != nil {
 		return SyncApplyResponse{}, err
 	}
-
-	response := SyncApplyResponse{Preview: preview}
-	for _, system := range discovered.Systems {
-		preserve, err := s.skipManifestManaged(ctx, system.ClientID)
-		if err != nil {
-			return SyncApplyResponse{}, err
-		}
-		if preserve {
-			continue
-		}
-		enabled := system.Enabled
-		// The portal's own applications keep their settings: a sync cannot
-		// switch them off or retype them (their roles still sync).
-		if s.isProtectedApplication(system.ClientID) {
-			enabled = true
-		} else if _, err := s.UpsertSystem(ctx, UpsertSystemInput{
-			LifecycleManaged:       system.LifecycleManaged,
-			ClientID:               system.ClientID,
-			DisplayName:            system.DisplayName,
-			Description:            system.Description,
-			Icon:                   system.Icon,
-			LaunchURL:              system.LaunchURL,
-			AuthenticatedLaunchURL: system.AuthenticatedLaunchURL,
-			Category:               system.Category,
-			Navigation:             system.Navigation,
-			SystemType:             system.SystemType,
-			DisplayInLauncher:      boolPointer(system.DisplayInLauncher),
-			DisplayInSideNav:       boolPointer(system.DisplayInSideNav),
-			LaunchMode:             system.LaunchMode,
-			Enabled:                &enabled,
-		}); err != nil {
-			return SyncApplyResponse{}, err
-		}
-		response.SystemsSynced++
-
-		for _, role := range system.Roles {
-			systemRole, err := s.repository.UpsertSystemRole(ctx, system.ClientID, RoleInput{
-				Name:        role.Name,
-				Description: role.Description,
-				Enabled:     &enabled,
-			})
-			if err != nil {
-				return SyncApplyResponse{}, err
-			}
-			if err := s.recordAudit(ctx, "system_role.synced", "system-role", systemRole.ID, system.ClientID, systemRole.Name, "", nil); err != nil {
-				return SyncApplyResponse{}, err
-			}
-			response.RolesSynced++
-			if containsNormalized(system.AccessRoles, role.Name) {
-				if err := s.repository.AddSystemAccessRole(ctx, system.ClientID, role.Name); err != nil {
-					return SyncApplyResponse{}, err
-				}
-				if err := s.recordAudit(ctx, "system.access_role_synced", "system", system.ClientID, system.ClientID, role.Name, "", nil); err != nil {
-					return SyncApplyResponse{}, err
-				}
-				response.AccessRoles++
-			}
-		}
+	// The same steps as the live Keycloak sync, so a startup run from the
+	// export is insert-only too, then the export's groups.
+	response, err := s.applyDiscoveredSync(ctx, preview, discovered, "realm-export")
+	if err != nil {
+		return SyncApplyResponse{}, err
 	}
-
 	groupsSynced, err := s.applyDiscoveredGroups(ctx, discovered.Groups, "realm-export")
 	if err != nil {
 		return SyncApplyResponse{}, err
 	}
 	response.GroupsSynced = groupsSynced
-
-	if err := s.recordAudit(ctx, "rbac.sync_applied", "sync", "realm-export", "", "", "", map[string]any{"systemsSynced": response.SystemsSynced, "rolesSynced": response.RolesSynced, "accessRolesSynced": response.AccessRoles}); err != nil {
-		return SyncApplyResponse{}, err
-	}
 	return response, nil
 }
 

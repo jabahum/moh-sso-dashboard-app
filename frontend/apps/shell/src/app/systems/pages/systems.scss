@@ -29,26 +29,3 @@
     width: 100%;
   }
 }
-
-.system-panel__validation-error {
-  color: var(--cds-text-error, #da1e28);
-  margin: 0;
-}
-
-.system-panel .cds--form__helper-text {
-  max-width: none;
-}
-
-.system-panel__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1rem;
-  color: var(--cds-text-secondary);
-}
-
-@media (max-width: 48rem) {
-  .system-panel .cds--stack-horizontal {
-    flex-direction: column;
-  }
-}

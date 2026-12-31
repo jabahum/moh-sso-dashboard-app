@@ -284,17 +284,20 @@ test("Systems panel docks beside the table and becomes an overlay on narrow scre
   };
   await page.route("**/ssobackend/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    const data = path.endsWith("/admin/rbac/systems")
-      ? [system]
-      : path.endsWith("/admin/rbac/systems/dashboard-web")
-        ? { ...system, roles: [], accessRoles: [] }
-        : fixtureData(path);
+    // Import manifest, the page's panel, needs RBAC write access.
+    const data = path.endsWith("/auth/me")
+      ? { user: { ...user, permissions: [...user.permissions, "rbac:write", "rbac:roles:write"] } }
+      : path.endsWith("/admin/rbac/systems")
+        ? [system]
+        : path.endsWith("/admin/rbac/systems/dashboard-web")
+          ? { ...system, roles: [], accessRoles: [] }
+          : fixtureData(path);
     await route.fulfill({ json: { success: true, data } });
   });
   await page.goto("/admin/systems");
 
   const main = page.locator("#main-content");
-  const manage = main.getByRole("button", { name: "Manage" });
+  const manage = main.getByRole("button", { name: "Import manifest" });
   const table = main.locator(".moh-data-table-shell__table-scroll");
   await expect(manage).toBeVisible();
   const fullWidth = (await main.boundingBox()).width;
@@ -304,7 +307,7 @@ test("Systems panel docks beside the table and becomes an overlay on narrow scre
   await manage.focus();
   await manage.press("Enter");
 
-  const panel = page.getByRole("dialog", { name: "System: Integrated Health Portal" });
+  const panel = page.getByRole("dialog", { name: "Import application manifest" });
   await expect(panel.getByRole("button", { name: "Close panel", exact: true })).toBeFocused();
   await expect(panel).not.toHaveAttribute("aria-modal", "true");
   const drawer = await panel.boundingBox();

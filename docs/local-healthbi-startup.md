@@ -131,7 +131,7 @@ Health BI runs in the portal as a hosted single-spa module at
 `/apps/extensions/datawarehouse-report-browser` (`@moh-sso/dwh-visualization`, from the
 `microfrontend/` folder of dwh_visualization). It replaced the portal's Report Browser
 module. Its rail item sits directly above Data & Statistics, with the main applications,
-whatever the sort orders (a rail placement set for it on Admin → Systems overrides that).
+whatever the sort orders (a rail placement set for it on Admin → RBAC overrides that).
 `/apps/dwh/dashboards` redirects to it; `/apps/dwh`, the Data & Statistics item, opens the
 first page of that panel, which no longer has a Dashboards entry. One Keycloak client does everything:
 `datawarehouse-report-browser` is the portal entry (the manifest's `metadata.id`), holds the
