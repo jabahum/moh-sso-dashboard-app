@@ -37,12 +37,13 @@ You need three things: a Ministry of Health account, a current web browser (Chro
 Ask for an account on the portal's request form. Nothing is created until a portal administrator approves the request. Every new account starts with the standard set of access (the portal, reports, the issue tracker, documents and your settings); other systems are added on request.
 
 1. Open [portals.health.go.ug](https://portals.health.go.ug) and select **Request an account**, next to Sign in. Fill in both pages: your name, work email, phone number, job title, district, organisation category, organisation, and the systems you need. Select **Send request**. Send it once: an email address can have only one request waiting.
-2. Wait for an administrator to review your request. When they approve it, you get an email with a link to set your password. The link works for **3 days**. If your account was created switched off, the email arrives when an administrator switches it on.
-3. Open the link and choose a new password. Use one you do not use for any other system, and never share it.
-4. Complete any extra verification the page asks for, such as setting up a one-time code app.
-5. Open [portals.health.go.ug](https://portals.health.go.ug) in your browser and select **Sign in**.
-6. Enter your username and the password you just chose.
-7. You arrive on the portal home page, under **Your applications**.
+2. Open the email the portal sends you and select **Confirm my request** within 24 hours. Your request goes to an administrator only after you confirm it. No email? Check your spam folder, or send the request again: only the newest link works.
+3. Wait for an administrator to review your request. When they approve it, you get an email with a link to set your password. The link works for **3 days**. If your account was created switched off, the email arrives when an administrator switches it on.
+4. Open the link and choose a new password. Use one you do not use for any other system, and never share it.
+5. Complete any extra verification the page asks for, such as setting up a one-time code app.
+6. Open [portals.health.go.ug](https://portals.health.go.ug) in your browser and select **Sign in**.
+7. Enter your username and the password you just chose.
+8. You arrive on the portal home page, under **Your applications**.
 
 **Check:** your name appears in the account menu at the top right, and at least one application tile shows on the home page.
 

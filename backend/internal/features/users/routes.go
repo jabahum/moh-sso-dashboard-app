@@ -25,6 +25,9 @@ func RegisterPublicRoutes(api *gin.RouterGroup, handler *Handler, limiter *ratel
 		ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerIPPolicy("account-request-submit", 5)),
 		ratelimit.MiddlewareForPolicy(limiter, ratelimit.AccountRequestDailyPolicy()),
 		handler.SubmitAccountRequest)
+	requests.POST("/confirm",
+		ratelimit.MiddlewareForPolicy(limiter, ratelimit.PerIPPolicy("account-request-confirm", 10)),
+		handler.ConfirmAccountRequest)
 }
 
 func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *ratelimit.Limiter) {

@@ -40,10 +40,13 @@ type Config struct {
 	// ==================================================
 	// Frontend
 	// ==================================================
-	FrontendBaseURL             string `mapstructure:"FRONTEND_BASE_URL"`
-	FrontendRedirectURI         string `mapstructure:"FRONTEND_REDIRECT_URI"`
-	AuthReturnURLAllowedOrigins string `mapstructure:"AUTH_RETURN_URL_ALLOWED_ORIGINS"`
-	CookieDomain                string `mapstructure:"COOKIE_DOMAIN"`
+	FrontendBaseURL string `mapstructure:"FRONTEND_BASE_URL"`
+	// AccountRequestEmailConfirmation: a request from the public form reaches
+	// reviewers only after the person opens a link emailed to the address.
+	AccountRequestEmailConfirmation bool   `mapstructure:"ACCOUNT_REQUEST_EMAIL_CONFIRMATION"`
+	FrontendRedirectURI             string `mapstructure:"FRONTEND_REDIRECT_URI"`
+	AuthReturnURLAllowedOrigins     string `mapstructure:"AUTH_RETURN_URL_ALLOWED_ORIGINS"`
+	CookieDomain                    string `mapstructure:"COOKIE_DOMAIN"`
 
 	// ==================================================
 	// Keycloak (Infrastructure)
@@ -363,6 +366,7 @@ func setDefaults() {
 	viper.SetDefault("RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK", true)
 	viper.SetDefault("RBAC_STARTUP_SYNC_USERS", true)
 	viper.SetDefault("RBAC_STARTUP_SYNC_FAIL_ON_ERROR", false)
+	viper.SetDefault("ACCOUNT_REQUEST_EMAIL_CONFIRMATION", true)
 	viper.SetDefault("IDENTITY_SYNC_AUTO_LINK_APPS", "")
 
 	// ==================================================
@@ -469,6 +473,7 @@ func envBindings() map[string]string {
 		"RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK":    "RBAC_STARTUP_SYNC_PUSH_TO_KEYCLOAK",
 		"RBAC_STARTUP_SYNC_USERS":               "RBAC_STARTUP_SYNC_USERS",
 		"RBAC_STARTUP_SYNC_FAIL_ON_ERROR":       "RBAC_STARTUP_SYNC_FAIL_ON_ERROR",
+		"ACCOUNT_REQUEST_EMAIL_CONFIRMATION":    "ACCOUNT_REQUEST_EMAIL_CONFIRMATION",
 		"IDENTITY_SYNC_AUTO_LINK_APPS":          "IDENTITY_SYNC_AUTO_LINK_APPS",
 		"DB_DRIVER":                             "DB_DRIVER",
 		"DB_HOST":                               "DB_HOST",

@@ -2,10 +2,15 @@ package users
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
 	"net/mail"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -24,9 +29,12 @@ import (
 // link to set a password.
 
 const (
-	AccountRequestPending  = "pending"
-	AccountRequestApproved = "approved"
-	AccountRequestRejected = "rejected"
+	// AccountRequestUnconfirmed: waiting for the person to open the link
+	// emailed to the address they gave; reviewers do not see it yet.
+	AccountRequestUnconfirmed = "unconfirmed"
+	AccountRequestPending     = "pending"
+	AccountRequestApproved    = "approved"
+	AccountRequestRejected    = "rejected"
 
 	maxAccountRequestApplications = 20
 	maxAccountRequestNote         = 500
@@ -34,6 +42,8 @@ const (
 
 var (
 	ErrAccountRequestNotFound = errors.New("account request not found")
+	// ErrAccountRequestLinkInvalid: the confirmation link is unknown, used or expired.
+	ErrAccountRequestLinkInvalid = errors.New("this link has expired or was already used; send the request again")
 	// ErrAccountRequestDecided: the request was already approved or rejected.
 	ErrAccountRequestDecided = errors.New("this request has already been decided")
 	// ErrAccountRequestBusy: another reviewer is approving or rejecting it now.
@@ -62,6 +72,10 @@ type AccountRequest struct {
 	UserID               string     `json:"userId,omitempty"`
 	CreatedAt            time.Time  `json:"createdAt"`
 	UpdatedAt            time.Time  `json:"updatedAt"`
+
+	// ConfirmTokenHash is the SHA-256 of the emailed link's token, while unconfirmed.
+	ConfirmTokenHash string     `json:"-"`
+	ConfirmExpiresAt *time.Time `json:"-"`
 }
 
 // AccountRequestInput: the public form's answers.
@@ -151,8 +165,39 @@ type AccountRequestStore interface {
 	Lock(ctx context.Context, id string) (unlock func(), err error)
 	// PendingSince counts pending requests created after since, other than exceptID.
 	PendingSince(ctx context.Context, since time.Time, exceptID string) (int, error)
-	// DeleteDecidedBefore removes approved and rejected requests decided before the time.
+	// DeleteDecidedBefore removes approved and rejected requests decided before
+	// the time, and unconfirmed ones whose link has expired.
 	DeleteDecidedBefore(ctx context.Context, before time.Time) error
+	// DeleteUnconfirmed removes the unconfirmed requests for an email, so only
+	// the newest link works.
+	DeleteUnconfirmed(ctx context.Context, email string) error
+	// Confirm makes the unconfirmed request with this token hash pending, if
+	// its link has not expired; ErrAccountRequestLinkInvalid otherwise. When a
+	// request for the email is already pending it removes this one and returns
+	// ErrAccountRequestPending.
+	Confirm(ctx context.Context, tokenHash string) (*AccountRequest, error)
+}
+
+// AccountRequestMailer sends the email that confirms a request's address. It
+// is a plain email, not a notification: nobody in the portal is told yet.
+type AccountRequestMailer interface {
+	Queue(ctx context.Context, msg models.Message) error
+}
+
+// accountRequestConfirmTTL: how long the link to confirm an address works.
+const accountRequestConfirmTTL = 24 * time.Hour
+
+// SetAccountRequestMailer makes requests from the public form wait until the
+// person confirms their email address, when ACCOUNT_REQUEST_EMAIL_CONFIRMATION
+// is on. Without a mailer (or a portal URL for the link) requests go straight
+// to reviewers.
+func (s *Service) SetAccountRequestMailer(mailer AccountRequestMailer) {
+	s.accountRequestMailer = mailer
+}
+
+func (s *Service) confirmsAccountRequests() bool {
+	return s.accountRequestMailer != nil && s.cfg != nil && s.cfg.AccountRequestEmailConfirmation &&
+		strings.TrimSpace(s.cfg.FrontendBaseURL) != ""
 }
 
 // accountRequestEmailGap: admins get at most one "new account request" email
@@ -214,6 +259,11 @@ func (s *Service) AccountRequestForm(ctx context.Context) (AccountRequestForm, e
 // SubmitAccountRequest files a request from the public form. A second request
 // for an email already waiting, and a form filled by a bot, are accepted
 // without being stored, so the form never says whether someone already asked.
+//
+// With a mailer set, the request waits unconfirmed and the address is emailed
+// a link; reviewers hear of it only when the link is opened (ConfirmAccountRequest).
+// Anyone can type any address into the form, so this is what proves the
+// person asking owns it.
 func (s *Service) SubmitAccountRequest(ctx context.Context, input AccountRequestInput) error {
 	if err := s.accountRequestsReady(); err != nil {
 		return err
@@ -225,12 +275,107 @@ func (s *Service) SubmitAccountRequest(ctx context.Context, input AccountRequest
 	if err != nil {
 		return err
 	}
+	defer s.deleteOldAccountRequests(ctx)
+	if s.confirmsAccountRequests() {
+		return s.askToConfirmAccountRequest(ctx, request)
+	}
 	if err := s.accountRequests.Create(ctx, request); err != nil {
 		if errors.Is(err, ErrAccountRequestPending) {
 			return nil
 		}
 		return err
 	}
+	s.announceAccountRequest(ctx, request)
+	return nil
+}
+
+// askToConfirmAccountRequest stores the request unconfirmed and emails the
+// address a link to confirm it. Only the newest link for an address works.
+func (s *Service) askToConfirmAccountRequest(ctx context.Context, request *AccountRequest) error {
+	token, err := newConfirmToken()
+	if err != nil {
+		return err
+	}
+	expires := time.Now().Add(accountRequestConfirmTTL)
+	request.Status = AccountRequestUnconfirmed
+	request.ConfirmTokenHash = hashConfirmToken(token)
+	request.ConfirmExpiresAt = &expires
+	if err := s.accountRequests.DeleteUnconfirmed(ctx, request.Email); err != nil {
+		return err
+	}
+	if err := s.accountRequests.Create(ctx, request); err != nil {
+		return err
+	}
+	link := strings.TrimRight(strings.TrimSpace(s.cfg.FrontendBaseURL), "/") + "/request-account/confirm?token=" + url.QueryEscape(token)
+	subject := fmt.Sprintf("Confirm your %s account request", s.platformName())
+	// Nothing the requester typed but the address: the form is public.
+	message := fmt.Sprintf("Someone asked for a %s account with this email address. If it was you, confirm the request within 24 hours; it is not sent to the administrators until you do.", s.platformName())
+	ignore := "If you did not ask, ignore this email: nothing will happen."
+	if err := s.accountRequestMailer.Queue(ctx, models.Message{
+		To:           []models.Address{{Email: request.Email}},
+		Subject:      subject,
+		TemplateName: "notification",
+		TemplateData: models.TemplateData{
+			"Name":        "there",
+			"Platform":    s.platformName(),
+			"Subject":     subject,
+			"Heading":     "Confirm your account request",
+			"Message":     message,
+			"ActionLabel": "Confirm my request",
+			"ActionURL":   link,
+			"Details":     ignore,
+		},
+		TextBody: message + "\n\n" + link + "\n\n" + ignore,
+	}); err != nil {
+		return fmt.Errorf("email the confirmation link: %w", err)
+	}
+	return nil
+}
+
+// ConfirmAccountRequest is the emailed link opened: the request goes to the
+// reviewers, who are told as for any new request. A request for an address
+// already waiting confirms silently, as a repeat request does.
+func (s *Service) ConfirmAccountRequest(ctx context.Context, token string) error {
+	if err := s.accountRequestsReady(); err != nil {
+		return err
+	}
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return ErrAccountRequestLinkInvalid
+	}
+	request, err := s.accountRequests.Confirm(ctx, hashConfirmToken(token))
+	if errors.Is(err, ErrAccountRequestPending) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	s.announceAccountRequest(ctx, request)
+	return nil
+}
+
+func newConfirmToken() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func hashConfirmToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func (s *Service) deleteOldAccountRequests(ctx context.Context) {
+	if err := s.accountRequests.DeleteDecidedBefore(ctx, time.Now().Add(-accountRequestRetention)); err != nil {
+		log.Printf("WARN: old account requests were not deleted: %v", err)
+	}
+}
+
+// announceAccountRequest tells the user administrators about a request now
+// waiting for review.
+func (s *Service) announceAccountRequest(ctx context.Context, request *AccountRequest) {
 	nt := models.AccountRequested
 	message := fmt.Sprintf("%s %s (%s) asked for a portal account", request.FirstName, request.LastName, request.Organisation)
 	notification := models.Notification{
@@ -275,10 +420,6 @@ func (s *Service) SubmitAccountRequest(ctx context.Context, input AccountRequest
 		)
 		s.notify(ctx, notification)
 	}
-	if err := s.accountRequests.DeleteDecidedBefore(ctx, time.Now().Add(-accountRequestRetention)); err != nil {
-		log.Printf("WARN: old account requests were not deleted: %v", err)
-	}
-	return nil
 }
 
 func (s *Service) validateAccountRequest(ctx context.Context, input AccountRequestInput) (*AccountRequest, error) {
