@@ -6,6 +6,7 @@
 /* global window, document */
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const SLOT = "users.user.actions";
 const REGISTRY_KEY = "@moh-sso/microfrontend/extension-registry";
@@ -39,11 +40,13 @@ async function fixture(page, { config } = {}) {
     const path = new URL(route.request().url()).pathname;
     const data = path.endsWith("/auth/me")
       ? { user: actor }
-      : path.endsWith("/users")
-        ? [actor, other]
-        : path.includes("unread")
-          ? { count: 0 }
-          : [];
+      : path.endsWith("/users/directory")
+        ? directoryPage([actor, other], new URL(route.request().url()))
+        : path.endsWith("/users")
+          ? [actor, other]
+          : path.includes("unread")
+            ? { count: 0 }
+            : [];
     await route.fulfill({ json: { success: true, data } });
   });
   if (config) {

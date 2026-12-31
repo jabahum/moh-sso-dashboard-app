@@ -2,6 +2,7 @@
 // before instead of an empty "No matching users" page.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const admin = {
   id: "00000000-0000-0000-0000-000000000000",
@@ -41,15 +42,18 @@ const last = {
 test("deleting the only row on the last page shows the page before", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  let realm = [admin, ...people, last];
   await page.route("http://127.0.0.1:5417/ssobackend/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace("/ssobackend/api/v1", "");
     const ok = (data) => route.fulfill({ json: { success: true, data } });
     if (request.method() === "DELETE" && path === `/admin/users/${last.id}`) {
+      realm = realm.filter((user) => user.id !== last.id);
       return route.fulfill({ status: 204, body: "" });
     }
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory") return ok(directoryPage(realm, new URL(request.url())));
     if (path === "/admin/users") return ok([admin, ...people, last]);
     return ok([]);
   });

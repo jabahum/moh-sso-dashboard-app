@@ -4,6 +4,7 @@
 // anyone else, and navigates through the portal.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const dataStatistics = {
   clientId: "data-statistics",
@@ -97,11 +98,13 @@ async function fixture(page, user) {
     }
     const data = path.endsWith("/auth/me")
       ? { user }
-      : path.endsWith("/users")
-        ? [user, other]
-        : path.includes("unread")
-          ? { count: 0 }
-          : [];
+      : path.endsWith("/users/directory")
+        ? directoryPage([user, other], new URL(route.request().url()))
+        : path.endsWith("/users")
+          ? [user, other]
+          : path.includes("unread")
+            ? { count: 0 }
+            : [];
     await route.fulfill({ json: { success: true, data } });
   });
   await page.route("**/config.js", async (route) => {

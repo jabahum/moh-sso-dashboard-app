@@ -347,7 +347,8 @@ Admin user routes:
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/admin/users` | `users:read` | List users. |
+| `GET` | `/api/v1/admin/users` | `users:read` | List every user in the realm. |
+| `GET` | `/api/v1/admin/users/directory` | `users:read` | One page of users for the Users table, searched, filtered and sorted on the server. Query: `q` (name, username, email, job title, organisation, or 3+ phone digits), `status` (`all`, `active`, `disabled`, `invite-pending`), `never_logged_in=true`, `organisation`, `application` (a client id; needs `rbac:read`), `work_area` (a health context id: people there or within it; needs `health_contexts:read`), `sort` (`name`, `lastLogin`), `order` (`asc`, `desc`), `page`, `page_size` (default 10, at most 100). Returns `{users, total, allUsers, page, pageSize, organisations, applications}`; a page past the end returns the last page. Rows carry `applications` with `rbac:read` and `workAreas` with `health_contexts:read`. If application access cannot be read, `applicationsUnavailable` is true and the `application` filter answers 503 `APPLICATIONS_UNAVAILABLE`. |
 | `GET` | `/api/v1/admin/users/:id` | `users:read` | Get user. 404 `USER_NOT_FOUND` only when Keycloak has no such account; an identity-service failure is 500. |
 | `POST` | `/api/v1/admin/users` | `users:write` | Create Keycloak user. 400 `VALIDATION_FAILED` without a username or email; 409 `USER_EXISTS` when either is taken. |
 | `PUT` | `/api/v1/admin/users/:id` | `users:write` | Update user profile. 404 `USER_NOT_FOUND`; 409 `USER_EXISTS` when the new email belongs to another account. |

@@ -8136,6 +8136,116 @@ components:
         username:
           type: string
       type: object
+    users.DirectoryApplication:
+      properties:
+        clientId:
+          type: string
+        displayName:
+          type: string
+      type: object
+    users.DirectoryPage:
+      properties:
+        allUsers:
+          format: int64
+          type: integer
+        applications:
+          items:
+            $ref: '#/components/schemas/users.DirectoryApplication'
+          type: array
+        applicationsUnavailable:
+          type: boolean
+        organisations:
+          items:
+            type: string
+          type: array
+        page:
+          format: int64
+          type: integer
+        pageSize:
+          format: int64
+          type: integer
+        total:
+          format: int64
+          type: integer
+        users:
+          items:
+            $ref: '#/components/schemas/users.DirectoryUser'
+          type: array
+        workAreasUnavailable:
+          type: boolean
+      type: object
+    users.DirectoryUser:
+      properties:
+        applications:
+          items:
+            type: string
+          type: array
+        clientRoles:
+          additionalProperties:
+            items:
+              type: string
+            type: array
+          type: object
+        createdAt:
+          format: date-time
+          nullable: true
+          type: string
+        email:
+          type: string
+        emailVerified:
+          type: boolean
+        firstName:
+          type: string
+        fullName:
+          type: string
+        id:
+          type: string
+        isActive:
+          type: boolean
+        isAdmin:
+          type: boolean
+        jobTitle:
+          type: string
+        lastLoginAt:
+          format: date-time
+          nullable: true
+          type: string
+        lastName:
+          type: string
+        onboardingEmail:
+          type: string
+        organisation:
+          type: string
+        phoneNumber:
+          type: string
+        realmRoles:
+          items:
+            type: string
+          type: array
+        requirePwdChange:
+          type: boolean
+        username:
+          type: string
+        workAreas:
+          items:
+            $ref: '#/components/schemas/users.DirectoryWorkArea'
+          type: array
+      type: object
+    users.DirectoryWorkArea:
+      properties:
+        contextId:
+          type: string
+        contextType:
+          type: string
+        isDefault:
+          type: boolean
+        name:
+          type: string
+        scopeMode:
+          type: string
+        viaGroup:
+          type: boolean
+      type: object
     users.ImportUserRow:
       properties:
         email:
@@ -29178,6 +29288,133 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).SendUserVerificationEmail
       x-route-permissions:
         - users:write
+  /api/v1/admin/users/directory:
+    get:
+      description: 'Explicit route permission: users:read. Additional group/system access checks may apply.'
+      operationId: get_api_v1_admin_users_directory
+      parameters:
+        - in: query
+          name: application
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: never_logged_in
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            type: string
+        - in: query
+          name: organisation
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: page
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: page_size
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: q
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: sort
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: status
+          required: false
+          schema:
+            default: all
+            type: string
+        - in: query
+          name: work_area
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/users.DirectoryPage'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Bad Request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Too Many Requests
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Internal Server Error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Service Unavailable
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Error response; error.code identifies the failure.
+      summary: List User Directory
+      tags:
+        - admin-users
+      x-go-handler: github.com/moh-sso-dashboard/internal/features/users.(*Handler).ListUserDirectory
+      x-route-permissions:
+        - users:read
   /api/v1/admin/users/import/{jobId}:
     get:
       description: 'Explicit route permission: users:write. Additional group/system access checks may apply.'

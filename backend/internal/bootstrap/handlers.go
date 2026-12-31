@@ -73,7 +73,8 @@ func buildHandlers(deps handlerDependencies) handlers {
 	authHandler.SetFailedSignInStore(deps.Store)
 	authHandler.SetLoginRecorder(authfeature.NewLoginRecorder(deps.Store, deps.Cache))
 	clientHandler := clientfeature.NewHandler(deps.Services.Clients, deps.Services.Audit, deps.Cache)
-	userHandler := userfeature.NewHandler(deps.Services.Users, deps.Services.Audit, deps.Cache)
+	userHandler := userfeature.NewHandler(deps.Services.Users, deps.Services.Audit, deps.Cache).
+		WithDirectorySources(userDirectorySources(deps.Services.RBAC, deps.Services.HealthContexts))
 	platform := modulePlatform(deps)
 	var metricsHandler *metricsfeature.Module
 	if deps.Config.ModuleEnabled("metrics") {

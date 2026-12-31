@@ -1,7 +1,8 @@
-// The Users table holds the whole realm. Editing or deleting one person
-// updates that row in place: the list is not downloaded again.
+// The Users table asks the server for one page at a time: the whole realm is
+// never downloaded. Editing or deleting one person refetches that page.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const admin = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -33,28 +34,30 @@ const person = (n, username, firstName) => ({
 const grace = person(2, "grace.okello", "Grace");
 const peter = person(3, "peter.okello", "Peter");
 
-test("editing and deleting a user update the table without reloading the list", async ({
-  page,
-}) => {
+test("the Users table loads pages, never the whole realm, and shows edits", async ({ page }) => {
   const errors = [];
-  let listLoads = 0;
+  let realmLoads = 0;
+  let realm = [admin, grace, peter];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("http://127.0.0.1:5417/ssobackend/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace("/ssobackend/api/v1", "");
     const ok = (data) => route.fulfill({ json: { success: true, data } });
     if (request.method() === "PUT" && path === `/admin/users/${grace.id}`) {
-      return ok({ ...grace, firstName: request.postDataJSON().first_name });
+      const edited = { ...grace, firstName: request.postDataJSON().first_name };
+      realm = realm.map((user) => (user.id === grace.id ? edited : user));
+      return ok(edited);
     }
     if (request.method() === "DELETE" && path === `/admin/users/${peter.id}`) {
+      realm = realm.filter((user) => user.id !== peter.id);
       return route.fulfill({ status: 204, body: "" });
     }
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
-    // Always the original three: a reload would undo the changes on screen.
+    if (path === "/admin/users/directory") return ok(directoryPage(realm, new URL(request.url())));
     if (path === "/admin/users") {
-      listLoads += 1;
-      return ok([admin, grace, peter]);
+      realmLoads += 1;
+      return ok(realm);
     }
     return ok([]);
   });
@@ -63,7 +66,6 @@ test("editing and deleting a user update the table without reloading the list", 
   const row = (text) =>
     main.getByRole("row").filter({ has: page.getByText(text, { exact: true }) });
   await expect(main.getByText(peter.username, { exact: true })).toBeVisible();
-  const loadsAtStart = listLoads;
 
   await row(grace.username)
     .getByRole("button", { name: /options|actions/i })
@@ -86,6 +88,6 @@ test("editing and deleting a user update the table without reloading the list", 
   await confirm.getByRole("button", { name: "Delete user", exact: true }).click();
   await expect(main.getByText(peter.username, { exact: true })).toHaveCount(0);
 
-  expect(listLoads).toBe(loadsAtStart);
+  expect(realmLoads).toBe(0);
   expect(errors).toEqual([]);
 });

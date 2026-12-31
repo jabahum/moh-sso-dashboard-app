@@ -4,6 +4,7 @@
 // emails the link to set a password. Nothing is created before approval.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const API = "http://127.0.0.1:5417/ssobackend/api/v1";
 const choices = {
@@ -77,7 +78,9 @@ test("A visitor asks for an account from the landing page and is told what happe
   await fillAboutYou(page);
   await page.getByRole("textbox", { name: "Phone number" }).fill("12");
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByText("Enter a phone number such as 0772 123456 or +256 772 123456.")).toBeVisible();
+  await expect(
+    page.getByText("Enter a phone number such as 0772 123456 or +256 772 123456."),
+  ).toBeVisible();
   await page.getByRole("textbox", { name: "Phone number" }).fill("0772 123456");
 
   await page.getByRole("combobox", { name: "Organization category" }).click();
@@ -190,6 +193,8 @@ async function reviewQueue(page, { approve } = {}) {
       calls.push({ method: request.method(), path, body: request.postDataJSON() });
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(directoryPage([admin], new URL(request.url())));
     if (path === "/admin/users") return ok([admin]);
     if (path === "/account-requests/form") return ok(choices);
     if (path === "/admin/account-requests") return ok(requests);

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 test("users cannot disable themselves individually, in bulk, or through profile edits", async ({
   page,
@@ -33,11 +34,13 @@ test("users cannot disable themselves individually, in bulk, or through profile 
     }
     const data = path.endsWith("/auth/me")
       ? { user: actor }
-      : path.endsWith("/users")
-        ? [actor, other]
-        : path.includes("unread")
-          ? { count: 0 }
-          : [];
+      : path.endsWith("/users/directory")
+        ? directoryPage([actor, other], new URL(route.request().url()))
+        : path.endsWith("/users")
+          ? [actor, other]
+          : path.includes("unread")
+            ? { count: 0 }
+            : [];
     return route.fulfill({ json: { success: true, data } });
   });
   await page.goto("/admin/users");

@@ -2,6 +2,7 @@
 // running: with nothing in progress it asks once, not every five seconds.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const admin = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -41,9 +42,11 @@ async function usersPage(page, jobs) {
       calls.jobs += 1;
       return ok(jobs(calls.jobs));
     }
-    if (path === "/admin/users") calls.users += 1;
+    if (path === "/admin/users/directory") calls.users += 1;
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(directoryPage([admin], new URL(route.request().url())));
     if (path === "/admin/users") return ok([admin]);
     return ok([]);
   });

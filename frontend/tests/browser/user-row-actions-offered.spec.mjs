@@ -2,6 +2,7 @@
 // users:write, and a password reset only for someone with an email address.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const admin = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -39,6 +40,8 @@ async function openUsers(page, me) {
     const ok = (data) => route.fulfill({ json: { success: true, data } });
     if (path === "/auth/me") return ok({ user: me });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(directoryPage([me, withEmail, noEmail], new URL(route.request().url())));
     if (path === "/admin/users") return ok([me, withEmail, noEmail]);
     return ok([]);
   });

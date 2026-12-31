@@ -3,6 +3,7 @@
 // to set a password. A step that fails after creation is reported, not hidden.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const admin = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -49,6 +50,8 @@ async function usersPage(page, { me = admin, handle = () => undefined } = {}) {
     }
     if (path === "/auth/me") return ok({ user: me });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(directoryPage([admin], new URL(request.url())));
     if (path === "/admin/users" && request.method() === "GET") return ok([admin]);
     if (path === "/admin/users" && request.method() === "POST") {
       const body = request.postDataJSON();
@@ -272,6 +275,8 @@ test("Editing a user shows their details and can clear one", async ({ page }) =>
     const ok = (data) => route.fulfill({ json: { success: true, data } });
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(directoryPage([admin, person], new URL(request.url())));
     if (path === "/admin/users") return ok([admin, person]);
     if (request.method() === "PUT" && path === `/admin/users/${person.id}`) {
       updates.push(request.postDataJSON());
@@ -321,6 +326,8 @@ test("The table shows work and phone, and search finds people by them", async ({
     const ok = (data) => route.fulfill({ json: { success: true, data } });
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(directoryPage([admin, nurse], new URL(route.request().url())));
     if (path === "/admin/users") return ok([admin, nurse]);
     return ok([]);
   });
@@ -375,16 +382,21 @@ test("Users can be filtered by organisation and by work area", async ({ page }) 
     const ok = (data) => route.fulfill({ json: { success: true, data } });
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory") {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("work_area")) areaLookups.push(url.searchParams.get("work_area"));
+      return ok(
+        directoryPage([admin, nurse, officer, analyst], url, {
+          areaUsers: { "ctx-masaka": [nurse.id, analyst.id] },
+        }),
+      );
+    }
     if (path === "/admin/users") return ok([admin, nurse, officer, analyst]);
     if (path === "/admin/health-contexts")
       return ok([
         { id: "ctx-uganda", code: "UG", name: "Uganda", contextType: "NATIONAL", enabled: true },
         { id: "ctx-masaka", code: "D-MSK", name: "Masaka", contextType: "DISTRICT", enabled: true },
       ]);
-    if (path === "/admin/health-contexts/ctx-masaka/users") {
-      areaLookups.push(path);
-      return ok({ userIds: [nurse.id, analyst.id] });
-    }
     return ok([]);
   });
   await page.goto("/admin/users");
@@ -407,7 +419,8 @@ test("Users can be filtered by organisation and by work area", async ({ page }) 
   await main.getByRole("combobox", { name: "Health context" }).fill("masaka");
   await page.getByRole("option", { name: "Masaka (district)" }).click();
   await shown("nurse.akello");
-  expect(areaLookups).toEqual(["/admin/health-contexts/ctx-masaka/users"]);
+  // Filtered on the server, with the organisation still applied.
+  expect([...new Set(areaLookups)]).toEqual(["ctx-masaka"]);
 
   await main.getByRole("button", { name: "Clear filters" }).first().click();
   await shown("users-admin", "nurse.akello", "officer.mukasa", "analyst.nambi");
@@ -424,6 +437,8 @@ test("The work area filter needs health-context access", async ({ page }) => {
     const ok = (data) => route.fulfill({ json: { success: true, data } });
     if (path === "/auth/me") return ok({ user: limited });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(directoryPage([limited], new URL(route.request().url())));
     if (path === "/admin/users") return ok([limited]);
     return ok([]);
   });
