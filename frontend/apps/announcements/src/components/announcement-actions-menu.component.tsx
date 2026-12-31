@@ -4,6 +4,10 @@ import type { Announcement } from "../types";
 
 type AnnouncementActionsMenuProps = {
   announcement: Announcement;
+  /** announcements:write: create, edit drafts, pin, delete. */
+  canWrite: boolean;
+  /** announcements:publish: publish, schedule, archive, edit live or scheduled. */
+  canPublish: boolean;
   onEdit: () => void;
   onPublish: () => void;
   onMoveToDraft: () => void;
@@ -12,8 +16,20 @@ type AnnouncementActionsMenuProps = {
   onDelete: () => void;
 };
 
+/** Whether this user may edit the announcement: editing a scheduled or live one can send it. */
+export function canEditAnnouncement(
+  announcement: Announcement,
+  canWrite: boolean,
+  canPublish: boolean,
+) {
+  if (!canWrite) return false;
+  return canPublish || announcement.status === "DRAFT" || announcement.status === "ARCHIVED";
+}
+
 export function AnnouncementActionsMenu({
   announcement,
+  canWrite,
+  canPublish,
   onEdit,
   onPublish,
   onMoveToDraft,
@@ -21,25 +37,34 @@ export function AnnouncementActionsMenu({
   onArchive,
   onDelete,
 }: AnnouncementActionsMenuProps) {
-  return (
-    <OverflowMenu size="sm" flipped>
-      <OverflowMenuItem itemText="Edit" onClick={onEdit} />
+  if (!canWrite && !canPublish) return null;
 
-      {announcement.status !== "PUBLISHED" && (
+  return (
+    <OverflowMenu size="sm" flipped aria-label="Announcement actions">
+      {canEditAnnouncement(announcement, canWrite, canPublish) && (
+        <OverflowMenuItem itemText="Edit" onClick={onEdit} />
+      )}
+
+      {canPublish && announcement.status !== "PUBLISHED" && (
         <OverflowMenuItem itemText="Publish now" onClick={onPublish} />
       )}
 
-      {announcement.status !== "DRAFT" && (
+      {canPublish && announcement.status !== "DRAFT" && (
         <OverflowMenuItem itemText="Move to draft" onClick={onMoveToDraft} />
       )}
 
-      <OverflowMenuItem itemText={announcement.is_pinned ? "Unpin" : "Pin"} onClick={onTogglePin} />
+      {canWrite && (
+        <OverflowMenuItem
+          itemText={announcement.is_pinned ? "Unpin" : "Pin"}
+          onClick={onTogglePin}
+        />
+      )}
 
-      {announcement.status !== "ARCHIVED" && (
+      {canPublish && announcement.status !== "ARCHIVED" && (
         <OverflowMenuItem itemText="Archive" onClick={onArchive} />
       )}
 
-      <OverflowMenuItem itemText="Delete" onClick={onDelete} isDelete hasDivider />
+      {canWrite && <OverflowMenuItem itemText="Delete" onClick={onDelete} isDelete hasDivider />}
     </OverflowMenu>
   );
 }

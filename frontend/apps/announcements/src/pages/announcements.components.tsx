@@ -34,13 +34,14 @@ import {
   isAnnouncementActive,
   PageLoading,
   PageShell,
+  PERMISSIONS,
   TableEmptyState,
+  useAuthorization,
   useHeaderPanel,
   useModal,
   useToast,
 } from "@moh-sso/framework";
 import { formatDateTime } from "@moh-sso/utils";
-
 
 import { AnnouncementFilters } from "../components/announcement-filters.component";
 import { AnnouncementBulkActions } from "../components/announcement-bulk-actions.component";
@@ -130,6 +131,10 @@ const headers = [
 
 export function AnnouncementsPage() {
   const toast = useToast();
+  const { can } = useAuthorization();
+  const canWrite = can(PERMISSIONS.announcementsWrite);
+  const canPublish = can(PERMISSIONS.announcementsPublish);
+  const canSelect = canWrite || canPublish;
   const { openPanel, closePanel } = useHeaderPanel();
   const { openModal, closeModal } = useModal();
 
@@ -412,443 +417,476 @@ export function AnnouncementsPage() {
         title="Announcements"
         subtitle="Manage platform notices, alerts, drafts, schedules, and archived updates."
         actions={
-          <Button renderIcon={Add} onClick={handleOpenCreatePanel} disabled={isLoading || isError}>
-            New announcement
-          </Button>
+          canWrite ? (
+            <Button
+              renderIcon={Add}
+              onClick={handleOpenCreatePanel}
+              disabled={isLoading || isError}
+            >
+              New announcement
+            </Button>
+          ) : undefined
         }
       >
-      {isError ? (
-        <ErrorState title="Failed to load announcements" description={getApiErrorMessage(error, "Failed to load announcements")}
-          primaryAction={{ label: "Retry", onClick: refetch }} />
-      ) : <>
-      {/* Filters */}
-      <Tile className="announcements-page__filter-tile">
-        <AnnouncementFilters
-          search={search}
-          status={statusFilter}
-          level={levelFilter}
-          audience={audienceFilter}
-          pin={pinFilter}
-          statusOptions={STATUS_OPTIONS}
-          levelOptions={LEVEL_OPTIONS}
-          audienceOptions={AUDIENCE_OPTIONS}
-          pinOptions={PIN_OPTIONS}
-          onSearchChange={setSearch}
-          onStatusChange={setStatusFilter}
-          onLevelChange={setLevelFilter}
-          onAudienceChange={setAudienceFilter}
-          onPinChange={setPinFilter}
-          onReset={() => {
-            setSearch("");
-            setStatusFilter("all");
-            setLevelFilter("all");
-            setAudienceFilter("all");
-            setPinFilter("all");
-          }}
-        />
-      </Tile>
-
-      {announcements.length > 0 && (
-        <p className="moh-data-table-shell__results" role="status">
-          {filteredAnnouncements.length} of {announcements.length} announcements
-        </p>
-      )}
-
-      {/* Table */}
-      <Tile className="announcements-page__table-tile moh-table">
-        {filteredAnnouncements.length === 0 ? (
-          <TableEmptyState
-            title={announcements.length === 0 ? "No announcements yet" : "No matching announcements"}
-            description={
-              announcements.length === 0
-                ? "Create an announcement to share notices and alerts with portal users."
-                : "No announcements match the current search or filters."
-            }
+        {isError ? (
+          <ErrorState
+            title="Failed to load announcements"
+            description={getApiErrorMessage(error, "Failed to load announcements")}
+            primaryAction={{ label: "Retry", onClick: refetch }}
           />
         ) : (
           <>
-        <DataTable rows={rows} headers={headers}>
-          {({
-            rows,
-            headers,
-            getHeaderProps,
-            getRowProps,
-            getSelectionProps,
-            getBatchActionProps,
-            selectedRows,
-          }) => {
-            const selectedAnnouncements = selectedRows.map(
-              (row) => row.cells.find((cell) => cell.info.header === "raw")?.value as Announcement,
-            );
+            {/* Filters */}
+            <Tile className="announcements-page__filter-tile">
+              <AnnouncementFilters
+                search={search}
+                status={statusFilter}
+                level={levelFilter}
+                audience={audienceFilter}
+                pin={pinFilter}
+                statusOptions={STATUS_OPTIONS}
+                levelOptions={LEVEL_OPTIONS}
+                audienceOptions={AUDIENCE_OPTIONS}
+                pinOptions={PIN_OPTIONS}
+                onSearchChange={setSearch}
+                onStatusChange={setStatusFilter}
+                onLevelChange={setLevelFilter}
+                onAudienceChange={setAudienceFilter}
+                onPinChange={setPinFilter}
+                onReset={() => {
+                  setSearch("");
+                  setStatusFilter("all");
+                  setLevelFilter("all");
+                  setAudienceFilter("all");
+                  setPinFilter("all");
+                }}
+              />
+            </Tile>
 
-            return (
-              <>
-                <AnnouncementBulkActions
-                  onCancel={getBatchActionProps().onCancel}
-                  announcements={selectedAnnouncements}
-                  loadingAction={bulkAction}
-                  onPublish={async () => {
-                    try {
-                      setBulkAction("publish");
+            {announcements.length > 0 && (
+              <p className="moh-data-table-shell__results" role="status">
+                {filteredAnnouncements.length} of {announcements.length} announcements
+              </p>
+            )}
 
-                      await Promise.all(
-                        selectedAnnouncements.map((item) => publishAnnouncement(item.id).unwrap()),
-                      );
-
-                      toast.success({
-                        title: "Announcements published",
-                        subtitle: `${selectedAnnouncements.length} announcement(s) published.`,
-                      });
-                    } catch {
-                      toast.error({
-                        title: "Publish failed",
-                        subtitle: "Some announcements could not be published.",
-                      });
-                    } finally {
-                      setBulkAction(null);
-                    }
-                  }}
-                  onMoveToDraft={async () => {
-                    try {
-                      setBulkAction("draft");
-
-                      await Promise.all(
-                        selectedAnnouncements.map((item) => draftAnnouncement(item.id).unwrap()),
-                      );
-
-                      toast.warning({
-                        title: "Moved to draft",
-                        subtitle: `${selectedAnnouncements.length} announcement(s) moved to draft.`,
-                      });
-                    } catch {
-                      toast.error({
-                        title: "Draft failed",
-                        subtitle: "Some announcements could not be moved to draft.",
-                      });
-                    } finally {
-                      setBulkAction(null);
-                    }
-                  }}
-                  onArchive={async () => {
-                    try {
-                      setBulkAction("archive");
-
-                      await Promise.all(
-                        selectedAnnouncements.map((item) => archiveAnnouncement(item.id).unwrap()),
-                      );
-
-                      toast.warning({
-                        title: "Announcements archived",
-                        subtitle: `${selectedAnnouncements.length} announcement(s) archived.`,
-                      });
-                    } catch {
-                      toast.error({
-                        title: "Archive failed",
-                        subtitle: "Some announcements could not be archived.",
-                      });
-                    } finally {
-                      setBulkAction(null);
-                    }
-                  }}
-                  onPin={async () => {
-                    try {
-                      setBulkAction("pin");
-
-                      await Promise.all(
-                        selectedAnnouncements.map((item) =>
-                          setAnnouncementPinned({
-                            id: item.id,
-                            body: { is_pinned: true },
-                          }).unwrap(),
-                        ),
-                      );
-
-                      toast.success({
-                        title: "Announcements pinned",
-                        subtitle: `${selectedAnnouncements.length} announcement(s) pinned.`,
-                      });
-                    } catch {
-                      toast.error({
-                        title: "Pin failed",
-                        subtitle: "Some announcements could not be pinned.",
-                      });
-                    } finally {
-                      setBulkAction(null);
-                    }
-                  }}
-                  onUnpin={async () => {
-                    try {
-                      setBulkAction("unpin");
-
-                      await Promise.all(
-                        selectedAnnouncements.map((item) =>
-                          setAnnouncementPinned({
-                            id: item.id,
-                            body: { is_pinned: false },
-                          }).unwrap(),
-                        ),
-                      );
-
-                      toast.success({
-                        title: "Announcements unpinned",
-                        subtitle: `${selectedAnnouncements.length} announcement(s) unpinned.`,
-                      });
-                    } catch {
-                      toast.error({
-                        title: "Unpin failed",
-                        subtitle: "Some announcements could not be unpinned.",
-                      });
-                    } finally {
-                      setBulkAction(null);
-                    }
-                  }}
-                  onDelete={async () => {
-                    handleBulkDelete(selectedAnnouncements);
-                  }}
+            {/* Table */}
+            <Tile className="announcements-page__table-tile moh-table">
+              {filteredAnnouncements.length === 0 ? (
+                <TableEmptyState
+                  title={
+                    announcements.length === 0
+                      ? "No announcements yet"
+                      : "No matching announcements"
+                  }
+                  description={
+                    announcements.length === 0
+                      ? "Create an announcement to share notices and alerts with portal users."
+                      : "No announcements match the current search or filters."
+                  }
                 />
-
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableSelectAll {...getSelectionProps()} />
-
-                      {headers
-                        .filter((header) => header.key !== "raw")
-                        .map((header) => {
-                          const { key, ...headerProps } = getHeaderProps({ header });
-
-                          return (
-                            <TableHeader key={key} {...headerProps}>
-                              {header.header}
-                            </TableHeader>
-                          );
-                        })}
-                    </TableRow>
-                  </TableHead>
-
-                  <TableBody>
-                    {rows.map((row) => {
-                      const announcement = row.cells.find((cell) => cell.info.header === "raw")
-                        ?.value as Announcement;
-
-                      const { key, ...rowProps } = getRowProps({ row });
+              ) : (
+                <>
+                  <DataTable rows={rows} headers={headers}>
+                    {({
+                      rows,
+                      headers,
+                      getHeaderProps,
+                      getRowProps,
+                      getSelectionProps,
+                      getBatchActionProps,
+                      selectedRows,
+                    }) => {
+                      const selectedAnnouncements = selectedRows.map(
+                        (row) =>
+                          row.cells.find((cell) => cell.info.header === "raw")
+                            ?.value as Announcement,
+                      );
 
                       return (
-                        <TableRow key={key} {...rowProps}>
-                          <TableSelectRow {...getSelectionProps({ row })} />
+                        <>
+                          <AnnouncementBulkActions
+                            canWrite={canWrite}
+                            canPublish={canPublish}
+                            onCancel={getBatchActionProps().onCancel}
+                            announcements={selectedAnnouncements}
+                            loadingAction={bulkAction}
+                            onPublish={async () => {
+                              try {
+                                setBulkAction("publish");
 
-                          {row.cells.map((cell) => {
-                            if (cell.info.header === "raw") return null;
+                                await Promise.all(
+                                  selectedAnnouncements.map((item) =>
+                                    publishAnnouncement(item.id).unwrap(),
+                                  ),
+                                );
 
-                            if (cell.info.header === "title") {
-                              const attachmentCount =
-                                announcement.attachment_count ??
-                                announcement.attachments?.length ??
-                                0;
-                              const hasLink = Boolean(announcement.link_url?.trim());
+                                toast.success({
+                                  title: "Announcements published",
+                                  subtitle: `${selectedAnnouncements.length} announcement(s) published.`,
+                                });
+                              } catch {
+                                toast.error({
+                                  title: "Publish failed",
+                                  subtitle: "Some announcements could not be published.",
+                                });
+                              } finally {
+                                setBulkAction(null);
+                              }
+                            }}
+                            onMoveToDraft={async () => {
+                              try {
+                                setBulkAction("draft");
 
-                              return (
-                                <TableCell key={cell.id}>
-                                  <div className="announcements-page__table-title">
-                                    <strong>{announcement.title}</strong>
+                                await Promise.all(
+                                  selectedAnnouncements.map((item) =>
+                                    draftAnnouncement(item.id).unwrap(),
+                                  ),
+                                );
 
-                                    {announcement.summary && (
-                                      <span className="announcements-page__summary">
-                                        {announcement.summary}
-                                      </span>
+                                toast.warning({
+                                  title: "Moved to draft",
+                                  subtitle: `${selectedAnnouncements.length} announcement(s) moved to draft.`,
+                                });
+                              } catch {
+                                toast.error({
+                                  title: "Draft failed",
+                                  subtitle: "Some announcements could not be moved to draft.",
+                                });
+                              } finally {
+                                setBulkAction(null);
+                              }
+                            }}
+                            onArchive={async () => {
+                              try {
+                                setBulkAction("archive");
+
+                                await Promise.all(
+                                  selectedAnnouncements.map((item) =>
+                                    archiveAnnouncement(item.id).unwrap(),
+                                  ),
+                                );
+
+                                toast.warning({
+                                  title: "Announcements archived",
+                                  subtitle: `${selectedAnnouncements.length} announcement(s) archived.`,
+                                });
+                              } catch {
+                                toast.error({
+                                  title: "Archive failed",
+                                  subtitle: "Some announcements could not be archived.",
+                                });
+                              } finally {
+                                setBulkAction(null);
+                              }
+                            }}
+                            onPin={async () => {
+                              try {
+                                setBulkAction("pin");
+
+                                await Promise.all(
+                                  selectedAnnouncements.map((item) =>
+                                    setAnnouncementPinned({
+                                      id: item.id,
+                                      body: { is_pinned: true },
+                                    }).unwrap(),
+                                  ),
+                                );
+
+                                toast.success({
+                                  title: "Announcements pinned",
+                                  subtitle: `${selectedAnnouncements.length} announcement(s) pinned.`,
+                                });
+                              } catch {
+                                toast.error({
+                                  title: "Pin failed",
+                                  subtitle: "Some announcements could not be pinned.",
+                                });
+                              } finally {
+                                setBulkAction(null);
+                              }
+                            }}
+                            onUnpin={async () => {
+                              try {
+                                setBulkAction("unpin");
+
+                                await Promise.all(
+                                  selectedAnnouncements.map((item) =>
+                                    setAnnouncementPinned({
+                                      id: item.id,
+                                      body: { is_pinned: false },
+                                    }).unwrap(),
+                                  ),
+                                );
+
+                                toast.success({
+                                  title: "Announcements unpinned",
+                                  subtitle: `${selectedAnnouncements.length} announcement(s) unpinned.`,
+                                });
+                              } catch {
+                                toast.error({
+                                  title: "Unpin failed",
+                                  subtitle: "Some announcements could not be unpinned.",
+                                });
+                              } finally {
+                                setBulkAction(null);
+                              }
+                            }}
+                            onDelete={async () => {
+                              handleBulkDelete(selectedAnnouncements);
+                            }}
+                          />
+
+                          <Table>
+                            <TableHead>
+                              <TableRow>
+                                {canSelect && <TableSelectAll {...getSelectionProps()} />}
+
+                                {headers
+                                  .filter((header) => header.key !== "raw")
+                                  .map((header) => {
+                                    const { key, ...headerProps } = getHeaderProps({ header });
+
+                                    return (
+                                      <TableHeader key={key} {...headerProps}>
+                                        {header.header}
+                                      </TableHeader>
+                                    );
+                                  })}
+                              </TableRow>
+                            </TableHead>
+
+                            <TableBody>
+                              {rows.map((row) => {
+                                const announcement = row.cells.find(
+                                  (cell) => cell.info.header === "raw",
+                                )?.value as Announcement;
+
+                                const { key, ...rowProps } = getRowProps({ row });
+
+                                return (
+                                  <TableRow key={key} {...rowProps}>
+                                    {canSelect && (
+                                      <TableSelectRow {...getSelectionProps({ row })} />
                                     )}
 
-                                    {announcement.tag && (
-                                      <span>
-                                        <Tag size="sm" type="warm-gray">
-                                          {announcement.tag}
-                                        </Tag>
-                                      </span>
-                                    )}
+                                    {row.cells.map((cell) => {
+                                      if (cell.info.header === "raw") return null;
 
-                                    {(hasLink || attachmentCount > 0) && (
-                                      <span className="announcements-page__tag-list">
-                                        {hasLink && (
-                                          <Tag size="sm" type="blue">
-                                            <span className="announcements-page__tag-content">
-                                              <LinkIcon size={12} />
-                                              Link
-                                            </span>
-                                          </Tag>
-                                        )}
+                                      if (cell.info.header === "title") {
+                                        const attachmentCount =
+                                          announcement.attachment_count ??
+                                          announcement.attachments?.length ??
+                                          0;
+                                        const hasLink = Boolean(announcement.link_url?.trim());
 
-                                        {attachmentCount > 0 && (
-                                          <Tag size="sm" type="cyan">
-                                            <span className="announcements-page__tag-content">
-                                              <Attachment size={12} />
-                                              {attachmentCount === 1
-                                                ? "1 attachment"
-                                                : `${attachmentCount} attachments`}
-                                            </span>
-                                          </Tag>
-                                        )}
-                                      </span>
-                                    )}
-                                  </div>
-                                </TableCell>
-                              );
-                            }
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            <div className="announcements-page__table-title">
+                                              <strong>{announcement.title}</strong>
 
-                            if (cell.info.header === "attachments") {
-                              const attachmentCount =
-                                announcement.attachment_count ??
-                                announcement.attachments?.length ??
-                                0;
+                                              {announcement.summary && (
+                                                <span className="announcements-page__summary">
+                                                  {announcement.summary}
+                                                </span>
+                                              )}
 
-                              return (
-                                <TableCell key={cell.id}>
-                                  {attachmentCount > 0 ? (
-                                    <Tag type="cyan" size="sm">
-                                      <span className="announcements-page__tag-content">
-                                        <Attachment size={12} />
-                                        {attachmentCount}
-                                      </span>
-                                    </Tag>
-                                  ) : (
-                                    <span className="moh-table__muted">None</span>
-                                  )}
-                                </TableCell>
-                              );
-                            }
+                                              {announcement.tag && (
+                                                <span>
+                                                  <Tag size="sm" type="warm-gray">
+                                                    {announcement.tag}
+                                                  </Tag>
+                                                </span>
+                                              )}
 
-                            if (cell.info.header === "level") {
-                              return (
-                                <TableCell key={cell.id}>
-                                  <Tag type={getTagType(announcement.level)}>
-                                    {announcement.level}
-                                  </Tag>
-                                </TableCell>
-                              );
-                            }
+                                              {(hasLink || attachmentCount > 0) && (
+                                                <span className="announcements-page__tag-list">
+                                                  {hasLink && (
+                                                    <Tag size="sm" type="blue">
+                                                      <span className="announcements-page__tag-content">
+                                                        <LinkIcon size={12} />
+                                                        Link
+                                                      </span>
+                                                    </Tag>
+                                                  )}
 
-                            if (cell.info.header === "status") {
-                              return (
-                                <TableCell key={cell.id}>
-                                  <Tag type={getStatusTagType(announcement.status)}>
-                                    {announcement.status}
-                                  </Tag>
-                                </TableCell>
-                              );
-                            }
-
-                            if (cell.info.header === "pinned") {
-                              return (
-                                <TableCell key={cell.id}>
-                                  {announcement.is_pinned ? (
-                                    <Tag type="warm-gray">Pinned</Tag>
-                                  ) : (
-                                    <span className="moh-table__muted">No</span>
-                                  )}
-                                </TableCell>
-                              );
-                            }
-
-                            if (cell.info.header === "active") {
-                              const active = isAnnouncementActive(announcement);
-
-                              return (
-                                <TableCell key={cell.id}>
-                                  {active ? (
-                                    <Tag type="green">Active</Tag>
-                                  ) : (
-                                    <span className="moh-table__muted">Inactive</span>
-                                  )}
-                                </TableCell>
-                              );
-                            }
-
-                            if (cell.info.header === "actions") {
-                              return (
-                                <TableCell key={cell.id}>
-                                  <AnnouncementActionsMenu
-                                    announcement={announcement}
-                                    onEdit={() => handleOpenEditPanel(announcement)}
-                                    onPublish={async () => {
-                                      try {
-                                        await handlePublish(announcement);
-                                      } catch {
-                                        toast.error({
-                                          title: "Publish failed",
-                                          subtitle: "Failed to publish announcement.",
-                                        });
+                                                  {attachmentCount > 0 && (
+                                                    <Tag size="sm" type="cyan">
+                                                      <span className="announcements-page__tag-content">
+                                                        <Attachment size={12} />
+                                                        {attachmentCount === 1
+                                                          ? "1 attachment"
+                                                          : `${attachmentCount} attachments`}
+                                                      </span>
+                                                    </Tag>
+                                                  )}
+                                                </span>
+                                              )}
+                                            </div>
+                                          </TableCell>
+                                        );
                                       }
-                                    }}
-                                    onMoveToDraft={async () => {
-                                      try {
-                                        await handleMoveToDraft(announcement);
-                                      } catch {
-                                        toast.error({
-                                          title: "Draft failed",
-                                          subtitle: "Failed to move announcement to draft.",
-                                        });
-                                      }
-                                    }}
-                                    onTogglePin={async () => {
-                                      try {
-                                        await handleTogglePin(announcement);
-                                      } catch {
-                                        toast.error({
-                                          title: "Pin update failed",
-                                          subtitle: "Failed to update pin state.",
-                                        });
-                                      }
-                                    }}
-                                    onArchive={async () => {
-                                      try {
-                                        await handleArchive(announcement);
-                                      } catch {
-                                        toast.error({
-                                          title: "Archive failed",
-                                          subtitle: "Failed to archive announcement.",
-                                        });
-                                      }
-                                    }}
-                                    onDelete={async () => {
-                                      try {
-                                        await handleDelete(announcement);
-                                      } catch {
-                                        toast.error({
-                                          title: "Delete failed",
-                                          subtitle: "Failed to delete announcement.",
-                                        });
-                                      }
-                                    }}
-                                  />
-                                </TableCell>
-                              );
-                            }
 
-                            return <TableCell key={cell.id}>{cell.value || "—"}</TableCell>;
-                          })}
-                        </TableRow>
+                                      if (cell.info.header === "attachments") {
+                                        const attachmentCount =
+                                          announcement.attachment_count ??
+                                          announcement.attachments?.length ??
+                                          0;
+
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            {attachmentCount > 0 ? (
+                                              <Tag type="cyan" size="sm">
+                                                <span className="announcements-page__tag-content">
+                                                  <Attachment size={12} />
+                                                  {attachmentCount}
+                                                </span>
+                                              </Tag>
+                                            ) : (
+                                              <span className="moh-table__muted">None</span>
+                                            )}
+                                          </TableCell>
+                                        );
+                                      }
+
+                                      if (cell.info.header === "level") {
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            <Tag type={getTagType(announcement.level)}>
+                                              {announcement.level}
+                                            </Tag>
+                                          </TableCell>
+                                        );
+                                      }
+
+                                      if (cell.info.header === "status") {
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            <Tag type={getStatusTagType(announcement.status)}>
+                                              {announcement.status}
+                                            </Tag>
+                                          </TableCell>
+                                        );
+                                      }
+
+                                      if (cell.info.header === "pinned") {
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            {announcement.is_pinned ? (
+                                              <Tag type="warm-gray">Pinned</Tag>
+                                            ) : (
+                                              <span className="moh-table__muted">No</span>
+                                            )}
+                                          </TableCell>
+                                        );
+                                      }
+
+                                      if (cell.info.header === "active") {
+                                        const active = isAnnouncementActive(announcement);
+
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            {active ? (
+                                              <Tag type="green">Active</Tag>
+                                            ) : (
+                                              <span className="moh-table__muted">Inactive</span>
+                                            )}
+                                          </TableCell>
+                                        );
+                                      }
+
+                                      if (cell.info.header === "actions") {
+                                        return (
+                                          <TableCell key={cell.id}>
+                                            <AnnouncementActionsMenu
+                                              announcement={announcement}
+                                              canWrite={canWrite}
+                                              canPublish={canPublish}
+                                              onEdit={() => handleOpenEditPanel(announcement)}
+                                              onPublish={async () => {
+                                                try {
+                                                  await handlePublish(announcement);
+                                                } catch {
+                                                  toast.error({
+                                                    title: "Publish failed",
+                                                    subtitle: "Failed to publish announcement.",
+                                                  });
+                                                }
+                                              }}
+                                              onMoveToDraft={async () => {
+                                                try {
+                                                  await handleMoveToDraft(announcement);
+                                                } catch {
+                                                  toast.error({
+                                                    title: "Draft failed",
+                                                    subtitle:
+                                                      "Failed to move announcement to draft.",
+                                                  });
+                                                }
+                                              }}
+                                              onTogglePin={async () => {
+                                                try {
+                                                  await handleTogglePin(announcement);
+                                                } catch {
+                                                  toast.error({
+                                                    title: "Pin update failed",
+                                                    subtitle: "Failed to update pin state.",
+                                                  });
+                                                }
+                                              }}
+                                              onArchive={async () => {
+                                                try {
+                                                  await handleArchive(announcement);
+                                                } catch {
+                                                  toast.error({
+                                                    title: "Archive failed",
+                                                    subtitle: "Failed to archive announcement.",
+                                                  });
+                                                }
+                                              }}
+                                              onDelete={async () => {
+                                                try {
+                                                  await handleDelete(announcement);
+                                                } catch {
+                                                  toast.error({
+                                                    title: "Delete failed",
+                                                    subtitle: "Failed to delete announcement.",
+                                                  });
+                                                }
+                                              }}
+                                            />
+                                          </TableCell>
+                                        );
+                                      }
+
+                                      return (
+                                        <TableCell key={cell.id}>{cell.value || "—"}</TableCell>
+                                      );
+                                    })}
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
+                        </>
                       );
-                    })}
-                  </TableBody>
-                </Table>
-              </>
-            );
-          }}
-        </DataTable>
+                    }}
+                  </DataTable>
 
-        <Pagination
-          page={page}
-          pageSize={pageSize}
-          pageSizes={[10, 20, 30, 50]}
-          totalItems={filteredAnnouncements.length}
-          onChange={({ page, pageSize }) => {
-            setPage(page);
-            setPageSize(pageSize);
-          }}
-        />
+                  <Pagination
+                    page={page}
+                    pageSize={pageSize}
+                    pageSizes={[10, 20, 30, 50]}
+                    totalItems={filteredAnnouncements.length}
+                    onChange={({ page, pageSize }) => {
+                      setPage(page);
+                      setPageSize(pageSize);
+                    }}
+                  />
+                </>
+              )}
+            </Tile>
           </>
         )}
-      </Tile>
-      </>}
       </PageShell>
     </div>
   );
