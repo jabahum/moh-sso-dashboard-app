@@ -115,6 +115,40 @@ type AnnouncementAttachmentResponse struct {
 	DownloadURL      string     `json:"download_url,omitempty"`
 }
 
+// FeedAnnouncementResponse is what the feeds (public and signed-in) return:
+// what a reader needs, without who wrote or published it, delivery state, SMS
+// text or storage details.
+type FeedAnnouncementResponse struct {
+	ID              string                   `json:"id"`
+	Title           string                   `json:"title"`
+	Message         string                   `json:"message"`
+	Summary         *string                  `json:"summary,omitempty"`
+	Level           string                   `json:"level"`
+	Tag             *string                  `json:"tag,omitempty"`
+	LinkURL         *string                  `json:"link_url,omitempty"`
+	LinkLabel       *string                  `json:"link_label,omitempty"`
+	Priority        int32                    `json:"priority"`
+	IsPinned        bool                     `json:"is_pinned"`
+	Status          string                   `json:"status"`
+	PublishAt       *time.Time               `json:"publish_at,omitempty"`
+	ExpiresAt       *time.Time               `json:"expires_at,omitempty"`
+	PublishedAt     *time.Time               `json:"published_at,omitempty"`
+	CreatedAt       time.Time                `json:"created_at"`
+	UpdatedAt       time.Time                `json:"updated_at"`
+	Attachments     []FeedAttachmentResponse `json:"attachments,omitempty"`
+	AttachmentCount int                      `json:"attachment_count"`
+}
+
+// FeedAttachmentResponse describes a downloadable attachment in a feed.
+type FeedAttachmentResponse struct {
+	ID               string  `json:"id"`
+	FileName         string  `json:"file_name"`
+	OriginalFileName string  `json:"original_file_name"`
+	ContentType      *string `json:"content_type,omitempty"`
+	FileSize         int64   `json:"file_size"`
+	DownloadURL      string  `json:"download_url"`
+}
+
 type MessageResponse struct {
 	Message string `json:"message"`
 }

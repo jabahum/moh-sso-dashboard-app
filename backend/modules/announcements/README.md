@@ -8,6 +8,32 @@ Version `v0.3.0` is the current release under
 dependency with reviewed checksums; integrations upgrade independently.
 Local/unversioned consumers report `dev`.
 
+`v0.7.0` changes from `v0.6.0`:
+
+- Related links must be `https://` or `http://` web addresses, `mailto:`
+  addresses or portal paths starting with `/`; others, such as `javascript:`
+  or `data:`, are rejected with `ErrInvalidAnnouncementLink` (400). A web
+  address without a scheme (`www.who.int`) is stored with `https://`. Links
+  saved before this check are normalized when shown, and dropped from
+  responses and email when they are not acceptable. `NormalizeAnnouncementLink`
+  is exported for hosts that validate earlier.
+- An attachment's type comes from its file name, not from the uploader, both
+  when stored and when downloaded or emailed; unknown extensions are served as
+  `application/octet-stream`. Content that is really a web page or SVG is
+  refused. With no allowlist configured, only
+  `DefaultAnnouncementAttachmentTypes` are accepted (before, every type was).
+  Downloads send `X-Content-Type-Options: nosniff` and a sandboxing
+  `Content-Security-Policy`.
+- New `Settings.SMS.RequireVerifiedPhone`: when set, announcement SMS goes
+  only to phone numbers their owner has verified
+  (`notification_preferences.phone_verified`); the others still get the email.
+  Unset (the default), every saved number gets SMS, as before.
+  `AnnouncementSMSRecipient` gains `PhoneVerified`.
+- The public and signed-in feeds return `FeedAnnouncementResponse`: what a
+  reader needs, without who created, updated or published an announcement,
+  delivery state, SMS text, audience or attachment storage details. Admin
+  routes still return `AnnouncementResponse`.
+
 `v0.6.0` changes from `v0.5.0`:
 
 - Editing a scheduled or published announcement needs

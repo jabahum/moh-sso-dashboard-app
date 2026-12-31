@@ -133,7 +133,7 @@ func (r *announcementsRepository) ListSMSRecipientsForUsers(
 	}
 
 	rows, err := rawDB.QueryContext(ctx, `
-		SELECT user_id, phone_number
+		SELECT user_id, phone_number, phone_verified
 		FROM notification_preferences
 		WHERE sms_enabled = TRUE
 		  AND phone_number IS NOT NULL
@@ -150,7 +150,8 @@ func (r *announcementsRepository) ListSMSRecipientsForUsers(
 	for rows.Next() {
 		var userIDRaw string
 		var phoneNumber string
-		if err := rows.Scan(&userIDRaw, &phoneNumber); err != nil {
+		var phoneVerified bool
+		if err := rows.Scan(&userIDRaw, &phoneNumber, &phoneVerified); err != nil {
 			return nil, err
 		}
 
@@ -160,8 +161,9 @@ func (r *announcementsRepository) ListSMSRecipientsForUsers(
 		}
 
 		recipients = append(recipients, AnnouncementSMSRecipient{
-			ID:          userID,
-			PhoneNumber: phoneNumber,
+			ID:            userID,
+			PhoneNumber:   phoneNumber,
+			PhoneVerified: phoneVerified,
 		})
 	}
 

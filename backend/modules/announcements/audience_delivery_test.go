@@ -13,11 +13,13 @@ import (
 // audienceRepo stores what delivery and delete need.
 type audienceRepo struct {
 	Repository
-	item     Announcement
-	phones   map[uuid.UUID]string
-	health   []AnnouncementHealthContextAudience
-	deleted  int
-	notFound bool
+	item   Announcement
+	phones map[uuid.UUID]string
+	// unverified lists people whose number is not verified.
+	unverified map[uuid.UUID]struct{}
+	health     []AnnouncementHealthContextAudience
+	deleted    int
+	notFound   bool
 }
 
 func (r *audienceRepo) GetByID(context.Context, uuid.UUID) (Announcement, error) {
@@ -40,7 +42,8 @@ func (r *audienceRepo) ListSMSRecipientsForUsers(_ context.Context, ids []uuid.U
 	var out []AnnouncementSMSRecipient
 	for _, id := range ids {
 		if phone, ok := r.phones[id]; ok {
-			out = append(out, AnnouncementSMSRecipient{ID: id, PhoneNumber: phone})
+			_, unverified := r.unverified[id]
+			out = append(out, AnnouncementSMSRecipient{ID: id, PhoneNumber: phone, PhoneVerified: !unverified})
 		}
 	}
 	return out, nil
@@ -184,5 +187,41 @@ func TestDeleteRecallsQueuedNotifications(t *testing.T) {
 	repo.notFound = true
 	if _, err := core.DeleteAnnouncement(context.Background(), id, uuid.New()); !errors.Is(err, ErrAnnouncementNotFound) || repo.deleted != 2 {
 		t.Fatalf("unknown id: %v deleted=%d", err, repo.deleted)
+	}
+}
+
+// With RequireVerifiedPhone, unverified numbers get no SMS (their owners
+// still get the email); without it, every saved number does.
+func TestSMSToUnverifiedPhonesFollowsTheSetting(t *testing.T) {
+	verified, unverified := uuid.New(), uuid.New()
+	for _, require := range []bool{true, false} {
+		users := &usersByRole{all: []AudienceUser{
+			{ID: verified.String(), Enabled: true, Email: "a@example.org"},
+			{ID: unverified.String(), Enabled: true, Email: "b@example.org"},
+		}}
+		repo := &audienceRepo{
+			item: Announcement{ID: uuid.New(), Title: "Outage", Status: AnnouncementStatusPUBLISHED,
+				AudienceType: AnnouncementAudienceTypeALLUSERS, NotifyByEmail: true, NotifyBySms: true},
+			phones:     map[uuid.UUID]string{verified: "+256700000001", unverified: "+256700000002"},
+			unverified: map[uuid.UUID]struct{}{unverified: {}},
+		}
+		publisher := &recordingPublisher{}
+		settings := &Settings{}
+		settings.SMS.Enabled = true
+		settings.SMS.RequireVerifiedPhone = require
+		core := NewServiceWithSettings(repo, ServicePorts{Users: users, Notifications: publisher}, settings)
+		if _, err := core.notifyAnnouncementPublished(context.Background(), repo.item, uuid.New(), AnnouncementEmailOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"+256700000001", "+256700000002"}
+		if require {
+			want = want[:1]
+		}
+		if got := channelRecipients(publisher.items, NotificationChannelSMS, "phone"); !slices.Equal(got, want) {
+			t.Fatalf("require=%v: sms phones = %v", require, got)
+		}
+		if got := channelRecipients(publisher.items, NotificationChannelEmail, "email"); len(got) != 2 {
+			t.Fatalf("require=%v: email = %v", require, got)
+		}
 	}
 }

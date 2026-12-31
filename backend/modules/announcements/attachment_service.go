@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"path"
 	"path/filepath"
 	"strings"
@@ -102,9 +103,11 @@ func (s *Service) UploadAttachment(
 		safeName,
 	)
 
-	contentType := strings.TrimSpace(input.ContentType)
-	if contentType == "" {
-		contentType = "application/octet-stream"
+	// The type comes from the file name, which the allowlist has checked, never
+	// from the uploader; content that is really a web page is refused.
+	contentType := attachmentContentType(safeName)
+	if attachmentLooksLikeHTML(data) {
+		return AnnouncementAttachment{}, fmt.Errorf("attachment type is not allowed: %s content is a web page", filepath.Ext(safeName))
 	}
 
 	if err := s.storage.Upload(ctx, objectKey, bytes.NewReader(data), int64(len(data)), contentType); err != nil {
@@ -310,7 +313,7 @@ func (s *Service) withPersistedAnnouncementEmailAttachments(
 
 		options.Attachments = append(options.Attachments, Attachment{
 			FileName:    attachment.OriginalFileName,
-			ContentType: attachment.ContentType.String,
+			ContentType: attachmentContentType(attachment.FileName),
 			Data:        data,
 			DataBase64:  base64.StdEncoding.EncodeToString(data),
 			ContentID:   attachment.ContentID.String,
@@ -318,7 +321,7 @@ func (s *Service) withPersistedAnnouncementEmailAttachments(
 		})
 		options.AttachmentLinks = append(options.AttachmentLinks, AnnouncementEmailAttachmentLink{
 			FileName:    attachment.OriginalFileName,
-			ContentType: attachment.ContentType.String,
+			ContentType: attachmentContentType(attachment.FileName),
 			FileSize:    attachment.FileSize,
 			URL:         s.announcementAttachmentDownloadURL(announcementID, attachment.ID),
 		})
@@ -383,7 +386,7 @@ func sanitizeAttachmentFileName(name string) string {
 func (s *Service) announcementAttachmentExtensionAllowed(fileName string) bool {
 	allowed := s.announcementAllowedAttachmentTypes()
 	if len(allowed) == 0 {
-		return true
+		allowed = defaultAnnouncementAttachmentTypes()
 	}
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(fileName)), ".")
 	if ext == "" {
@@ -438,4 +441,58 @@ func nullableStringValue(value string) sql.NullString {
 		return sql.NullString{}
 	}
 	return sql.NullString{String: value, Valid: true}
+}
+
+// DefaultAnnouncementAttachmentTypes are the file extensions accepted when
+// no allowlist is configured.
+const DefaultAnnouncementAttachmentTypes = "pdf,doc,docx,xls,xlsx,csv,txt,png,jpg,jpeg"
+
+func defaultAnnouncementAttachmentTypes() map[string]struct{} {
+	out := map[string]struct{}{}
+	for _, item := range strings.Split(DefaultAnnouncementAttachmentTypes, ",") {
+		out[item] = struct{}{}
+	}
+	return out
+}
+
+// attachmentContentTypes maps the extensions attachments commonly use to the
+// type they are served with.
+var attachmentContentTypes = map[string]string{
+	"pdf":  "application/pdf",
+	"doc":  "application/msword",
+	"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	"xls":  "application/vnd.ms-excel",
+	"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	"ppt":  "application/vnd.ms-powerpoint",
+	"pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+	"csv":  "text/csv",
+	"txt":  "text/plain",
+	"png":  "image/png",
+	"jpg":  "image/jpeg",
+	"jpeg": "image/jpeg",
+	"gif":  "image/gif",
+	"webp": "image/webp",
+	"zip":  "application/zip",
+}
+
+// attachmentContentType is the type an attachment is stored and served
+// with, chosen from its file name. Unknown extensions (and anything a browser
+// would render as a page or script) are served as a plain download.
+func attachmentContentType(fileName string) string {
+	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(fileName)), ".")
+	if contentType, ok := attachmentContentTypes[ext]; ok {
+		return contentType
+	}
+	return "application/octet-stream"
+}
+
+// attachmentLooksLikeHTML reports whether the bytes are a web page (or SVG),
+// which a browser could run as part of the portal if it were ever rendered.
+func attachmentLooksLikeHTML(data []byte) bool {
+	sniffed := http.DetectContentType(data)
+	if strings.HasPrefix(sniffed, "text/html") || strings.HasPrefix(sniffed, "text/xml") {
+		return true
+	}
+	head := strings.ToLower(string(data[:min(len(data), 512)]))
+	return strings.Contains(head, "<svg") || strings.Contains(head, "<script")
 }
