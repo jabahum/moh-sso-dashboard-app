@@ -28,6 +28,7 @@ func confirmingFixture() (accountRequestFixture, *queuedMail) {
 	f := newAccountRequestFixture()
 	cfg := &config.Config{}
 	cfg.FrontendBaseURL = "https://portal.example/"
+	cfg.AccountRequestEmailConfirmation = true
 	cfg.Notification.SystemAdminEmail = "alerts@health.example"
 	f.service.cfg = cfg
 	mail := &queuedMail{}
@@ -184,5 +185,19 @@ func TestTheFormIsToldToAskForConfirmation(t *testing.T) {
 				t.Fatalf("bad link: %d %s", recorder.Code, recorder.Body.String())
 			}
 		})
+	}
+}
+
+// ACCOUNT_REQUEST_EMAIL_CONFIRMATION=false sends requests straight to review,
+// with no confirmation email, even when email is set up.
+func TestEmailConfirmationCanBeTurnedOff(t *testing.T) {
+	ctx := context.Background()
+	f, mail := confirmingFixture()
+	f.service.cfg.AccountRequestEmailConfirmation = false
+	if err := f.service.SubmitAccountRequest(ctx, validAccountRequest()); err != nil {
+		t.Fatal(err)
+	}
+	if len(mail.sent) != 0 || len(f.store.requests) != 1 || f.store.requests[0].Status != AccountRequestPending || len(f.notes.sent) != 1 {
+		t.Fatalf("%d emails, stored %+v, %d notices", len(mail.sent), f.store.requests, len(f.notes.sent))
 	}
 }

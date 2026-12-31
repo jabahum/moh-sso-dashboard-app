@@ -188,14 +188,16 @@ type AccountRequestMailer interface {
 const accountRequestConfirmTTL = 24 * time.Hour
 
 // SetAccountRequestMailer makes requests from the public form wait until the
-// person confirms their email address. Without a mailer (or a portal URL for
-// the link) requests go straight to reviewers.
+// person confirms their email address, when ACCOUNT_REQUEST_EMAIL_CONFIRMATION
+// is on. Without a mailer (or a portal URL for the link) requests go straight
+// to reviewers.
 func (s *Service) SetAccountRequestMailer(mailer AccountRequestMailer) {
 	s.accountRequestMailer = mailer
 }
 
 func (s *Service) confirmsAccountRequests() bool {
-	return s.accountRequestMailer != nil && s.cfg != nil && strings.TrimSpace(s.cfg.FrontendBaseURL) != ""
+	return s.accountRequestMailer != nil && s.cfg != nil && s.cfg.AccountRequestEmailConfirmation &&
+		strings.TrimSpace(s.cfg.FrontendBaseURL) != ""
 }
 
 // accountRequestEmailGap: admins get at most one "new account request" email
