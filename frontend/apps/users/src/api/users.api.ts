@@ -15,6 +15,8 @@ import type {
   UserImportResult,
   UserImportJob,
   UserApplications,
+  UserDirectoryPage,
+  UserDirectoryQuery,
   UserWorkArea,
 } from "../types";
 
@@ -212,6 +214,42 @@ export const usersApi = baseApi.injectEndpoints({
       providesTags: (result = []) =>
         result.map((userId) => ({ type: "HealthContext" as const, id: `user:${userId}` })),
       keepUnusedDataFor: 0,
+    }),
+    /**
+     * One page of the Users table, searched, filtered and sorted on the
+     * server, with each row's applications and work areas.
+     */
+    listUserDirectory: builder.query<UserDirectoryPage, UserDirectoryQuery>({
+      query: ({ q, neverLoggedIn, workArea, pageSize, ...rest }) => ({
+        url: `${API.admin.users.list()}/directory`,
+        params: {
+          ...rest,
+          q: q?.trim() || undefined,
+          never_logged_in: neverLoggedIn || undefined,
+          work_area: workArea || undefined,
+          page_size: pageSize,
+        },
+        credentials: "include",
+      }),
+      transformResponse: (res: ApiEnvelope<UserDirectoryPage>) => ({
+        ...res.data,
+        users: (res.data.users ?? []).map((user) => ({
+          ...normalizeUser(user),
+          applications: user.applications,
+          workAreas: user.workAreas?.map((area) => ({ ...area, userId: user.id })),
+        })),
+        organisations: res.data.organisations ?? [],
+      }),
+      // A change to anyone on the page, any access change (LIST) and any
+      // change to the realm (DIRECTORY) refetches the page, a small request.
+      providesTags: (result) => [
+        { type: "User" as const, id: "LIST" },
+        { type: "User" as const, id: DIRECTORY },
+        ...(result?.users ?? []).flatMap((user) => [
+          { type: "User" as const, id: user.id },
+          { type: "HealthContext" as const, id: `user:${user.id}` },
+        ]),
+      ],
     }),
     listUsers: builder.query<User[], void>({
       query: () => ({
@@ -471,6 +509,7 @@ function patchListedUser(id: string, change: (user: User) => void) {
 }
 
 export const {
+  useListUserDirectoryQuery,
   useListAccountRequestsQuery,
   useGetAccountRequestChoicesQuery,
   useApproveAccountRequestMutation,

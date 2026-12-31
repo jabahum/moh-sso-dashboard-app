@@ -40,6 +40,7 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 	passwordActionLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.UsersPasswordActionPolicy())
 	{
 		users.GET("", middleware.RequirePermission(authz.PermissionUsersRead), handler.ListUsers)
+		users.GET("/directory", middleware.RequirePermission(authz.PermissionUsersRead), handler.ListUserDirectory)
 		users.GET("/:id", middleware.RequirePermission(authz.PermissionUsersRead), handler.GetUser)
 		users.GET("/import/jobs", middleware.RequirePermission(authz.PermissionUsersWrite), handler.ListUserImportJobs)
 		users.GET("/import/:jobId", middleware.RequirePermission(authz.PermissionUsersWrite), handler.GetUserImportJob)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -16,7 +15,6 @@ import (
 	"github.com/moh-sso-dashboard/internal/http/apierror"
 	"github.com/moh-sso-dashboard/internal/http/response"
 	"github.com/moh-sso-dashboard/internal/keycloak"
-	models "github.com/moh-sso-dashboard/internal/model"
 	sharedservice "github.com/moh-sso-dashboard/internal/service"
 	"github.com/moh-sso-dashboard/internal/utils"
 )
@@ -25,6 +23,7 @@ type Handler struct {
 	service      *Service
 	auditService *sharedservice.AuditService
 	cache        *cache.RedisCache
+	directory    DirectorySources
 }
 
 func NewHandler(
@@ -144,40 +143,15 @@ func (h *Handler) GetUser(c *gin.Context) {
 func (h *Handler) ListUsers(c *gin.Context) {
 	h.audit(c, "user.list", nil)
 
-	var (
-		users     []models.User
-		fromCache bool
-	)
-
-	cacheKey := listUsersCacheKey()
-
-	if h.cache != nil {
-		if ok, _ := h.cache.Get(c.Request.Context(), cacheKey, &users); ok {
-			fromCache = true
-		}
-	}
-
-	if !fromCache {
-		var err error
-		users, err = h.service.ListUsers()
-		if err != nil {
-			response.Fail(
-				c,
-				http.StatusInternalServerError,
-				"INTERNAL_ERROR",
-				"Failed to list users",
-			)
-			return
-		}
-
-		if h.cache != nil {
-			_ = h.cache.Set(
-				c.Request.Context(),
-				cacheKey,
-				users,
-				45*time.Second,
-			)
-		}
+	users, err := h.cachedUsers(c.Request.Context())
+	if err != nil {
+		response.Fail(
+			c,
+			http.StatusInternalServerError,
+			"INTERNAL_ERROR",
+			"Failed to list users",
+		)
+		return
 	}
 	out := make([]UserResponse, len(users))
 	for i := range users {

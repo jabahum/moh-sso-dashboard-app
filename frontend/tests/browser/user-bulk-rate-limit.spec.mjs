@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 // The server accepts 20 invites a minute. A bulk resend for more people says
 // it takes a few minutes, waits when the server refuses, and then finishes
@@ -52,11 +53,13 @@ test("bulk invites wait for the server's rate limit and then finish", async ({ p
     }
     const data = path.endsWith("/auth/me")
       ? { user: actor }
-      : path.endsWith("/users")
-        ? [actor, ...people]
-        : path.includes("unread")
-          ? { count: 0 }
-          : [];
+      : path.endsWith("/users/directory")
+        ? directoryPage([actor, ...people], new URL(route.request().url()))
+        : path.endsWith("/users")
+          ? [actor, ...people]
+          : path.includes("unread")
+            ? { count: 0 }
+            : [];
     return route.fulfill({ json: { success: true, data } });
   });
   await page.goto("/admin/users");

@@ -2,6 +2,7 @@
 // enabling a never-used account sends.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const API = "http://127.0.0.1:5417/ssobackend/api/v1";
 
@@ -63,6 +64,10 @@ async function usersPage(page, handle = () => undefined) {
     if (reply) return ok(reply);
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(
+        directoryPage([admin, pending, waiting, waiting2, done, reset], new URL(request.url())),
+      );
     if (path === "/admin/users" && request.method() === "GET")
       return ok([admin, pending, waiting, waiting2, done, reset]);
     return ok([]);

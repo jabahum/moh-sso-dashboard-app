@@ -40,16 +40,13 @@ import { useResetPasswordModal } from "../components/useResetPasswordModal";
 import { UserFilters } from "../components/UserFilters";
 import {
   useListAccountRequestsQuery,
-  useListUsersQuery,
-  useListWorkAreaUserIdsQuery,
-  useListUserApplicationsQuery,
-  useListUserWorkAreasQuery,
+  useListUserDirectoryQuery,
   useListUserImportJobsQuery,
   useResetUserPasswordMutation,
   useSendUserEmailMutation,
   useToggleUserMutation,
 } from "../api";
-import type { User } from "../types";
+import type { User, UserDirectoryRow } from "../types";
 
 import { UserActionsMenu } from "./user-actions-menu.component";
 import { USER_ACTIONS_SLOT, UserExtensionActionPanel } from "../components/user-extension-actions";
@@ -64,11 +61,9 @@ import {
   nextSort,
   SIGN_UP_LABELS,
   signUpState,
-  sortUsers,
   workAreaSummary,
   type UserSort,
   type UserSortKey,
-  type UserWorkArea,
 } from "../components/user-directory";
 
 /* -----------------------------
@@ -108,10 +103,8 @@ function formatPhone(phone?: string): string {
   return ug ? `+256 ${ug[1]} ${ug[2]} ${ug[3]}` : phone;
 }
 
-/** Digits a search for a phone number compares, ignoring a local leading 0. */
-function phoneDigits(value: string): string {
-  return value.replace(/\D/g, "").replace(/^0/, "");
-}
+/** Search waits this long after the last key before asking the server. */
+const SEARCH_PAUSE_MS = 300;
 
 export default function UsersPage() {
   const currentUser = useSelector(selectUser);
@@ -158,17 +151,55 @@ export default function UsersPage() {
   const [pageSize, setPageSize] = useState(10);
 
   /* -----------------------------
-   * Data
+   * Data: one page, searched, filtered and sorted on the server
    * ----------------------------- */
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search), SEARCH_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [search]);
   const {
-    data: users = [],
+    data: directory,
+    currentData: currentPageData,
     isLoading,
+    isFetching,
     isError,
     error,
     refetch,
-  } = useListUsersQuery(undefined, {
-    refetchOnMountOrArgChange: true,
-  });
+  } = useListUserDirectoryQuery(
+    {
+      q: query,
+      status: statusFilter as "all" | "active" | "disabled" | "invite-pending",
+      neverLoggedIn,
+      organisation: organisationFilter === "all" ? undefined : organisationFilter,
+      workArea: canFilterByArea ? areaFilter : undefined,
+      application:
+        canSeeApplications && applicationFilter !== "all" ? applicationFilter : undefined,
+      sort: sort && sort.direction !== "NONE" ? sort.key : undefined,
+      order: sort?.direction === "DESC" ? "desc" : "asc",
+      page,
+      pageSize,
+    },
+    { refetchOnMountOrArgChange: true },
+  );
+  const users: UserDirectoryRow[] = directory?.users ?? [];
+  const allUsers = directory?.allUsers ?? 0;
+  const matching = directory?.total ?? 0;
+  const organisations = directory?.organisations ?? [];
+  const applicationsFailed = directory?.applicationsUnavailable ?? false;
+  const workAreasFailed = directory?.workAreasUnavailable ?? false;
+  const applicationNames = useMemo(
+    () => new Map((directory?.applications ?? []).map((app) => [app.clientId, app.displayName])),
+    [directory?.applications],
+  );
+  // The server answers with the last page when rows left the list (disabled
+  // out of a filter, deleted) and the page held is past the end. Only the
+  // answer to this page's request counts: the previous page stays on screen
+  // while the next one loads.
+  const currentPage = currentPageData?.page ?? page;
+  useEffect(() => {
+    if (currentPageData && currentPageData.page !== page) setPage(currentPageData.page);
+  }, [currentPageData, page]);
 
   // Polled only while one of the admin's imports is queued or running.
   // Queuing or retrying an import refetches this list (IMPORT-JOBS), which
@@ -191,41 +222,6 @@ export default function UsersPage() {
     if (completed) void refetch();
   }, [importJobs, refetch]);
 
-  const { data: areaUserIds, isFetching: loadingArea } = useListWorkAreaUserIdsQuery(areaFilter, {
-    skip: !areaFilter,
-  });
-  const areaUsers = useMemo(() => new Set(areaUserIds ?? []), [areaUserIds]);
-
-  const { data: userApplications, isError: applicationsFailed } = useListUserApplicationsQuery(
-    undefined,
-    { skip: !canSeeApplications },
-  );
-  const applicationNames = useMemo(
-    () =>
-      new Map((userApplications?.applications ?? []).map((app) => [app.clientId, app.displayName])),
-    [userApplications],
-  );
-  const { data: workAreaList, isError: workAreasFailed } = useListUserWorkAreasQuery(undefined, {
-    skip: !canFilterByArea,
-  });
-  const workAreas = useMemo(() => {
-    const byUser = new Map<string, UserWorkArea[]>();
-    for (const area of workAreaList ?? []) {
-      byUser.set(area.userId, [...(byUser.get(area.userId) ?? []), area]);
-    }
-    return byUser;
-  }, [workAreaList]);
-
-  /* Organisations on the listed users, spelled as first seen, A–Z. */
-  const organisations = useMemo(() => {
-    const byKey = new Map<string, string>();
-    for (const u of users) {
-      const name = u.organisation?.trim();
-      if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
-    }
-    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
-  }, [users]);
-
   const [toggleUser] = useToggleUserMutation();
   const [resetUserPassword] = useResetUserPasswordMutation();
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
@@ -246,71 +242,7 @@ export default function UsersPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [statusFilter, neverLoggedIn, search, organisationFilter, areaFilter, applicationFilter]);
-
-  /* -----------------------------
-   * Filtering
-   * ----------------------------- */
-  const filteredUsers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return users.filter((u) => {
-      if (
-        query &&
-        ![u.username, u.email, u.firstName, u.lastName, u.jobTitle, u.organisation].some((value) =>
-          value?.toLowerCase().includes(query),
-        ) &&
-        !(
-          u.phoneNumber &&
-          phoneDigits(query).length >= 3 &&
-          phoneDigits(u.phoneNumber).includes(phoneDigits(query))
-        )
-      ) {
-        return false;
-      }
-      const isEnabled = u.enabled ?? u.isActive ?? false;
-      if (statusFilter === "active" && !isEnabled) return false;
-      if (statusFilter === "disabled" && isEnabled) return false;
-      if (statusFilter === "invite-pending") {
-        const state = signUpState(u);
-        if (state !== "invite-pending" && state !== "invited-when-enabled") return false;
-      }
-      if (neverLoggedIn && u.lastLoginAt) return false;
-      if (
-        organisationFilter !== "all" &&
-        u.organisation?.trim().toLowerCase() !== organisationFilter.toLowerCase()
-      )
-        return false;
-      if (areaFilter && !areaUsers.has(u.id)) return false;
-      if (
-        applicationFilter !== "all" &&
-        !userApplications?.users[u.id]?.includes(applicationFilter)
-      )
-        return false;
-      return true;
-    });
-  }, [
-    users,
-    statusFilter,
-    neverLoggedIn,
-    search,
-    organisationFilter,
-    areaFilter,
-    areaUsers,
-    applicationFilter,
-    userApplications,
-  ]);
-  const sortedUsers = useMemo(() => sortUsers(filteredUsers, sort), [filteredUsers, sort]);
-
-  /* -----------------------------
-   * Pagination
-   * ----------------------------- */
-  // The last page, when rows leave the list (disabled out of a filter,
-  // deleted) and the page held is now past the end.
-  const currentPage = Math.min(page, Math.max(1, Math.ceil(sortedUsers.length / pageSize)));
-  const paginatedUsers = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return sortedUsers.slice(start, start + pageSize);
-  }, [sortedUsers, currentPage, pageSize]);
+  }, [statusFilter, neverLoggedIn, query, organisationFilter, areaFilter, applicationFilter]);
 
   /* -----------------------------
    * Rows
@@ -320,16 +252,16 @@ export default function UsersPage() {
       (h.key !== "applications" || canSeeApplications) &&
       (h.key !== "healthContext" || canFilterByArea),
   );
-  const rows = paginatedUsers.map((u) => ({
+  const rows = users.map((u) => ({
     id: u.id,
     username: displayName(u),
     organisation: u.organisation || "—",
     applications: applicationsFailed
       ? "Unavailable"
-      : (userApplications?.users[u.id] ?? [])
+      : (u.applications ?? [])
           .map((clientId) => applicationNames.get(clientId) ?? clientId)
           .join(", ") || "—",
-    healthContext: workAreasFailed ? "Unavailable" : workAreaSummary(workAreas.get(u.id)).label,
+    healthContext: workAreasFailed ? "Unavailable" : workAreaSummary(u.workAreas).label,
     phone: formatPhone(u.phoneNumber) || "—",
     status: (u.enabled ?? u.isActive) ? "Active" : "Disabled",
     lastLogin: u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "Not recorded",
@@ -479,28 +411,28 @@ export default function UsersPage() {
       resultsDescription={
         !isLoading && !isError
           ? hasActiveFilters
-            ? `${filteredUsers.length.toLocaleString()} of ${users.length.toLocaleString()} users match your filters`
-            : `${users.length.toLocaleString()} users`
+            ? `${matching.toLocaleString()} of ${allUsers.toLocaleString()} users match your filters`
+            : `${allUsers.toLocaleString()} users`
           : undefined
       }
       emptyActions={
-        users.length > 0 && hasActiveFilters ? (
+        allUsers > 0 && hasActiveFilters ? (
           <Button kind="ghost" onClick={clearFilters}>
             Clear filters
           </Button>
         ) : undefined
       }
       emptyTitle={
-        users.length === 0
+        allUsers === 0
           ? "No users yet"
-          : areaFilter && loadingArea
+          : areaFilter && isFetching
             ? "Finding people in this area…"
             : "No matching users"
       }
       emptyDescription={
-        users.length === 0
+        allUsers === 0
           ? "Users will appear here once they are created or synced."
-          : areaFilter && loadingArea
+          : areaFilter && isFetching
             ? undefined
             : "No users match the current search or filters."
       }
@@ -521,9 +453,9 @@ export default function UsersPage() {
             canFilterByArea ? { contextId: areaFilter, onChange: setAreaFilter } : undefined
           }
           application={
-            canSeeApplications && userApplications
+            canSeeApplications && directory?.applications
               ? {
-                  options: userApplications.applications,
+                  options: directory.applications,
                   value: applicationFilter,
                   onChange: setApplicationFilter,
                 }
@@ -631,7 +563,8 @@ export default function UsersPage() {
 
                   <TableBody>
                     {rows.map((row) => {
-                      const user = row.cells.find((c) => c.info.header === "raw")?.value as User;
+                      const user = row.cells.find((c) => c.info.header === "raw")
+                        ?.value as UserDirectoryRow;
 
                       return (
                         <TableRow {...getRowProps({ row })}>
@@ -703,7 +636,7 @@ export default function UsersPage() {
                             if (cell.info.header === "healthContext") {
                               const area = workAreasFailed
                                 ? { label: "Unavailable", note: undefined }
-                                : workAreaSummary(workAreas.get(user.id));
+                                : workAreaSummary(user.workAreas);
                               return (
                                 <TableCell
                                   key={cell.id}
@@ -929,7 +862,7 @@ export default function UsersPage() {
                 <DataTablePagination
                   page={currentPage}
                   pageSize={pageSize}
-                  totalItems={filteredUsers.length}
+                  totalItems={matching}
                   onChange={({ page, pageSize }) => {
                     setPage(page);
                     setPageSize(pageSize);

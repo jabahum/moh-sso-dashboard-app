@@ -2,6 +2,7 @@
 // context, filtering and sorting by them, and changing many people at once.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const API = "http://127.0.0.1:5417/ssobackend/api/v1";
 
@@ -75,6 +76,28 @@ async function directory(page, { me = admin, handle = () => undefined } = {}) {
     if (reply) return route.fulfill({ status: reply.status ?? 200, json: reply.json });
     if (path === "/auth/me") return ok({ user: me });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(
+        directoryPage([admin, sarah, joseph, amos], new URL(request.url()), {
+          applications: [
+            { clientId: "clims", displayName: "CLIMS" },
+            { clientId: "dhis2", displayName: "Data & Statistics" },
+          ],
+          userApplications: { [sarah.id]: ["clims", "dhis2"], [joseph.id]: ["dhis2"] },
+          workAreas: [
+            {
+              userId: sarah.id,
+              contextId: "ctx-masaka",
+              name: "Masaka",
+              contextType: "DISTRICT",
+              scopeMode: "NODE_AND_DESCENDANTS",
+              isDefault: true,
+              viaGroup: false,
+            },
+          ],
+          areaUsers: { "ctx-masaka": [sarah.id] },
+        }),
+      );
     if (path === "/admin/users") return ok([admin, sarah, joseph, amos]);
     if (path === "/admin/rbac/user-access/applications")
       return ok({

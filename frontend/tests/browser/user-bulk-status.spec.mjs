@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 // Bulk enable confirms first, skips people already enabled, and names the
 // ones that could not be changed instead of reporting the whole batch failed.
@@ -47,11 +48,13 @@ test("bulk enable confirms, skips the unchanged and names failures", async ({ pa
     }
     const data = path.endsWith("/auth/me")
       ? { user: actor }
-      : path.endsWith("/users")
-        ? people
-        : path.includes("unread")
-          ? { count: 0 }
-          : [];
+      : path.endsWith("/users/directory")
+        ? directoryPage(people, new URL(route.request().url()))
+        : path.endsWith("/users")
+          ? people
+          : path.includes("unread")
+            ? { count: 0 }
+            : [];
     return route.fulfill({ json: { success: true, data } });
   });
   await page.goto("/admin/users");

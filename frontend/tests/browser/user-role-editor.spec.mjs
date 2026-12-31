@@ -1,6 +1,7 @@
 import { expectPinnedPanelActions } from "./panel-assertions.mjs";
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const user = {
   id: "00000000-0000-4000-8000-000000000002",
@@ -83,6 +84,8 @@ async function openRoles(page) {
     const path = new URL(request.url()).pathname;
     const ok = (data) => route.fulfill({ json: { success: true, data } });
     if (path.endsWith("/auth/me")) return ok({ user: admin });
+    if (path.endsWith("/admin/users/directory"))
+      return ok(directoryPage([user], new URL(route.request().url())));
     if (path.endsWith("/admin/users")) return ok([user]);
     if (path.includes("/user-access/users/")) {
       if (request.method() === "PUT") {

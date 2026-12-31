@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const rootPages = [
   ["/admin/home", "Admin Overview"],
@@ -223,7 +224,11 @@ for (const width of [1440, 390]) {
       }));
       await page.route("http://127.0.0.1:5417/ssobackend/**", (route) => {
         const path = new URL(route.request().url()).pathname;
-        const data = path.endsWith(`/${resource}`) ? records : fixtureData(path);
+        const data = path.endsWith("/users/directory")
+          ? directoryPage(records, new URL(route.request().url()))
+          : path.endsWith(`/${resource}`)
+            ? records
+            : fixtureData(path);
         return route.fulfill({ json: { success: true, data } });
       });
       await page.goto(`/admin/${resource}`);

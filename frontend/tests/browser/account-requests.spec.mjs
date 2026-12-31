@@ -4,6 +4,7 @@
 // emails the link to set a password. Nothing is created before approval.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const API = "http://127.0.0.1:5417/ssobackend/api/v1";
 const choices = {
@@ -192,6 +193,8 @@ async function reviewQueue(page, { approve } = {}) {
       calls.push({ method: request.method(), path, body: request.postDataJSON() });
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory")
+      return ok(directoryPage([admin], new URL(request.url())));
     if (path === "/admin/users") return ok([admin]);
     if (path === "/account-requests/form") return ok(choices);
     if (path === "/admin/account-requests") return ok(requests);

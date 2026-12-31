@@ -3,6 +3,7 @@ import { expectPinnedPanelActions } from "./panel-assertions.mjs";
 // be undone, sends one request, and says what happened.
 import { test, expect } from "@playwright/test";
 import { URL } from "node:url";
+import { directoryPage } from "./user-directory-fixture.mjs";
 
 const admin = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -46,6 +47,12 @@ async function usersPage(page, handle = () => undefined) {
     const path = new URL(request.url()).pathname.replace("/ssobackend/api/v1", "");
     const ok = (data) => route.fulfill({ json: { success: true, data } });
     if (request.method() !== "GET") requests.push({ method: request.method(), path });
+    // A handler that changes the user list changes the Users page's directory too.
+    if (path === "/admin/users/directory") {
+      const listed = handle({ request, path: "/admin/users", users });
+      const list = listed && "data" in listed ? listed.data : users;
+      return ok(directoryPage(list, new URL(request.url())));
+    }
     const reply = handle({ request, path, users });
     if (reply) {
       if ("data" in reply) return ok(reply.data);
@@ -54,6 +61,7 @@ async function usersPage(page, handle = () => undefined) {
     }
     if (path === "/auth/me") return ok({ user: admin });
     if (path.includes("unread")) return ok({ count: 0 });
+    if (path === "/admin/users/directory") return ok(directoryPage(users, new URL(request.url())));
     if (path === "/admin/users") return ok(users);
     return ok([]);
   });

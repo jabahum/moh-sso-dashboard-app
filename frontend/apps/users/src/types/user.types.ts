@@ -1,3 +1,4 @@
+import type { UserWorkArea } from "../components/user-directory";
 export interface User {
   id: string;
   username: string;
@@ -134,6 +135,47 @@ export interface UserApplications {
 }
 
 export type { UserWorkArea } from "../components/user-directory";
+
+/** One request for a page of the Users table (GET /admin/users/directory). */
+export interface UserDirectoryQuery {
+  q?: string;
+  status?: "all" | "active" | "disabled" | "invite-pending";
+  neverLoggedIn?: boolean;
+  organisation?: string;
+  /** A work area (health context id): people there or within it. */
+  workArea?: string;
+  /** An application's client id. */
+  application?: string;
+  sort?: "name" | "lastLogin";
+  order?: "asc" | "desc";
+  page: number;
+  pageSize: number;
+}
+
+/** A Users table row: the user, with the access the caller may see. */
+export type UserDirectoryRow = User & {
+  /** Client ids of the applications they can open (callers with rbac:read). */
+  applications?: string[];
+  /** Their work areas, default first (callers with health_contexts:read). */
+  workAreas?: UserWorkArea[];
+};
+
+/** One page of the Users table, searched, filtered and sorted on the server. */
+export interface UserDirectoryPage {
+  users: UserDirectoryRow[];
+  /** Users matching the filters. */
+  total: number;
+  /** All users. */
+  allUsers: number;
+  /** The page returned: the last one when the page asked for is past it. */
+  page: number;
+  pageSize: number;
+  /** Organisations on all users, A–Z. */
+  organisations: string[];
+  applications?: { clientId: string; displayName: string }[];
+  applicationsUnavailable?: boolean;
+  workAreasUnavailable?: boolean;
+}
 
 /* Account requests from the public request form. */
 export type AccountRequestStatus = "pending" | "approved" | "rejected";
