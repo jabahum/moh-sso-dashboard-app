@@ -86,7 +86,13 @@ up to `NOTIFICATION_DELIVERY_BATCH_SIZE` (default `20`) due deliveries per chann
 - `SENT`: provider accepted or completed the delivery (for email: queued to the email outbox).
 - `FAILED`: the failed attempt brought `attempts` to `max_attempts`.
 - `RETRY`: an attempt failed with attempts remaining, or an admin queued a manual retry.
-- `CANCELLED`: manually cancelled.
+- `CANCELLED`: manually cancelled, or withdrawn because its announcement was deleted.
+
+Deleting an announcement withdraws its email and SMS that have not gone out: `PENDING` and
+`RETRY` deliveries become `CANCELLED`, and emails still waiting in the email outbox become
+`CANCELLED` there too, so the delivery's outcome reads `CANCELLED`. Deliveries being sent at that
+moment (`PROCESSING`) or already sent are not recalled. The delete response says how many were
+withdrawn.
 
 An in-app delivery is `SENT` as soon as the notification is stored, because the bell reads it from
 the notifications table. Whether it reached anyone shows as reads instead: in a notification's

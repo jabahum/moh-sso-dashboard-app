@@ -188,6 +188,13 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 				_, err := deps.Services.Notifications.Notify(ctx, out)
 				return err
 			}),
+			// Deleting an announcement withdraws its email and SMS not yet sent.
+			NotificationRecall: a.NotificationRecallFunc(func(ctx context.Context, id uuid.UUID) (int, error) {
+				if deps.Services.Notifications == nil {
+					return 0, nil
+				}
+				return deps.Services.Notifications.RecallAnnouncementNotifications(ctx, id)
+			}),
 			EmailAttachments: a.EmailAttachmentNormalizerFunc(func(items []a.Attachment) ([]a.Attachment, error) {
 				normalized, err := emailutil.NormalizeAttachments(cfg, mapAttachments(items))
 				if normalized == nil {
