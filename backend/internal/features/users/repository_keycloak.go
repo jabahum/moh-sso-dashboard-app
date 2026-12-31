@@ -664,58 +664,27 @@ func (r *userRepository) GetUserClientRoles(
 		return nil, fmt.Errorf("user repository is not configured")
 	}
 
+	// One request for every client's roles. A failure is returned, not
+	// skipped: callers decide access (announcement audiences) from this list,
+	// and a missing client would silently take that access away.
+	out, err := r.keycloakClient.GetUserClientRoleAssignments(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		return out, nil
+	}
+	// Display names come from the client list (one more request).
 	clients, err := r.keycloakClient.ListClients()
 	if err != nil {
 		return nil, err
 	}
-
-	out := make([]keycloak.UserClientRoleAssignment, 0)
-
+	names := make(map[string]string, len(clients))
 	for _, client := range clients {
-		if strings.TrimSpace(client.ID) == "" || strings.TrimSpace(client.ClientID) == "" {
-			continue
-		}
-
-		roles, err := r.keycloakClient.GetUserClientRoles(
-			ctx,
-			userID,
-			client.ClientID,
-			client.ID,
-		)
-		if err != nil {
-			r.logger.Warn(
-				"failed to fetch user client roles",
-				"userId", userID,
-				"clientId", client.ClientID,
-				"clientUuid", client.ID,
-				"error", err,
-			)
-			continue
-		}
-
-		if len(roles) == 0 {
-			continue
-		}
-
-		names := make([]string, 0, len(roles))
-		for _, role := range roles {
-			if strings.TrimSpace(role.Name) == "" {
-				continue
-			}
-
-			names = append(names, role.Name)
-		}
-
-		if len(names) == 0 {
-			continue
-		}
-
-		out = append(out, keycloak.UserClientRoleAssignment{
-			Id:         client.ID,
-			ClientID:   client.ClientID,
-			ClientName: client.Name,
-			Roles:      names,
-		})
+		names[client.ID] = client.Name
+	}
+	for i := range out {
+		out[i].ClientName = names[out[i].Id]
 	}
 
 	return out, nil
