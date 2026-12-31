@@ -13,41 +13,6 @@ import (
 	"github.com/lib/pq"
 )
 
-const createUser = `-- name: CreateUser :exec
-
-INSERT INTO users (
-    id, username, first_name, last_name, email, enabled, roles
-) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
-)
-`
-
-type CreateUserParams struct {
-	ID        uuid.UUID      `json:"id"`
-	Username  string         `json:"username"`
-	FirstName sql.NullString `json:"first_name"`
-	LastName  sql.NullString `json:"last_name"`
-	Email     string         `json:"email"`
-	Enabled   sql.NullBool   `json:"enabled"`
-	Roles     []string       `json:"roles"`
-}
-
-// =====================================================
-// Users
-// =====================================================
-func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
-	_, err := q.db.ExecContext(ctx, createUser,
-		arg.ID,
-		arg.Username,
-		arg.FirstName,
-		arg.LastName,
-		arg.Email,
-		arg.Enabled,
-		pq.Array(arg.Roles),
-	)
-	return err
-}
-
 const deleteUser = `-- name: DeleteUser :exec
 DELETE FROM users
 WHERE id = $1
@@ -107,47 +72,6 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 	return i, err
 }
 
-const getUsersByRole = `-- name: GetUsersByRole :many
-SELECT id, username, first_name, last_name, email, enabled, roles, created_at, updated_at, last_login_at
-FROM users
-WHERE roles = $1
-ORDER BY created_at DESC
-`
-
-func (q *Queries) GetUsersByRole(ctx context.Context, roles []string) ([]User, error) {
-	rows, err := q.db.QueryContext(ctx, getUsersByRole, pq.Array(roles))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []User{}
-	for rows.Next() {
-		var i User
-		if err := rows.Scan(
-			&i.ID,
-			&i.Username,
-			&i.FirstName,
-			&i.LastName,
-			&i.Email,
-			&i.Enabled,
-			pq.Array(&i.Roles),
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.LastLoginAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listUsers = `-- name: ListUsers :many
 SELECT id, username, first_name, last_name, email, enabled, roles, created_at, updated_at, last_login_at
 FROM users
@@ -156,52 +80,6 @@ ORDER BY created_at DESC
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := q.db.QueryContext(ctx, listUsers)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []User{}
-	for rows.Next() {
-		var i User
-		if err := rows.Scan(
-			&i.ID,
-			&i.Username,
-			&i.FirstName,
-			&i.LastName,
-			&i.Email,
-			&i.Enabled,
-			pq.Array(&i.Roles),
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.LastLoginAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listUsersPaged = `-- name: ListUsersPaged :many
-SELECT id, username, first_name, last_name, email, enabled, roles, created_at, updated_at, last_login_at
-FROM users
-ORDER BY created_at DESC
-LIMIT $1 OFFSET $2
-`
-
-type ListUsersPagedParams struct {
-	Limit  int32 `json:"limit"`
-	Offset int32 `json:"offset"`
-}
-
-func (q *Queries) ListUsersPaged(ctx context.Context, arg ListUsersPagedParams) ([]User, error) {
-	rows, err := q.db.QueryContext(ctx, listUsersPaged, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -263,120 +141,6 @@ func (q *Queries) RecordUserLogin(ctx context.Context, arg RecordUserLoginParams
 	return err
 }
 
-const roleDistribution = `-- name: RoleDistribution :many
-SELECT roles, COUNT(*) AS count
-FROM users
-GROUP BY roles
-`
-
-type RoleDistributionRow struct {
-	Roles []string `json:"roles"`
-	Count int64    `json:"count"`
-}
-
-func (q *Queries) RoleDistribution(ctx context.Context) ([]RoleDistributionRow, error) {
-	rows, err := q.db.QueryContext(ctx, roleDistribution)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []RoleDistributionRow{}
-	for rows.Next() {
-		var i RoleDistributionRow
-		if err := rows.Scan(pq.Array(&i.Roles), &i.Count); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const searchUsers = `-- name: SearchUsers :many
-SELECT id, username, first_name, last_name, email, enabled, roles, created_at, updated_at, last_login_at
-FROM users
-WHERE 
-    username ILIKE '%' || $1 || '%' OR
-    email ILIKE '%' || $1 || '%' OR
-    first_name ILIKE '%' || $1 || '%' OR
-    last_name ILIKE '%' || $1 || '%'
-ORDER BY created_at DESC
-`
-
-func (q *Queries) SearchUsers(ctx context.Context, dollar_1 sql.NullString) ([]User, error) {
-	rows, err := q.db.QueryContext(ctx, searchUsers, dollar_1)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []User{}
-	for rows.Next() {
-		var i User
-		if err := rows.Scan(
-			&i.ID,
-			&i.Username,
-			&i.FirstName,
-			&i.LastName,
-			&i.Email,
-			&i.Enabled,
-			pq.Array(&i.Roles),
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.LastLoginAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const updateUser = `-- name: UpdateUser :exec
-UPDATE users
-SET username = $2,
-    first_name = $3,
-    last_name = $4,
-    email = $5,
-    enabled = $6,
-    roles = $7,
-    updated_at = NOW()
-WHERE id = $1
-`
-
-type UpdateUserParams struct {
-	ID        uuid.UUID      `json:"id"`
-	Username  string         `json:"username"`
-	FirstName sql.NullString `json:"first_name"`
-	LastName  sql.NullString `json:"last_name"`
-	Email     string         `json:"email"`
-	Enabled   sql.NullBool   `json:"enabled"`
-	Roles     []string       `json:"roles"`
-}
-
-func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) error {
-	_, err := q.db.ExecContext(ctx, updateUser,
-		arg.ID,
-		arg.Username,
-		arg.FirstName,
-		arg.LastName,
-		arg.Email,
-		arg.Enabled,
-		pq.Array(arg.Roles),
-	)
-	return err
-}
-
 const updateUserEnabled = `-- name: UpdateUserEnabled :exec
 UPDATE users
 SET enabled = $2, updated_at = now()
@@ -393,18 +157,8 @@ func (q *Queries) UpdateUserEnabled(ctx context.Context, arg UpdateUserEnabledPa
 	return err
 }
 
-const updateUserLastLogin = `-- name: UpdateUserLastLogin :exec
-UPDATE users
-SET last_login_at = NOW()
-WHERE id = $1
-`
-
-func (q *Queries) UpdateUserLastLogin(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, updateUserLastLogin, id)
-	return err
-}
-
 const upsertUser = `-- name: UpsertUser :exec
+
 INSERT INTO users (
     id,
     username,
@@ -437,6 +191,9 @@ type UpsertUserParams struct {
 	Enabled   sql.NullBool   `json:"enabled"`
 }
 
+// =====================================================
+// Users
+// =====================================================
 func (q *Queries) UpsertUser(ctx context.Context, arg UpsertUserParams) error {
 	_, err := q.db.ExecContext(ctx, upsertUser,
 		arg.ID,

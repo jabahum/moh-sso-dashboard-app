@@ -45,10 +45,6 @@ type Querier interface {
 	CreateFacilityWeeklyDiseaseMetric(ctx context.Context, arg CreateFacilityWeeklyDiseaseMetricParams) (FacilityWeeklyMetric, error)
 	CreateFacilityWeeklyIndicatorMetric(ctx context.Context, arg CreateFacilityWeeklyIndicatorMetricParams) (FacilityWeeklyMetric, error)
 	CreateImportBatch(ctx context.Context, arg CreateImportBatchParams) (SurveillanceImportBatch, error)
-	// =====================================================
-	// Import Jobs
-	// =====================================================
-	CreateImportJob(ctx context.Context, arg CreateImportJobParams) error
 	CreateImportRawRow(ctx context.Context, arg CreateImportRawRowParams) (SurveillanceImportRawRow, error)
 	CreateIndicator(ctx context.Context, arg CreateIndicatorParams) (Indicator, error)
 	// =====================================================
@@ -63,10 +59,6 @@ type Querier interface {
 	CreateRegion(ctx context.Context, arg CreateRegionParams) (Region, error)
 	CreateStorageLocation(ctx context.Context, arg CreateStorageLocationParams) (StorageLocation, error)
 	CreateSubCounty(ctx context.Context, arg CreateSubCountyParams) (SubCounty, error)
-	// =====================================================
-	// Users
-	// =====================================================
-	CreateUser(ctx context.Context, arg CreateUserParams) error
 	CreateWeeklyStatus(ctx context.Context, arg CreateWeeklyStatusParams) (WeeklyStatus, error)
 	// Deletes one batch of audit rows older than the cutoff, oldest first.
 	DeleteAuditLogsCreatedBefore(ctx context.Context, arg DeleteAuditLogsCreatedBeforeParams) (int64, error)
@@ -134,7 +126,6 @@ type Querier interface {
 	GetFacilityWeeklyMetricByID(ctx context.Context, id uuid.UUID) (FacilityWeeklyMetric, error)
 	GetIHPSystemByClientID(ctx context.Context, clientID string) (IhpSystem, error)
 	GetImportBatchByID(ctx context.Context, id uuid.UUID) (SurveillanceImportBatch, error)
-	GetImportJob(ctx context.Context, id uuid.UUID) (ImportJob, error)
 	GetInboxNotification(ctx context.Context, arg GetInboxNotificationParams) (GetInboxNotificationRow, error)
 	GetIndicatorByID(ctx context.Context, id uuid.UUID) (Indicator, error)
 	GetIndicatorByName(ctx context.Context, lower string) (Indicator, error)
@@ -160,11 +151,9 @@ type Querier interface {
 	GetTopFacilitiesByIndicatorAndWeek(ctx context.Context, arg GetTopFacilitiesByIndicatorAndWeekParams) ([]GetTopFacilitiesByIndicatorAndWeekRow, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByUsername(ctx context.Context, username string) (User, error)
-	GetUsersByRole(ctx context.Context, roles []string) ([]User, error)
 	GetWeeklyStatusByID(ctx context.Context, id uuid.UUID) (WeeklyStatus, error)
 	GetWeeklySubjectTotals(ctx context.Context, epiWeekID uuid.UUID) ([]GetWeeklySubjectTotalsRow, error)
 	InactiveUsersSince(ctx context.Context) ([]User, error)
-	InsertImportJobItem(ctx context.Context, arg InsertImportJobItemParams) error
 	ListActiveDiseases(ctx context.Context) ([]Disease, error)
 	ListActiveDocumentTemplates(ctx context.Context) ([]DocumentTemplate, error)
 	ListActiveIndicators(ctx context.Context) ([]Indicator, error)
@@ -217,8 +206,6 @@ type Querier interface {
 	ListIHPSystemRoles(ctx context.Context, clientID string) ([]IhpSystemRole, error)
 	ListIHPSystems(ctx context.Context) ([]IhpSystem, error)
 	ListImportBatches(ctx context.Context) ([]SurveillanceImportBatch, error)
-	ListImportJobFailedItems(ctx context.Context, jobID uuid.UUID) ([]ImportJobItem, error)
-	ListImportJobItems(ctx context.Context, jobID uuid.UUID) ([]ImportJobItem, error)
 	ListImportRawRowsByBatch(ctx context.Context, batchID uuid.UUID) ([]SurveillanceImportRawRow, error)
 	// =====================================================
 	// A person's feed: notifications whose audience matches them, with their
@@ -267,7 +254,6 @@ type Querier interface {
 	ListTopReportingFacilitiesByWeek(ctx context.Context, arg ListTopReportingFacilitiesByWeekParams) ([]ListTopReportingFacilitiesByWeekRow, error)
 	ListUniqueDocumentTemplateColumns(ctx context.Context, sheetID uuid.UUID) ([]DocumentTemplateColumn, error)
 	ListUsers(ctx context.Context) ([]User, error)
-	ListUsersPaged(ctx context.Context, arg ListUsersPagedParams) ([]User, error)
 	ListWeeklyStatuses(ctx context.Context, arg ListWeeklyStatusesParams) ([]WeeklyStatus, error)
 	ListWeeklyStatusesByDistrict(ctx context.Context, districtID uuid.NullUUID) ([]WeeklyStatus, error)
 	ListWeeklyStatusesByRegion(ctx context.Context, regionID uuid.NullUUID) ([]WeeklyStatus, error)
@@ -320,8 +306,6 @@ type Querier interface {
 	ResolveRegionByName(ctx context.Context, lower string) (Region, error)
 	ResolveSubCountyByNameAndDistrict(ctx context.Context, arg ResolveSubCountyByNameAndDistrictParams) (SubCounty, error)
 	ResolveWeekByYearWeek(ctx context.Context, arg ResolveWeekByYearWeekParams) (EpiWeek, error)
-	RoleDistribution(ctx context.Context) ([]RoleDistributionRow, error)
-	SearchUsers(ctx context.Context, dollar_1 sql.NullString) ([]User, error)
 	SetDiseaseActiveState(ctx context.Context, arg SetDiseaseActiveStateParams) (Disease, error)
 	SetIndicatorActiveState(ctx context.Context, arg SetIndicatorActiveStateParams) (Indicator, error)
 	// Reported cases and reporting facilities per district and per sub-county for
@@ -339,14 +323,9 @@ type Querier interface {
 	UpdateDocumentTemplateSheet(ctx context.Context, arg UpdateDocumentTemplateSheetParams) (DocumentTemplateSheet, error)
 	UpdateImportBatchProgress(ctx context.Context, arg UpdateImportBatchProgressParams) error
 	UpdateImportBatchStatus(ctx context.Context, arg UpdateImportBatchStatusParams) (SurveillanceImportBatch, error)
-	UpdateImportJobCounts(ctx context.Context, arg UpdateImportJobCountsParams) error
-	UpdateImportJobItemStatus(ctx context.Context, arg UpdateImportJobItemStatusParams) error
-	UpdateImportJobStatus(ctx context.Context, arg UpdateImportJobStatusParams) error
 	UpdateProcessProgress(ctx context.Context, arg UpdateProcessProgressParams) error
 	UpdateStorageLocation(ctx context.Context, arg UpdateStorageLocationParams) (StorageLocation, error)
-	UpdateUser(ctx context.Context, arg UpdateUserParams) error
 	UpdateUserEnabled(ctx context.Context, arg UpdateUserEnabledParams) error
-	UpdateUserLastLogin(ctx context.Context, id uuid.UUID) error
 	UpsertAlertByExternalID(ctx context.Context, arg UpsertAlertByExternalIDParams) (Alert, error)
 	// =====================================================
 	// Clients
@@ -374,6 +353,9 @@ type Querier interface {
 	UpsertSubCounty(ctx context.Context, arg UpsertSubCountyParams) (SubCounty, error)
 	UpsertSubCountyDiseaseWeeklyStatus(ctx context.Context, arg UpsertSubCountyDiseaseWeeklyStatusParams) (WeeklyStatus, error)
 	UpsertSubCountyIndicatorWeeklyStatus(ctx context.Context, arg UpsertSubCountyIndicatorWeeklyStatusParams) (WeeklyStatus, error)
+	// =====================================================
+	// Users
+	// =====================================================
 	UpsertUser(ctx context.Context, arg UpsertUserParams) error
 	UserAgentStatsInRange(ctx context.Context, arg UserAgentStatsInRangeParams) ([]UserAgentStatsInRangeRow, error)
 	UserExists(ctx context.Context, id uuid.UUID) (bool, error)

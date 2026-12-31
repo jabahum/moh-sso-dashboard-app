@@ -35,7 +35,7 @@ func (n *smsSettings) UpdateNotificationPreferences(_ context.Context, _ string,
 func TestCreateUserCopiesPhoneIntoSMSSettings(t *testing.T) {
 	sms := &smsSettings{prefs: sharedservice.NotificationPreferences{EmailEnabled: true}}
 	service := NewService(&profileRepository{}, sms)
-	if _, err := service.CreateUser(context.Background(), CreateUserRequest{
+	if _, _, err := service.CreateUserAndInvite(context.Background(), CreateUserRequest{
 		Username: "ada", Email: "ada@example.org", PhoneNumber: "0772 123 456",
 	}, uuid.New()); err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestCreateUserCopiesPhoneIntoSMSSettings(t *testing.T) {
 	}
 
 	sms.updates = nil
-	if _, err := service.CreateUser(context.Background(), CreateUserRequest{Username: "bob", Email: "bob@example.org"}, uuid.New()); err != nil {
+	if _, _, err := service.CreateUserAndInvite(context.Background(), CreateUserRequest{Username: "bob", Email: "bob@example.org"}, uuid.New()); err != nil {
 		t.Fatal(err)
 	}
 	if len(sms.updates) != 0 {
@@ -58,7 +58,7 @@ func TestUpdateUserSyncsSMSPhoneOnlyWhenThePersonHasNotChosenTheirOwn(t *testing
 		sms := &smsSettings{prefs: sharedservice.NotificationPreferences{PhoneNumber: smsPhone, SMSEnabled: smsOn}}
 		repo := &profileRepository{stored: models.User{Username: "ada", Email: "ada@example.org", PhoneNumber: accountPhone}}
 		service := NewService(repo, sms)
-		if _, err := service.UpdateUser(context.Background(), UpdateUserRequest{ID: uuid.NewString(), PhoneNumber: &newPhone}, uuid.New()); err != nil {
+		if _, _, err := service.UpdateUserAndInvite(context.Background(), UpdateUserRequest{ID: uuid.NewString(), PhoneNumber: &newPhone}, uuid.New()); err != nil {
 			t.Fatal(err)
 		}
 		return sms.updates

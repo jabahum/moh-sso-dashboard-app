@@ -19,6 +19,7 @@ import type { HealthContextNode, RbacAssignableSystemAccess } from "@moh-sso/rba
 
 import { useSendUserEmailMutation, useToggleUserMutation } from "../api";
 import type { User } from "../types";
+import { startingRoles } from "./account-request-review";
 import { getApiErrorMessage } from "./api-error";
 import { mergeAccess, withDefaultWorkArea } from "./new-user-details";
 import { WorkAreaComboBox } from "./NewUserAccessFields";
@@ -125,9 +126,7 @@ export function UserBulkModal({ task, users, currentUserId, onClose, onFinished 
   const chooseApplication = (next: RbacAssignableSystemAccess | null) => {
     setClientId(next?.clientId ?? "");
     if (!next) return setRoles([]);
-    const enabled = next.roles.filter((role) => role.enabled).map((role) => role.name);
-    const access = next.accessRoles.filter((role) => enabled.includes(role));
-    setRoles(access.length > 0 ? access : enabled.slice(0, 1));
+    setRoles(startingRoles(next));
   };
 
   const ready =

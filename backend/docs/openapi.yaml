@@ -8110,12 +8110,6 @@ components:
       type: object
     users.CreateUserRequest:
       properties:
-        client_roles:
-          additionalProperties:
-            items:
-              type: string
-            type: array
-          type: object
         email:
           type: string
         email_verified:
@@ -8134,17 +8128,8 @@ components:
           type: string
         organisation:
           type: string
-        password:
-          type: string
         phone_number:
           type: string
-        realm_roles:
-          items:
-            type: string
-          type: array
-        require_pwd_change:
-          nullable: true
-          type: boolean
         send_invite:
           nullable: true
           type: boolean

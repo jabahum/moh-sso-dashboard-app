@@ -36,6 +36,7 @@ import {
   textProblem,
   workAreaAssignment,
 } from "./new-user-details";
+import { getApiErrorMessage } from "./api-error";
 
 /** Keycloak's own username rule, so a bad name is caught before saving. */
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._@-]*$/;
@@ -216,7 +217,7 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
             await grantRoles(created.id);
           } catch (err) {
             unfinished.push(
-              `roles were not given (${getApiErrorMessage(err) ?? "request failed"}); give them from Roles and access`,
+              `roles were not given (${getApiErrorMessage(err, "request failed")}); give them from Roles and access`,
             );
           }
         }
@@ -230,7 +231,7 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
             }).unwrap();
           } catch (err) {
             unfinished.push(
-              `the work area was not set (${getApiErrorMessage(err) ?? "request failed"}); set it from Roles and access`,
+              `the work area was not set (${getApiErrorMessage(err, "request failed")}); set it from Roles and access`,
             );
           }
         }
@@ -288,9 +289,10 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
 
       onSuccess?.();
     } catch (err) {
-      const message =
-        getApiErrorMessage(err) ??
-        (mode === "create" ? "Failed to create user" : "Failed to update user");
+      const message = getApiErrorMessage(
+        err,
+        mode === "create" ? "Failed to create user" : "Failed to update user",
+      );
 
       setError(message);
       toast.error("Operation failed", "Please review the form and try again");
@@ -566,34 +568,4 @@ export function UserFormPanel({ mode, initialUser, onSuccess }: Props) {
       </Stack>
     </Form>
   );
-}
-
-function getApiErrorMessage(error: unknown): string | undefined {
-  if (!error || typeof error !== "object") {
-    return undefined;
-  }
-
-  const maybeError = error as {
-    data?: {
-      message?: unknown;
-      error?: {
-        message?: unknown;
-      };
-    };
-    error?: unknown;
-  };
-
-  if (typeof maybeError.data?.message === "string") {
-    return maybeError.data.message;
-  }
-
-  if (typeof maybeError.data?.error?.message === "string") {
-    return maybeError.data.error.message;
-  }
-
-  if (typeof maybeError.error === "string") {
-    return maybeError.error;
-  }
-
-  return undefined;
 }

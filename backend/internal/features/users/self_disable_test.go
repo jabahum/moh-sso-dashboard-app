@@ -44,9 +44,9 @@ func TestCannotDisableSelfThroughEitherServicePath(t *testing.T) {
 			service := NewService(repo, nil)
 			var err error
 			if path == "status" {
-				err = service.SetUserEnabled(context.Background(), actor, false, actor)
+				_, err = service.SetUserEnabledAndInvite(context.Background(), actor, false, actor)
 			} else {
-				_, err = service.UpdateUser(context.Background(), UpdateUserRequest{ID: actor.String(), Enabled: &disabled}, actor)
+				_, _, err = service.UpdateUserAndInvite(context.Background(), UpdateUserRequest{ID: actor.String(), Enabled: &disabled}, actor)
 			}
 			var apiErr *apierror.APIError
 			if !errors.As(err, &apiErr) || apiErr.Code != "SELF_DISABLE_FORBIDDEN" || apiErr.HTTPStatus != http.StatusForbidden {
@@ -93,7 +93,7 @@ func TestStatusHandlerRequiresExplicitBooleanAndBlocksSelf(t *testing.T) {
 func TestEditingOwnProfilePreservesEnabledState(t *testing.T) {
 	actor := uuid.New()
 	repo := &statusRepository{user: models.User{ID: actor.String(), Enabled: true, Username: "admin", Email: "admin@example.invalid"}}
-	user, err := NewService(repo, nil).UpdateUser(context.Background(), UpdateUserRequest{ID: actor.String(), FirstName: "Updated"}, actor)
+	user, _, err := NewService(repo, nil).UpdateUserAndInvite(context.Background(), UpdateUserRequest{ID: actor.String(), FirstName: "Updated"}, actor)
 	if err != nil || user == nil || !user.Enabled || repo.writes != 1 {
 		t.Fatalf("profile edit failed: user=%v err=%v writes=%d", user, err, repo.writes)
 	}
