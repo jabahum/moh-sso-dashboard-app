@@ -216,17 +216,20 @@ export function RoleTemplatesPanel({ activeClientId }: RoleTemplatesPanelProps) 
             onChange={(event) => setRoleName(event.target.value)}
           />
         </div>
+        {/* A template sets the new role's permissions, so it needs both. */}
         <PermissionGuard permission={PERMISSIONS.rbacRolesWrite}>
-          <div className="rbac-sync-actions">
-            <Button
-              size="sm"
-              disabled={!clientId || !template || creating}
-              onClick={handleCreateRole}
-            >
-              {creating ? "Creating…" : "Create role"}
-            </Button>
-            {!clientId ? <small className="rbac-tool__hint">Choose a system first.</small> : null}
-          </div>
+          <PermissionGuard permission={PERMISSIONS.rbacPermissionsWrite}>
+            <div className="rbac-sync-actions">
+              <Button
+                size="sm"
+                disabled={!clientId || !template || creating}
+                onClick={handleCreateRole}
+              >
+                {creating ? "Creating…" : "Create role"}
+              </Button>
+              {!clientId ? <small className="rbac-tool__hint">Choose a system first.</small> : null}
+            </div>
+          </PermissionGuard>
         </PermissionGuard>
       </div>
 

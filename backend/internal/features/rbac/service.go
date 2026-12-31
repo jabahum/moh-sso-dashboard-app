@@ -40,6 +40,7 @@ type Service struct {
 	frontendBaseURL     string
 	accessNotifier      AccessNotifier
 	groupAccess         GroupAccessHook
+	protectedClient     func(clientID string) bool
 }
 
 type UserLookup interface {
@@ -1429,8 +1430,15 @@ func (s *Service) CreateRoleFromTemplate(ctx context.Context, clientID string, i
 		if template.Name != templateName {
 			continue
 		}
+		// Check every permission first so an unknown one leaves no half-made role.
+		for _, permission := range template.Permissions {
+			if err := s.requirePermission(ctx, permission); err != nil {
+				return SystemRole{}, err
+			}
+		}
 		enabled := true
-		role, err := s.repository.UpsertSystemRole(ctx, clientID, RoleInput{
+		// A new role only: a template never changes an existing role.
+		role, err := s.repository.CreateSystemRole(ctx, strings.TrimSpace(clientID), RoleInput{
 			Name:        roleName,
 			DisplayName: firstNonEmpty(input.DisplayName, template.DisplayName),
 			Description: template.Description,
@@ -1440,7 +1448,9 @@ func (s *Service) CreateRoleFromTemplate(ctx context.Context, clientID string, i
 			return SystemRole{}, err
 		}
 		for _, permission := range template.Permissions {
-			_ = s.AssignSystemRolePermission(ctx, role.ID, permission)
+			if err := s.AssignSystemRolePermission(ctx, role.ID, permission); err != nil {
+				return SystemRole{}, err
+			}
 		}
 		role, err = s.repository.GetSystemRole(ctx, role.ID)
 		if err != nil {

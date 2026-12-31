@@ -26,6 +26,7 @@ func buildCoreServices(deps serviceDependencies) services {
 	rbac := rbacfeature.NewService(deps.Repositories.RBAC, users)
 	rbac.SetKeycloakGroupMembershipManager(deps.AdminKeycloak)
 	rbac.SetKeycloakClientRemover(deps.AdminKeycloak)
+	rbac.SetProtectedClients(deps.Config.IsProtectedClient)
 	if deps.AdminKeycloak != nil {
 		rbac.SetKeycloakClientRoles(deps.AdminKeycloak)
 	}

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Checkbox, InlineNotification, Modal, TextArea, TextInput } from "@carbon/react";
 
+import { PermissionGuard, PERMISSIONS } from "@moh-sso/framework";
+
 import { useDeleteRbacSystemMutation } from "../../api";
 import type { RbacDeleteSystemResult, RbacSystemDetail } from "../../types";
 import { getApiErrorMessage } from "./workspace-helpers";
@@ -88,14 +90,17 @@ export function DeleteSystemModal({ system, open, onClose, onDeleted }: DeleteSy
           disabled={isLoading}
           onChange={(event) => setReason(event.target.value)}
         />
-        <Checkbox
-          id="rbac-delete-system-keycloak"
-          labelText={`Also delete the Keycloak client ${system.clientId}`}
-          helperText="Nobody can sign in to the application through it any more, and its roles and secrets are lost. Leave unticked to keep the client."
-          checked={deleteKeycloakClient}
-          disabled={isLoading}
-          onChange={(_event, { checked }) => setDeleteKeycloakClient(checked)}
-        />
+        {/* Deleting the Keycloak client needs the Clients page's permission. */}
+        <PermissionGuard permission={PERMISSIONS.clientsWrite}>
+          <Checkbox
+            id="rbac-delete-system-keycloak"
+            labelText={`Also delete the Keycloak client ${system.clientId}`}
+            helperText="Nobody can sign in to the application through it any more, and its roles and secrets are lost. Leave unticked to keep the client."
+            checked={deleteKeycloakClient}
+            disabled={isLoading}
+            onChange={(_event, { checked }) => setDeleteKeycloakClient(checked)}
+          />
+        </PermissionGuard>
         {error && (
           <InlineNotification
             kind="error"

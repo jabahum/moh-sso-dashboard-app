@@ -26947,6 +26947,7 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/rbac.(*Handler).CreateKeycloakAccessRoles
   /api/v1/admin/rbac/systems/{clientId}/lifecycle:
     post:
+      description: 'Explicit route permission: rbac:write. Additional group/system access checks may apply.'
       operationId: post_api_v1_admin_rbac_systems_clientId_lifecycle
       parameters:
         - in: path
@@ -27040,6 +27041,8 @@ paths:
       tags:
         - admin-rbac
       x-go-handler: github.com/moh-sso-dashboard/internal/features/rbac.(*Handler).TransitionSystem
+      x-route-permissions:
+        - rbac:write
   /api/v1/admin/rbac/systems/{clientId}/manifest:
     get:
       description: 'Explicit route permission: rbac:read. Additional group/system access checks may apply.'
@@ -27325,7 +27328,6 @@ paths:
         - rbac:roles:write
   /api/v1/admin/rbac/systems/{clientId}/roles/from-template:
     post:
-      description: 'Explicit route permission: rbac:roles:write. Additional group/system access checks may apply.'
       operationId: post_api_v1_admin_rbac_systems_clientId_roles_from-template
       parameters:
         - in: path
@@ -27419,8 +27421,6 @@ paths:
       tags:
         - admin-rbac
       x-go-handler: github.com/moh-sso-dashboard/internal/features/rbac.(*Handler).CreateRoleFromTemplate
-      x-route-permissions:
-        - rbac:roles:write
   /api/v1/admin/rbac/user-access/applications:
     get:
       description: 'Explicit route permission: rbac:read, users:read. Additional group/system access checks may apply.'

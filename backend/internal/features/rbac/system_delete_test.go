@@ -47,7 +47,8 @@ func (f *fakeClientRemover) DeleteClient(id string) error {
 
 func TestDeleteSystemRules(t *testing.T) {
 	ctx := context.Background()
-	admin := authz.Context{UserID: "admin", Permissions: []authz.Permission{authz.PermissionRBACWrite, authz.PermissionRBACRolesWrite}}
+	admin := authz.Context{UserID: "admin", Permissions: []authz.Permission{authz.PermissionRBACWrite, authz.PermissionRBACRolesWrite, authz.PermissionClientsWrite}}
+	registryAdmin := authz.Context{UserID: "admin", Permissions: []authz.Permission{authz.PermissionRBACWrite, authz.PermissionRBACRolesWrite}}
 	valid := DeleteSystemInput{ConfirmClientID: "old-app", Reason: "replaced"}
 
 	cases := map[string]struct {
@@ -55,11 +56,12 @@ func TestDeleteSystemRules(t *testing.T) {
 		actor authz.Context
 		want  error
 	}{
-		"wrong confirmation": {DeleteSystemInput{ConfirmClientID: "old", Reason: "replaced"}, admin, ErrInvalidInput},
-		"no reason":          {DeleteSystemInput{ConfirmClientID: "old-app"}, admin, ErrInvalidInput},
-		"configure only":     {valid, authz.Context{UserID: "a", Permissions: []authz.Permission{authz.PermissionRBACWrite}}, ErrLifecycleForbidden},
-		"approve only":       {valid, authz.Context{UserID: "a", Permissions: []authz.Permission{authz.PermissionRBACRolesWrite}}, ErrLifecycleForbidden},
-		"keycloak unset":     {DeleteSystemInput{ConfirmClientID: "old-app", Reason: "replaced", DeleteKeycloakClient: true}, admin, ErrInvalidInput},
+		"wrong confirmation":           {DeleteSystemInput{ConfirmClientID: "old", Reason: "replaced"}, admin, ErrInvalidInput},
+		"no reason":                    {DeleteSystemInput{ConfirmClientID: "old-app"}, admin, ErrInvalidInput},
+		"configure only":               {valid, authz.Context{UserID: "a", Permissions: []authz.Permission{authz.PermissionRBACWrite}}, ErrLifecycleForbidden},
+		"approve only":                 {valid, authz.Context{UserID: "a", Permissions: []authz.Permission{authz.PermissionRBACRolesWrite}}, ErrLifecycleForbidden},
+		"keycloak unset":               {DeleteSystemInput{ConfirmClientID: "old-app", Reason: "replaced", DeleteKeycloakClient: true}, admin, ErrInvalidInput},
+		"client without clients:write": {DeleteSystemInput{ConfirmClientID: "old-app", Reason: "replaced", DeleteKeycloakClient: true}, registryAdmin, ErrKeycloakClientForbidden},
 	}
 	for name, tc := range cases {
 		repo := &deleteTestRepository{}

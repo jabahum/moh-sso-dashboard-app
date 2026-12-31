@@ -64,6 +64,12 @@ func (s *Service) DeleteSystem(ctx context.Context, clientID string, input Delet
 	if !actor.HasPermission(authz.PermissionRBACWrite) || !actor.HasPermission(authz.PermissionRBACRolesWrite) {
 		return DeleteSystemResult{}, ErrLifecycleForbidden
 	}
+	if s.isProtectedApplication(clientID) {
+		return DeleteSystemResult{}, ErrProtectedApplication
+	}
+	if input.DeleteKeycloakClient && !actor.HasPermission(authz.PermissionClientsWrite) {
+		return DeleteSystemResult{}, ErrKeycloakClientForbidden
+	}
 	if input.DeleteKeycloakClient && s.keycloakClients == nil {
 		return DeleteSystemResult{}, fmt.Errorf("%w: Keycloak client deletion is not configured", ErrInvalidInput)
 	}

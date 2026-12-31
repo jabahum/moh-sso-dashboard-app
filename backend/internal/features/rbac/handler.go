@@ -50,7 +50,8 @@ func (h *Handler) RegisterSystem(c *gin.Context) {
 	}
 	input.ActorUserID = c.GetString("user_id")
 	input.RegisterOnly = true
-	system, err := h.service.UpsertSystem(c.Request.Context(), input)
+	actor, _ := authz.FromGin(c)
+	system, err := h.service.UpdateSystemAs(c.Request.Context(), input, actor)
 	if err != nil {
 		writeError(c, err, "REGISTER_SYSTEM_FAILED")
 		return
@@ -66,8 +67,9 @@ func (h *Handler) UpdateSystem(c *gin.Context) {
 	}
 	input.ClientID = c.Param("clientId")
 	input.ActorUserID = c.GetString("user_id")
+	actor, _ := authz.FromGin(c)
 
-	system, err := h.service.UpsertSystem(c.Request.Context(), input)
+	system, err := h.service.UpdateSystemAs(c.Request.Context(), input, actor)
 	if err != nil {
 		writeError(c, err, "UPDATE_SYSTEM_FAILED")
 		return
@@ -840,6 +842,14 @@ func writeError(c *gin.Context, err error, code string) {
 	switch {
 	case errors.Is(err, ErrApplicationExists):
 		response.Fail(c, http.StatusConflict, "APPLICATION_EXISTS", "application is already registered")
+	case errors.Is(err, ErrProtectedApplication):
+		response.Fail(c, http.StatusForbidden, "PROTECTED_APPLICATION", "this application is used by the portal itself or by Keycloak and cannot be retired, suspended, switched off or deleted")
+	case errors.Is(err, ErrApprovalRequired):
+		response.Fail(c, http.StatusForbidden, "APPROVAL_REQUIRED", "changing where a live application opens requires rbac:roles:write")
+	case errors.Is(err, ErrKeycloakClientForbidden):
+		response.Fail(c, http.StatusForbidden, "KEYCLOAK_CLIENT_FORBIDDEN", "deleting the Keycloak client requires clients:write; delete the system without it")
+	case isDuplicateRole(err):
+		response.Fail(c, http.StatusConflict, "ROLE_EXISTS", "a role with this name already exists for the application")
 	case errors.Is(err, ErrLifecycleForbidden):
 		response.Fail(c, http.StatusForbidden, "LIFECYCLE_FORBIDDEN", "application lifecycle permission required")
 	case errors.Is(err, ErrSystemNotRetired):
@@ -876,4 +886,10 @@ func safeInvalidInputMessage(err error) string {
 		return "invalid input"
 	}
 	return "invalid input: " + message
+}
+
+// isDuplicateRole: a role name already used by the application.
+func isDuplicateRole(err error) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && pqErr.Code == "23505" && pqErr.Table == "ihp_system_roles"
 }

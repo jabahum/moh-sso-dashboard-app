@@ -112,6 +112,50 @@ test("A retired application is deleted from the RBAC workspace", async ({ page }
   expect(errors).toEqual([]);
 });
 
+// Without clients:write the registry entry can still be deleted, but the
+// Keycloak client cannot: the option is not offered and is never sent.
+test("Without clients:write a system is deleted without its Keycloak client", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const registryAdmin = {
+    ...admin,
+    permissions: admin.permissions.filter((permission) => permission !== "clients:write"),
+  };
+  const systems = { "old-app": system("old-app", "Old App", "retired") };
+  const deletes = [];
+  await page.route(`${API}/**`, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const ok = (data) => route.fulfill({ json: { success: true, data } });
+    if (path.endsWith("/auth/me")) return ok({ user: registryAdmin });
+    if (path.includes("unread")) return ok({ count: 0 });
+    if (path.endsWith("/admin/rbac/systems")) return ok(Object.values(systems));
+    const id = path.match(/\/admin\/rbac\/systems\/([^/]+)$/)?.[1];
+    if (id && request.method() === "DELETE") {
+      deletes.push(request.postDataJSON());
+      delete systems[id];
+      return ok({ clientId: id, keycloakClientDeleted: false });
+    }
+    if (id && systems[id]) return ok(systems[id]);
+    return ok([]);
+  });
+
+  await page.goto("/admin/rbac");
+  const main = page.locator("#main-content");
+  await expect(main.getByText("Status: Retired")).toBeVisible();
+  await main.getByRole("tab", { name: "Lifecycle" }).click();
+  await main.getByRole("button", { name: "Delete application", exact: true }).click();
+  const dialog = page.getByRole("dialog").filter({ hasText: "Delete Old App?" });
+  await dialog.getByRole("textbox", { name: "Type old-app to confirm" }).fill("old-app");
+  await dialog.getByRole("textbox", { name: "Reason (required)" }).fill("Replaced");
+  await expect(dialog.getByText("Also delete the Keycloak client old-app")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Delete application", exact: true }).click();
+  await expect
+    .poll(() => deletes)
+    .toEqual([{ confirmClientId: "old-app", reason: "Replaced", deleteKeycloakClient: false }]);
+  expect(errors).toEqual([]);
+});
+
 // Deleting a client asks for its client ID, and a client the portal still
 // registers as an application is refused with the server's reason.
 test("Clients are deleted after confirming, and registered ones are refused", async ({ page }) => {
