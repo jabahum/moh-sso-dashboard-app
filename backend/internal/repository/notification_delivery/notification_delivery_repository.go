@@ -48,6 +48,10 @@ type NotificationDeliveryRepository interface {
 	MarkRetry(ctx context.Context, arg db.MarkNotificationDeliveryRetryParams) error
 	MarkFailed(ctx context.Context, arg db.MarkNotificationDeliveryFailedParams) error
 	Cancel(ctx context.Context, id uuid.UUID) error
+	// RecallAnnouncement withdraws a deleted announcement's email and SMS that
+	// are not sent yet, including emails waiting in the outbox, and returns
+	// how many it withdrew.
+	RecallAnnouncement(ctx context.Context, announcementID uuid.UUID) (int64, error)
 
 	CountPendingByChannel(ctx context.Context, channel string) (int64, error)
 	List(ctx context.Context, arg db.ListNotificationDeliveriesParams) ([]db.NotificationDelivery, error)

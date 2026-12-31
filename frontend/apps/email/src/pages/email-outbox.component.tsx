@@ -60,6 +60,7 @@ const STATUS_OPTIONS = [
   { id: "sent", label: "Sent" },
   { id: "failed", label: "Failed" },
   { id: "retrying", label: "Retrying" },
+  { id: "cancelled", label: "Cancelled" },
 ] as const;
 
 /** Notification deliveries, where every channel of a notification is logged. */
@@ -104,6 +105,8 @@ function getStatusTagType(status?: string) {
       return "blue";
     case "RETRYING":
       return "magenta";
+    case "CANCELLED":
+      return "warm-gray";
     case "PENDING":
       return "gray";
     default:

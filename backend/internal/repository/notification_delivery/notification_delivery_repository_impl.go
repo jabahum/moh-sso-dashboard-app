@@ -234,6 +234,14 @@ func (r *notificationDeliveryRepository) MarkFailed(
 	return nil
 }
 
+func (r *notificationDeliveryRepository) RecallAnnouncement(ctx context.Context, announcementID uuid.UUID) (int64, error) {
+	withdrawn, err := r.store.RecallAnnouncementDeliveries(ctx, announcementID.String())
+	if err != nil {
+		return 0, fmt.Errorf("recall announcement deliveries: %w", err)
+	}
+	return withdrawn, nil
+}
+
 func (r *notificationDeliveryRepository) Cancel(
 	ctx context.Context,
 	id uuid.UUID,
