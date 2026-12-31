@@ -119,6 +119,14 @@ export function ApplicationSettingsPanel({
     problems.push({ tab: "basics", message: "Display name is required." });
   if (navigationPreview.error)
     problems.push({ tab: "navigation", message: `Navigation JSON: ${navigationPreview.error}` });
+  else if (
+    draft.displayInSideNav &&
+    draft.navigation.replace(/\s/g, "").replace(/^\[\]$/, "") === ""
+  )
+    problems.push({
+      tab: "launch",
+      message: "Side navigation needs at least one navigation entry. Add entries or turn it off.",
+    });
 
   const clientId = registering ? newClientId.trim() : (system?.clientId ?? "");
   const canSave = canWriteSystems && Boolean(clientId) && dirty && !problems.length && !saving;
