@@ -204,8 +204,8 @@ func TestAnnouncementsRegistryPermissionsAndAttachments(t *testing.T) {
 			attachment := uuid.NewString()
 			for _, endpoint := range []struct{ method, path, permission string }{
 				{"GET", "/announcements/public", "public"}, {"GET", "/announcements/active", "public"},
-				{"GET", "/announcements/me", "read"}, {"GET", "/admin/announcements", "read"},
-				{"GET", "/announcements/" + id + "/attachments/" + attachment + "/download", "read"},
+				{"GET", "/announcements/me", "signed-in"}, {"GET", "/admin/announcements", "read"},
+				{"GET", "/announcements/" + id + "/attachments/" + attachment + "/download", "signed-in"},
 				{"GET", "/admin/announcements/" + id + "/attachments/" + attachment + "/download", "read"},
 				{"POST", "/admin/announcements", "write"},
 				{"POST", "/admin/announcements/" + id + "/publish", "publish"},
@@ -215,6 +215,10 @@ func TestAnnouncementsRegistryPermissionsAndAttachments(t *testing.T) {
 					want = 403
 					if identity == "anonymous" {
 						want = 401
+					} else if endpoint.permission == "signed-in" {
+						// The reader's routes need only a sign-in; they show only
+						// what is aimed at the reader.
+						want = 200
 					} else if endpoint.permission == "read" && identity != "denied" {
 						want = 200
 					} else if endpoint.permission == "write" && identity == "writer" {

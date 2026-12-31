@@ -349,10 +349,13 @@ def main():
                 announcement_api + '/' + announcement_id + '/attachments/' + attachment['id'] + '/download']
             for download in announcement_downloads:
                 request(api + download, status=401)
-                request(api + download, token=token('map-denied'), status=403)
                 if download.startswith('/api/v1/announcements/'):
+                    # The reader's route needs only a sign-in and serves only
+                    # announcements the reader can see: a draft is not found.
+                    request(api + download, token=token('map-denied'), status=404)
                     request(api + download, token=admin, status=404)
                 else:
+                    request(api + download, token=token('map-denied'), status=403)
                     assert request(api + download, token=admin) == attachment_text
             request(api + announcement_api, token=token('map-denied'), status=403)
             request(api + announcement_api, method='POST', data={}, token=outsider, status=403)
@@ -362,10 +365,13 @@ def main():
             for path_suffix in ('public', 'active'):
                 items = request(api + '/api/v1/announcements/' + path_suffix)['data']
                 assert any(item['id'] == announcement_id for item in items), items
-            request(api + '/api/v1/announcements/me', token=outsider, status=403)
+            # Any signed-in person reads the feed; this one is for everyone.
+            items = request(api + '/api/v1/announcements/me', token=outsider)['data']
+            assert any(item['id'] == announcement_id for item in items), items
             request(api + '/api/v1/announcements/me', token=admin)
             for download in announcement_downloads:
                 assert request(api + download, token=admin) == attachment_text
+            assert request(api + announcement_downloads[0], token=token('map-denied')) == attachment_text
             private = request(api + announcement_api, method='POST', token=admin, status=201,
                 data={'title': 'Private audience fixture', 'message': 'Must remain scoped', 'level': 'INFO',
                       'status': 'PUBLISHED', 'audience_type': 'SPECIFIC_USERS',
