@@ -8,6 +8,25 @@ Version `v0.3.0` is the current release under
 dependency with reviewed checksums; integrations upgrade independently.
 Local/unversioned consumers report `dev`.
 
+`v0.5.0` changes from `v0.4.0`:
+
+- Audiences are resolved as people, not email addresses. SMS reaches members
+  with a phone number but no email; two people sharing an email address each
+  get their SMS (the email goes once per address); one phone number gets one
+  message.
+- The email and SMS audience matches the feed: `ADMINS_ONLY` reaches `admin`
+  and `super_admin`; role names match case-insensitively; each health context
+  node is expanded with its own descendants setting.
+- **Breaking:** `Service.DeleteAnnouncement` returns `(int, error)`: deleting
+  withdraws the announcement's queued email and SMS through the new optional
+  `ServicePorts.NotificationRecall` (`NotificationRecaller`,
+  `NotificationRecallFunc`) and reports how many it withdrew. An unknown or
+  already deleted announcement returns `ErrAnnouncementNotFound` (404); a failed
+  withdrawal returns `ErrNotificationRecallFailed` (502) after deleting.
+- Role audiences rely on the host's `GetUsersByRealmRole` returning everyone
+  who effectively holds the role (directly, through groups and subgroups, and
+  through composite roles), including users without an email address.
+
 `v0.4.0` changes from `v0.3.0`:
 
 - **Breaking:** `Repository` gains `ClaimDueNotifications`,
