@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	announcements "github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements"
@@ -33,6 +34,12 @@ func (r *repository) PublishNow(ctx context.Context, id, actor uuid.UUID) (annou
 	r.ctx = ctx
 	r.item.Status = announcements.AnnouncementStatusPUBLISHED
 	return r.item, r.failure
+}
+func (r *repository) SetEmailAttachmentsExcluded(context.Context, uuid.UUID, bool) error {
+	return r.failure
+}
+func (r *repository) ClaimDueNotifications(context.Context, int32, time.Duration) ([]announcements.DueNotification, error) {
+	return []announcements.DueNotification{{ID: r.item.ID}}, r.failure
 }
 func (r *repository) GetByID(context.Context, uuid.UUID) (announcements.Announcement, error) {
 	return r.item, r.failure
@@ -96,8 +103,13 @@ func main() {
 		panic("create contract changed")
 	}
 	item, err = core.PublishAnnouncementNow(ctx, id, actor)
-	if err != nil || item.Status != announcements.AnnouncementStatusPUBLISHED || len(events.items) != 2 || events.items[1].Type != string(announcements.AnnouncementPublished) || events.items[1].TargetRole != "admin" {
-		panic("best-effort publication changed")
+	if err != nil || item.Status != announcements.AnnouncementStatusPUBLISHED || len(events.items) != 1 {
+		panic("publication changed")
+	}
+	// The sender queues the admin notice; a downstream failure is returned so
+	// the send is retried.
+	if _, err := core.SendDueNotifications(ctx, 1); err == nil || len(events.items) != 2 || events.items[1].Type != string(announcements.AnnouncementPublished) || events.items[1].TargetRole != "admin" {
+		panic("notification sending changed")
 	}
 	const body = "name,value\nregistry,fixture\n"
 	attachment, err := core.UploadAttachment(ctx, id, announcements.UploadAnnouncementAttachmentInput{

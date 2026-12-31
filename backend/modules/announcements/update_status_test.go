@@ -34,6 +34,8 @@ func (r *updateRepo) ReplaceGroupAudience(context.Context, uuid.UUID, []uuid.UUI
 func (r *updateRepo) ReplaceHealthContextAudience(context.Context, uuid.UUID, []uuid.UUID, bool) error {
 	return nil
 }
+func (r *updateRepo) SetEmailAttachmentsExcluded(context.Context, uuid.UUID, bool) error { return nil }
+
 func (r *updateRepo) PublishNow(context.Context, uuid.UUID, uuid.UUID) (Announcement, error) {
 	r.published++
 	r.item.Status = AnnouncementStatusPUBLISHED

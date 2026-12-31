@@ -71,11 +71,13 @@ type EmailAttachmentNormalizer interface {
 }
 
 type ServicePorts struct {
-	Users            UserDirectory
-	Groups           GroupDirectory
-	HealthContexts   HealthAudience
-	Notifications    NotificationPublisher
-	Storage          AttachmentStorage
+	Users          UserDirectory
+	Groups         GroupDirectory
+	HealthContexts HealthAudience
+	Notifications  NotificationPublisher
+	Storage        AttachmentStorage
+	// Deprecated: no longer called. Publish and schedule requests cannot
+	// carry attachments; email uses the files uploaded to the announcement.
 	EmailAttachments EmailAttachmentNormalizer
 }
 

@@ -310,21 +310,3 @@ func TestAttachmentPolicyRejectsBeforeStorageAndPersistence(t *testing.T) {
 		})
 	}
 }
-
-func TestMissingEmailNormalizerRejectsRequiredAttachments(t *testing.T) {
-	service := NewServiceWithSettings(nil, ServicePorts{}, nil)
-	attachment := Attachment{FileName: "notice.pdf", Data: []byte("data")}
-	_, err := service.normalizeAnnouncementEmailOptions(
-		AnnouncementEmailOptions{Attachments: []Attachment{attachment}, IncludeAttachmentsInEmail: true})
-	if err == nil || !strings.Contains(err.Error(), "normalizer") {
-		t.Fatalf("missing normalizer must fail closed when required: %v", err)
-	}
-	for _, options := range []AnnouncementEmailOptions{
-		{},
-		{Attachments: []Attachment{attachment}, IncludeAttachmentsInEmail: false},
-	} {
-		if _, err := service.normalizeAnnouncementEmailOptions(options); err != nil {
-			t.Fatalf("normalization is optional without included email attachments: %v", err)
-		}
-	}
-}

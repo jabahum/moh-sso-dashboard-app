@@ -184,6 +184,13 @@ func (m *Module) RunScheduledPublisher(ctx context.Context, interval time.Durati
 	m.service.RunScheduledPublisher(ctx, interval, onError)
 }
 
+// SendDueNotifications queues the admin notice, email and SMS of published
+// announcements whose notifications are due; RunScheduledPublisher calls it
+// every interval. It returns how many announcements it handled.
+func (m *Module) SendDueNotifications(ctx context.Context) (int, error) {
+	return m.service.SendDueNotifications(ctx, DefaultScheduledPublishBatch)
+}
+
 func (m *Module) Patterns() []string                               { return append([]string(nil), m.patterns...) }
 func (m *Module) ServeHTTP(w http.ResponseWriter, r *http.Request) { m.mux.ServeHTTP(w, r) }
 

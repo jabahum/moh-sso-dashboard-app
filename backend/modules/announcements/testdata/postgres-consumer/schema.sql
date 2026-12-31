@@ -310,6 +310,17 @@ CREATE INDEX announcement_audience_snapshots_announcement_idx
     ON announcement_audience_snapshots(announcement_id, created_at DESC);
 
 
+-- Fixture source: 000087_announcement_delivery_and_attachment_blobs.up.sql
+ALTER TABLE announcements
+ADD COLUMN IF NOT EXISTS notifications_due_at TIMESTAMPTZ NULL;
+
+CREATE INDEX IF NOT EXISTS idx_announcements_notifications_due
+ON announcements (notifications_due_at)
+WHERE notifications_due_at IS NOT NULL;
+
+ALTER TABLE announcements
+ADD COLUMN IF NOT EXISTS email_attachments_excluded BOOLEAN NOT NULL DEFAULT FALSE;
+
 INSERT INTO users VALUES ('10000000-0000-0000-0000-000000000001');
 INSERT INTO ihp_rbac_groups VALUES ('20000000-0000-0000-0000-000000000001');
 INSERT INTO health_context_nodes VALUES ('30000000-0000-0000-0000-000000000001');

@@ -29,7 +29,15 @@ func (r *portableRepository) GetByID(context.Context, uuid.UUID) (Announcement, 
 }
 func (r *portableRepository) PublishNow(ctx context.Context, id, actor uuid.UUID) (Announcement, error) {
 	r.ctx, r.id, r.actor = ctx, id, actor
+	r.item.Status = AnnouncementStatusPUBLISHED
+	r.item.PublishedBy = uuid.NullUUID{UUID: actor, Valid: true}
 	return r.item, r.err
+}
+func (r *portableRepository) SetEmailAttachmentsExcluded(context.Context, uuid.UUID, bool) error {
+	return r.err
+}
+func (r *portableRepository) ClaimDueNotifications(context.Context, int32, time.Duration) ([]DueNotification, error) {
+	return []DueNotification{{ID: r.item.ID}}, r.err
 }
 
 type portablePublisher struct {
@@ -70,11 +78,17 @@ func TestPortableCoreCreateAndPublishUseOnlyFeatureContracts(t *testing.T) {
 		repo.created.Summary.Valid || repo.created.Summary.String != "unused" {
 		t.Fatalf("create contract changed: %+v %v", repo.created, err)
 	}
-	repo.item.Status = AnnouncementStatusPUBLISHED
 	if _, err := core.PublishAnnouncementNow(ctx, id, actor); err != nil {
 		t.Fatal(err)
 	}
-	if repo.id != id || repo.actor != actor || publisher.ctx != ctx || len(publisher.items) != 2 ||
+	// Publishing queues nothing itself; the sender queues the notice.
+	if repo.id != id || repo.actor != actor || len(publisher.items) != 1 {
+		t.Fatal("publish queued notifications in the request")
+	}
+	if _, err := core.SendDueNotifications(ctx, 1); err == nil {
+		t.Fatal("a publisher failure must be returned so the send is retried")
+	}
+	if publisher.ctx != ctx || len(publisher.items) != 2 ||
 		publisher.items[0].Type != string(AnnouncementCreated) || publisher.items[1].Type != string(AnnouncementPublished) {
 		t.Fatal("lifecycle delivery contract changed")
 	}
@@ -86,21 +100,5 @@ func TestPortableCoreCreateAndPublishUseOnlyFeatureContracts(t *testing.T) {
 	repo.err = cause
 	if _, err := core.CreateAnnouncement(ctx, CreateAnnouncementParams{}); !errors.Is(err, cause) {
 		t.Fatalf("repository cause lost: %v", err)
-	}
-}
-
-func TestPortableEmailNormalizationIsDelegatedAndPreservesScheduling(t *testing.T) {
-	normalizer := &portableNormalizer{}
-	core := NewServiceWithSettings(nil, ServicePorts{EmailAttachments: normalizer}, nil)
-	when := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
-	items := []Attachment{{FileName: "fixture.pdf", DataBase64: "YQ=="}}
-	result, err := core.normalizeAnnouncementEmailOptions(AnnouncementEmailOptions{Attachments: items, IncludeAttachmentsInEmail: true, ScheduledAt: &when})
-	if err != nil || len(normalizer.items) != 1 || result.ScheduledAt != &when {
-		t.Fatalf("normalizer boundary changed: %+v %v", result, err)
-	}
-	cause := errors.New("attachment rejected")
-	normalizer.err = cause
-	if _, err := core.normalizeAnnouncementEmailOptions(AnnouncementEmailOptions{Attachments: items, IncludeAttachmentsInEmail: true}); !errors.Is(err, cause) {
-		t.Fatalf("normalizer cause lost: %v", err)
 	}
 }

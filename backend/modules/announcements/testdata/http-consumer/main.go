@@ -246,6 +246,9 @@ func main() {
 	h.json("POST", base+"/draft", nil, 200)
 	h.json("PUT", base, map[string]any{"title": "Updated HTTP", "message": "Body", "level": "INFO", "audience_type": "ALL_USERS", "publish_at": time.Now().Add(-time.Minute).Format(time.RFC3339), "notify_by_email": true, "notify_by_sms": true, "sms_message": "SMS"}, 200)
 	h.json("POST", base+"/publish", nil, 200)
+	// Publishing queues nothing itself; the sender does, once.
+	check(must(h.module.SendDueNotifications(context.Background())) >= 1, "published announcement not due")
+	check(must(h.module.SendDueNotifications(context.Background())) == 0, "notifications sent twice")
 	h.request("GET", "/announcements/"+id+"/attachments/"+attachmentID+"/download", nil, "", 200)
 	for _, path := range []string{"/announcements/public", "/announcements/active", "/announcements/me", "/announcements/user", "/announcements/role/manager", "/announcements/client/" + client.String()} {
 		h.json("GET", path, nil, 200)

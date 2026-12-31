@@ -8,6 +8,24 @@ Version `v0.3.0` is the current release under
 dependency with reviewed checksums; integrations upgrade independently.
 Local/unversioned consumers report `dev`.
 
+`v0.4.0` changes from `v0.3.0`:
+
+- **Breaking:** `Repository` gains `ClaimDueNotifications`,
+  `CompleteNotifications` and `SetEmailAttachmentsExcluded`, and the host
+  schema needs `announcements.notifications_due_at` (TIMESTAMPTZ) and
+  `announcements.email_attachments_excluded` (BOOLEAN NOT NULL DEFAULT FALSE).
+- Publishing only changes the status. The admin notice, email and SMS are
+  queued by the background sender (`SendDueNotifications`, also run by
+  `RunScheduledPublisher`), so they go out within one interval of publishing.
+- Each announcement is sent once: the sender claims it with a 15-minute lease,
+  and records the queued channels only after the publisher accepts them. A
+  publisher failure is returned, not swallowed, and retried when the lease
+  ends, for up to a day after publishing.
+- Publishing an announcement that is already published changes nothing and
+  sends nothing. Publish requests no longer accept `attachments`; email uses
+  the files uploaded to the announcement. `ServicePorts.EmailAttachments` is
+  no longer called.
+
 `v0.3.0` changes from `v0.2.0`:
 
 - **Breaking:** `Repository` gains `ClaimDueScheduled`, and
@@ -77,11 +95,11 @@ schedule path as the dedicated endpoints, so `published_at`/`published_by`, emai
 and SMS behave identically. `SCHEDULED` requires `publish_at`; `ARCHIVED` is
 rejected.
 
-Notification forwarding remains best effort; a downstream publisher failure
-does not turn successful persistence/publication into a failure. Existing
-notification labels and queued delivery payloads are preserved. This package
-does not own a worker or provide atomic/exactly-once persistence and delivery.
-Scheduled delivery execution belongs to the host's notification infrastructure.
+Lifecycle notices other than publishing (created, drafted, archived, …) remain
+best effort: a downstream publisher failure does not turn a successful change
+into a failure. Publish notifications are sent by the background sender
+described below. Delivering the queued email and SMS belongs to the host's
+notification infrastructure.
 
 ### Scheduled publishing
 
@@ -94,19 +112,26 @@ go module.RunScheduledPublisher(ctx, time.Minute, func(err error) { log.Println(
 ```
 
 Each tick claims due `SCHEDULED` announcements atomically (`FOR UPDATE SKIP
-LOCKED`), marks them `PUBLISHED` and sends their notifications with the audience
-and uploaded attachments current at that moment. Several replicas can run it
+LOCKED`) and marks them `PUBLISHED`. It then runs the sender
+(`SendDueNotifications`): every announcement published since the last tick,
+now or on schedule, has its notifications due. The sender claims each one
+with a 15-minute lease, queues the admin notice, email and SMS with the
+audience and uploaded attachments current at that moment, and then records
+the queued channels and ends the claim. A failed send keeps the claim and is
+retried when the lease ends, for up to a day after publishing. Editing a live
+announcement never makes notifications due. Several replicas can run it
 safely. Because nothing is queued ahead of time, drafting, deleting, archiving,
 rescheduling or re-targeting a scheduled announcement needs no cancellation.
 Due announcements that have already expired are left unpublished. Direct
-service consumers call `Service.RunScheduledPublisher` or `PublishDueScheduled`.
+service consumers call `Service.RunScheduledPublisher`, `PublishDueScheduled`
+or `SendDueNotifications`.
 
 Publishing now (or scheduling with a past time) sets `publish_at` to now when it
 was in the future, and refuses announcements whose `expires_at` has passed.
-Schedule requests no longer accept request `attachments`; upload them to the
-announcement instead.
-Hosts must retain their email normalization policy; nonempty email attachments
-that require normalization fail closed when the normalizer is absent.
+Publish and schedule requests do not accept request `attachments`; upload them
+to the announcement instead. A publish request may set
+`include_attachments_in_email: false` to leave the uploaded files out of its
+email.
 
 Attachment uploads retain configured count/type/byte limits, checksums, actor
 metadata and orphan cleanup on persistence failure. Download streams must be

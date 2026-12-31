@@ -2095,7 +2095,9 @@ UPDATE announcements
 SET
     status = 'PUBLISHED',
     published_at = now(),
-    published_by = COALESCE(updated_by, created_by)
+    published_by = COALESCE(updated_by, created_by),
+    notifications_due_at = now(),
+    email_attachments_excluded = FALSE
 WHERE id IN (
     SELECT id
     FROM announcements
@@ -2119,9 +2121,11 @@ SET
     publish_at = LEAST(COALESCE(publish_at, now()), now()),
     published_at = now(),
     published_by = $2,
-    updated_by = $2
+    updated_by = $2,
+    notifications_due_at = now()
 WHERE id = $1
   AND deleted_at IS NULL
+  AND status <> 'PUBLISHED'
 RETURNING id, title, message, summary, level, tag, link_url, priority, is_pinned, status, publish_at, expires_at, audience_type, created_by, updated_by, published_by, archived_by, created_at, updated_at, published_at, archived_at, deleted_at, deleted_by, version, notify_by_email, email_notification_sent_at, link_label, notify_by_sms, sms_message, sms_notification_queued_at
 `
 
