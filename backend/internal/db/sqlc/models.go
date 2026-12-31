@@ -1191,6 +1191,11 @@ type IhpRbacGroupSystemRole struct {
 	SystemRoleID uuid.UUID `json:"system_role_id"`
 }
 
+type IhpRbacSeededRealmRole struct {
+	RealmRole string    `json:"realm_role"`
+	SeededAt  time.Time `json:"seeded_at"`
+}
+
 type IhpRealmRolePermission struct {
 	RealmRole    string    `json:"realm_role"`
 	PermissionID uuid.UUID `json:"permission_id"`

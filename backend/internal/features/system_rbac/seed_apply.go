@@ -55,21 +55,33 @@ func ApplySeed(ctx context.Context, db *sql.DB, seed SeedFile) error {
 				continue
 			}
 		}
+		existed, err := startupFinds(ctx, tx, `SELECT EXISTS(SELECT 1 FROM ihp_systems WHERE client_id=$1)`, system.ClientID)
+		if err != nil {
+			return err
+		}
 		systemID, err := upsertSystem(ctx, tx, system)
 		if err != nil {
 			return err
 		}
 
-		for _, accessRole := range system.AccessRoles {
-			if err := assignSystemAccessRole(ctx, tx, systemID, accessRole); err != nil {
-				return err
+		// At startup the seed sets up what is new and leaves what exists as
+		// administrators left it: an existing system keeps its access roles,
+		// and an existing role its enabled flag and permissions.
+		if !existed {
+			for _, accessRole := range system.AccessRoles {
+				if err := assignSystemAccessRole(ctx, tx, systemID, accessRole); err != nil {
+					return err
+				}
 			}
 		}
 
 		for _, role := range system.Roles {
-			roleID, err := upsertSystemRole(ctx, tx, systemID, role)
+			roleID, created, err := upsertSystemRole(ctx, tx, systemID, role)
 			if err != nil {
 				return err
+			}
+			if !created {
+				continue
 			}
 
 			for _, permission := range role.Permissions {
@@ -90,6 +102,13 @@ func ApplySeed(ctx context.Context, db *sql.DB, seed SeedFile) error {
 
 	for _, role := range seed.RealmRoles {
 		realmRole := strings.ToLower(strings.TrimSpace(role.Name))
+		firstTime, err := markRealmRoleSeeded(ctx, tx, realmRole)
+		if err != nil {
+			return err
+		}
+		if !firstTime && IsStartupDiscovery(ctx) {
+			continue // set up before: its grants are the administrators' now
+		}
 		for _, permission := range role.Permissions {
 			if permission == "*" {
 				for _, permissionID := range permissionIDs {
@@ -154,6 +173,19 @@ func applySeedHealthContexts(ctx context.Context, tx *sql.Tx, seed SeedFile) err
 				return fmt.Errorf("marshal health context %q metadata: %w", code, err)
 			}
 			var id string
+			existed, err := startupFinds(ctx, tx, `SELECT EXISTS(SELECT 1 FROM health_context_nodes WHERE code=$1)`, code)
+			if err != nil {
+				return err
+			}
+			if existed {
+				// At startup an existing context keeps its name and enabled flag.
+				if err := tx.QueryRowContext(ctx, `SELECT id::text FROM health_context_nodes WHERE code=$1`, code).Scan(&id); err != nil {
+					return err
+				}
+				contextIDs[code] = id
+				progressed = true
+				continue
+			}
 			err = tx.QueryRowContext(ctx, `
 				INSERT INTO health_context_nodes (
 					code, name, context_type, parent_id, source, metadata, enabled
@@ -215,6 +247,18 @@ func applySeedHealthContexts(ctx context.Context, tx *sql.Tx, seed SeedFile) err
 
 	for _, mapping := range seed.GroupContextMappings {
 		contextID := contextIDs[strings.ToUpper(strings.TrimSpace(mapping.ContextCode))]
+		mapped, err := startupFinds(ctx, tx, `
+			SELECT EXISTS(
+				SELECT 1 FROM group_health_context_assignments a
+				JOIN ihp_rbac_groups g ON g.id = a.group_id
+				WHERE g.path = $1 AND a.context_node_id = $2::uuid)`,
+			strings.TrimSpace(mapping.GroupPath), contextID)
+		if err != nil {
+			return err
+		}
+		if mapped {
+			continue // at startup an existing mapping keeps its scope
+		}
 		result, err := tx.ExecContext(ctx, `
 			INSERT INTO group_health_context_assignments (
 				group_id, context_node_id, scope_mode, source
@@ -386,29 +430,60 @@ func addMissingServiceOnlyRoles(ctx context.Context, tx *sql.Tx, system SeedSyst
 	return nil
 }
 
-func upsertSystemRole(ctx context.Context, tx *sql.Tx, systemID string, role SeedRole) (string, error) {
+// upsertSystemRole adds the role, or updates it from the seed. At startup an
+// existing role is left as it is, except that the seed can still mark it
+// service-only. created reports whether the role was added (always true
+// outside startup, where the seed's permissions are applied every time).
+func upsertSystemRole(ctx context.Context, tx *sql.Tx, systemID string, role SeedRole) (id string, created bool, err error) {
 	metadata, err := json.Marshal(map[string]any{})
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-
-	var id string
-	err = tx.QueryRowContext(ctx, `
-		INSERT INTO ihp_system_roles (
-			system_id, role_name, display_name, description, enabled, metadata, service_only
-		) VALUES ($1::uuid, $2, NULLIF($3, ''), NULLIF($4, ''), TRUE, $5, $6)
-		ON CONFLICT (system_id, role_name) DO UPDATE SET
+	onConflict := `
 			display_name = EXCLUDED.display_name,
 			description = EXCLUDED.description,
 			enabled = EXCLUDED.enabled,
 			metadata = EXCLUDED.metadata,
 			-- A seed can mark a role service-only but never silently re-expose one to people.
 			service_only = ihp_system_roles.service_only OR EXCLUDED.service_only,
-			updated_at = now()
-		RETURNING id::text
-	`, systemID, strings.ToLower(strings.TrimSpace(role.Name)), role.DisplayName, role.Description, metadata, role.ServiceOnly).Scan(&id)
+			updated_at = now()`
+	if IsStartupDiscovery(ctx) {
+		onConflict = `
+			service_only = ihp_system_roles.service_only OR EXCLUDED.service_only`
+	}
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO ihp_system_roles (
+			system_id, role_name, display_name, description, enabled, metadata, service_only
+		) VALUES ($1::uuid, $2, NULLIF($3, ''), NULLIF($4, ''), TRUE, $5, $6)
+		ON CONFLICT (system_id, role_name) DO UPDATE SET`+onConflict+`
+		RETURNING id::text, (xmax = 0)
+	`, systemID, strings.ToLower(strings.TrimSpace(role.Name)), role.DisplayName, role.Description, metadata, role.ServiceOnly).Scan(&id, &created)
+	return id, created || !IsStartupDiscovery(ctx), err
+}
 
-	return id, err
+// startupFinds runs an EXISTS query at startup; outside startup it reports
+// false, so explicit seeding applies everything as before.
+func startupFinds(ctx context.Context, tx *sql.Tx, query string, args ...any) (bool, error) {
+	if !IsStartupDiscovery(ctx) {
+		return false, nil
+	}
+	var found bool
+	err := tx.QueryRowContext(ctx, query, args...).Scan(&found)
+	return found, err
+}
+
+// markRealmRoleSeeded records that the seed has set up a realm role's grants,
+// and reports whether this is the first time.
+func markRealmRoleSeeded(ctx context.Context, tx *sql.Tx, realmRole string) (bool, error) {
+	result, err := tx.ExecContext(ctx, `
+		INSERT INTO ihp_rbac_seeded_realm_roles (realm_role) VALUES ($1)
+		ON CONFLICT DO NOTHING
+	`, realmRole)
+	if err != nil {
+		return false, err
+	}
+	added, err := result.RowsAffected()
+	return added > 0, err
 }
 
 func assignSystemAccessRole(ctx context.Context, tx *sql.Tx, systemID string, roleName string) error {
@@ -470,6 +545,15 @@ func assignRealmRoleSystemRole(
 func applySeedGroups(ctx context.Context, tx *sql.Tx, seed SeedFile, permissionIDs map[string]string) error {
 	groupsByPath := map[string]string{}
 	for _, group := range FlattenGroups(seed.Groups) {
+		// At startup an existing group keeps its name, grants and members.
+		existed, err := startupFinds(ctx, tx, `SELECT EXISTS(SELECT 1 FROM ihp_rbac_groups WHERE path=$1)`,
+			NormalizeGroupPath(firstNonEmpty(group.Path, group.Name)))
+		if err != nil {
+			return err
+		}
+		if existed {
+			continue
+		}
 		groupID, err := upsertGroup(ctx, tx, group)
 		if err != nil {
 			return err
@@ -507,6 +591,9 @@ func applySeedGroups(ctx context.Context, tx *sql.Tx, seed SeedFile, permissionI
 		}
 	}
 
+	if IsStartupDiscovery(ctx) {
+		return nil // Keycloak owns membership; the live sync copies it
+	}
 	return replaceSeedGroupMembers(ctx, tx, groupsByPath, seed.GroupMemberships)
 }
 
