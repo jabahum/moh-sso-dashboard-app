@@ -72,6 +72,7 @@ SMS_DEFAULT_COUNTRY_CODE=+256
 SMS_FROM_NAME=MOH
 SMS_MAX_LENGTH=160
 SMS_SEND_TIMEOUT=10s
+SMS_REQUIRE_VERIFIED_PHONE=true
 
 AFRICASTALKING_USERNAME=
 AFRICASTALKING_API_KEY=
@@ -84,6 +85,11 @@ and `infra/env/prod.env.example`. Phone numbers are normalised with `SMS_DEFAULT
 counts characters. `SMS_FROM_NAME` fills an empty message sender, but neither the mock nor the
 Africa's Talking provider uses it (Africa's Talking sends `AFRICASTALKING_SENDER_ID`). Each provider
 call is bounded by `SMS_SEND_TIMEOUT`.
+
+`SMS_REQUIRE_VERIFIED_PHONE` (default `true`) sends announcement SMS only to numbers people have
+verified with a code in Settings → Notifications; the others still get the email. Set it to `false`
+to send to every saved number. Verification is offered either way (see
+[notifications](notifications.md#phone-verification)).
 
 The SMS worker uses the shared `NOTIFICATION_DELIVERY_WORKER_ENABLED`,
 `NOTIFICATION_DELIVERY_WORKER_INTERVAL` (default `3s`) and `NOTIFICATION_DELIVERY_BATCH_SIZE`

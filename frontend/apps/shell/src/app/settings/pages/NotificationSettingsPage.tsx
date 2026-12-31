@@ -47,6 +47,11 @@ export default function NotificationSettingsPage() {
 
   const savedPhone = notificationPreferences?.phone_number ?? "";
   const phoneVerified = Boolean(notificationPreferences?.phone_verified);
+  // Older servers do not send the flag; they did not require verification.
+  const verificationRequired = Boolean(
+    (notificationPreferences as { phone_verification_required?: boolean } | undefined)
+      ?.phone_verification_required,
+  );
   const phoneEdited = phoneNumber.trim() !== savedPhone.trim();
   const resendWait = codeSent
     ? Math.max(0, Math.ceil((Date.parse(codeSent.resend_after) - now) / 1000))
@@ -189,14 +194,18 @@ export default function NotificationSettingsPage() {
           {savedPhone && !phoneEdited && !phoneVerified ? (
             <div className="settings-phone-verification" aria-live="polite">
               <InlineNotification
-                kind="warning"
+                kind={verificationRequired ? "warning" : "info"}
                 lowContrast
                 hideCloseButton
-                title="Verify your number to get SMS"
+                title={
+                  verificationRequired ? "Verify your number to get SMS" : "Verify your number"
+                }
                 subtitle={
                   codeSent
                     ? `We sent a 6-digit code to ${codeSent.sent_to}. It expires in 10 minutes.`
-                    : "We will send a 6-digit code to this number. Until you verify it, messages reach you by email only."
+                    : verificationRequired
+                      ? "We will send a 6-digit code to this number. Until you verify it, messages reach you by email only."
+                      : "Optional: we will send a 6-digit code to confirm this number is yours."
                 }
               />
 

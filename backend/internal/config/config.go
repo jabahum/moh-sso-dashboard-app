@@ -263,6 +263,9 @@ type SMSConfig struct {
 	FromName           string        `mapstructure:"SMS_FROM_NAME"`
 	MaxLength          int           `mapstructure:"SMS_MAX_LENGTH"`
 	SendTimeout        time.Duration `mapstructure:"SMS_SEND_TIMEOUT"`
+	// RequireVerifiedPhone sends announcement SMS only to numbers their owner
+	// has verified with a code.
+	RequireVerifiedPhone bool `mapstructure:"SMS_REQUIRE_VERIFIED_PHONE"`
 
 	AfricasTalkingUsername string `mapstructure:"AFRICASTALKING_USERNAME"`
 	AfricasTalkingAPIKey   string `mapstructure:"AFRICASTALKING_API_KEY"`
@@ -416,6 +419,7 @@ func setDefaults() {
 	viper.SetDefault("SMS_FROM_NAME", "MOH")
 	viper.SetDefault("SMS_MAX_LENGTH", 160)
 	viper.SetDefault("SMS_SEND_TIMEOUT", "10s")
+	viper.SetDefault("SMS_REQUIRE_VERIFIED_PHONE", true)
 }
 
 func envBindings() map[string]string {
@@ -549,6 +553,7 @@ func envBindings() map[string]string {
 		"SMS_FROM_NAME":                         "SMS_FROM_NAME",
 		"SMS_MAX_LENGTH":                        "SMS_MAX_LENGTH",
 		"SMS_SEND_TIMEOUT":                      "SMS_SEND_TIMEOUT",
+		"SMS_REQUIRE_VERIFIED_PHONE":            "SMS_REQUIRE_VERIFIED_PHONE",
 		"AFRICASTALKING_USERNAME":               "AFRICASTALKING_USERNAME",
 		"AFRICASTALKING_API_KEY":                "AFRICASTALKING_API_KEY",
 		"AFRICASTALKING_SENDER_ID":              "AFRICASTALKING_SENDER_ID",

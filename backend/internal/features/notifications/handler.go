@@ -482,7 +482,7 @@ func (h *Handler) GetNotificationPreferences(c *gin.Context) {
 		return
 	}
 
-	response.OK(c, http.StatusOK, toNotificationPreferencesResponse(preferences))
+	response.OK(c, http.StatusOK, h.preferencesResponse(preferences))
 }
 
 func (h *Handler) auditDeliveryAction(
@@ -581,7 +581,7 @@ func (h *Handler) UpdateNotificationPreferences(c *gin.Context) {
 		return
 	}
 
-	response.OK(c, http.StatusOK, toNotificationPreferencesResponse(preferences))
+	response.OK(c, http.StatusOK, h.preferencesResponse(preferences))
 }
 
 /* =========================================================

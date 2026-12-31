@@ -61,6 +61,7 @@ type PhoneVerificationService struct {
 	codes        prefs.PhoneVerificationRepository
 	sms          SMSService
 	platformName string
+	required     bool
 	now          func() time.Time
 	newCode      func() (string, error)
 }
@@ -70,13 +71,18 @@ func NewPhoneVerificationService(
 	codes prefs.PhoneVerificationRepository,
 	sms SMSService,
 	platformName string,
+	required bool,
 ) *PhoneVerificationService {
 	if strings.TrimSpace(platformName) == "" {
 		platformName = "the portal"
 	}
 	return &PhoneVerificationService{preferences: preferences, codes: codes, sms: sms,
-		platformName: strings.TrimSpace(platformName), now: time.Now, newCode: randomVerificationCode}
+		platformName: strings.TrimSpace(platformName), required: required, now: time.Now, newCode: randomVerificationCode}
 }
+
+// Required reports whether announcement SMS reaches only verified numbers
+// (SMS_REQUIRE_VERIFIED_PHONE). Verification is offered either way.
+func (s *PhoneVerificationService) Required() bool { return s != nil && s.required }
 
 // SendCode sends a new code to the person's saved phone number.
 func (s *PhoneVerificationService) SendCode(ctx context.Context, userID string) (PhoneVerificationSent, error) {

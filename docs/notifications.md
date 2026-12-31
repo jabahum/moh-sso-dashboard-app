@@ -142,8 +142,10 @@ and enters it (`POST /api/v1/notifications/preferences/phone/verify` with `{"cod
 - Saving a different number clears the verification. A code sent before the number changed is
   refused.
 - Without SMS configured (`SMS_ENABLED`), the endpoints answer `503` and nobody can verify.
-- Announcement SMS (announcements module v0.7.0 and later) skips numbers that are not verified;
-  those people still get the email.
+- With `SMS_REQUIRE_VERIFIED_PHONE=true` (the default), announcement SMS (announcements module
+  v0.7.0 and later) skips numbers that are not verified; those people still get the email. With
+  `false`, every saved number gets SMS and verifying is optional. Preferences responses carry
+  `phone_verification_required` so the settings page can say which applies.
 
 ### Retention
 

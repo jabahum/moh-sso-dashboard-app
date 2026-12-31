@@ -64,7 +64,7 @@ func (h *Handler) ConfirmPhoneVerificationCode(c *gin.Context) {
 		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to fetch notification preferences")
 		return
 	}
-	response.OK(c, http.StatusOK, toNotificationPreferencesResponse(preferences))
+	response.OK(c, http.StatusOK, h.preferencesResponse(preferences))
 }
 
 func (h *Handler) failPhoneVerification(c *gin.Context, err error) {
@@ -82,4 +82,12 @@ func (h *Handler) failPhoneVerification(c *gin.Context, err error) {
 	default:
 		response.Fail(c, http.StatusBadGateway, "PHONE_VERIFICATION_ERROR", "The verification code could not be sent or checked; try again shortly")
 	}
+}
+
+// preferencesResponse adds whether verification is required to the person's
+// preferences.
+func (h *Handler) preferencesResponse(preferences service.NotificationPreferences) NotificationPreferencesResponse {
+	res := toNotificationPreferencesResponse(preferences)
+	res.PhoneVerificationRequired = h.PhoneVerification.Required()
+	return res
 }

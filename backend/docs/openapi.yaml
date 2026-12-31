@@ -4298,6 +4298,8 @@ components:
           type: boolean
         phone_number:
           type: string
+        phone_verification_required:
+          type: boolean
         phone_verified:
           type: boolean
         quiet_hours_end:

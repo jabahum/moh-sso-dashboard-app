@@ -324,6 +324,7 @@ func buildServices(deps serviceDependencies) services {
 			deps.Repositories.PhoneVerification,
 			smsService,
 			deps.Config.Notification.PlatformName,
+			deps.Config.SMS.RequireVerifiedPhone,
 		),
 		Auth:                    authService,
 		Audit:                   auditService,

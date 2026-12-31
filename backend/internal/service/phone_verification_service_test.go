@@ -64,7 +64,7 @@ func verificationFixture(phone string, verified bool) (*PhoneVerificationService
 	now := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
 	codes, sms := &fakeCodes{}, &fakeSMS{enabled: true}
 	s := NewPhoneVerificationService(&fakePreferences{row: prefs.NotificationPreference{UserID: "u1",
-		PhoneNumber: sql.NullString{String: phone, Valid: phone != ""}, PhoneVerified: verified}}, codes, sms, "Portal")
+		PhoneNumber: sql.NullString{String: phone, Valid: phone != ""}, PhoneVerified: verified}}, codes, sms, "Portal", true)
 	s.now = func() time.Time { return now }
 	s.newCode = func() (string, error) { return "042817", nil }
 	return s, codes, sms, &now
