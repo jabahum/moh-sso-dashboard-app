@@ -51,15 +51,17 @@ type TestSMSResponse struct {
 }
 
 type NotificationPreferencesResponse struct {
-	UserID          string `json:"user_id"`
-	EmailEnabled    bool   `json:"email_enabled"`
-	SMSEnabled      bool   `json:"sms_enabled"`
-	PhoneNumber     string `json:"phone_number,omitempty"`
-	PhoneVerified   bool   `json:"phone_verified"`
-	QuietHoursStart string `json:"quiet_hours_start,omitempty"`
-	QuietHoursEnd   string `json:"quiet_hours_end,omitempty"`
-	CreatedAt       string `json:"created_at,omitempty"`
-	UpdatedAt       string `json:"updated_at,omitempty"`
+	UserID        string `json:"user_id"`
+	EmailEnabled  bool   `json:"email_enabled"`
+	SMSEnabled    bool   `json:"sms_enabled"`
+	PhoneNumber   string `json:"phone_number,omitempty"`
+	PhoneVerified bool   `json:"phone_verified"`
+	// PhoneVerificationRequired: announcement SMS reaches only verified numbers.
+	PhoneVerificationRequired bool   `json:"phone_verification_required"`
+	QuietHoursStart           string `json:"quiet_hours_start,omitempty"`
+	QuietHoursEnd             string `json:"quiet_hours_end,omitempty"`
+	CreatedAt                 string `json:"created_at,omitempty"`
+	UpdatedAt                 string `json:"updated_at,omitempty"`
 }
 
 type UpdateNotificationPreferencesRequest struct {

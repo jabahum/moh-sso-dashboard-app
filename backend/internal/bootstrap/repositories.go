@@ -32,6 +32,7 @@ type repositories struct {
 	Notifications           notificationsRepo.NotificationsRepository
 	NotificationDelivery    notificationDeliveryRepo.NotificationDeliveryRepository
 	NotificationPreferences notificationPreferencesRepo.NotificationPreferencesRepository
+	PhoneVerification       notificationPreferencesRepo.PhoneVerificationRepository
 	NotificationAdmin       notificationAdminRepo.Repository
 	Documents               documentRepo.DocumentRepository
 	DocumentFiles           documentRepo.FileRepository
@@ -78,6 +79,7 @@ func buildRepositories(
 		Notifications:           notificationsRepo.NewNotificationsRepository(store, *appLogger),
 		NotificationDelivery:    notificationDeliveryRepo.NewNotificationDeliveryRepository(store, *appLogger),
 		NotificationPreferences: notificationPreferencesRepo.NewNotificationPreferencesRepository(store),
+		PhoneVerification:       notificationPreferencesRepo.NewPhoneVerificationRepository(store),
 		NotificationAdmin:       notificationAdminRepo.NewRepository(store),
 		Documents:               documentRepo.NewDocumentRepository(cfg, store, *appLogger),
 		DocumentFiles:           documentRepo.NewFileRepository(),

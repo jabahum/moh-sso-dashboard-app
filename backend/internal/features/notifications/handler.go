@@ -20,6 +20,8 @@ import (
 type Handler struct {
 	NotificationsSvc service.NotificationsService
 	auditService     *service.AuditService
+	// PhoneVerification (optional) confirms people's phone numbers by SMS code.
+	PhoneVerification *service.PhoneVerificationService
 }
 
 func NewHandler(
@@ -480,7 +482,7 @@ func (h *Handler) GetNotificationPreferences(c *gin.Context) {
 		return
 	}
 
-	response.OK(c, http.StatusOK, toNotificationPreferencesResponse(preferences))
+	response.OK(c, http.StatusOK, h.preferencesResponse(preferences))
 }
 
 func (h *Handler) auditDeliveryAction(
@@ -579,7 +581,7 @@ func (h *Handler) UpdateNotificationPreferences(c *gin.Context) {
 		return
 	}
 
-	response.OK(c, http.StatusOK, toNotificationPreferencesResponse(preferences))
+	response.OK(c, http.StatusOK, h.preferencesResponse(preferences))
 }
 
 /* =========================================================

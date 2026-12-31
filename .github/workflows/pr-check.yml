@@ -248,6 +248,7 @@ jobs:
           go test ./internal/bootstrap -run TestStartupSyncLockLetsOneReplicaRunIt
           go test ./internal/repository/email -run TestEmailOutboxPostgres
           go test ./internal/repository/notification_delivery -run 'TestCreateBatchQueuesAllOrNothing|TestAttachmentBlobsRoundTrip|TestRecallAnnouncementWithdrawsOnlyUnsentSends'
+          go test ./internal/repository/notification_preferences -run TestPhoneVerificationMarksOnlyTheSavedNumber
 
       - name: Surveillance import normalization
         run: python3 infra/scripts/test-load-surveillance.py
