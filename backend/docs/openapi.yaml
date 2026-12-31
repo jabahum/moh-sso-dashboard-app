@@ -25850,7 +25850,6 @@ paths:
         - rbac:read
   /api/v1/admin/rbac/sync/apply:
     post:
-      description: 'Explicit route permission: rbac:write. Additional group/system access checks may apply.'
       operationId: post_api_v1_admin_rbac_sync_apply
       requestBody:
         content:
@@ -25938,8 +25937,6 @@ paths:
       tags:
         - admin-rbac
       x-go-handler: github.com/moh-sso-dashboard/internal/features/rbac.(*Handler).ApplySync
-      x-route-permissions:
-        - rbac:write
   /api/v1/admin/rbac/sync/preview:
     post:
       description: 'Explicit route permission: rbac:read. Additional group/system access checks may apply.'

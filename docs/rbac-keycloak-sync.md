@@ -66,7 +66,7 @@ The shipped environment templates override several of these. `infra/env/dev.env.
 Startup order (`backend/internal/bootstrap/rbac_sync.go`):
 
 1. Apply the curated portal RBAC seed, if enabled. This includes seed groups and health-context seed data.
-2. Sync systems, roles and groups (with their memberships and role mappings) from the local Keycloak realm export, if enabled.
+2. Sync systems, roles and groups (with their role mappings, and their memberships when the export includes users) from the local Keycloak realm export, if enabled.
 3. Sync systems, roles and groups (with their members, realm-role and client-role mappings) from live Keycloak, if enabled and a Keycloak admin client is configured.
 4. Sync Keycloak users into the local portal DB user cache, if enabled. This step is skipped in the core-only profile.
 5. Push to Keycloak, if enabled. This creates missing portal-defined clients, client roles and realm roles, updates the portal attributes on registered clients, and ensures the configured realm-role composites (for example the `user` defaults).

@@ -9,15 +9,15 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/moh-sso-dashboard/internal/authz"
-	systemrbac "github.com/moh-sso-dashboard/internal/features/system_rbac"
 	"github.com/moh-sso-dashboard/internal/http/response"
 	"github.com/moh-sso-dashboard/module"
 )
 
-func (s *Service) skipManifestStartup(ctx context.Context, clientID string) (bool, error) {
-	if !systemrbac.IsStartupDiscovery(ctx) {
-		return false, nil
-	}
+// skipManifestManaged reports whether a system was imported from an
+// application manifest. The manifest owns it, its roles and access, so no
+// sync (at startup, from Keycloak or from an uploaded export) changes it:
+// overwriting its stored settings would also take a live one offline.
+func (s *Service) skipManifestManaged(ctx context.Context, clientID string) (bool, error) {
 	repository, ok := s.repository.(manifestRepository)
 	if !ok {
 		return false, nil

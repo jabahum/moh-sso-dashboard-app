@@ -31,7 +31,7 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 		rbac.GET("/drift", middleware.RequirePermission(authz.PermissionRBACRead), handler.GetDrift)
 		rbac.POST("/drift/realm-export", middleware.RequirePermission(authz.PermissionRBACRead), handler.DriftFromRealmExport)
 		rbac.POST("/sync/preview", middleware.RequirePermission(authz.PermissionRBACRead), handler.PreviewSync)
-		rbac.POST("/sync/apply", middleware.RequirePermission(authz.PermissionRBACWrite), sensitiveWriteLimit, handler.ApplySync)
+		rbac.POST("/sync/apply", middleware.RequireAllPermissions(authz.PermissionRBACWrite, authz.PermissionRBACRolesWrite), sensitiveWriteLimit, handler.ApplySync)
 		rbac.GET("/effective-access/users/:userId", middleware.RequirePermission(authz.PermissionRBACRead), handler.GetEffectiveAccess)
 		rbac.GET("/user-access/assignable", middleware.RequirePermission(authz.PermissionRBACRead), handler.ListAssignableUserAccess)
 		rbac.GET("/user-access/applications", middleware.RequirePermission(authz.PermissionRBACRead), middleware.RequirePermission(authz.PermissionUsersRead), handler.ListUserApplications)
