@@ -6,7 +6,9 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/moh-sso-dashboard/internal/authz"
 	"github.com/moh-sso-dashboard/internal/keycloak"
 )
 
@@ -35,7 +37,40 @@ var ErrApplicationsUnavailable = errors.New("application access cannot be listed
 
 const applicationLookups = 6
 
+// userApplicationsTTL is how long the list of who can open which application
+// is reused. Building it reads every access role's holders from Keycloak; the
+// portal's own role and RBAC changes clear it at once (authz.AccessGeneration).
+const userApplicationsTTL = 30 * time.Second
+
+type userApplicationsCache struct {
+	sync.Mutex
+	response   UserApplicationsResponse
+	generation uint64
+	expires    time.Time
+	filled     bool
+}
+
 func (s *Service) ListUserApplications(ctx context.Context) (UserApplicationsResponse, error) {
+	generation := authz.AccessGeneration()
+	s.userApps.Lock()
+	if s.userApps.filled && s.userApps.generation == generation && time.Now().Before(s.userApps.expires) {
+		response := s.userApps.response
+		s.userApps.Unlock()
+		return response, nil
+	}
+	s.userApps.Unlock()
+	response, err := s.listUserApplications(ctx)
+	if err != nil {
+		return UserApplicationsResponse{}, err
+	}
+	s.userApps.Lock()
+	s.userApps.response, s.userApps.generation = response, generation
+	s.userApps.expires, s.userApps.filled = time.Now().Add(userApplicationsTTL), true
+	s.userApps.Unlock()
+	return response, nil
+}
+
+func (s *Service) listUserApplications(ctx context.Context) (UserApplicationsResponse, error) {
 	members, ok := s.keycloakRoles.(KeycloakRoleMembers)
 	if !ok || members == nil {
 		return UserApplicationsResponse{}, ErrApplicationsUnavailable
@@ -46,23 +81,23 @@ func (s *Service) ListUserApplications(ctx context.Context) (UserApplicationsRes
 		return UserApplicationsResponse{}, err
 	}
 
+	working, err := s.repository.ListWorkingAccessRoles(ctx)
+	if err != nil {
+		return UserApplicationsResponse{}, err
+	}
 	type grant struct{ clientID, role string }
 	applications := make([]UserApplication, 0, len(systems))
 	accessRoles := make(map[grant]bool)
 	for _, system := range systems {
 		clientID := strings.TrimSpace(system.ClientID)
-		if !system.Enabled || clientID == "" {
-			continue
-		}
-		detail, err := s.repository.GetSystem(ctx, clientID)
-		if err != nil || len(detail.AccessRoles) == 0 {
+		if !system.Enabled || clientID == "" || len(working[clientID]) == 0 {
 			continue
 		}
 		applications = append(applications, UserApplication{
 			ClientID:    clientID,
-			DisplayName: firstNonEmpty(detail.DisplayName, system.DisplayName, clientID),
+			DisplayName: firstNonEmpty(system.DisplayName, clientID),
 		})
-		for _, role := range detail.AccessRoles {
+		for _, role := range working[clientID] {
 			if role = normalize(role); role != "" {
 				accessRoles[grant{clientID, role}] = true
 			}

@@ -170,7 +170,7 @@ func Run() {
 	}
 
 	authzResolver := authz.NewCompositeResolver(
-		authz.NewDBResolver(dbs.Primary),
+		authz.NewCachedResolver(authz.NewDBResolver(dbs.Primary), authz.AccessCacheTTL),
 		authz.NewStaticResolver(),
 	)
 

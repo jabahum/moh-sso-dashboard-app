@@ -282,14 +282,61 @@ func (r *postgresRepository) ListSystemRoles(ctx context.Context, clientID strin
 		); err != nil {
 			return nil, err
 		}
-		permissions, err := r.listPermissionsForSystemRole(ctx, role.ID)
-		if err != nil {
-			return nil, err
-		}
-		role.Permissions = permissions
 		roles = append(roles, role)
 	}
-	return roles, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	// Every role's permissions in one query, after the role rows are closed.
+	byRole, err := r.permissionsForSystemRoles(ctx, clientID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range roles {
+		roles[i].Permissions = byRole[roles[i].ID]
+		if roles[i].Permissions == nil {
+			roles[i].Permissions = []Permission{}
+		}
+	}
+	return roles, nil
+}
+
+// permissionsForSystemRoles returns the permissions of each of an
+// application's roles, by role ID.
+func (r *postgresRepository) permissionsForSystemRoles(ctx context.Context, clientID string) (map[string][]Permission, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		WITH usage AS (
+			SELECT p.id,
+			       (SELECT COUNT(DISTINCT system_role_id) FROM ihp_system_role_permissions WHERE permission_id = p.id)::int AS system_roles,
+			       (SELECT COUNT(DISTINCT realm_role) FROM ihp_realm_role_permissions WHERE permission_id = p.id)::int AS realm_roles
+			FROM ihp_permissions p
+		)
+		SELECT srp.system_role_id::text, p.id::text, p.permission_key, COALESCE(p.display_name, ''), COALESCE(p.description, ''),
+		       COALESCE(p.category, ''), COALESCE(p.status, 'active'), u.system_roles, u.realm_roles
+		FROM ihp_system_role_permissions srp
+		JOIN ihp_system_roles sr ON sr.id = srp.system_role_id
+		JOIN ihp_systems s ON s.id = sr.system_id
+		JOIN ihp_permissions p ON p.id = srp.permission_id
+		JOIN usage u ON u.id = p.id
+		WHERE s.client_id = $1
+		ORDER BY p.permission_key
+	`, clientID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byRole := map[string][]Permission{}
+	for rows.Next() {
+		var roleID string
+		var permission Permission
+		if err := rows.Scan(&roleID, &permission.ID, &permission.Key, &permission.DisplayName, &permission.Description,
+			&permission.Category, &permission.Status, &permission.SystemRoleUsageCount, &permission.RealmRoleUsageCount); err != nil {
+			return nil, err
+		}
+		byRole[roleID] = append(byRole[roleID], permission)
+	}
+	return byRole, rows.Err()
 }
 
 func (r *postgresRepository) GetSystemRole(ctx context.Context, roleID string) (SystemRole, error) {
@@ -1466,4 +1513,32 @@ func clearableMetadata(keys []string) any {
 		return nil
 	}
 	return pq.Array(keys)
+}
+
+// ListWorkingAccessRoles returns, in one query, every enabled application's
+// access roles that open it: those whose system role is not switched off.
+func (r *postgresRepository) ListWorkingAccessRoles(ctx context.Context) (map[string][]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT s.client_id, lower(ar.role_name)
+		FROM ihp_system_access_roles ar
+		JOIN ihp_systems s ON s.id = ar.system_id
+		WHERE s.enabled
+		  AND NOT EXISTS (
+			SELECT 1 FROM ihp_system_roles off
+			WHERE off.system_id = s.id AND off.role_name = ar.role_name AND NOT off.enabled)
+		ORDER BY s.client_id, ar.role_name
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var clientID, role string
+		if err := rows.Scan(&clientID, &role); err != nil {
+			return nil, err
+		}
+		out[clientID] = append(out[clientID], role)
+	}
+	return out, rows.Err()
 }

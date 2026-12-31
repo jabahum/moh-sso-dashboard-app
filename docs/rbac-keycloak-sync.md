@@ -74,6 +74,8 @@ Startup order (`backend/internal/bootstrap/rbac_sync.go`):
 
 Startup runs are insert-only: they set up what is new and leave what exists as administrators left it, so a restart never undoes a change made in the console.
 
+One replica at a time runs these steps, under a PostgreSQL advisory lock. A replica that starts while another holds the lock waits for it to finish and then skips its own run, because the run just done covers it. The whole startup sync stops after 5 minutes, so a slow or unreachable Keycloak cannot hold a deploy; with `RBAC_STARTUP_SYNC_FAIL_ON_ERROR=false` the server then starts anyway and logs the failure.
+
 | At startup | New to the database | Already there |
 | --- | --- | --- |
 | System | Added with its access roles | Left alone, access roles included |

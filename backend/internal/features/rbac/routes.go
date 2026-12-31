@@ -9,6 +9,7 @@ import (
 
 func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *ratelimit.Limiter) {
 	rbac := admin.Group("/rbac")
+	rbac.Use(authz.InvalidateAccessOnWrite())
 	sensitiveWriteLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.RBACSensitiveWritePolicy())
 	bulkWriteLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.RBACBulkWritePolicy())
 	manifests := rbac.Group("/application-manifests", middleware.RequireAdmin(), middleware.RequireAllPermissions(authz.PermissionRBACRead, authz.PermissionRBACWrite, authz.PermissionRBACRolesWrite))
