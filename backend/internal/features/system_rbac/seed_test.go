@@ -101,8 +101,8 @@ func TestDefaultSeedIncludesDataStatisticsModuleLauncherMetadata(t *testing.T) {
 				launcherCount++
 			}
 		}
-		if launcherCount != 5 {
-			t.Fatalf("expected five module launcher entries, got %d", launcherCount)
+		if launcherCount != 6 {
+			t.Fatalf("expected six module launcher entries, got %d", launcherCount)
 		}
 		if !schedulerFound {
 			t.Fatal("missing report scheduler module entry")
@@ -322,5 +322,17 @@ func TestConfiguredSeedDoesNotRegisterManifestApplications(t *testing.T) {
 		if manifestOnly[client.Audience] {
 			t.Errorf("the seed must not create %s; it comes from the application's repository", client.ClientID)
 		}
+	}
+}
+
+// The compiled default is the seed file itself, so a server without a seed
+// path set gets exactly what one reading the file gets.
+func TestDefaultSeedIsTheSeedFile(t *testing.T) {
+	file, err := LoadSeedFile("../../../config/system-rbac.seed.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(DefaultSeed(), file) {
+		t.Fatal("DefaultSeed differs from config/system-rbac.seed.yaml")
 	}
 }
