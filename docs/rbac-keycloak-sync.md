@@ -72,7 +72,20 @@ Startup order (`backend/internal/bootstrap/rbac_sync.go`):
 5. Push to Keycloak, if enabled. This creates missing portal-defined clients, client roles and realm roles, updates the portal attributes on registered clients, and ensures the configured realm-role composites (for example the `user` defaults).
 6. Push the seed's service clients to Keycloak, if push is enabled and the seed was applied in step 1. See [Service clients](#service-clients).
 
-Startup runs are insert-only for system configuration: the seed runs first, and later discovery does not overwrite an existing system's metadata. Known portal metadata and permission mappings therefore win over generic Keycloak metadata. Role and permission discovery still runs for existing systems.
+Startup runs are insert-only: they set up what is new and leave what exists as administrators left it, so a restart never undoes a change made in the console.
+
+| At startup | New to the database | Already there |
+| --- | --- | --- |
+| System | Added with its access roles | Left alone, access roles included |
+| System role (seed or Keycloak) | Added, enabled, with the seed's permissions; a Keycloak role listed in `portal.accessRoles` also becomes an access role | Left alone: enabled flag, permissions and access role. The seed can still mark it `serviceOnly`. |
+| Realm role's permissions and system roles | Given once, the first time the seed sees the realm role (recorded in `ihp_rbac_seeded_realm_roles`) | Left alone |
+| Group (seed) | Added with its realm roles, system roles and permissions | Left alone: name, enabled flag, grants and members |
+| Group (Keycloak) | Added, enabled | Name and enabled flag kept; members and roles copied from Keycloak |
+| Health context and group mapping | Added | Left alone: name, enabled flag, scope |
+
+The seed's `groupMemberships` apply only to an explicit `system-rbac seed`; at startup Keycloak owns membership and the live sync copies it.
+
+So a change to the seed reaches an existing database only for new entries. To change an existing role, realm role, group or health context, change it on Admin → RBAC, or ship a migration. `system-rbac seed` (the CLI) and an explicit sync from the console still apply everything, as before.
 
 Group membership can grant inherited realm roles, client roles, and portal group permissions. For the effective-access model, admin workflow, and QA checklist, see [RBAC Groups](./rbac-groups.md).
 

@@ -2,6 +2,7 @@ package rbac
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/url"
@@ -131,19 +132,36 @@ func (s *Service) syncLiveKeycloakGroups(ctx context.Context, source KeycloakGro
 	sort.Strings(systemIDs)
 
 	warnings := make([]string, 0)
+	// At startup an existing group keeps its enabled flag and names: an
+	// administrator may have switched it off to cut its access.
+	known := map[string]Group{}
+	if systemrbac.IsStartupDiscovery(ctx) {
+		current, err := s.repository.ListGroups(ctx)
+		if err != nil {
+			return 0, []string{fmt.Sprintf("Keycloak group sync skipped: %v", err)}
+		}
+		for _, group := range current {
+			known[group.Path] = group
+		}
+	}
 	synced := 0
 	for _, kcGroup := range groups {
 		path := strings.TrimSpace(kcGroup.Path)
 		if path == "" {
 			path = "/" + strings.Trim(strings.TrimSpace(kcGroup.Name), "/")
 		}
-		group, err := s.repository.UpsertGroup(ctx, GroupInput{
+		input := GroupInput{
 			KeycloakGroupID: kcGroup.ID,
 			Path:            path,
 			Name:            kcGroup.Name,
 			DisplayName:     kcGroup.Name,
 			Enabled:         enabledBoolPtr(true),
-		})
+		}
+		if current, ok := known[path]; ok {
+			input.Name, input.DisplayName, input.Description = current.Name, current.DisplayName, current.Description
+			input.Enabled = enabledBoolPtr(current.Enabled)
+		}
+		group, err := s.repository.UpsertGroup(ctx, input)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("group %q metadata sync failed: %v", path, err))
 			continue
@@ -477,7 +495,17 @@ func (s *Service) applyDiscoveredSync(ctx context.Context, preview SyncPreviewRe
 		}
 		response.SystemsSynced++
 
+		// At startup only roles new to the portal are added (with their access
+		// role): existing ones keep the enabled flag, permissions and access
+		// roles administrators gave them.
+		existing, err := s.startupRoleNames(ctx, system.ClientID)
+		if err != nil {
+			return SyncApplyResponse{}, err
+		}
 		for _, role := range system.Roles {
+			if existing[normalize(role.Name)] {
+				continue
+			}
 			systemRole, err := s.repository.UpsertSystemRole(ctx, system.ClientID, RoleInput{
 				Name:        role.Name,
 				Description: role.Description,
@@ -682,4 +710,21 @@ func (s *Service) PushServiceClientsToKeycloak(
 		return result, errors.Join(append(failures, err)...)
 	}
 	return result, errors.Join(failures...)
+}
+
+// startupRoleNames lists the roles a system already has, at startup only;
+// elsewhere it is empty, so an explicit sync updates every role as before.
+func (s *Service) startupRoleNames(ctx context.Context, clientID string) (map[string]bool, error) {
+	names := map[string]bool{}
+	if !systemrbac.IsStartupDiscovery(ctx) {
+		return names, nil
+	}
+	roles, err := s.repository.ListSystemRoles(ctx, clientID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	for _, role := range roles {
+		names[normalize(role.Name)] = true
+	}
+	return names, nil
 }
