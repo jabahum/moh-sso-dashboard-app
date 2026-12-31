@@ -41,6 +41,8 @@ Those mappings live in the portal RBAC database and are seeded from:
 backend/config/system-rbac.seed.yaml
 ```
 
+The server also carries this file inside its binary and uses that copy when `RBAC_STARTUP_SEED_PATH` is empty. There is no second copy to keep in step: edit the YAML file only.
+
 If roles sync from Keycloak but permissions are empty, it usually means the Keycloak catalog was synced but the portal RBAC seed/mapping was not applied.
 
 ## Startup sync

@@ -16,9 +16,6 @@ type Querier interface {
 	ArchiveDocumentTemplate(ctx context.Context, id uuid.UUID) error
 	ArchiveDocumentTemplateColumn(ctx context.Context, id uuid.UUID) error
 	ArchiveDocumentTemplateSheet(ctx context.Context, id uuid.UUID) error
-	AssignIHPPermissionToRealmRole(ctx context.Context, arg AssignIHPPermissionToRealmRoleParams) error
-	AssignIHPPermissionToSystemRole(ctx context.Context, arg AssignIHPPermissionToSystemRoleParams) error
-	AssignIHPSystemAccessRole(ctx context.Context, arg AssignIHPSystemAccessRoleParams) error
 	CancelNotificationDelivery(ctx context.Context, id uuid.UUID) error
 	CancelProcess(ctx context.Context, id uuid.UUID) error
 	ClaimEmailOutboxBatch(ctx context.Context, limit int32) ([]EmailOutbox, error)
@@ -124,7 +121,6 @@ type Querier interface {
 	GetFacilityByNameAndDistrict(ctx context.Context, arg GetFacilityByNameAndDistrictParams) (Facility, error)
 	GetFacilityMetricBySourceRecordID(ctx context.Context, sourceRecordID sql.NullString) (FacilityWeeklyMetric, error)
 	GetFacilityWeeklyMetricByID(ctx context.Context, id uuid.UUID) (FacilityWeeklyMetric, error)
-	GetIHPSystemByClientID(ctx context.Context, clientID string) (IhpSystem, error)
 	GetImportBatchByID(ctx context.Context, id uuid.UUID) (SurveillanceImportBatch, error)
 	GetInboxNotification(ctx context.Context, arg GetInboxNotificationParams) (GetInboxNotificationRow, error)
 	GetIndicatorByID(ctx context.Context, id uuid.UUID) (Indicator, error)
@@ -187,7 +183,6 @@ type Querier interface {
 	// The newest outbox email for each of the given email deliveries.
 	ListEmailOutboxForDeliveries(ctx context.Context, deliveryIds []string) ([]ListEmailOutboxForDeliveriesRow, error)
 	ListEmailOutboxPendingDue(ctx context.Context, limit int32) ([]EmailOutbox, error)
-	ListEnabledIHPSystems(ctx context.Context) ([]IhpSystem, error)
 	ListEpiWeeksByYear(ctx context.Context, epiYear int32) ([]EpiWeek, error)
 	ListFacilities(ctx context.Context) ([]ListFacilitiesRow, error)
 	ListFacilitiesByDistrict(ctx context.Context, districtID uuid.NullUUID) ([]Facility, error)
@@ -199,12 +194,6 @@ type Querier interface {
 	ListFacilityWeeklyDiseaseMetricsByWeekAndDiseaseInHealthContext(ctx context.Context, arg ListFacilityWeeklyDiseaseMetricsByWeekAndDiseaseInHealthContextParams) ([]ListFacilityWeeklyDiseaseMetricsByWeekAndDiseaseInHealthContextRow, error)
 	ListFacilityWeeklyDiseaseMetricsByWeekInHealthContext(ctx context.Context, arg ListFacilityWeeklyDiseaseMetricsByWeekInHealthContextParams) ([]ListFacilityWeeklyDiseaseMetricsByWeekInHealthContextRow, error)
 	ListFacilityWeeklyIndicatorMetricsByWeek(ctx context.Context, epiWeekID uuid.UUID) ([]ListFacilityWeeklyIndicatorMetricsByWeekRow, error)
-	ListIHPAccessibleSystemsForClientRoles(ctx context.Context, arg ListIHPAccessibleSystemsForClientRolesParams) ([]ListIHPAccessibleSystemsForClientRolesRow, error)
-	ListIHPPermissions(ctx context.Context) ([]IhpPermission, error)
-	ListIHPPermissionsForRealmRoles(ctx context.Context, realmRoles []string) ([]string, error)
-	ListIHPPermissionsForSystemRoles(ctx context.Context, arg ListIHPPermissionsForSystemRolesParams) ([]string, error)
-	ListIHPSystemRoles(ctx context.Context, clientID string) ([]IhpSystemRole, error)
-	ListIHPSystems(ctx context.Context) ([]IhpSystem, error)
 	ListImportBatches(ctx context.Context) ([]SurveillanceImportBatch, error)
 	ListImportRawRowsByBatch(ctx context.Context, batchID uuid.UUID) ([]SurveillanceImportRawRow, error)
 	// =====================================================
@@ -284,9 +273,6 @@ type Querier interface {
 	RecentFailedSignIns(ctx context.Context, arg RecentFailedSignInsParams) ([]RecentFailedSignInsRow, error)
 	// Create a local row for a first sign-in; retain existing profile/access fields.
 	RecordUserLogin(ctx context.Context, arg RecordUserLoginParams) error
-	RemoveIHPPermissionFromRealmRole(ctx context.Context, arg RemoveIHPPermissionFromRealmRoleParams) error
-	RemoveIHPPermissionFromSystemRole(ctx context.Context, arg RemoveIHPPermissionFromSystemRoleParams) error
-	RemoveIHPSystemAccessRole(ctx context.Context, arg RemoveIHPSystemAccessRoleParams) error
 	ReorderDocumentTemplateColumns(ctx context.Context, arg ReorderDocumentTemplateColumnsParams) error
 	ReorderDocumentTemplateSheets(ctx context.Context, arg ReorderDocumentTemplateSheetsParams) error
 	// An administrator's retry puts a FAILED email back in the queue with a fresh
@@ -340,9 +326,6 @@ type Querier interface {
 	UpsertFacilityByNameDistrict(ctx context.Context, arg UpsertFacilityByNameDistrictParams) (Facility, error)
 	UpsertFacilityWeeklyDiseaseMetric(ctx context.Context, arg UpsertFacilityWeeklyDiseaseMetricParams) (FacilityWeeklyMetric, error)
 	UpsertFacilityWeeklyIndicatorMetric(ctx context.Context, arg UpsertFacilityWeeklyIndicatorMetricParams) (FacilityWeeklyMetric, error)
-	UpsertIHPPermission(ctx context.Context, arg UpsertIHPPermissionParams) (IhpPermission, error)
-	UpsertIHPSystem(ctx context.Context, arg UpsertIHPSystemParams) (IhpSystem, error)
-	UpsertIHPSystemRole(ctx context.Context, arg UpsertIHPSystemRoleParams) (IhpSystemRole, error)
 	UpsertIndicator(ctx context.Context, arg UpsertIndicatorParams) (Indicator, error)
 	UpsertNationalDiseaseWeeklyStatus(ctx context.Context, arg UpsertNationalDiseaseWeeklyStatusParams) (WeeklyStatus, error)
 	UpsertNationalIndicatorWeeklyStatus(ctx context.Context, arg UpsertNationalIndicatorWeeklyStatusParams) (WeeklyStatus, error)
