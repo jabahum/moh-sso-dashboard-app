@@ -1,8 +1,3 @@
 {
-  "releases": {
-    "announcements": {
-      "version": "v0.4.0",
-      "notes": "Publishing only changes the status: the admin notice, email and SMS are queued by the background sender (SendDueNotifications, run by RunScheduledPublisher every interval), which claims each announcement with a lease so it is sent once, returns failures and retries them for up to a day. Publishing an announcement that is already published changes nothing. Publish requests no longer accept attachments. Repository gains ClaimDueNotifications, CompleteNotifications and SetEmailAttachmentsExcluded; Module gains SendDueNotifications. Needs the host's notifications_due_at and email_attachments_excluded columns."
-    }
-  }
+  "releases": {}
 }
