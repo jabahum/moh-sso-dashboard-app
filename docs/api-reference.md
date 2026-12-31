@@ -487,16 +487,23 @@ Mounted under:
 
 Sensitive and bulk writes are rate limited.
 
+The same protected clients (listed under Clients above) cannot be registered,
+retired, suspended or otherwise moved through the lifecycle, switched off,
+given another system type, or deleted here: those calls answer
+`403 PROTECTED_APPLICATION`. Their name and description can still be edited.
+Deleting a system together with its Keycloak client also needs `clients:write`
+(`403 KEYCLOAK_CLIENT_FORBIDDEN`).
+
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/systems` | `rbac:read` | List portal systems. |
-| `POST` | `/systems` | `rbac:write` | Register a system. |
+| `POST` | `/systems` | `rbac:write` | Register a system. The client ID is 1–100 letters, digits, `_`, `.`, `:` or `-`, starting with a letter or digit. |
 | `GET` | `/systems/:clientId` | `rbac:read` | Get system metadata. |
-| `PUT` | `/systems/:clientId` | `rbac:write` | Update system metadata. |
-| `POST` | `/systems/:clientId/lifecycle` | Checked in the service: `rbac:write` to configure, `rbac:roles:write` to approve | Transition a system's lifecycle state. |
+| `PUT` | `/systems/:clientId` | `rbac:write`; also `rbac:roles:write` to change the launch URL, authenticated launch URL, type or launch mode of a live (active and enabled) system, else `403 APPROVAL_REQUIRED` | Update system metadata. |
+| `POST` | `/systems/:clientId/lifecycle` | `rbac:write` to configure; `rbac:roles:write` as well to approve or activate | Transition a system's lifecycle state. |
 | `GET` | `/systems/:clientId/roles` | `rbac:read` | List system roles. |
 | `POST` | `/systems/:clientId/roles` | `rbac:roles:write` | Create system role. |
-| `POST` | `/systems/:clientId/roles/from-template` | `rbac:roles:write` | Create role from template. |
+| `POST` | `/systems/:clientId/roles/from-template` | `rbac:roles:write`, `rbac:permissions:write` | Create a new role with the template's permissions. `409 ROLE_EXISTS` if the role name is taken: a template never changes an existing role. |
 | `POST` | `/systems/:clientId/access-roles` | `rbac:roles:write` | Add access role. |
 | `DELETE` | `/systems/:clientId/access-roles/:roleName` | `rbac:roles:write` | Remove access role. |
 | `POST` | `/application-manifests/validate` | Admin, plus `rbac:read`, `rbac:write`, and `rbac:roles:write` | Validate an application manifest. |

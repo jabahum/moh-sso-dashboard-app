@@ -26,6 +26,9 @@ func (s *Service) TransitionSystem(ctx context.Context, clientID string, input L
 	if !core.IsApplicationLifecycleStatus(input.Status) {
 		return System{}, fmt.Errorf("%w: unknown lifecycle status", ErrInvalidInput)
 	}
+	if s.isProtectedApplication(clientID) {
+		return System{}, ErrProtectedApplication
+	}
 	allowed := core.CanManageApplicationLifecycle(core.LifecycleActor{
 		Subject:      actor.UserID,
 		CanConfigure: actor.HasPermission(authz.PermissionRBACWrite),

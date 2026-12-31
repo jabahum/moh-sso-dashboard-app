@@ -280,6 +280,7 @@ func buildServices(deps serviceDependencies) services {
 	userService.SetServiceOnlyRoleChecker(rbacService)
 	userService.SetAccessRoleRemovalHook(newIdentitySyncRevocationHook(deps.Config, deps.Databases.Primary, deps.AdminKeycloak))
 	rbacService.SetKeycloakGroupMembershipManager(deps.AdminKeycloak)
+	rbacService.SetProtectedClients(deps.Config.IsProtectedClient)
 	rbacService.SetKeycloakClientRemover(deps.AdminKeycloak)
 	if deps.AdminKeycloak != nil {
 		rbacService.SetKeycloakClientRoles(deps.AdminKeycloak)

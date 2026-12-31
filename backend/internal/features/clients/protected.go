@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -19,11 +18,6 @@ import (
 // out the portal's own credentials, so the clients API refuses every write to it.
 var ErrProtectedClient = errors.New("client is used by the portal or by Keycloak itself")
 
-// keycloakBuiltInClients are created by Keycloak in every realm.
-var keycloakBuiltInClients = []string{
-	"account", "account-console", "admin-cli", "broker", "realm-management", "security-admin-console",
-}
-
 // adminClientID is the client the portal administers Keycloak with.
 func (s *Service) adminClientID() string {
 	if s == nil || s.cfg == nil {
@@ -33,21 +27,7 @@ func (s *Service) adminClientID() string {
 }
 
 func (s *Service) isProtectedClient(clientID string) bool {
-	clientID = strings.TrimSpace(clientID)
-	if clientID == "" {
-		return false
-	}
-	protected := append([]string{}, keycloakBuiltInClients...)
-	if s.cfg != nil {
-		protected = append(protected, s.cfg.KeycloakWebClientID, s.cfg.KeycloakAdminClientID,
-			s.cfg.PlatformAuthClientID, s.cfg.HealthBIKeycloakClientID)
-	}
-	for _, id := range protected {
-		if strings.TrimSpace(id) == clientID {
-			return true
-		}
-	}
-	return false
+	return s.cfg.IsProtectedClient(clientID)
 }
 
 // writableClient returns the client only when the clients API may change it.

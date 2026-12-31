@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -145,8 +146,14 @@ func TestLifecycleHandlerPermissionsAndAudit(t *testing.T) {
 			if res.Code != tc.want {
 				t.Fatalf("got %d: %s", res.Code, res.Body.String())
 			}
-			if len(repo.events) != 1 || repo.events[0].ActorUserID != "actor" {
+			// Without rbac:write the route refuses before the service; the
+			// service audits every decision it makes.
+			reachesService := slices.Contains(tc.permissions, authz.PermissionRBACWrite)
+			if reachesService && (len(repo.events) != 1 || repo.events[0].ActorUserID != "actor") {
 				t.Fatalf("missing attributable audit: %+v", repo.events)
+			}
+			if !reachesService && len(repo.events) != 0 {
+				t.Fatalf("route let a non-writer reach the service: %+v", repo.events)
 			}
 			if tc.want == http.StatusForbidden && repo.system.LifecycleStatus != "validated" {
 				t.Fatal("denied transition changed state")

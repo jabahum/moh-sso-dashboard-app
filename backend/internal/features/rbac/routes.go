@@ -22,7 +22,7 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 		rbac.GET("/systems", middleware.RequirePermission(authz.PermissionRBACRead), handler.ListSystems)
 		rbac.GET("/systems/:clientId", middleware.RequirePermission(authz.PermissionRBACRead), handler.GetSystem)
 		rbac.PUT("/systems/:clientId", middleware.RequirePermission(authz.PermissionRBACWrite), sensitiveWriteLimit, handler.UpdateSystem)
-		rbac.POST("/systems/:clientId/lifecycle", sensitiveWriteLimit, handler.TransitionSystem)
+		rbac.POST("/systems/:clientId/lifecycle", middleware.RequirePermission(authz.PermissionRBACWrite), sensitiveWriteLimit, handler.TransitionSystem)
 		rbac.GET("/systems/:clientId/keycloak-roles", middleware.RequirePermission(authz.PermissionRBACRead), handler.GetKeycloakAccessRoles)
 		rbac.POST("/systems/:clientId/keycloak-roles", middleware.RequireAllPermissions(authz.PermissionRBACRolesWrite, authz.PermissionClientsWrite), sensitiveWriteLimit, handler.CreateKeycloakAccessRoles)
 		rbac.DELETE("/systems/:clientId", middleware.RequireAllPermissions(authz.PermissionRBACWrite, authz.PermissionRBACRolesWrite), sensitiveWriteLimit, handler.DeleteSystem)
@@ -54,7 +54,7 @@ func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *rate
 
 		rbac.GET("/systems/:clientId/roles", middleware.RequirePermission(authz.PermissionRBACRead), handler.ListSystemRoles)
 		rbac.POST("/systems/:clientId/roles", middleware.RequirePermission(authz.PermissionRBACRolesWrite), sensitiveWriteLimit, handler.CreateSystemRole)
-		rbac.POST("/systems/:clientId/roles/from-template", middleware.RequirePermission(authz.PermissionRBACRolesWrite), sensitiveWriteLimit, handler.CreateRoleFromTemplate)
+		rbac.POST("/systems/:clientId/roles/from-template", middleware.RequireAllPermissions(authz.PermissionRBACRolesWrite, authz.PermissionRBACPermissionsWrite), sensitiveWriteLimit, handler.CreateRoleFromTemplate)
 		rbac.PUT("/roles/:roleId", middleware.RequirePermission(authz.PermissionRBACRolesWrite), sensitiveWriteLimit, handler.UpdateSystemRole)
 		rbac.DELETE("/roles/:roleId", middleware.RequirePermission(authz.PermissionRBACRolesWrite), sensitiveWriteLimit, handler.DeleteSystemRole)
 		rbac.GET("/roles/:roleId/usage", middleware.RequirePermission(authz.PermissionRBACRead), handler.GetRoleUsage)

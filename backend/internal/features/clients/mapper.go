@@ -1,10 +1,11 @@
 package clients
 
 import (
+	"strings"
+
+	"github.com/moh-sso-dashboard/internal/config"
 	"github.com/moh-sso-dashboard/internal/keycloak"
 	"github.com/moh-sso-dashboard/internal/model"
-	"slices"
-	"strings"
 )
 
 // filterAccessibleClients leaves out technical clients. With seesAll every
@@ -74,7 +75,7 @@ func isTechnicalClient(clientID, adminClientID string) bool {
 	if adminClientID = strings.TrimSpace(adminClientID); adminClientID != "" && clientID == adminClientID {
 		return true
 	}
-	return slices.Contains(keycloakBuiltInClients, clientID)
+	return config.IsKeycloakBuiltInClient(clientID)
 }
 
 func toClientResponse(client *model.Client) ClientResponse {
