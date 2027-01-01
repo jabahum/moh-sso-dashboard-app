@@ -2,6 +2,7 @@ import {
   Button,
   Checkbox,
   InlineLoading,
+  Pagination,
   Search,
   Select,
   SelectItem,
@@ -16,10 +17,12 @@ import {
   Tag,
 } from "@carbon/react";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
-import { DataTablePagination, EmptyState, ErrorState, useHeaderPanel, useToast } from "@moh-sso/ui";
+import { EmptyState, ErrorState, useHeaderPanel, useToast } from "@moh-sso/ui";
 
 import {
+  apiErrorMessage,
   useCancelNotificationDeliveryMutation,
   useRetryNotificationDeliveryMutation,
 } from "../../api";
@@ -35,8 +38,12 @@ import {
   statusLabel,
   statusTone,
 } from "./console.format";
-import type { NotificationActivityDelivery, NotificationActivityItem } from "./console.types";
-import { isCancellable, isRetryable } from "../delivery-outcome";
+import type {
+  NotificationActivityDelivery,
+  NotificationActivityItem,
+  NotificationActivityParams,
+} from "./console.types";
+import { isCancellable, isRetryable, notificationDeliveriesPath } from "../delivery-outcome";
 
 export interface ActivityFilters {
   search: string;
@@ -52,50 +59,88 @@ export const DEFAULT_ACTIVITY_FILTERS: ActivityFilters = {
   group: true,
 };
 
+// Statuses are the outcome a delivery reached: an email handed to the outbox
+// reads as its outbox email's status.
 const STATUSES = ["PENDING", "PROCESSING", "RETRY", "SENT", "FAILED", "CANCELLED"];
+
+const PAGE_SIZES = [20, 50, 100];
 
 function sortedDeliveries(deliveries: NotificationActivityDelivery[]) {
   return [...deliveries].sort((a, b) => {
     // Failures first, then the usual channel order.
-    const failed = Number(b.status === "FAILED") - Number(a.status === "FAILED");
+    const failed = Number(b.outcome === "FAILED") - Number(a.outcome === "FAILED");
     return failed || CHANNEL_ORDER.indexOf(a.channel) - CHANNEL_ORDER.indexOf(b.channel);
   });
 }
 
+/** The channel's one delivery, when it has just one: retry and cancel act on it. */
+function singleDelivery(delivery: NotificationActivityDelivery) {
+  return delivery.count === 1 && delivery.id
+    ? { id: delivery.id, status: delivery.status ?? delivery.outcome }
+    : null;
+}
+
+/** "1,200 deliveries: 1,100 sent · 3 failed · 97 waiting" */
+function channelCounts(delivery: NotificationActivityDelivery) {
+  const parts = [
+    delivery.sent ? `${delivery.sent.toLocaleString()} sent` : "",
+    delivery.failed ? `${delivery.failed.toLocaleString()} failed` : "",
+    delivery.waiting ? `${delivery.waiting.toLocaleString()} waiting` : "",
+    delivery.cancelled ? `${delivery.cancelled.toLocaleString()} cancelled` : "",
+  ].filter(Boolean);
+  return `${delivery.count.toLocaleString()} deliveries: ${parts.join(" · ")}`;
+}
+
 export function DeliveryChip({ delivery }: { delivery: NotificationActivityDelivery }) {
+  const several = delivery.count > 1;
   return (
     <span
-      className={`notifications-console__chip notifications-console__chip--${statusTone(delivery.status)}`}
+      className={`notifications-console__chip notifications-console__chip--${statusTone(delivery.outcome)}`}
+      title={several ? channelCounts(delivery) : undefined}
     >
-      {channelLabel(delivery.channel)} · {statusLabel(delivery.status)}
+      {channelLabel(delivery.channel)}
+      {several ? ` ×${delivery.count.toLocaleString()}` : ""} ·{" "}
+      {several && delivery.failed > 0
+        ? `${delivery.failed.toLocaleString()} failed`
+        : statusLabel(delivery.outcome)}
     </span>
   );
 }
 
 function ActivityDetailPanel({
-  item,
+  initial,
+  query,
   canWrite,
-  onChanged,
 }: {
-  item: NotificationActivityItem;
+  initial: NotificationActivityItem;
+  /** The page the row came from: the panel reads the row from the same cache. */
+  query: NotificationActivityParams;
   canWrite: boolean;
-  onChanged: () => void;
 }) {
   const toast = useToast();
+  // A retry or cancel refetches the activity; reading the row from the cache
+  // keeps the panel showing its current state.
+  const { item = initial } = useGetNotificationActivityQuery(query, {
+    selectFromResult: ({ data }) => ({
+      item: data?.items.find((entry) => entry.notification_id === initial.notification_id),
+    }),
+  });
   const [retry, { isLoading: retrying }] = useRetryNotificationDeliveryMutation();
   const [cancel, { isLoading: cancelling }] = useCancelNotificationDeliveryMutation();
   const busy = retrying || cancelling;
 
-  const run = async (action: "retry" | "cancel", delivery: NotificationActivityDelivery) => {
-    const args = { deliveryId: delivery.id, notificationId: item.notification_id };
+  const run = async (action: "retry" | "cancel", deliveryId: string) => {
+    const args = { deliveryId, notificationId: item.notification_id };
     try {
       await (action === "retry" ? retry(args) : cancel(args)).unwrap();
       toast.success({
         title: action === "retry" ? "Queued to send again" : "Delivery cancelled",
       });
-      onChanged();
-    } catch {
-      toast.error({ title: action === "retry" ? "Couldn't retry it" : "Couldn't cancel it" });
+    } catch (error) {
+      toast.error({
+        title: action === "retry" ? "Couldn't retry it" : "Couldn't cancel it",
+        subtitle: apiErrorMessage(error, "Try again in a moment."),
+      });
     }
   };
 
@@ -128,44 +173,57 @@ function ActivityDetailPanel({
       <section>
         <h5>{item.count > 1 ? "Deliveries of the latest one" : "Deliveries"}</h5>
         <ul className="notifications-console__delivery-list">
-          {sortedDeliveries(item.deliveries).map((delivery) => (
-            <li key={delivery.id}>
-              <div className="notifications-console__delivery-head">
-                <DeliveryChip delivery={delivery} />
-                <span className="notifications-console__muted">
-                  {delivery.attempts}/{delivery.max_attempts} attempts ·{" "}
-                  {formatShortDateTime(delivery.updated_at)}
-                </span>
-              </div>
-              {delivery.last_error ? (
-                <p className="notifications-console__error">{delivery.last_error}</p>
-              ) : null}
-              {canWrite && (isRetryable(delivery) || isCancellable(delivery)) ? (
-                <div className="notifications-console__delivery-actions">
-                  {isRetryable(delivery) ? (
-                    <Button
-                      size="sm"
-                      kind="tertiary"
-                      disabled={busy}
-                      onClick={() => run("retry", delivery)}
-                    >
-                      Retry {channelLabel(delivery.channel)}
-                    </Button>
-                  ) : null}
-                  {isCancellable(delivery) ? (
-                    <Button
-                      size="sm"
-                      kind="ghost"
-                      disabled={busy}
-                      onClick={() => run("cancel", delivery)}
-                    >
-                      Cancel
-                    </Button>
-                  ) : null}
+          {sortedDeliveries(item.deliveries).map((delivery) => {
+            const single = singleDelivery(delivery);
+            return (
+              <li key={delivery.channel}>
+                <div className="notifications-console__delivery-head">
+                  <DeliveryChip delivery={delivery} />
+                  <span className="notifications-console__muted">
+                    {single
+                      ? `${delivery.attempts ?? 0}/${delivery.max_attempts ?? 0} attempts · `
+                      : ""}
+                    {formatShortDateTime(delivery.updated_at)}
+                  </span>
                 </div>
-              ) : null}
-            </li>
-          ))}
+                {delivery.last_error ? (
+                  <p className="notifications-console__error">{delivery.last_error}</p>
+                ) : null}
+                {!single ? (
+                  <p className="notifications-console__muted">
+                    {channelCounts(delivery)}.{" "}
+                    <Link to={notificationDeliveriesPath(item.notification_id)}>
+                      Open in Deliveries
+                    </Link>
+                  </p>
+                ) : null}
+                {canWrite && single && (isRetryable(single) || isCancellable(single)) ? (
+                  <div className="notifications-console__delivery-actions">
+                    {isRetryable(single) ? (
+                      <Button
+                        size="sm"
+                        kind="tertiary"
+                        disabled={busy}
+                        onClick={() => run("retry", single.id)}
+                      >
+                        Retry {channelLabel(delivery.channel)}
+                      </Button>
+                    ) : null}
+                    {isCancellable(single) ? (
+                      <Button
+                        size="sm"
+                        kind="ghost"
+                        disabled={busy}
+                        onClick={() => run("cancel", single.id)}
+                      >
+                        Cancel
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       </section>
     </Stack>
@@ -208,35 +266,40 @@ export function ActivityTab({
     setPage(1);
   }, [filters.channel, filters.status, filters.group]);
 
-  const { data, isLoading, isFetching, isError, refetch } = useGetNotificationActivityQuery({
+  const query: NotificationActivityParams = {
     ...filters,
     limit: pageSize,
     offset: (page - 1) * pageSize,
-  });
+  };
+  const { data, isLoading, isFetching, isError, refetch } = useGetNotificationActivityQuery(query);
 
   const items = data?.items ?? [];
-  const total = data?.total ?? 0;
-  const first = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const last = Math.min(total, page * pageSize);
+  const hasMore = Boolean(data?.has_more);
+  const first = items.length === 0 ? 0 : (page - 1) * pageSize + 1;
+  const last = (page - 1) * pageSize + items.length;
 
   const openItem = (item: NotificationActivityItem) => {
     openPanel({
       title: item.title,
-      content: <ActivityDetailPanel item={item} canWrite={canWrite} onChanged={refetch} />,
+      content: <ActivityDetailPanel initial={item} query={query} canWrite={canWrite} />,
     });
   };
 
+  // A retry refetches the activity itself (see the mutation's tags).
   const retryFailed = async (
     item: NotificationActivityItem,
     delivery: NotificationActivityDelivery,
+    deliveryId: string,
   ) => {
-    setRetryingId(delivery.id);
+    setRetryingId(deliveryId);
     try {
-      await retry({ deliveryId: delivery.id, notificationId: item.notification_id }).unwrap();
+      await retry({ deliveryId, notificationId: item.notification_id }).unwrap();
       toast.success({ title: `${channelLabel(delivery.channel)} queued to send again` });
-      refetch();
-    } catch {
-      toast.error({ title: `Couldn't retry the ${channelLabel(delivery.channel)}` });
+    } catch (error) {
+      toast.error({
+        title: `Couldn't retry the ${channelLabel(delivery.channel)}`,
+        subtitle: apiErrorMessage(error, "Try again in a moment."),
+      });
     } finally {
       setRetryingId(null);
     }
@@ -289,6 +352,11 @@ export function ActivityTab({
           description="Try again in a moment."
           primaryAction={{ label: "Retry", onClick: refetch }}
         />
+      ) : !isLoading && items.length === 0 && page > 1 ? (
+        <EmptyState
+          title="No more notifications"
+          description="The earlier pages hold everything that matches."
+        />
       ) : isLoading ? (
         <InlineLoading description="Loading notifications…" />
       ) : items.length === 0 ? (
@@ -312,7 +380,12 @@ export function ActivityTab({
             </TableHead>
             <TableBody>
               {items.map((item) => {
-                const failed = item.deliveries.find((delivery) => delivery.status === "FAILED");
+                // A row offers a retry for a channel whose one delivery failed.
+                const failed = item.deliveries.find((delivery) => {
+                  const single = singleDelivery(delivery);
+                  return delivery.outcome === "FAILED" && single && isRetryable(single);
+                });
+                const failedId = failed ? singleDelivery(failed)?.id : undefined;
                 const repeats = repeatLabel(item);
                 return (
                   <TableRow key={item.notification_id}>
@@ -344,7 +417,7 @@ export function ActivityTab({
                     <TableCell>
                       <div className="notifications-console__chips">
                         {sortedDeliveries(item.deliveries).map((delivery) => (
-                          <DeliveryChip key={delivery.id} delivery={delivery} />
+                          <DeliveryChip key={delivery.channel} delivery={delivery} />
                         ))}
                       </div>
                     </TableCell>
@@ -352,12 +425,12 @@ export function ActivityTab({
                       {formatShortDateTime(item.last_at)}
                     </TableCell>
                     <TableCell className="notifications-console__row-action">
-                      {canWrite && failed ? (
+                      {canWrite && failed && failedId ? (
                         <Button
                           size="sm"
                           kind="tertiary"
-                          disabled={retryingId === failed.id}
-                          onClick={() => retryFailed(item, failed)}
+                          disabled={retryingId === failedId}
+                          onClick={() => retryFailed(item, failed, failedId)}
                         >
                           Retry {channelLabel(failed.channel)}
                         </Button>
@@ -370,20 +443,24 @@ export function ActivityTab({
           </Table>
           <div className="notifications-console__table-footer">
             <span>
-              Showing {first}–{last} of {total} · newest first
+              Showing {first}–{last} · newest first
               {isFetching ? " · refreshing…" : ""}
             </span>
           </div>
         </TableContainer>
       )}
 
-      {total > pageSize ? (
-        <DataTablePagination
+      {hasMore || page > 1 ? (
+        // Matches are not counted, so the pager only knows whether another
+        // page follows.
+        <Pagination
           page={page}
           pageSize={pageSize}
-          totalItems={total}
+          pageSizes={PAGE_SIZES}
+          pagesUnknown
+          isLastPage={!hasMore}
           onChange={({ page: nextPage, pageSize: nextSize }) => {
-            setPage(nextPage);
+            setPage(nextSize === pageSize ? nextPage : 1);
             setPageSize(nextSize);
           }}
         />

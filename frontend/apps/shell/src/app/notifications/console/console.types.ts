@@ -27,13 +27,26 @@ export interface UpdateNotificationRuleRequest {
   repeat_window_minutes?: number;
 }
 
+/**
+ * One channel's deliveries of a row's newest notification. An announcement can
+ * have thousands on one channel, so the server sends counts; `id`, `status`,
+ * `last_error` and the attempts describe the delivery when there is only one.
+ */
 export interface NotificationActivityDelivery {
-  id: string;
+  id?: string;
   channel: string;
-  status: string;
+  /** The status the deliveries reached (for an email, its outbox email's). */
+  outcome: string;
+  /** The single delivery's own status: what retry and cancel act on. */
+  status?: string;
+  count: number;
+  sent: number;
+  failed: number;
+  waiting: number;
+  cancelled: number;
   last_error?: string;
-  attempts: number;
-  max_attempts: number;
+  attempts?: number;
+  max_attempts?: number;
   updated_at: string;
 }
 
@@ -55,7 +68,8 @@ export interface NotificationActivityItem {
 
 export interface NotificationActivityPage {
   items: NotificationActivityItem[];
-  total: number;
+  /** Whether another page follows; matches are not counted. */
+  has_more: boolean;
   since: string;
 }
 

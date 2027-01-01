@@ -1,5 +1,6 @@
 import { HeaderGlobalAction } from "@carbon/react";
 import { Notification } from "@carbon/react/icons";
+import { useEffect } from "react";
 
 import { useGetUnreadNotificationsCountQuery } from "../api";
 import { useOpenNotifications } from "./ConnectedNotificationsPanel";
@@ -14,8 +15,16 @@ export function ConnectedNotificationsAction() {
   return <NotificationsAction />;
 }
 
+// How often the unread count is refreshed while the portal is in view.
+const UNREAD_POLL_MS = 120_000;
+
 function NotificationsAction() {
-  const { data: unreadCount = 0 } = useGetUnreadNotificationsCountQuery();
+  const { data: unreadCount = 0, refetch } = useGetUnreadNotificationsCountQuery(undefined, {
+    pollingInterval: UNREAD_POLL_MS,
+    skipPollingIfUnfocused: true,
+    refetchOnFocus: true,
+  });
+  useRefetchOnFocus(refetch);
   const openNotifications = useOpenNotifications();
   const safeUnreadCount = Number(unreadCount) || 0;
 
@@ -36,4 +45,23 @@ function NotificationsAction() {
       )}
     </HeaderGlobalAction>
   );
+}
+
+/**
+ * Refetches when the portal tab comes back into view. RTK Query's
+ * refetchOnFocus needs setupListeners on the store, which the shared
+ * @moh-sso/state store does not call, so the shell listens itself.
+ */
+function useRefetchOnFocus(refetch: () => unknown) {
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refetch();
+    };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refetch]);
 }

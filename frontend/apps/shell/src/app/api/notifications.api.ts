@@ -2,7 +2,6 @@ import { API } from "@moh-sso/config";
 import type {
   GetNotificationsParams,
   Notification,
-  NotificationDelivery,
   NotificationDeliveryList,
   NotificationDeliveryListParams,
   NotificationDeliveryMetrics,
@@ -36,9 +35,20 @@ const MY_NOTIFICATIONS = {
   byId: (id: string) => `${myNotificationsBase}/${encodeURIComponent(id)}`,
   markAsRead: (id: string) => `${myNotificationsBase}/${encodeURIComponent(id)}/read`,
   markAllRead: () => `${myNotificationsBase}/read-all`,
-  count: () => `${myNotificationsBase}/count`,
   countUnread: () => `${myNotificationsBase}/count/unread`,
 };
+
+/** How many of one notification's deliveries the detail panel shows. */
+export const NOTIFICATION_DELIVERIES_PAGE = 50;
+
+// A retry or cancel changes the delivery log, its totals and the console's
+// activity and channel views.
+const DELIVERY_ACTION_TAGS = [
+  { type: "Notification" as const, id: "DELIVERY-LIST" },
+  { type: "Notification" as const, id: "DELIVERY-METRICS" },
+  { type: "Notification" as const, id: "CONSOLE-ACTIVITY" },
+  { type: "Notification" as const, id: "CONSOLE-CHANNELS" },
+];
 
 export const notificationsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -126,20 +136,6 @@ export const notificationsApi = baseApi.injectEndpoints({
     }),
 
     /* --------------------------------
-     * Count notifications
-     * -------------------------------- */
-    countNotifications: builder.query<number, void>({
-      query: () => ({
-        url: MY_NOTIFICATIONS.count(),
-        credentials: "include",
-      }),
-
-      transformResponse: (res: ApiEnvelope<{ count: number }>) => res.data.count,
-
-      providesTags: ["Notification"],
-    }),
-
-    /* --------------------------------
      * Get single notification
      * -------------------------------- */
     getNotification: builder.query<Notification, string>({
@@ -167,15 +163,19 @@ export const notificationsApi = baseApi.injectEndpoints({
       providesTags: [{ type: "Notification", id: "COUNT" }],
     }),
 
-    getNotificationDeliveries: builder.query<NotificationDelivery[], string>({
-      query: (notificationId) => ({
-        url: API.admin.notifications.deliveries(notificationId),
+    /** One page of a notification's deliveries, oldest first, with the total. */
+    getNotificationDeliveries: builder.query<
+      NotificationDeliveryList,
+      { notificationId: string; limit?: number; offset?: number }
+    >({
+      query: ({ notificationId, limit = NOTIFICATION_DELIVERIES_PAGE, offset = 0 }) => ({
+        url: `${API.admin.notifications.deliveries(notificationId)}?limit=${limit}&offset=${offset}`,
         credentials: "include",
       }),
 
-      transformResponse: (res: ApiEnvelope<NotificationDelivery[]>) => res.data,
+      transformResponse: (res: ApiEnvelope<NotificationDeliveryList>) => res.data,
 
-      providesTags: (_result, _error, notificationId) => [
+      providesTags: (_result, _error, { notificationId }) => [
         { type: "Notification", id: `DELIVERIES-${notificationId}` },
       ],
     }),
@@ -220,19 +220,6 @@ export const notificationsApi = baseApi.injectEndpoints({
       providesTags: [{ type: "Notification", id: "DELIVERY-METRICS" }],
     }),
 
-    getNotificationDelivery: builder.query<NotificationDelivery, string>({
-      query: (deliveryId) => ({
-        url: API.admin.notifications.deliveryById(deliveryId),
-        credentials: "include",
-      }),
-
-      transformResponse: (res: ApiEnvelope<NotificationDelivery>) => res.data,
-
-      providesTags: (_result, _error, deliveryId) => [
-        { type: "Notification", id: `DELIVERY-${deliveryId}` },
-      ],
-    }),
-
     retryNotificationDelivery: builder.mutation<
       void,
       { deliveryId: string; notificationId: string }
@@ -247,8 +234,7 @@ export const notificationsApi = baseApi.injectEndpoints({
 
       invalidatesTags: (_result, _error, { notificationId }) => [
         { type: "Notification", id: `DELIVERIES-${notificationId}` },
-        { type: "Notification", id: "DELIVERY-LIST" },
-        { type: "Notification", id: "DELIVERY-METRICS" },
+        ...DELIVERY_ACTION_TAGS,
         { type: "Notification", id: "LIST" },
       ],
     }),
@@ -265,10 +251,8 @@ export const notificationsApi = baseApi.injectEndpoints({
 
       transformResponse: () => undefined,
 
-      invalidatesTags: (_result, _error, { deliveryId, notificationId }) => [
-        { type: "Notification", id: `DELIVERY-${deliveryId}` },
-        { type: "Notification", id: "DELIVERY-LIST" },
-        { type: "Notification", id: "DELIVERY-METRICS" },
+      invalidatesTags: (_result, _error, { notificationId }) => [
+        ...DELIVERY_ACTION_TAGS,
         ...(notificationId
           ? [{ type: "Notification" as const, id: `DELIVERIES-${notificationId}` }]
           : []),
@@ -316,6 +300,23 @@ export const notificationsApi = baseApi.injectEndpoints({
 
       transformResponse: (res: ApiEnvelope<NotificationPreferences>) => res.data,
 
+      // The saved preferences come back in the response: put them in the
+      // cache at once, so the settings form never shows the old ones.
+      async onQueryStarted(_body, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            notificationsApi.util.updateQueryData(
+              "getNotificationPreferences",
+              undefined,
+              () => data,
+            ),
+          );
+        } catch {
+          // The caller shows the error.
+        }
+      },
+
       invalidatesTags: [{ type: "Notification", id: "PREFERENCES" }],
     }),
 
@@ -346,12 +347,10 @@ export const {
   useMarkNotificationAsReadMutation,
   useMarkAllNotificationsAsReadMutation,
   useDeleteNotificationMutation,
-  useCountNotificationsQuery,
   useGetNotificationQuery,
   useGetUnreadNotificationsCountQuery,
   useGetNotificationDeliveriesQuery,
   useGetAllNotificationDeliveriesQuery,
-  useGetNotificationDeliveryQuery,
   useGetNotificationDeliveryMetricsQuery,
   useRetryNotificationDeliveryMutation,
   useCancelNotificationDeliveryMutation,

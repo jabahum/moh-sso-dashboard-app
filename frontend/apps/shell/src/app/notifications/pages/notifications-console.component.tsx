@@ -44,9 +44,9 @@ function SummaryCard({ name, channel }: { name: string; channel?: NotificationCh
     helper = `${(channel?.sent ?? 0).toLocaleString()} delivered`;
     if (stuck > 0) helper += ` · ${stuck.toLocaleString()} stuck in Pending`;
   }
-  if (total === 0) {
+  if (total === 0 && stuck === 0) {
     value = "—";
-    helper = "Nothing sent yet";
+    helper = "Nothing sent in the last 7 days";
     if (name === "webhook" || (name === "email" && !channel?.configured)) helper = "Not set up";
     if (name === "sms" && !channel?.configured) helper = "Switched off";
   }
@@ -154,7 +154,7 @@ export default function NotificationsConsolePage() {
           />
         ) : null}
 
-        <StatTileGroup label="Deliveries by channel">
+        <StatTileGroup label="Deliveries by channel, last 7 days">
           {CHANNEL_ORDER.map((name) => (
             <SummaryCard key={name} name={name} channel={byChannel.get(name)} />
           ))}

@@ -9,6 +9,7 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 
 import type { Notification } from "@moh-sso/types";
+import { formatDateTime } from "../utils/dates";
 import { getSeverityLabel, getSeverityTagType, normalizeSeverity } from "../utils/severity";
 import "./notifications-panel.scss";
 
@@ -23,16 +24,6 @@ type Props = {
   onDelete?: (id: string) => void | Promise<void>;
   onView?: (notification: Notification) => void;
 };
-
-function notificationDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Date unavailable"
-    : new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(date);
-}
 
 export function NotificationsPanel({
   notifications,
@@ -175,7 +166,7 @@ export function NotificationsPanel({
                       <span className={item.read ? "" : "notification-card__unread"}>
                         {item.read ? "Read" : "Unread"}
                       </span>
-                      <time>{notificationDate(item.created_at)}</time>
+                      <time>{formatDateTime(item.created_at)}</time>
                     </span>
                   </span>
                 </>

@@ -49,3 +49,27 @@ export function deliveryEmail(delivery: NotificationDelivery): DeliveryEmail | n
 export function outboxEmailPath(outboxId: string): string {
   return `${EMAIL_OUTBOX_PATH}?email=${encodeURIComponent(outboxId)}`;
 }
+
+/** The Carbon tag colour for a delivery status or outcome. */
+export function deliveryStatusTagType(
+  status: string,
+): "green" | "red" | "magenta" | "blue" | "gray" {
+  switch (String(status).toUpperCase()) {
+    case "SENT":
+      return "green";
+    case "FAILED":
+      return "red";
+    case "RETRY":
+      return "magenta";
+    case "PENDING":
+    case "PROCESSING":
+      return "blue";
+    default:
+      return "gray";
+  }
+}
+
+/** The Deliveries page showing every delivery of one notification. */
+export function notificationDeliveriesPath(notificationId: string): string {
+  return `/admin/notifications/deliveries?search=${encodeURIComponent(notificationId)}`;
+}
