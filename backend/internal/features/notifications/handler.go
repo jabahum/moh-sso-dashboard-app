@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -343,17 +344,7 @@ func (h *Handler) RetryNotificationDelivery(c *gin.Context) {
 		c.Request.Context(),
 		deliveryID,
 	); err != nil {
-		status := http.StatusInternalServerError
-		code := "INTERNAL_ERROR"
-		message := "Failed to retry notification delivery"
-
-		if err.Error() == "sent notification deliveries cannot be retried" {
-			status = http.StatusConflict
-			code = "INVALID_DELIVERY_STATE"
-			message = "Sent notification deliveries cannot be retried"
-		}
-
-		response.Fail(c, status, code, message)
+		failDeliveryAction(c, err, "Failed to retry notification delivery")
 		return
 	}
 
@@ -386,17 +377,7 @@ func (h *Handler) CancelNotificationDelivery(c *gin.Context) {
 	delivery, _ := h.NotificationsSvc.GetNotificationDelivery(c.Request.Context(), deliveryID)
 
 	if err := h.NotificationsSvc.CancelNotificationDelivery(c.Request.Context(), deliveryID); err != nil {
-		status := http.StatusInternalServerError
-		code := "INTERNAL_ERROR"
-		message := "Failed to cancel notification delivery"
-
-		if err.Error() == "sent notification deliveries cannot be cancelled" {
-			status = http.StatusConflict
-			code = "INVALID_DELIVERY_STATE"
-			message = "Sent notification deliveries cannot be cancelled"
-		}
-
-		response.Fail(c, status, code, message)
+		failDeliveryAction(c, err, "Failed to cancel notification delivery")
 		return
 	}
 
@@ -623,5 +604,20 @@ func dropStoredFileReferences(input *model.Notification) {
 		for j := range input.Deliveries[i].Attachments {
 			input.Deliveries[i].Attachments[j].BlobID = ""
 		}
+	}
+}
+
+// failDeliveryAction answers a retry or cancel that changed nothing: 404 for
+// an unknown delivery, 409 with the reason when its state does not allow it.
+func failDeliveryAction(c *gin.Context, err error, fallback string) {
+	var stateErr *service.DeliveryStateError
+	switch {
+	case errors.Is(err, service.ErrDeliveryNotFound):
+		response.Fail(c, http.StatusNotFound, "NOT_FOUND", "Notification delivery not found")
+	case errors.As(err, &stateErr):
+		message := stateErr.Error()
+		response.Fail(c, http.StatusConflict, "INVALID_DELIVERY_STATE", strings.ToUpper(message[:1])+message[1:])
+	default:
+		response.Fail(c, http.StatusInternalServerError, "INTERNAL_ERROR", fallback)
 	}
 }

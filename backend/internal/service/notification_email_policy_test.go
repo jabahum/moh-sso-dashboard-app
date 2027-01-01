@@ -55,7 +55,7 @@ func newPolicyTestService(prefs notificationPreferencesRepository.NotificationPr
 	deliveries := &fakeNotificationDeliveryRepo{}
 	cfg := &config.Config{}
 	cfg.Notification.SystemAdminEmail = testAdminEmail
-	svc := NewNotificationsService(cfg, &fakeNotificationsRepo{}, deliveries, prefs, nil)
+	svc := NewNotificationsService(cfg, &fakeNotificationsRepo{deliveries: deliveries}, deliveries, prefs, nil)
 	return svc.(*notificationsService), deliveries
 }
 

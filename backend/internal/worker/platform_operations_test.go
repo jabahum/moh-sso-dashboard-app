@@ -26,6 +26,9 @@ type heartbeatDeliveryRepository struct {
 func (r heartbeatDeliveryRepository) ClaimPending(context.Context, string, int32) ([]db.NotificationDelivery, error) {
 	return nil, r.claimErr
 }
+func (r heartbeatDeliveryRepository) ResetStuck(context.Context, string) (int64, error) {
+	return 0, nil
+}
 func TestNotificationHeartbeatRequiresSuccessfulQueuePoll(t *testing.T) {
 	for _, failed := range []bool{false, true} {
 		calls := 0

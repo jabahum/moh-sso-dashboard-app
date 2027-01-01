@@ -15,7 +15,6 @@ import (
 	"github.com/lib/pq"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
 	emailutil "github.com/moh-sso-dashboard/internal/email"
-	logger "github.com/moh-sso-dashboard/internal/log"
 	"github.com/moh-sso-dashboard/internal/model"
 	"github.com/sqlc-dev/pqtype"
 )
@@ -81,12 +80,25 @@ func newNotification(t *testing.T, conn *sql.DB) uuid.UUID {
 	return id
 }
 
-// A large audience is queued in one transaction, across several INSERTs, with
-// each column stored as given; a bad row leaves nothing queued.
-func TestCreateBatchQueuesAllOrNothing(t *testing.T) {
+// insertInTx stores deliveries the way the notifications repository does:
+// inside one transaction, committed only when every row went in.
+func insertInTx(ctx context.Context, conn *sql.DB, notificationID uuid.UUID, rows []NewDelivery) error {
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := InsertDeliveries(ctx, tx, notificationID, rows); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// A large audience is queued across several INSERTs, with each column stored
+// as given; a bad row leaves nothing queued.
+func TestInsertDeliveriesQueuesAllOrNothing(t *testing.T) {
 	conn := migratedDatabase(t)
 	ctx := context.Background()
-	repo := NewNotificationDeliveryRepository(db.NewStore(conn), *logger.NewLogger())
 	notificationID := newNotification(t, conn)
 	later := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
 
@@ -101,7 +113,7 @@ func TestCreateBatchQueuesAllOrNothing(t *testing.T) {
 			ScheduledAt:  sql.NullTime{Time: later, Valid: i == 0},
 		})
 	}
-	if err := repo.CreateBatch(ctx, notificationID, rows); err != nil {
+	if err := insertInTx(ctx, conn, notificationID, rows); err != nil {
 		t.Fatal(err)
 	}
 	var total, sent, pending, scheduled, sentAt int
@@ -118,7 +130,7 @@ func TestCreateBatchQueuesAllOrNothing(t *testing.T) {
 	other := newNotification(t, conn)
 	bad := append(rows[1:3:3], NewDelivery{Channel: "email", Status: "PENDING", MaxAttempts: 5,
 		Recipient: pqtype.NullRawMessage{RawMessage: []byte(`not json`), Valid: true}})
-	if err := repo.CreateBatch(ctx, other, bad); err == nil {
+	if err := insertInTx(ctx, conn, other, bad); err == nil {
 		t.Fatal("a bad row must fail the batch")
 	}
 	if err := conn.QueryRow(`SELECT count(*) FROM notification_deliveries WHERE notification_id = $1`, other).Scan(&total); err != nil || total != 0 {

@@ -16,7 +16,9 @@ type Querier interface {
 	ArchiveDocumentTemplate(ctx context.Context, id uuid.UUID) error
 	ArchiveDocumentTemplateColumn(ctx context.Context, id uuid.UUID) error
 	ArchiveDocumentTemplateSheet(ctx context.Context, id uuid.UUID) error
-	CancelNotificationDelivery(ctx context.Context, id uuid.UUID) error
+	// An administrator's cancel. Only a delivery still waiting qualifies: one a
+	// worker is sending cannot be stopped, and one already finished stays as it is.
+	CancelNotificationDelivery(ctx context.Context, id uuid.UUID) (int64, error)
 	CancelProcess(ctx context.Context, id uuid.UUID) error
 	ClaimEmailOutboxBatch(ctx context.Context, limit int32) ([]EmailOutbox, error)
 	ClaimNextPendingProcess(ctx context.Context) (Process, error)
@@ -265,6 +267,8 @@ type Querier interface {
 	MarkEmailOutboxSent(ctx context.Context, id uuid.UUID) error
 	MarkInboxNotificationRead(ctx context.Context, arg MarkInboxNotificationReadParams) (int64, error)
 	MarkNotificationDeliveryFailed(ctx context.Context, arg MarkNotificationDeliveryFailedParams) error
+	// The worker's own outcome: it only applies while the worker still holds the
+	// delivery, so it never overwrites a state set in the meantime.
 	MarkNotificationDeliveryRetry(ctx context.Context, arg MarkNotificationDeliveryRetryParams) error
 	MarkNotificationDeliverySent(ctx context.Context, id uuid.UUID) error
 	MarkSurveillanceImportRawRowFailed(ctx context.Context, arg MarkSurveillanceImportRawRowFailedParams) error
@@ -280,17 +284,34 @@ type Querier interface {
 	RecentFailedSignIns(ctx context.Context, arg RecentFailedSignInsParams) ([]RecentFailedSignInsRow, error)
 	// Create a local row for a first sign-in; retain existing profile/access fields.
 	RecordUserLogin(ctx context.Context, arg RecordUserLoginParams) error
+	// Hands back emails the worker claimed but did not try, because it is stopping
+	// or the mail server asked it to wait, without using an attempt.
+	ReleaseEmailOutboxClaims(ctx context.Context, ids []uuid.UUID) error
+	// Hands back deliveries a stopping worker claimed but did not try, without
+	// using an attempt.
+	ReleaseNotificationDeliveries(ctx context.Context, ids []uuid.UUID) error
 	ReorderDocumentTemplateColumns(ctx context.Context, arg ReorderDocumentTemplateColumnsParams) error
 	ReorderDocumentTemplateSheets(ctx context.Context, arg ReorderDocumentTemplateSheetsParams) error
 	// An administrator's retry puts a FAILED email back in the queue with a fresh
 	// set of attempts. Only FAILED rows qualify, so retrying an email that is
 	// queued, sending or already sent cannot send it twice.
 	RequeueFailedEmailOutbox(ctx context.Context, id uuid.UUID) (int64, error)
+	// An administrator's retry: a waiting delivery is sent at once and a FAILED one
+	// is queued again with a fresh set of attempts. A delivery being sent, already
+	// sent or cancelled is left alone, so a retry can never send a message twice
+	// or send one that was withdrawn.
+	RequeueNotificationDelivery(ctx context.Context, id uuid.UUID) (int64, error)
 	// Releases emails left PROCESSING by a worker that stopped mid-batch. The
 	// interrupted send counts as an attempt, so an email that keeps crashing the
 	// worker ends FAILED instead of looping; a batch never runs anywhere near 15
 	// minutes (20 sends with a 15-second SMTP timeout each).
 	ResetStuckEmailOutboxJobs(ctx context.Context) (int64, error)
+	// Releases deliveries of one channel left PROCESSING by a worker that died
+	// mid-send. An email is queued again, counting the interrupted try as an
+	// attempt. An SMS is marked FAILED instead: it may have gone out already, and
+	// sending it again would text the person twice and cost twice, so an
+	// administrator decides whether to retry it.
+	ResetStuckNotificationDeliveries(ctx context.Context, channel string) (int64, error)
 	ResolveDiseaseByName(ctx context.Context, lower string) (Disease, error)
 	ResolveDistrictByName(ctx context.Context, lower string) (District, error)
 	ResolveFacilityByExternalID(ctx context.Context, externalID sql.NullString) (Facility, error)

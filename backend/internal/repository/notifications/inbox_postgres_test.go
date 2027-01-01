@@ -81,7 +81,7 @@ func TestNotificationInboxPostgres(t *testing.T) {
 	repo := &notificationsRepository{db: dbsqlc.NewStore(sqlDB)}
 	notify := func(audience string) uuid.UUID {
 		t.Helper()
-		n, err := repo.Notify(ctx, model.Notification{Type: "NEW", Title: audience, Message: "m", Severity: "info", TargetRole: "admin", Audience: audience})
+		n, err := repo.Notify(ctx, model.Notification{Type: "NEW", Title: audience, Message: "m", Severity: "info", TargetRole: "admin", Audience: audience}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

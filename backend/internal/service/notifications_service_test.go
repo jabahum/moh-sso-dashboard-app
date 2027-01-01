@@ -23,14 +23,15 @@ type fakeNotificationDeliveryRepo struct {
 	created     []db.NotificationDelivery
 	markRetry   bool
 	markCancel  bool
-	retryParams db.MarkNotificationDeliveryRetryParams
 	cancelledID uuid.UUID
 	sent        []notificationDeliveryRepository.MarkSentWithProviderParams
 	batches     [][]notificationDeliveryRepository.NewDelivery
 	batchErr    error
 }
 
-func (f *fakeNotificationDeliveryRepo) CreateBatch(_ context.Context, notificationID uuid.UUID, rows []notificationDeliveryRepository.NewDelivery) error {
+// store records the deliveries the notifications repository stores with a
+// notification.
+func (f *fakeNotificationDeliveryRepo) store(notificationID uuid.UUID, rows []notificationDeliveryRepository.NewDelivery) error {
 	if f.batchErr != nil {
 		return f.batchErr
 	}
@@ -80,7 +81,10 @@ func (f *fakeNotificationDeliveryRepo) RecallAnnouncement(context.Context, uuid.
 func (f *fakeNotificationDeliveryRepo) ListByNotificationID(context.Context, uuid.UUID) ([]db.NotificationDelivery, error) {
 	return nil, nil
 }
-func (f *fakeNotificationDeliveryRepo) GetByID(context.Context, uuid.UUID) (db.NotificationDelivery, error) {
+func (f *fakeNotificationDeliveryRepo) GetByID(_ context.Context, id uuid.UUID) (db.NotificationDelivery, error) {
+	if f.delivery.ID != id {
+		return db.NotificationDelivery{}, fmt.Errorf("get notification delivery by id: %w", sql.ErrNoRows)
+	}
 	return f.delivery, nil
 }
 func (f *fakeNotificationDeliveryRepo) ClaimPending(context.Context, string, int32) ([]db.NotificationDelivery, error) {
@@ -91,18 +95,32 @@ func (f *fakeNotificationDeliveryRepo) MarkSentWithProvider(_ context.Context, a
 	f.sent = append(f.sent, arg)
 	return nil
 }
-func (f *fakeNotificationDeliveryRepo) MarkRetry(_ context.Context, arg db.MarkNotificationDeliveryRetryParams) error {
-	f.markRetry = true
-	f.retryParams = arg
+func (f *fakeNotificationDeliveryRepo) MarkRetry(context.Context, db.MarkNotificationDeliveryRetryParams) error {
 	return nil
 }
 func (f *fakeNotificationDeliveryRepo) MarkFailed(context.Context, db.MarkNotificationDeliveryFailedParams) error {
 	return nil
 }
-func (f *fakeNotificationDeliveryRepo) Cancel(_ context.Context, id uuid.UUID) error {
+func (f *fakeNotificationDeliveryRepo) Release(context.Context, []uuid.UUID) error { return nil }
+func (f *fakeNotificationDeliveryRepo) ResetStuck(context.Context, string) (int64, error) {
+	return 0, nil
+}
+
+// Cancel and Requeue apply the queries' state rules to the one delivery.
+func (f *fakeNotificationDeliveryRepo) Cancel(_ context.Context, id uuid.UUID) (bool, error) {
+	if f.delivery.ID != id || (f.delivery.Status != "PENDING" && f.delivery.Status != "RETRY") {
+		return false, nil
+	}
 	f.markCancel = true
 	f.cancelledID = id
-	return nil
+	return true, nil
+}
+func (f *fakeNotificationDeliveryRepo) Requeue(_ context.Context, id uuid.UUID) (bool, error) {
+	if f.delivery.ID != id || (f.delivery.Status != "PENDING" && f.delivery.Status != "RETRY" && f.delivery.Status != "FAILED") {
+		return false, nil
+	}
+	f.markRetry = true
+	return true, nil
 }
 func (f *fakeNotificationDeliveryRepo) CountPendingByChannel(context.Context, string) (int64, error) {
 	return 0, nil
@@ -123,6 +141,9 @@ func (f *fakeNotificationDeliveryRepo) ListMetrics(context.Context) ([]db.ListNo
 
 type fakeNotificationsRepo struct {
 	saved []model.Notification
+	// deliveries, when set, records the deliveries stored with each
+	// notification; its batchErr fails the whole notification.
+	deliveries *fakeNotificationDeliveryRepo
 
 	// pruneBatches is what each DeleteNotificationsCreatedBefore call returns.
 	pruneBatches []int64
@@ -135,9 +156,14 @@ type fakeNotificationsRepo struct {
 	lastUnread bool
 }
 
-func (f *fakeNotificationsRepo) Notify(_ context.Context, notification model.Notification) (*model.Notification, error) {
+func (f *fakeNotificationsRepo) Notify(_ context.Context, notification model.Notification, rows []notificationDeliveryRepository.NewDelivery) (*model.Notification, error) {
 	if notification.ID == uuid.Nil {
 		notification.ID = uuid.New()
+	}
+	if f.deliveries != nil && len(rows) > 0 {
+		if err := f.deliveries.store(notification.ID, rows); err != nil {
+			return nil, err
+		}
 	}
 	notification.CreatedAt = time.Now()
 	f.saved = append(f.saved, notification)
@@ -191,47 +217,9 @@ func (f *fakeNotificationsRepo) DismissInbox(_ context.Context, viewer model.Not
 var _ notificationDeliveryRepository.NotificationDeliveryRepository = (*fakeNotificationDeliveryRepo)(nil)
 var _ notificationsRepo.NotificationsRepository = (*fakeNotificationsRepo)(nil)
 
-func TestRetryNotificationDeliveryRejectsSent(t *testing.T) {
-	deliveryID := uuid.New()
-	repo := &fakeNotificationDeliveryRepo{
-		delivery: db.NotificationDelivery{
-			ID:     deliveryID,
-			Status: string(model.NotificationDeliverySent),
-		},
-	}
-	svc := NewNotificationsService(nil, nil, repo, nil, nil)
-
-	err := svc.RetryNotificationDelivery(context.Background(), deliveryID)
-	if err == nil {
-		t.Fatal("expected retrying a sent delivery to fail")
-	}
-	if repo.markRetry {
-		t.Fatal("sent delivery should not be marked for retry")
-	}
-}
-
-func TestCancelNotificationDeliveryRejectsSent(t *testing.T) {
-	deliveryID := uuid.New()
-	repo := &fakeNotificationDeliveryRepo{
-		delivery: db.NotificationDelivery{
-			ID:     deliveryID,
-			Status: string(model.NotificationDeliverySent),
-		},
-	}
-	svc := NewNotificationsService(nil, nil, repo, nil, nil)
-
-	err := svc.CancelNotificationDelivery(context.Background(), deliveryID)
-	if err == nil {
-		t.Fatal("expected cancelling a sent delivery to fail")
-	}
-	if repo.markCancel {
-		t.Fatal("sent delivery should not be cancelled")
-	}
-}
-
 func TestQueueTestSMSCreatesSMSDelivery(t *testing.T) {
-	notifications := &fakeNotificationsRepo{}
 	deliveries := &fakeNotificationDeliveryRepo{}
+	notifications := &fakeNotificationsRepo{deliveries: deliveries}
 	svc := NewNotificationsService(
 		&config.Config{SMS: config.SMSConfig{Enabled: true}},
 		notifications,
@@ -249,6 +237,10 @@ func TestQueueTestSMSCreatesSMSDelivery(t *testing.T) {
 	}
 	if len(notifications.saved) != 1 {
 		t.Fatalf("expected one notification, got %d", len(notifications.saved))
+	}
+	// The database accepts only these severities; anything else fails the insert.
+	if severity := notifications.saved[0].Severity; severity != "info" && severity != "warning" && severity != "critical" {
+		t.Fatalf("severity %q is not one the database accepts", severity)
 	}
 	if len(deliveries.created) != 2 {
 		t.Fatalf("expected in-app and sms deliveries, got %d", len(deliveries.created))
@@ -276,48 +268,48 @@ func TestQueueTestSMSRequiresEnabledSMS(t *testing.T) {
 	}
 }
 
-func TestRetryNotificationDeliveryMarksRetry(t *testing.T) {
-	deliveryID := uuid.New()
-	repo := &fakeNotificationDeliveryRepo{
-		delivery: db.NotificationDelivery{
-			ID:     deliveryID,
-			Status: string(model.NotificationDeliveryFailed),
-		},
-	}
-	svc := NewNotificationsService(nil, nil, repo, nil, nil)
+// An administrator's retry and cancel act only on states that allow them:
+// retrying a delivery being sent, already sent or withdrawn could send it
+// twice or send something that was taken back, and a cancel cannot stop a
+// send in progress.
+func TestRetryAndCancelFollowTheDeliveryState(t *testing.T) {
+	retryable := map[string]bool{"PENDING": true, "RETRY": true, "FAILED": true}
+	cancellable := map[string]bool{"PENDING": true, "RETRY": true}
+	for _, status := range []string{"PENDING", "RETRY", "PROCESSING", "SENT", "FAILED", "CANCELLED"} {
+		id := uuid.New()
+		repo := &fakeNotificationDeliveryRepo{delivery: db.NotificationDelivery{ID: id, Status: status}}
+		svc := NewNotificationsService(nil, nil, repo, nil, nil)
 
-	if err := svc.RetryNotificationDelivery(context.Background(), deliveryID); err != nil {
-		t.Fatalf("retry delivery: %v", err)
-	}
-	if !repo.markRetry {
-		t.Fatal("expected delivery to be marked retry")
-	}
-	if !repo.retryParams.LastError.Valid || repo.retryParams.LastError.String == "" {
-		t.Fatal("expected retry reason")
-	}
-}
+		err := svc.RetryNotificationDelivery(context.Background(), id)
+		var stateErr *DeliveryStateError
+		if retryable[status] != (err == nil) || repo.markRetry != retryable[status] {
+			t.Fatalf("retry %s: err=%v requeued=%v", status, err, repo.markRetry)
+		}
+		if err != nil && (!errors.As(err, &stateErr) || stateErr.Status != status) {
+			t.Fatalf("retry %s: want a state error, got %v", status, err)
+		}
 
-func TestCancelNotificationDeliveryMarksCancelled(t *testing.T) {
-	deliveryID := uuid.New()
-	repo := &fakeNotificationDeliveryRepo{
-		delivery: db.NotificationDelivery{
-			ID:     deliveryID,
-			Status: string(model.NotificationDeliveryPending),
-		},
+		err = svc.CancelNotificationDelivery(context.Background(), id)
+		if cancellable[status] != (err == nil) || repo.markCancel != cancellable[status] {
+			t.Fatalf("cancel %s: err=%v cancelled=%v", status, err, repo.markCancel)
+		}
+		if err != nil && !errors.As(err, &stateErr) {
+			t.Fatalf("cancel %s: want a state error, got %v", status, err)
+		}
 	}
-	svc := NewNotificationsService(nil, nil, repo, nil, nil)
 
-	if err := svc.CancelNotificationDelivery(context.Background(), deliveryID); err != nil {
-		t.Fatalf("cancel delivery: %v", err)
+	svc := NewNotificationsService(nil, nil, &fakeNotificationDeliveryRepo{}, nil, nil)
+	if err := svc.RetryNotificationDelivery(context.Background(), uuid.New()); !errors.Is(err, ErrDeliveryNotFound) {
+		t.Fatalf("retry of an unknown delivery: %v", err)
 	}
-	if !repo.markCancel || repo.cancelledID != deliveryID {
-		t.Fatal("expected delivery to be cancelled")
+	if err := svc.CancelNotificationDelivery(context.Background(), uuid.New()); !errors.Is(err, ErrDeliveryNotFound) {
+		t.Fatalf("cancel of an unknown delivery: %v", err)
 	}
 }
 
 func TestNotifyStoresInAppDeliverySentAndLeavesOtherChannelsPending(t *testing.T) {
-	notifications := &fakeNotificationsRepo{}
 	deliveries := &fakeNotificationDeliveryRepo{}
+	notifications := &fakeNotificationsRepo{deliveries: deliveries}
 	svc := NewNotificationsService(
 		&config.Config{SMS: config.SMSConfig{Enabled: true}},
 		notifications,
@@ -356,12 +348,18 @@ func TestNotifyStoresInAppDeliverySentAndLeavesOtherChannelsPending(t *testing.T
 	}
 }
 
-// A failed queue is reported to the caller, not logged and skipped.
+// A failed queue is reported to the caller, not logged and skipped, and
+// leaves no notification behind: a caller that tries again must not add a
+// second copy to everyone's bell.
 func TestNotifyReportsFailedDeliveryQueue(t *testing.T) {
 	deliveries := &fakeNotificationDeliveryRepo{batchErr: errors.New("db down")}
-	svc := NewNotificationsService(&config.Config{}, &fakeNotificationsRepo{}, deliveries, nil, nil)
+	notifications := &fakeNotificationsRepo{deliveries: deliveries}
+	svc := NewNotificationsService(&config.Config{}, notifications, deliveries, nil, nil)
 	if _, err := svc.Notify(context.Background(), model.Notification{Type: "INFO", Title: "t", Message: "m", TargetRole: "admin"}); err == nil {
 		t.Fatal("a failed delivery queue must be returned")
+	}
+	if len(notifications.saved) != 0 {
+		t.Fatalf("a failed queue left %d notifications", len(notifications.saved))
 	}
 }
 
@@ -383,7 +381,7 @@ func (f *fakeBlobs) GetEmailAttachmentBlob(_ context.Context, id string) ([]byte
 // a reference to it.
 func TestNotifyStoresSharedAttachmentsOnce(t *testing.T) {
 	deliveries := &fakeNotificationDeliveryRepo{}
-	svc := NewNotificationsService(&config.Config{}, &fakeNotificationsRepo{}, deliveries, nil, nil)
+	svc := NewNotificationsService(&config.Config{}, &fakeNotificationsRepo{deliveries: deliveries}, deliveries, nil, nil)
 	blobs := &fakeBlobs{}
 	svc.(interface {
 		SetAttachmentBlobs(emailutil.AttachmentBlobs)

@@ -9,6 +9,7 @@ import (
 	logger "github.com/moh-sso-dashboard/internal/log"
 	"github.com/moh-sso-dashboard/internal/model"
 	repository "github.com/moh-sso-dashboard/internal/repository/email"
+	"github.com/moh-sso-dashboard/internal/service"
 	"github.com/mohuganda/moh-sso-dashboard/backend/core"
 )
 
@@ -29,7 +30,13 @@ type EmailWorker struct {
 	// sentRetention is how long SENT emails are kept; 0 keeps them forever.
 	sentRetention time.Duration
 	lastPrune     time.Time
+	// pausedUntil holds off claiming while the mail server refuses mail.
+	pausedUntil time.Time
 }
+
+// smtpUnavailablePause is how long the worker waits after the mail server
+// could not be reached or asked it to wait.
+const smtpUnavailablePause = 30 * time.Second
 
 // pruneInterval is how often sent emails past their retention are deleted.
 const pruneInterval = time.Hour
@@ -109,6 +116,12 @@ func (w *EmailWorker) process(ctx context.Context) {
 
 	w.releaseStuck(ctx)
 	w.pruneSent(ctx)
+	if time.Now().Before(w.pausedUntil) {
+		if w.heartbeat != nil {
+			w.heartbeat(ctx)
+		}
+		return
+	}
 
 	items, err := w.repo.ClaimNextBatch(ctx, w.batchSize)
 	if ctx.Err() == nil {
@@ -134,81 +147,88 @@ func (w *EmailWorker) process(ctx context.Context) {
 		"count", len(items),
 	)
 
-	for _, item := range items {
+	for i, item := range items {
+		if ctx.Err() != nil {
+			// Stopping: hand back what was not tried, without using attempts.
+			w.release(items[i:])
+			return
+		}
 		if w.heartbeat != nil {
 			w.heartbeat(ctx)
 		}
-		itemCtx := platformMessageContext(ctx, item.Message.Metadata)
-		logPlatformAttempt(itemCtx, "email_delivery_attempt", item.ID)
-		select {
-		case <-ctx.Done():
+		if !w.sendOne(ctx, item) {
+			w.release(items[i+1:])
 			return
-		default:
 		}
+	}
+}
 
-		if err := w.sender.Send(itemCtx, item.Message); err != nil {
-			if item.Message.Metadata["application_id"] != "" {
-				err = errors.New("platform email transport failed")
-			}
-			attempts := item.Attempts + 1
+// sendOne sends one claimed email and records the outcome. It reports false
+// when the rest of the batch should wait because the mail server cannot take
+// more mail for now.
+func (w *EmailWorker) sendOne(ctx context.Context, item repository.OutboxMessage) bool {
+	// A send that has started finishes, and its outcome is recorded, even when
+	// the worker is asked to stop: an email the server accepted must be marked
+	// SENT, or it would be sent again later. Shutdown waits for workers, and
+	// the sender's own timeouts bound the wait.
+	markCtx := context.WithoutCancel(platformMessageContext(ctx, item.Message.Metadata))
+	logPlatformAttempt(markCtx, "email_delivery_attempt", item.ID)
 
-			// Each email carries its own limit (max_attempts, default 5).
-			if attempts >= item.MaxAttempts {
-				if markErr := w.repo.MarkFailed(ctx, item.ID, attempts, err.Error()); markErr != nil {
-					w.logger.Error(
-						"email worker failed to mark email as failed",
-						"email_id", item.ID,
-						"attempts", attempts,
-						"error", markErr,
-					)
-					continue
-				}
-
-				w.logger.Error(
-					"email permanently failed",
-					"email_id", item.ID,
-					"attempts", attempts,
-					"error", err,
-				)
-
-				continue
-			}
-
-			delay := retryDelay(attempts)
-			if markErr := w.repo.MarkRetry(ctx, item.ID, attempts, err.Error(), delay); markErr != nil {
-				w.logger.Error(
-					"email worker failed to mark email for retry",
-					"email_id", item.ID,
-					"attempts", attempts,
-					"error", markErr,
-				)
-				continue
-			}
-
-			w.logger.Error(
-				"email send failed and scheduled for retry",
-				"email_id", item.ID,
-				"attempts", attempts,
-				"retry_after", delay.String(),
-				"error", err,
-			)
-
-			continue
+	err := w.sender.Send(markCtx, item.Message)
+	if err == nil {
+		if err := w.repo.MarkSent(markCtx, item.ID); err != nil {
+			w.logger.Error("email worker failed to mark email as sent", "email_id", item.ID, "error", err)
+			return true
 		}
+		w.logger.Info("email sent successfully", "email_id", item.ID)
+		return true
+	}
+	failure := service.ClassifyEmailFailure(err)
+	if item.Message.Metadata["application_id"] != "" {
+		err = errors.New("platform email transport failed")
+	}
+	attempts := item.Attempts + 1
 
-		if err := w.repo.MarkSent(ctx, item.ID); err != nil {
-			w.logger.Error(
-				"email worker failed to mark email as sent",
-				"email_id", item.ID,
-				"error", err,
-			)
-			continue
+	// Each email carries its own limit (max_attempts, default 5); a recipient
+	// the server refused for good fails at once.
+	if attempts >= item.MaxAttempts || failure == service.EmailFailureRejected {
+		if markErr := w.repo.MarkFailed(markCtx, item.ID, attempts, err.Error()); markErr != nil {
+			w.logger.Error("email worker failed to mark email as failed", "email_id", item.ID, "attempts", attempts, "error", markErr)
+			return true
 		}
+		w.logger.Error("email permanently failed", "email_id", item.ID, "attempts", attempts, "error", err)
+		return true
+	}
 
-		w.logger.Info(
-			"email sent successfully",
-			"email_id", item.ID,
-		)
+	delay := retryDelay(attempts)
+	if markErr := w.repo.MarkRetry(markCtx, item.ID, attempts, err.Error(), delay); markErr != nil {
+		w.logger.Error("email worker failed to mark email for retry", "email_id", item.ID, "attempts", attempts, "error", markErr)
+	} else {
+		w.logger.Error("email send failed and scheduled for retry", "email_id", item.ID, "attempts", attempts, "retry_after", delay.String(), "error", err)
+	}
+
+	if failure == service.EmailFailureUnavailable {
+		// The server is refusing mail for now. Trying the rest of the batch
+		// would only use up their attempts, so they wait, and so does the
+		// worker, trying one email per pause until the server recovers.
+		w.pausedUntil = time.Now().Add(smtpUnavailablePause)
+		w.logger.Warn("email worker pausing: the mail server cannot take mail for now", "pause", smtpUnavailablePause.String())
+		return false
+	}
+	return true
+}
+
+// release hands claimed emails back to the queue without using an attempt.
+func (w *EmailWorker) release(items []repository.OutboxMessage) {
+	if len(items) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.ID)
+	}
+	if err := w.repo.ReleaseClaims(context.Background(), ids); err != nil {
+		w.logger.Error("email worker failed to hand back claimed emails", "count", len(ids), "error", err)
 	}
 }
 

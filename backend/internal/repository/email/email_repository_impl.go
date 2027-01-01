@@ -152,6 +152,17 @@ func (r *emailRepository) ResetStuckJobs(ctx context.Context) (int64, error) {
 	return n, nil
 }
 
+func (r *emailRepository) ReleaseClaims(ctx context.Context, ids []string) error {
+	parsed := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		parsed = append(parsed, parseUUID(id))
+	}
+	if err := r.db.ReleaseEmailOutboxClaims(ctx, parsed); err != nil {
+		return fmt.Errorf("release email outbox claims: %w", err)
+	}
+	return nil
+}
+
 func (r *emailRepository) RequeueFailed(ctx context.Context, id string) (bool, error) {
 	n, err := r.db.RequeueFailedEmailOutbox(ctx, parseUUID(id))
 	if err != nil {

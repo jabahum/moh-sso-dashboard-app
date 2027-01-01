@@ -127,6 +127,17 @@ SET
 WHERE id = $1
   AND status = 'FAILED';
 
+-- name: ReleaseEmailOutboxClaims :exec
+-- Hands back emails the worker claimed but did not try, because it is stopping
+-- or the mail server asked it to wait, without using an attempt.
+UPDATE email_outbox
+SET
+  status = CASE WHEN attempts = 0 THEN 'PENDING' ELSE 'RETRYING' END,
+  locked_at = NULL,
+  updated_at = now()
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+  AND status = 'PROCESSING';
+
 -- name: MarkEmailOutboxProcessing :exec
 UPDATE email_outbox
 SET

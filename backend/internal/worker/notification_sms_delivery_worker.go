@@ -26,6 +26,7 @@ type NotificationSMSDeliveryWorker struct {
 	maxRetries           int32
 	logger               *logger.Logger
 	auditService         *service.AuditService
+	lastStuckReset       time.Time
 }
 
 func NewNotificationSMSDeliveryWorker(
@@ -101,6 +102,7 @@ func (w *NotificationSMSDeliveryWorker) Start(ctx context.Context) error {
 }
 
 func (w *NotificationSMSDeliveryWorker) process(ctx context.Context) error {
+	resetStuckDeliveries(ctx, w.notificationDelivery, w.logger, string(model.NotificationChannelSMS), &w.lastStuckReset)
 	items, err := w.notificationDelivery.ClaimPending(
 		ctx,
 		string(model.NotificationChannelSMS),
@@ -110,7 +112,11 @@ func (w *NotificationSMSDeliveryWorker) process(ctx context.Context) error {
 		return fmt.Errorf("claim sms notification deliveries: %w", err)
 	}
 
-	for _, item := range items {
+	for i, item := range items {
+		if ctx.Err() != nil {
+			releaseDeliveries(w.notificationDelivery, w.logger, items[i:])
+			return nil
+		}
 		if err := w.processOne(ctx, item); err != nil {
 			w.logger.Error(
 				"failed to process notification sms delivery",
@@ -125,6 +131,11 @@ func (w *NotificationSMSDeliveryWorker) process(ctx context.Context) error {
 }
 
 func (w *NotificationSMSDeliveryWorker) processOne(ctx context.Context, item db.NotificationDelivery) error {
+	// An SMS that has started is sent and recorded even when the worker is
+	// asked to stop: cutting the request short could leave it sent but not
+	// recorded, and sending it again would text the person twice. The
+	// provider client's timeout bounds the wait.
+	ctx = context.WithoutCancel(ctx)
 	msg, err := notificationDeliveryToSMSMessage(item)
 	if err != nil {
 		return w.failOrRetry(ctx, item, err)
@@ -170,7 +181,10 @@ func (w *NotificationSMSDeliveryWorker) failOrRetry(
 	cause error,
 ) error {
 	nextAttempts := item.Attempts + 1
-	if nextAttempts >= item.MaxAttempts {
+	// A number the provider refused for good (invalid, blacklisted) fails at
+	// once: retrying cannot succeed and each try may cost money.
+	var rejected *service.SMSRejectedError
+	if nextAttempts >= item.MaxAttempts || errors.As(cause, &rejected) {
 		if err := w.notificationDelivery.MarkFailed(
 			ctx,
 			db.MarkNotificationDeliveryFailedParams{

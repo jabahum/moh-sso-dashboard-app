@@ -165,7 +165,16 @@ func (s *notificationsService) Notify(
 	}
 	notification.Audience = audience
 
-	n, err := s.notificationsRepo.Notify(ctx, notification)
+	// The deliveries are worked out before anything is stored, so the
+	// notification and its deliveries can be stored in one transaction.
+	deliveries := s.applyEmailPolicy(ctx, notification.Type, normalizeNotificationDeliveries(notification, notification))
+	deliveries = s.applyQuietHours(ctx, notification.Severity, deliveries)
+	rows, err := s.notificationDeliveryRows(ctx, deliveries)
+	if err != nil {
+		return nil, err
+	}
+
+	n, err := s.notificationsRepo.Notify(ctx, notification, rows)
 	if err != nil {
 		log.Printf("error creating notification: %v", err)
 		return nil, err
@@ -196,48 +205,32 @@ func (s *notificationsService) Notify(
 		}(*n)
 	}
 
-	deliveries := s.applyEmailPolicy(ctx, notification.Type, normalizeNotificationDeliveries(notification, *n))
-	severity := n.Severity
-	if strings.TrimSpace(severity) == "" {
-		severity = notification.Severity
-	}
-	deliveries = s.applyQuietHours(ctx, severity, deliveries)
-
-	if err := s.storeNotificationDeliveries(ctx, n.ID, deliveries); err != nil {
-		return nil, err
-	}
-
 	return n, nil
 }
 
-// storeNotificationDeliveries queues every delivery of one notification in a
-// single transaction, so a large audience is queued in full or not at all and
-// a failure reaches the caller instead of being logged and skipped. Each
-// attachment file is stored once and the deliveries refer to it.
-func (s *notificationsService) storeNotificationDeliveries(
+// notificationDeliveryRows prepares a notification's deliveries for storing.
+// Each attachment file is stored once first and the deliveries refer to it;
+// a file stored for a notification that then fails to save is harmless.
+func (s *notificationsService) notificationDeliveryRows(
 	ctx context.Context,
-	notificationID uuid.UUID,
 	deliveries []model.NotificationDeliveryRequest,
-) error {
+) ([]notificationDeliveryRepository.NewDelivery, error) {
 	if s.notificationDeliveryRepo == nil || len(deliveries) == 0 {
-		return nil
+		return nil, nil
 	}
 	deliveries, err := emailutil.StoreDeliveryAttachments(ctx, s.attachmentBlobs, deliveries)
 	if err != nil {
-		return fmt.Errorf("store notification attachments: %w", err)
+		return nil, fmt.Errorf("store notification attachments: %w", err)
 	}
 	rows := make([]notificationDeliveryRepository.NewDelivery, 0, len(deliveries))
 	for _, delivery := range deliveries {
 		row, err := newDeliveryRow(delivery)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		rows = append(rows, row)
 	}
-	if err := s.notificationDeliveryRepo.CreateBatch(ctx, notificationID, rows); err != nil {
-		return fmt.Errorf("queue notification deliveries: %w", err)
-	}
-	return nil
+	return rows, nil
 }
 
 func (s *notificationsService) RecallAnnouncementNotifications(ctx context.Context, announcementID uuid.UUID) (int, error) {
@@ -346,6 +339,23 @@ func (s *notificationsService) GetNotificationDelivery(
 	return s.notificationDeliveryRepo.GetByID(ctx, deliveryID)
 }
 
+// ErrDeliveryNotFound is returned for a retry or cancel of an unknown delivery.
+var ErrDeliveryNotFound = errors.New("notification delivery not found")
+
+// DeliveryStateError is returned when a delivery's state does not allow the
+// retry or cancel asked for.
+type DeliveryStateError struct {
+	Status string
+	Action string
+}
+
+func (e *DeliveryStateError) Error() string {
+	return fmt.Sprintf("a %s delivery cannot be %s", strings.ToLower(e.Status), e.Action)
+}
+
+// RetryNotificationDelivery sends a waiting delivery now, or queues a FAILED
+// one again. One being sent, already sent or cancelled is refused, so a retry
+// never sends a message twice or sends one that was withdrawn.
 func (s *notificationsService) RetryNotificationDelivery(
 	ctx context.Context,
 	deliveryID uuid.UUID,
@@ -353,33 +363,19 @@ func (s *notificationsService) RetryNotificationDelivery(
 	if s == nil {
 		return errors.New("notifications service is nil")
 	}
-
 	if s.notificationDeliveryRepo == nil {
 		return errors.New("notification delivery repository is nil")
 	}
-
-	delivery, err := s.notificationDeliveryRepo.GetByID(ctx, deliveryID)
-	if err != nil {
+	requeued, err := s.notificationDeliveryRepo.Requeue(ctx, deliveryID)
+	if err != nil || requeued {
 		return err
 	}
-
-	if strings.EqualFold(delivery.Status, string(model.NotificationDeliverySent)) {
-		return errors.New("sent notification deliveries cannot be retried")
-	}
-
-	return s.notificationDeliveryRepo.MarkRetry(
-		ctx,
-		db.MarkNotificationDeliveryRetryParams{
-			ID: deliveryID,
-			LastError: sql.NullString{
-				String: "Manually queued for retry",
-				Valid:  true,
-			},
-			Column3: "0 seconds",
-		},
-	)
+	return s.deliveryStateError(ctx, deliveryID, "retried")
 }
 
+// CancelNotificationDelivery withdraws a delivery that is still waiting. One
+// a worker is already sending cannot be stopped, so it is refused rather than
+// reported as cancelled.
 func (s *notificationsService) CancelNotificationDelivery(
 	ctx context.Context,
 	deliveryID uuid.UUID,
@@ -390,17 +386,23 @@ func (s *notificationsService) CancelNotificationDelivery(
 	if s.notificationDeliveryRepo == nil {
 		return errors.New("notification delivery repository is nil")
 	}
+	cancelled, err := s.notificationDeliveryRepo.Cancel(ctx, deliveryID)
+	if err != nil || cancelled {
+		return err
+	}
+	return s.deliveryStateError(ctx, deliveryID, "cancelled")
+}
 
+// deliveryStateError explains why a retry or cancel changed nothing.
+func (s *notificationsService) deliveryStateError(ctx context.Context, deliveryID uuid.UUID, action string) error {
 	delivery, err := s.notificationDeliveryRepo.GetByID(ctx, deliveryID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrDeliveryNotFound
+	}
 	if err != nil {
 		return err
 	}
-
-	if strings.EqualFold(delivery.Status, string(model.NotificationDeliverySent)) {
-		return errors.New("sent notification deliveries cannot be cancelled")
-	}
-
-	return s.notificationDeliveryRepo.Cancel(ctx, deliveryID)
+	return &DeliveryStateError{Status: delivery.Status, Action: action}
 }
 
 func (s *notificationsService) QueueTestSMS(ctx context.Context, to string, message string) (uuid.UUID, error) {
@@ -420,14 +422,14 @@ func (s *notificationsService) QueueTestSMS(ctx context.Context, to string, mess
 		Type:       "SMS_TEST",
 		Title:      "Test SMS",
 		Message:    "A test SMS was queued from the notification admin console.",
-		Severity:   "INFO",
+		Severity:   "info",
 		TargetRole: defaultNotificationTargetRole,
 		Metadata: utils.MustJSON(map[string]any{
 			"channel": "sms",
 			"to":      to,
 		}),
 		Deliveries: []model.NotificationDeliveryRequest{
-			buildInAppDelivery(defaultNotificationTargetRole, "SMS_TEST", "Test SMS", message, "INFO"),
+			buildInAppDelivery(defaultNotificationTargetRole, "SMS_TEST", "Test SMS", message, "info"),
 			{
 				Channel: model.NotificationChannelSMS,
 				Recipient: map[string]any{

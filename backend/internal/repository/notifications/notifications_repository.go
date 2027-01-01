@@ -6,10 +6,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/moh-sso-dashboard/internal/model"
+	notificationDelivery "github.com/moh-sso-dashboard/internal/repository/notification_delivery"
 )
 
 type NotificationsRepository interface {
-	Notify(ctx context.Context, notification model.Notification) (*model.Notification, error)
+	// Notify stores a notification together with its deliveries, in one
+	// transaction: either both are stored or neither is.
+	Notify(ctx context.Context, notification model.Notification, deliveries []notificationDelivery.NewDelivery) (*model.Notification, error)
 	GetNotificationByID(ctx context.Context, id uuid.UUID) (*model.Notification, error)
 	DeleteNotification(ctx context.Context, id uuid.UUID) error
 	DeleteOldNotifications(ctx context.Context) error

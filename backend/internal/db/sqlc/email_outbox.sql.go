@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/sqlc-dev/pqtype"
 )
 
@@ -656,6 +657,23 @@ WHERE id = $1
 
 func (q *Queries) MarkEmailOutboxSent(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, markEmailOutboxSent, id)
+	return err
+}
+
+const releaseEmailOutboxClaims = `-- name: ReleaseEmailOutboxClaims :exec
+UPDATE email_outbox
+SET
+  status = CASE WHEN attempts = 0 THEN 'PENDING' ELSE 'RETRYING' END,
+  locked_at = NULL,
+  updated_at = now()
+WHERE id = ANY($1::uuid[])
+  AND status = 'PROCESSING'
+`
+
+// Hands back emails the worker claimed but did not try, because it is stopping
+// or the mail server asked it to wait, without using an attempt.
+func (q *Queries) ReleaseEmailOutboxClaims(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, releaseEmailOutboxClaims, pq.Array(ids))
 	return err
 }
 

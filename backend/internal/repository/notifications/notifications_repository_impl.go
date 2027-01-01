@@ -12,6 +12,7 @@ import (
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
 	logger "github.com/moh-sso-dashboard/internal/log"
 	"github.com/moh-sso-dashboard/internal/model"
+	notificationDelivery "github.com/moh-sso-dashboard/internal/repository/notification_delivery"
 	"github.com/sqlc-dev/pqtype"
 )
 
@@ -33,6 +34,7 @@ func NewNotificationsRepository(
 func (r *notificationsRepository) Notify(
 	ctx context.Context,
 	notification model.Notification,
+	deliveries []notificationDelivery.NewDelivery,
 ) (*model.Notification, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("notifications repository or database is nil")
@@ -54,9 +56,35 @@ func (r *notificationsRepository) Notify(
 		Audience: notification.Audience,
 	}
 
-	n, err := r.db.CreateNotification(ctx, params)
+	if len(deliveries) == 0 {
+		n, err := r.db.CreateNotification(ctx, params)
+		if err != nil {
+			return nil, fmt.Errorf("create notification: %w", err)
+		}
+		return mapDBNotification(n), nil
+	}
+
+	// The notification and its deliveries are stored together: a failure
+	// leaves neither, so a caller that tries again does not add a second copy
+	// of the notice to everyone's bell.
+	sqlStore, ok := r.db.(*db.SQLStore)
+	if !ok || sqlStore == nil {
+		return nil, errors.New("notifications repository has no database for deliveries")
+	}
+	tx, err := sqlStore.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin notification: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	n, err := db.New(tx).CreateNotification(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("create notification: %w", err)
+	}
+	if err := notificationDelivery.InsertDeliveries(ctx, tx, n.ID, deliveries); err != nil {
+		return nil, fmt.Errorf("queue notification deliveries: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit notification: %w", err)
 	}
 
 	return mapDBNotification(n), nil

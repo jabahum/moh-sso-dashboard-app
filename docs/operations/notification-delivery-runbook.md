@@ -92,8 +92,8 @@ approved by the incident process.
 
 Use retry when:
 
-- status is `FAILED`, `RETRY`, `PENDING`, or `CANCELLED` (the dashboard disables the button for
-  other statuses; the API itself rejects only `SENT`)
+- status is `FAILED`, `RETRY` or `PENDING` (the API refuses other statuses with
+  `409 INVALID_DELIVERY_STATE`: a delivery being sent, already sent or cancelled cannot be retried)
 - the underlying provider/network issue has been corrected
 
 The dashboard action calls:
@@ -102,17 +102,16 @@ The dashboard action calls:
 POST /api/v1/admin/notifications/deliveries/:deliveryID/retry
 ```
 
-Retry moves the delivery to `RETRY`, schedules immediate processing and increments `attempts`.
-If the delivery had already reached `max_attempts`, it returns to `FAILED` after one more failed
-attempt.
+Retry moves the delivery to `RETRY` and schedules immediate processing. A `FAILED` delivery starts
+again with a fresh set of attempts.
 
 ## Cancel a delivery
 
 Use cancel when:
 
 - the message should not be delivered
-- the delivery is still `PENDING`, `RETRY`, or `PROCESSING` (the dashboard disables the button for
-  other statuses; the API itself rejects only `SENT`)
+- the delivery is still `PENDING` or `RETRY` (a delivery a worker is already sending cannot be
+  stopped; the API refuses it with `409 INVALID_DELIVERY_STATE`)
 
 The dashboard action calls:
 
@@ -120,7 +119,7 @@ The dashboard action calls:
 POST /api/v1/admin/notifications/deliveries/:deliveryID/cancel
 ```
 
-`SENT` deliveries cannot be retried or cancelled; the API returns `409 INVALID_DELIVERY_STATE`.
+`SENT` deliveries cannot be retried or cancelled, and `CANCELLED` ones cannot be retried.
 
 ## Send a test SMS
 
@@ -136,14 +135,16 @@ The request is rejected with `503 SMS_DISABLED` when `SMS_ENABLED=false`.
 
 ## Stuck processing deliveries
 
-Deliveries left in `PROCESSING` are not reclaimed automatically. If a delivery stays in
-`PROCESSING`:
+A worker that is stopping finishes the delivery it is sending and hands back the rest, so a deploy
+leaves nothing in `PROCESSING`. Deliveries left there for 15 minutes by a backend that died are
+released automatically within a minute:
 
-1. Check if the backend worker is running.
-2. Check backend logs around the last `locked_at` timestamp.
-3. If the delivery is safe to reprocess, cancel it and then retry it (the dashboard does not offer
-   retry for `PROCESSING` deliveries; the retry API accepts them).
-4. If the notification should no longer be sent, use cancel.
+- an email goes back to `RETRY`, with the interrupted try counted;
+- an SMS becomes `FAILED` with "Sending was interrupted", because it may already have gone out.
+  Check before retrying it, so the person is not texted twice.
+
+If a delivery stays in `PROCESSING` longer, check that the backend worker is running
+(`NOTIFICATION_DELIVERY_WORKER_ENABLED`) and read the logs around its `locked_at` time.
 
 ## Provider outage
 

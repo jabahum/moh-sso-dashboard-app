@@ -14,6 +14,7 @@ import { Link } from "react-router-dom";
 import {
   deliveryEmail,
   deliveryOutcome,
+  isRetryable,
   outboxEmailPath,
 } from "../../notifications/delivery-outcome";
 
@@ -222,32 +223,31 @@ export function NotificationDetailPanel({
                       View email in the outbox <ArrowRight size={16} aria-hidden="true" />
                     </Link>
                   )}
-                  {canRetryDelivery &&
-                    ["FAILED", "RETRY", "CANCELLED"].includes(delivery.status.toUpperCase()) && (
-                      <Button
-                        kind="tertiary"
-                        size="sm"
-                        renderIcon={Renew}
-                        disabled={retrying !== null}
-                        aria-label={`Retry ${label(delivery.channel)} delivery`}
-                        onClick={async () => {
-                          setRetrying(delivery.id);
-                          setRetryError(null);
-                          try {
-                            await retryDelivery({
-                              deliveryId: delivery.id,
-                              notificationId: notification.id,
-                            }).unwrap();
-                          } catch {
-                            setRetryError(delivery.id);
-                          } finally {
-                            setRetrying(null);
-                          }
-                        }}
-                      >
-                        {retrying === delivery.id ? "Retrying…" : "Retry delivery"}
-                      </Button>
-                    )}
+                  {canRetryDelivery && isRetryable(delivery) && (
+                    <Button
+                      kind="tertiary"
+                      size="sm"
+                      renderIcon={Renew}
+                      disabled={retrying !== null}
+                      aria-label={`Retry ${label(delivery.channel)} delivery`}
+                      onClick={async () => {
+                        setRetrying(delivery.id);
+                        setRetryError(null);
+                        try {
+                          await retryDelivery({
+                            deliveryId: delivery.id,
+                            notificationId: notification.id,
+                          }).unwrap();
+                        } catch {
+                          setRetryError(delivery.id);
+                        } finally {
+                          setRetrying(null);
+                        }
+                      }}
+                    >
+                      {retrying === delivery.id ? "Retrying…" : "Retry delivery"}
+                    </Button>
+                  )}
                   {retryError === delivery.id && (
                     <p role="alert" className="notification-detail-panel__error">
                       Could not retry the delivery. Please try again.
