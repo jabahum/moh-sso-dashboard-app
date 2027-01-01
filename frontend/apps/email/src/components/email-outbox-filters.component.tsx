@@ -1,4 +1,4 @@
-import { Button, Dropdown, Search } from "@carbon/react";
+import { Button, Dropdown } from "@carbon/react";
 import "../pages/email-outbox.scss";
 
 type Option = {
@@ -7,20 +7,16 @@ type Option = {
 };
 
 type EmailOutboxFiltersProps<TStatus extends string> = {
-  search: string;
   status: TStatus;
   statusOptions: readonly Option[];
 
-  onSearchChange: (value: string) => void;
   onStatusChange: (value: TStatus) => void;
   onReset: () => void;
 };
 
 export function EmailOutboxFilters<TStatus extends string>({
-  search,
   status,
   statusOptions,
-  onSearchChange,
   onStatusChange,
   onReset,
 }: EmailOutboxFiltersProps<TStatus>) {
@@ -28,14 +24,6 @@ export function EmailOutboxFilters<TStatus extends string>({
 
   return (
     <div className="email-outbox-filter-grid">
-      <Search
-        id="email-outbox-search"
-        labelText="Search emails"
-        placeholder="Search by subject, recipient, status, or ID..."
-        value={search}
-        onChange={(event) => onSearchChange(event.target.value)}
-      />
-
       <Dropdown
         id="email-status-filter"
         titleText="Status"

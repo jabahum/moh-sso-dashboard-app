@@ -13,7 +13,7 @@ const admin = {
   enabled: true,
   realmRoles: ["admin"],
   clientRoles: {},
-  permissions: ["portal:access", "systems:launch", "email:read", "email:write"],
+  permissions: ["portal:access", "systems:launch", "email:read", "email:send", "email:manage"],
   systems: [],
   accessibleSystems: [],
 };

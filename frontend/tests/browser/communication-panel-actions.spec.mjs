@@ -19,7 +19,8 @@ const admin = {
     "announcements:read",
     "announcements:write",
     "email:read",
-    "email:write",
+    "email:send",
+    "email:manage",
   ],
 };
 const announcement = {

@@ -22,17 +22,17 @@ import {
   useSendEmailMutation,
 } from "../../api";
 import type { EmailAttachmentInput } from "../../types";
+import { apiErrorMessage } from "../../utils";
 import { usePanelActions, useAvailableHealthContexts, useToast } from "@moh-sso/framework";
 import { useListRbacGroupsQuery } from "@moh-sso/rbac";
 import "./email-outbox-panel.scss";
 
 type DeliveryMode = "send" | "queue";
 
+// Templates that need a link generated for the recipient (welcome, password
+// reset, email verification) are sent by the portal itself, not from here.
 type DefaultTemplate =
   | ""
-  | "welcome"
-  | "password-reset"
-  | "verify-email"
   | "notification"
   | "document-processed"
   | "document-failed"
@@ -49,21 +49,21 @@ type EmailAttachmentDraft = EmailAttachmentInput & {
 };
 
 const DEFAULT_PLATFORM = "MOH Integrated Health Portal";
-const DEFAULT_DASHBOARD_URL = "http://localhost:3000/admin/home";
-const DEFAULT_LOGIN_URL = "http://localhost:9000/api/v1/auth/login";
 const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
 
 const TEMPLATE_OPTIONS: Array<{ value: DefaultTemplate; label: string }> = [
   { value: "", label: "Choose a template" },
-  { value: "welcome", label: "Welcome" },
   { value: "notification", label: "Notification" },
   { value: "weekly-summary", label: "Weekly summary" },
   { value: "admin-alert", label: "Admin alert" },
   { value: "document-processed", label: "Document processed" },
   { value: "document-failed", label: "Document failed" },
-  { value: "password-reset", label: "Password reset" },
-  { value: "verify-email", label: "Verify email" },
 ];
+
+/** The portal's home page, on the address the portal is open at. */
+function dashboardUrl() {
+  return `${window.location.origin}/admin/home`;
+}
 
 function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -84,26 +84,6 @@ function hasInvalidEmailList(value: string) {
     .filter(Boolean);
 
   return emails.some((email) => !isValidEmail(email));
-}
-
-function getApiErrorMessage(error: unknown) {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "data" in error &&
-    typeof (error as { data?: unknown }).data === "object" &&
-    (error as { data?: unknown }).data !== null
-  ) {
-    const data = (error as { data: { error?: { message?: unknown }; message?: unknown } }).data;
-    if (typeof data.error?.message === "string" && data.error.message.trim()) {
-      return data.error.message;
-    }
-    if (typeof data.message === "string" && data.message.trim()) {
-      return data.message;
-    }
-  }
-
-  return undefined;
 }
 
 function getRecipientDisplayName(name: string, email: string) {
@@ -176,34 +156,12 @@ function buildTemplateData(args: {
   const recipientDisplayName = getRecipientDisplayName(args.recipientName, args.recipient);
 
   switch (args.templateName) {
-    case "welcome":
-      return {
-        Name: recipientDisplayName,
-        Platform: DEFAULT_PLATFORM,
-        LoginURL: DEFAULT_LOGIN_URL,
-      };
-
-    case "password-reset":
-      return {
-        Name: recipientDisplayName,
-        Platform: DEFAULT_PLATFORM,
-        ResetURL: `${DEFAULT_LOGIN_URL}?reset=true`,
-        ExpiresIn: "30 minutes",
-      };
-
-    case "verify-email":
-      return {
-        Name: recipientDisplayName,
-        Platform: DEFAULT_PLATFORM,
-        VerifyURL: `${DEFAULT_LOGIN_URL}?verify=true`,
-      };
-
     case "notification":
       return {
         Subject: args.subject.trim(),
         Heading: args.subject.trim(),
         Message: args.message.trim(),
-        ActionURL: DEFAULT_DASHBOARD_URL,
+        ActionURL: dashboardUrl(),
         ActionLabel: "Open Dashboard",
         Platform: DEFAULT_PLATFORM,
       };
@@ -214,7 +172,7 @@ function buildTemplateData(args: {
         Platform: DEFAULT_PLATFORM,
         DocumentName: args.subject.trim() || "Uploaded document",
         DocumentType: "Document",
-        ActionURL: DEFAULT_DASHBOARD_URL,
+        ActionURL: dashboardUrl(),
       };
 
     case "document-failed":
@@ -223,7 +181,7 @@ function buildTemplateData(args: {
         Platform: DEFAULT_PLATFORM,
         DocumentName: args.subject.trim() || "Uploaded document",
         Reason: args.message.trim(),
-        ActionURL: DEFAULT_DASHBOARD_URL,
+        ActionURL: dashboardUrl(),
       };
 
     case "weekly-summary":
@@ -232,7 +190,7 @@ function buildTemplateData(args: {
         Platform: DEFAULT_PLATFORM,
         Period: "Current week",
         Summary: args.message.trim(),
-        ActionURL: DEFAULT_DASHBOARD_URL,
+        ActionURL: dashboardUrl(),
       };
 
     case "admin-alert":
@@ -240,7 +198,7 @@ function buildTemplateData(args: {
         Platform: DEFAULT_PLATFORM,
         Message: args.message.trim(),
         Details: args.subject.trim(),
-        ActionURL: DEFAULT_DASHBOARD_URL,
+        ActionURL: dashboardUrl(),
       };
 
     default:
@@ -549,7 +507,7 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
     } catch (error) {
       toast.error({
         title: deliveryMode === "send" ? "Failed to send email" : "Failed to queue email",
-        subtitle: getApiErrorMessage(error) ?? "Please check the email service logs and try again.",
+        subtitle: apiErrorMessage(error, "Please check the email service logs and try again."),
       });
     }
   };

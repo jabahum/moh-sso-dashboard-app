@@ -93,21 +93,8 @@ export type EmailOutboxItemResponse = {
   updated_at: string;
 };
 
-export type EmailOutboxItem = {
-  id: string;
-  tenant_id?: string | null;
-  message_id?: string | null;
-  message: EmailMessage;
-  status: EmailStatus | string;
-  attempts: number;
-  max_attempts: number;
-  last_error?: string | null;
-  scheduled_at?: string | null;
-  locked_at?: string | null;
-  sent_at?: string | null;
-  created_at: string;
-  updated_at: string;
-};
+/** An outbox email as the list and detail endpoints return it. */
+export type EmailOutboxItem = EmailOutboxItemResponse;
 
 export type EmailListParams = {
   limit?: number;
