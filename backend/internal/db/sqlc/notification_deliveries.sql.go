@@ -139,6 +139,19 @@ func (q *Queries) CountNotificationDeliveries(ctx context.Context, arg CountNoti
 	return column_1, err
 }
 
+const countNotificationDeliveriesByNotificationID = `-- name: CountNotificationDeliveriesByNotificationID :one
+SELECT COUNT(*)::bigint
+FROM notification_deliveries
+WHERE notification_id = $1
+`
+
+func (q *Queries) CountNotificationDeliveriesByNotificationID(ctx context.Context, notificationID uuid.UUID) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countNotificationDeliveriesByNotificationID, notificationID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countPendingNotificationDeliveriesByChannel = `-- name: CountPendingNotificationDeliveriesByChannel :one
 SELECT COUNT(*)::bigint
 FROM notification_deliveries
@@ -413,11 +426,20 @@ const listNotificationDeliveriesByNotificationID = `-- name: ListNotificationDel
 SELECT id, notification_id, channel, status, recipient, template_name, template_data, payload, scheduled_at, locked_at, sent_at, attempts, max_attempts, last_error, created_at, updated_at, provider, provider_message_id, provider_status, provider_response
 FROM notification_deliveries
 WHERE notification_id = $1
-ORDER BY created_at ASC
+ORDER BY created_at ASC, id ASC
+LIMIT $3::int OFFSET $2::int
 `
 
-func (q *Queries) ListNotificationDeliveriesByNotificationID(ctx context.Context, notificationID uuid.UUID) ([]NotificationDelivery, error) {
-	rows, err := q.db.QueryContext(ctx, listNotificationDeliveriesByNotificationID, notificationID)
+type ListNotificationDeliveriesByNotificationIDParams struct {
+	NotificationID uuid.UUID `json:"notification_id"`
+	RowOffset      int32     `json:"row_offset"`
+	RowLimit       int32     `json:"row_limit"`
+}
+
+// One page of a notification's deliveries, oldest first. An announcement can
+// have thousands, so the list is always paged.
+func (q *Queries) ListNotificationDeliveriesByNotificationID(ctx context.Context, arg ListNotificationDeliveriesByNotificationIDParams) ([]NotificationDelivery, error) {
+	rows, err := q.db.QueryContext(ctx, listNotificationDeliveriesByNotificationID, arg.NotificationID, arg.RowOffset, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}

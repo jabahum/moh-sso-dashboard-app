@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/sqlc-dev/pqtype"
 
-	"github.com/moh-sso-dashboard/internal/cache"
 	"github.com/moh-sso-dashboard/internal/config"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
 	emailutil "github.com/moh-sso-dashboard/internal/email"
@@ -40,14 +39,8 @@ type NotificationsService interface {
 	// and SMS that are not sent yet and returns how many it withdrew.
 	RecallAnnouncementNotifications(ctx context.Context, announcementID uuid.UUID) (int, error)
 	NotifyLoginFailed(ctx context.Context, clientID, ip, userAgent string, err error)
-	NotifySuspiciousLogin(ctx context.Context, ip, userAgent string)
-	NotifyTokenRefreshFailed(ctx context.Context, ip, userAgent string)
-	NotifyAccountLocked(ctx context.Context, userID uuid.UUID)
 	NotifySystemStartup(ctx context.Context, version string)
 	NotifySystemShutdown(ctx context.Context, reason string)
-	NotifyConfigChanged(ctx context.Context, changedBy string, keys []string)
-	NotifyBackupCompleted(ctx context.Context, backupID string, durationSeconds int)
-	NotifyBackupFailed(ctx context.Context, backupID string, err error)
 	PruneNotifications(ctx context.Context, cutoff time.Time) (int64, error)
 	RunNotificationRetention(ctx context.Context, keep, interval time.Duration, onResult func(deleted int64, err error))
 	NotificationReads(ctx context.Context, id uuid.UUID) (int, *time.Time, error)
@@ -60,7 +53,9 @@ type NotificationsService interface {
 	MarkInboxRead(ctx context.Context, viewer model.NotificationViewer, notificationID string) error
 	MarkAllInboxRead(ctx context.Context, viewer model.NotificationViewer) (int64, error)
 	DismissInboxNotification(ctx context.Context, viewer model.NotificationViewer, notificationID string) error
-	ListNotificationDeliveries(ctx context.Context, notificationID uuid.UUID) ([]db.NotificationDelivery, error)
+	// ListNotificationDeliveries returns one page of a notification's
+	// deliveries and how many it has in all.
+	ListNotificationDeliveries(ctx context.Context, notificationID uuid.UUID, limit, offset int32) ([]db.NotificationDelivery, int64, error)
 	ListAllNotificationDeliveries(ctx context.Context, filter NotificationDeliveryListFilter) ([]db.NotificationDelivery, int64, error)
 	ListNotificationDeliveryMetrics(ctx context.Context) ([]db.ListNotificationDeliveryMetricsRow, error)
 	GetNotificationDelivery(ctx context.Context, deliveryID uuid.UUID) (db.NotificationDelivery, error)
@@ -114,16 +109,29 @@ type UpdateNotificationPreferencesInput struct {
 	QuietHoursEnd   *string
 }
 
+// ErrInvalidPreferences matches every error for notification preferences a
+// person cannot save; the error's text says why.
+var ErrInvalidPreferences = errors.New("invalid notification preferences")
+
+type invalidPreferencesError struct{ reason string }
+
+func (e *invalidPreferencesError) Error() string        { return e.reason }
+func (e *invalidPreferencesError) Is(target error) bool { return target == ErrInvalidPreferences }
+
+func invalidPreferences(reason string) error { return &invalidPreferencesError{reason: reason} }
+
 type notificationsService struct {
 	cfg                         *config.Config
 	notificationsRepo           repository.NotificationsRepository
 	notificationDeliveryRepo    notificationDeliveryRepository.NotificationDeliveryRepository
 	notificationPreferencesRepo notificationPreferencesRepository.NotificationPreferencesRepository
-	publisher                   *cache.NotificationPublisher
 	attachmentBlobs             emailutil.AttachmentBlobs
-	loginFailures               *loginFailureTracker
-	adminRepo                   notificationAdmin.Repository
-	ruleCache                   *notificationRuleCache
+	// counter, when set, keeps sign-in failure counts and repeat-email claims
+	// where every backend process sees them (Redis).
+	counter       SharedCounter
+	loginFailures *loginFailureTracker
+	adminRepo     notificationAdmin.Repository
+	ruleCache     *notificationRuleCache
 }
 
 func NewNotificationsService(
@@ -131,16 +139,26 @@ func NewNotificationsService(
 	notificationsRepo repository.NotificationsRepository,
 	notificationDeliveryRepo notificationDeliveryRepository.NotificationDeliveryRepository,
 	notificationPreferencesRepo notificationPreferencesRepository.NotificationPreferencesRepository,
-	publisher *cache.NotificationPublisher,
+	counter SharedCounter,
 ) NotificationsService {
 	return &notificationsService{
 		cfg:                         cfg,
 		notificationsRepo:           notificationsRepo,
 		notificationDeliveryRepo:    notificationDeliveryRepo,
 		notificationPreferencesRepo: notificationPreferencesRepo,
-		publisher:                   publisher,
+		counter:                     counter,
 		loginFailures:               newLoginFailureTracker(repeatedLoginFailureThreshold, repeatedLoginFailureWindow),
 	}
+}
+
+// SharedCounter counts events and hands out one-time claims across every
+// backend process. *cache.Counter is the Redis one.
+type SharedCounter interface {
+	// Incr adds one to key and returns the new count; the key expires
+	// window after its first count.
+	Incr(ctx context.Context, key string, window time.Duration) (int64, error)
+	// Claim reports true to exactly one caller for key until ttl has passed.
+	Claim(ctx context.Context, key string, ttl time.Duration) (bool, error)
 }
 
 func (s *notificationsService) Notify(
@@ -165,8 +183,11 @@ func (s *notificationsService) Notify(
 
 	// The deliveries are worked out before anything is stored, so the
 	// notification and its deliveries can be stored in one transaction.
-	deliveries := s.applyEmailPolicy(ctx, notification.Type, normalizeNotificationDeliveries(notification, notification))
-	deliveries = s.applyQuietHours(ctx, notification.Severity, deliveries)
+	deliveries := normalizeNotificationDeliveries(notification, notification)
+	// One lookup of the email settings of everyone emailed, used by both.
+	prefs := s.emailPreferencesFor(ctx, deliveries)
+	deliveries = s.applyEmailPolicy(ctx, notification.Type, deliveries, prefs)
+	deliveries = s.applyQuietHours(notification.Severity, deliveries, prefs)
 	rows, err := s.notificationDeliveryRows(ctx, deliveries)
 	if err != nil {
 		return nil, err
@@ -180,27 +201,6 @@ func (s *notificationsService) Notify(
 
 	if n == nil {
 		return nil, errors.New("created notification is nil")
-	}
-
-	if s.publisher != nil {
-		go func(saved model.Notification) {
-			defer func() {
-				if r := recover(); r != nil {
-					log.Printf("recovered from panic in notification publish goroutine: %v", r)
-				}
-			}()
-
-			channel := cache.ResolveNotificationChannel(saved)
-
-			if err := s.publisher.Publish(ctx, channel, saved); err != nil {
-				log.Printf(
-					"notification publish failed (channel=%s, id=%s): %v",
-					channel,
-					saved.ID,
-					err,
-				)
-			}
-		}(*n)
 	}
 
 	return n, nil
@@ -245,19 +245,44 @@ func (s *notificationsService) SetAttachmentBlobs(blobs emailutil.AttachmentBlob
 	s.attachmentBlobs = blobs
 }
 
+// Page sizes for one notification's deliveries.
+const (
+	DefaultNotificationDeliveriesPage = 50
+	MaxNotificationDeliveriesPage     = 200
+)
+
 func (s *notificationsService) ListNotificationDeliveries(
 	ctx context.Context,
 	notificationID uuid.UUID,
-) ([]db.NotificationDelivery, error) {
+	limit, offset int32,
+) ([]db.NotificationDelivery, int64, error) {
 	if s == nil {
-		return nil, errors.New("notifications service is nil")
+		return nil, 0, errors.New("notifications service is nil")
 	}
 
 	if s.notificationDeliveryRepo == nil {
-		return nil, errors.New("notification delivery repository is nil")
+		return nil, 0, errors.New("notification delivery repository is nil")
 	}
 
-	return s.notificationDeliveryRepo.ListByNotificationID(ctx, notificationID)
+	if limit <= 0 {
+		limit = DefaultNotificationDeliveriesPage
+	}
+	if limit > MaxNotificationDeliveriesPage {
+		limit = MaxNotificationDeliveriesPage
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	deliveries, err := s.notificationDeliveryRepo.ListByNotificationID(ctx, notificationID, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.notificationDeliveryRepo.CountByNotificationID(ctx, notificationID)
+	if err != nil {
+		return nil, 0, err
+	}
+	return deliveries, total, nil
 }
 
 func (s *notificationsService) ListAllNotificationDeliveries(
@@ -518,13 +543,13 @@ func (s *notificationsService) UpdateNotificationPreferences(
 
 		normalized, err := NormalizePhoneNumber(phoneNumber, defaultCountryCode)
 		if err != nil {
-			return NotificationPreferences{}, err
+			return NotificationPreferences{}, invalidPreferences(err.Error())
 		}
 		phoneNumber = normalized
 	}
 
 	if smsEnabled && phoneNumber == "" {
-		return NotificationPreferences{}, errors.New("phone number is required when SMS notifications are enabled")
+		return NotificationPreferences{}, invalidPreferences("phone number is required when SMS notifications are enabled")
 	}
 
 	quietHoursStart := strings.TrimSpace(current.QuietHoursStart)
@@ -580,7 +605,7 @@ func (s *notificationsService) NotifyLoginFailed(
 		key = "unknown"
 	}
 
-	count, reached := s.loginFailures.Record(key)
+	count, reached := s.recordLoginFailure(ctx, key)
 	if !reached {
 		return
 	}
@@ -630,95 +655,6 @@ func (s *notificationsService) NotifyLoginFailed(
 	})
 }
 
-func (s *notificationsService) NotifySuspiciousLogin(
-	ctx context.Context,
-	ip, userAgent string,
-) {
-	nt := model.SuspiciousLogin
-
-	title := nt.Title()
-	message := "Suspicious login attempt detected"
-
-	_, _ = s.Notify(ctx, model.Notification{
-		Type:       string(nt),
-		Title:      title,
-		Severity:   nt.Severity(),
-		Message:    message,
-		TargetRole: defaultNotificationTargetRole,
-		Metadata: utils.MustJSON(map[string]interface{}{
-			"ip":         ip,
-			"user_agent": userAgent,
-		}),
-		Deliveries: []model.NotificationDeliveryRequest{
-			buildInAppDelivery(defaultNotificationTargetRole, string(nt), title, message, nt.Severity()),
-			s.buildAdminAlertEmailDelivery(
-				title,
-				message,
-				fmt.Sprintf("IP: %s\nUser Agent: %s", ip, userAgent),
-			),
-		},
-	})
-}
-
-func (s *notificationsService) NotifyTokenRefreshFailed(
-	ctx context.Context,
-	ip, userAgent string,
-) {
-	nt := model.TokenRefreshFailed
-
-	title := nt.Title()
-	message := "Token refresh failed"
-
-	_, _ = s.Notify(ctx, model.Notification{
-		Type:       string(nt),
-		Title:      title,
-		Severity:   nt.Severity(),
-		Message:    message,
-		TargetRole: defaultNotificationTargetRole,
-		Metadata: utils.MustJSON(map[string]interface{}{
-			"ip":         ip,
-			"user_agent": userAgent,
-		}),
-		Deliveries: []model.NotificationDeliveryRequest{
-			buildInAppDelivery(defaultNotificationTargetRole, string(nt), title, message, nt.Severity()),
-			s.buildAdminAlertEmailDelivery(
-				title,
-				message,
-				fmt.Sprintf("IP: %s\nUser Agent: %s", ip, userAgent),
-			),
-		},
-	})
-}
-
-func (s *notificationsService) NotifyAccountLocked(
-	ctx context.Context,
-	userID uuid.UUID,
-) {
-	nt := model.AccountLocked
-
-	title := nt.Title()
-	message := "User account locked due to repeated login failures"
-
-	_, _ = s.Notify(ctx, model.Notification{
-		Type:       string(nt),
-		Title:      title,
-		Severity:   nt.Severity(),
-		Message:    message,
-		TargetRole: defaultNotificationTargetRole,
-		Metadata: utils.MustJSON(map[string]interface{}{
-			"user_id": userID.String(),
-		}),
-		Deliveries: []model.NotificationDeliveryRequest{
-			buildInAppDelivery(defaultNotificationTargetRole, string(nt), title, message, nt.Severity()),
-			s.buildAdminAlertEmailDelivery(
-				title,
-				message,
-				fmt.Sprintf("User ID: %s", userID.String()),
-			),
-		},
-	})
-}
-
 func (s *notificationsService) NotifySystemStartup(
 	ctx context.Context,
 	version string,
@@ -756,106 +692,6 @@ func (s *notificationsService) NotifySystemShutdown(
 	reason string,
 ) {
 	log.Printf("SSO service shutting down: %s", reason)
-}
-
-func (s *notificationsService) NotifyConfigChanged(
-	ctx context.Context,
-	changedBy string,
-	keys []string,
-) {
-	nt := model.ConfigChanged
-
-	title := nt.Title()
-	message := "System configuration updated"
-
-	_, _ = s.Notify(ctx, model.Notification{
-		Type:       string(nt),
-		Title:      title,
-		Severity:   nt.Severity(),
-		Message:    message,
-		TargetRole: defaultNotificationTargetRole,
-		Metadata: utils.MustJSON(map[string]interface{}{
-			"changed_by": changedBy,
-			"keys":       keys,
-		}),
-		Deliveries: []model.NotificationDeliveryRequest{
-			buildInAppDelivery(defaultNotificationTargetRole, string(nt), title, message, nt.Severity()),
-			s.buildNotificationEmailDelivery(
-				title,
-				title,
-				message,
-				fmt.Sprintf("Changed by: %s\nKeys: %s", changedBy, strings.Join(keys, ", ")),
-			),
-		},
-	})
-}
-
-func (s *notificationsService) NotifyBackupCompleted(
-	ctx context.Context,
-	backupID string,
-	durationSeconds int,
-) {
-	nt := model.BackupCompleted
-
-	title := nt.Title()
-	message := "Database backup completed successfully"
-
-	_, _ = s.Notify(ctx, model.Notification{
-		Type:       string(nt),
-		Title:      title,
-		Severity:   nt.Severity(),
-		Message:    message,
-		TargetRole: defaultNotificationTargetRole,
-		Metadata: utils.MustJSON(map[string]interface{}{
-			"backup_id": backupID,
-			"duration":  durationSeconds,
-		}),
-		Deliveries: []model.NotificationDeliveryRequest{
-			buildInAppDelivery(defaultNotificationTargetRole, string(nt), title, message, nt.Severity()),
-			s.buildNotificationEmailDelivery(
-				title,
-				title,
-				message,
-				fmt.Sprintf("Backup ID: %s\nDuration: %d seconds", backupID, durationSeconds),
-			),
-		},
-	})
-}
-
-func (s *notificationsService) NotifyBackupFailed(
-	ctx context.Context,
-	backupID string,
-	err error,
-) {
-	nt := model.BackupFailed
-
-	title := nt.Title()
-	message := "Database backup failed"
-
-	errorMessage := ""
-	if err != nil {
-		errorMessage = err.Error()
-	}
-
-	_, _ = s.Notify(ctx, model.Notification{
-		Type:       string(nt),
-		Title:      title,
-		Severity:   nt.Severity(),
-		Message:    message,
-		TargetRole: defaultNotificationTargetRole,
-		Metadata: utils.MustJSON(map[string]interface{}{
-			"backup_id": backupID,
-			"error":     errorMessage,
-		}),
-		Deliveries: []model.NotificationDeliveryRequest{
-			buildInAppDelivery(defaultNotificationTargetRole, string(nt), title, message, nt.Severity()),
-			s.buildAdminAlertEmailDelivery(
-				title,
-				message,
-				fmt.Sprintf("Backup ID: %s\nError: %s", backupID, errorMessage),
-			),
-		},
-	})
 }
 
 func normalizeNotificationDeliveries(
@@ -957,41 +793,6 @@ func buildInAppDelivery(
 			"createdAt": time.Now().UTC(),
 		},
 		MaxAttempts: 1,
-	}
-}
-
-func (s *notificationsService) buildNotificationEmailDelivery(
-	subject string,
-	heading string,
-	message string,
-	details string,
-) model.NotificationDeliveryRequest {
-	templateData := map[string]any{
-		"Subject":     subject,
-		"Heading":     heading,
-		"Message":     message,
-		"ActionURL":   s.adminDashboardURL(),
-		"ActionLabel": "Open Dashboard",
-		"Platform":    s.platformName(),
-	}
-
-	if strings.TrimSpace(details) != "" {
-		templateData["Message"] = fmt.Sprintf("%s\n\n%s", message, details)
-	}
-
-	return model.NotificationDeliveryRequest{
-		Channel: model.NotificationChannelEmail,
-		Recipient: map[string]any{
-			"name":  s.systemAdminName(),
-			"email": s.systemAdminEmail(),
-		},
-		TemplateName: "notification",
-		TemplateData: templateData,
-		Payload: map[string]any{
-			"subject":   subject,
-			"text_body": plainTextWithDetails(message, details),
-		},
-		MaxAttempts: 5,
 	}
 }
 
@@ -1136,7 +937,7 @@ func validateQuietHour(name string, value string) error {
 	}
 
 	if _, err := time.Parse("15:04", value); err != nil {
-		return fmt.Errorf("%s must use HH:MM format", name)
+		return invalidPreferences(name + " must use HH:MM format")
 	}
 
 	return nil

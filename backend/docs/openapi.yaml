@@ -6972,14 +6972,29 @@ components:
         attempts:
           format: int64
           type: integer
+        cancelled:
+          format: int64
+          type: integer
         channel:
           type: string
+        count:
+          format: int64
+          type: integer
+        failed:
+          format: int64
+          type: integer
         id:
           format: uuid
+          nullable: true
           type: string
         last_error:
           type: string
         max_attempts:
+          format: int64
+          type: integer
+        outcome:
+          type: string
+        sent:
           format: int64
           type: integer
         status:
@@ -6987,6 +7002,9 @@ components:
         updated_at:
           format: date-time
           type: string
+        waiting:
+          format: int64
+          type: integer
       type: object
     service.NotificationActivityItem:
       properties:
@@ -7025,6 +7043,8 @@ components:
       type: object
     service.NotificationActivityPage:
       properties:
+        has_more:
+          type: boolean
         items:
           items:
             $ref: '#/components/schemas/service.NotificationActivityItem'
@@ -7032,9 +7052,6 @@ components:
         since:
           format: date-time
           type: string
-        total:
-          format: int64
-          type: integer
       type: object
     service.NotificationChannelStatus:
       properties:
@@ -18154,6 +18171,16 @@ paths:
           required: true
           schema:
             type: string
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: offset
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           content:
@@ -18161,9 +18188,7 @@ paths:
               schema:
                 properties:
                   data:
-                    items:
-                      $ref: '#/components/schemas/notifications.NotificationDeliveryResponse'
-                    type: array
+                    $ref: '#/components/schemas/notifications.NotificationDeliveryListResponse'
                   meta:
                     properties:
                       requestId:

@@ -196,30 +196,6 @@ func (q *Queries) GetInboxNotification(ctx context.Context, arg GetInboxNotifica
 	return i, err
 }
 
-const getNotificationByID = `-- name: GetNotificationByID :one
-SELECT id, type, title, message, severity, target_role, metadata, read, created_at, audience
-FROM notifications
-WHERE id = $1
-`
-
-func (q *Queries) GetNotificationByID(ctx context.Context, id uuid.UUID) (Notification, error) {
-	row := q.db.QueryRowContext(ctx, getNotificationByID, id)
-	var i Notification
-	err := row.Scan(
-		&i.ID,
-		&i.Type,
-		&i.Title,
-		&i.Message,
-		&i.Severity,
-		&i.TargetRole,
-		&i.Metadata,
-		&i.Read,
-		&i.CreatedAt,
-		&i.Audience,
-	)
-	return i, err
-}
-
 const getNotificationReads = `-- name: GetNotificationReads :one
 SELECT
   COUNT(*)::int AS read_count,

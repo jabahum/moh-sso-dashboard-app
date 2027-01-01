@@ -18,18 +18,6 @@ VALUES (
 RETURNING *;
 
 
--- name: GetNotificationByID :one
-SELECT *
-FROM notifications
-WHERE id = $1;
-
-
-
-
-
-
-
-
 -- =====================================================
 -- A person's feed: notifications whose audience matches them, with their
 -- own read and dismissed state.

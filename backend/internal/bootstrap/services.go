@@ -141,13 +141,14 @@ func buildServices(deps serviceDependencies) services {
 		reportschedulerfeature.NewPostgresHealthHierarchy(deps.Databases.DWH),
 	)
 
-	publisher := cache.NewNotificationPublisher(deps.CacheClient)
+	// Sign-in failure counts and repeat-email claims are kept in Redis, so
+	// every backend replica adds to the same counts.
 	notificationsService := service.NewNotificationsService(
 		deps.Config,
 		deps.Repositories.Notifications,
 		deps.Repositories.NotificationDelivery,
 		deps.Repositories.NotificationPreferences,
-		publisher,
+		cache.NewCounter(deps.CacheClient),
 	)
 	// Announcement email to thousands of people stores each attachment once.
 	if withBlobs, ok := notificationsService.(interface {

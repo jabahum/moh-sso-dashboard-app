@@ -78,14 +78,16 @@ func TestCriticalAlertsIgnoreQuietHours(t *testing.T) {
 
 	prefs := &fakeNotificationPreferencesRepo{quiet: map[string][2]string{"nurse@health.example": {"22:00", "07:00"}}}
 	svc, _ := newPolicyTestService(prefs)
-	kept := svc.applyQuietHours(context.Background(), "CRITICAL", []model.NotificationDeliveryRequest{emailTo("nurse@health.example")})
+	deliveries := []model.NotificationDeliveryRequest{emailTo("nurse@health.example")}
+	kept := svc.applyQuietHours("CRITICAL", deliveries, svc.emailPreferencesFor(context.Background(), deliveries))
 	if kept[0].ScheduledAt != nil {
 		t.Fatalf("a critical alert was held until %v", kept[0].ScheduledAt)
 	}
 
 	// A failed lookup sends the email rather than losing it.
 	svc, _ = newPolicyTestService(&fakeNotificationPreferencesRepo{err: errors.New("db down")})
-	kept = svc.applyQuietHours(context.Background(), "info", []model.NotificationDeliveryRequest{emailTo("nurse@health.example")})
+	deliveries = []model.NotificationDeliveryRequest{emailTo("nurse@health.example")}
+	kept = svc.applyQuietHours("info", deliveries, svc.emailPreferencesFor(context.Background(), deliveries))
 	if kept[0].ScheduledAt != nil {
 		t.Fatal("held an email because the lookup failed")
 	}

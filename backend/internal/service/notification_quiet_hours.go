@@ -1,8 +1,6 @@
 package service
 
 import (
-	"context"
-	"log"
 	"strings"
 	"time"
 
@@ -28,11 +26,11 @@ func (s *notificationsService) notificationLocation() *time.Location {
 // quiet hours end, by scheduling the delivery for then. Critical alerts are
 // sent straight away, as are deliveries the sender already scheduled.
 func (s *notificationsService) applyQuietHours(
-	ctx context.Context,
 	severity string,
 	deliveries []model.NotificationDeliveryRequest,
+	prefs emailPreferences,
 ) []model.NotificationDeliveryRequest {
-	if s.notificationPreferencesRepo == nil || strings.EqualFold(strings.TrimSpace(severity), "critical") {
+	if len(prefs) == 0 || strings.EqualFold(strings.TrimSpace(severity), "critical") {
 		return deliveries
 	}
 
@@ -42,17 +40,11 @@ func (s *notificationsService) applyQuietHours(
 		if delivery.Channel != model.NotificationChannelEmail || delivery.ScheduledAt != nil {
 			continue
 		}
-		address := strings.TrimSpace(recipientEmail(delivery.Recipient))
-		if address == "" {
+		setting, ok := prefs.lookup(recipientEmail(delivery.Recipient))
+		if !ok {
 			continue
 		}
-		start, end, err := s.notificationPreferencesRepo.QuietHoursFor(ctx, address)
-		if err != nil {
-			// Never lose an email because the preference lookup failed.
-			log.Printf("notification quiet hours lookup failed: %v", err)
-			continue
-		}
-		if until, quiet := quietHoursEnd(now, start, end); quiet {
+		if until, quiet := quietHoursEnd(now, setting.QuietHoursStart, setting.QuietHoursEnd); quiet {
 			delivery.ScheduledAt = &until
 		}
 	}
