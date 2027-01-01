@@ -2,7 +2,6 @@ package email
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	"github.com/moh-sso-dashboard/internal/model"
@@ -14,7 +13,6 @@ type EmailRepository interface {
 	List(ctx context.Context, limit, offset int32) ([]OutboxMessage, error)
 	ListByStatus(ctx context.Context, status string, limit, offset int32) ([]OutboxMessage, error)
 	ClaimNextBatch(ctx context.Context, limit int32) ([]OutboxMessage, error)
-	MarkProcessing(ctx context.Context, id string) error
 	MarkSent(ctx context.Context, id string) error
 	MarkRetry(ctx context.Context, id string, attempts int32, lastErr string, retryAfter time.Duration) error
 	MarkFailed(ctx context.Context, id string, attempts int32, lastErr string) error
@@ -26,6 +24,11 @@ type EmailRepository interface {
 	// the email is not FAILED.
 	RequeueFailed(ctx context.Context, id string) (bool, error)
 	DeleteByID(ctx context.Context, id string) error
-	DeleteSentOlderThan(context.Context, sql.NullTime) (int64, error)
-	CountByStatus(ctx context.Context, status string) (int64, error)
+	// DeleteFinishedBatch deletes up to limit SENT, FAILED and CANCELLED
+	// emails that finished before the given time, and reports how many.
+	DeleteFinishedBatch(ctx context.Context, finishedBefore time.Time, limit int32) (int64, error)
+	// DeleteUnreferencedAttachmentBlobs deletes up to limit stored attachment
+	// files stored before the given time that no email or notification
+	// delivery refers to, and reports how many.
+	DeleteUnreferencedAttachmentBlobs(ctx context.Context, storedBefore time.Time, limit int32) (int64, error)
 }

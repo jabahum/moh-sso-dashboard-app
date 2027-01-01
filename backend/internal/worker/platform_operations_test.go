@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
@@ -119,3 +120,6 @@ func TestEmailWorkerRestoresTraceAndRedactsPlatformFailure(t *testing.T) {
 }
 
 func (r *platformEmailRepository) ResetStuckJobs(context.Context) (int64, error) { return 0, nil }
+func (r *platformEmailRepository) DeleteUnreferencedAttachmentBlobs(context.Context, time.Time, int32) (int64, error) {
+	return 0, nil
+}

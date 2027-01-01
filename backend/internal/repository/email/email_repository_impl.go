@@ -3,16 +3,16 @@ package email
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/moh-sso-dashboard/internal/config"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
+	emailutil "github.com/moh-sso-dashboard/internal/email"
 	logger "github.com/moh-sso-dashboard/internal/log"
 	"github.com/moh-sso-dashboard/internal/model"
+	"github.com/moh-sso-dashboard/internal/utils"
 )
 
 type emailRepository struct {
@@ -32,10 +32,19 @@ func NewEmailRepository(
 	}
 }
 
+// Enqueue stores an email in the outbox. Attachment bytes are stored once in
+// email_attachment_blobs and the row keeps only their blob_id, so a report
+// emailed to many people does not copy the file into every row.
 func (r *emailRepository) Enqueue(ctx context.Context, msg model.Message) (*OutboxMessage, error) {
-	if err := validateMessage(msg); err != nil {
+	if err := utils.ValidateMessage(msg); err != nil {
 		return nil, err
 	}
+
+	attachments, err := emailutil.StoreAttachmentBlobs(ctx, r.db, msg.Attachments)
+	if err != nil {
+		return nil, fmt.Errorf("store email attachments: %w", err)
+	}
+	msg.Attachments = attachments
 
 	params, err := toCreateEmailOutboxParams(msg)
 	if err != nil {
@@ -101,14 +110,6 @@ func (r *emailRepository) ClaimNextBatch(ctx context.Context, limit int32) ([]Ou
 	}
 
 	return mapEmailOutboxRows(rows)
-}
-
-func (r *emailRepository) MarkProcessing(ctx context.Context, id string) error {
-	err := r.db.MarkEmailOutboxProcessing(ctx, parseUUID(id))
-	if err != nil {
-		return fmt.Errorf("mark email outbox processing: %w", err)
-	}
-	return nil
 }
 
 func (r *emailRepository) MarkSent(ctx context.Context, id string) error {
@@ -179,18 +180,24 @@ func (r *emailRepository) DeleteByID(ctx context.Context, id string) error {
 	return nil
 }
 
-func (r *emailRepository) DeleteSentOlderThan(ctx context.Context, sentBefore sql.NullTime) (int64, error) {
-	n, err := r.db.DeleteSentEmailOutboxOlderThan(ctx, sentBefore)
+func (r *emailRepository) DeleteFinishedBatch(ctx context.Context, finishedBefore time.Time, limit int32) (int64, error) {
+	n, err := r.db.DeleteFinishedEmailOutboxBatch(ctx, db.DeleteFinishedEmailOutboxBatchParams{
+		FinishedBefore: sql.NullTime{Time: finishedBefore, Valid: true},
+		BatchSize:      limit,
+	})
 	if err != nil {
-		return 0, fmt.Errorf("delete sent email outbox older than: %w", err)
+		return 0, fmt.Errorf("delete finished email outbox: %w", err)
 	}
 	return n, nil
 }
 
-func (r *emailRepository) CountByStatus(ctx context.Context, status string) (int64, error) {
-	n, err := r.db.CountEmailOutboxByStatus(ctx, status)
+func (r *emailRepository) DeleteUnreferencedAttachmentBlobs(ctx context.Context, storedBefore time.Time, limit int32) (int64, error) {
+	n, err := r.db.DeleteUnreferencedEmailAttachmentBlobs(ctx, db.DeleteUnreferencedEmailAttachmentBlobsParams{
+		StoredBefore: storedBefore,
+		BatchSize:    limit,
+	})
 	if err != nil {
-		return 0, fmt.Errorf("count email outbox by status: %w", err)
+		return 0, fmt.Errorf("delete unreferenced email attachment blobs: %w", err)
 	}
 	return n, nil
 }
@@ -201,26 +208,4 @@ func parseUUID(v string) uuid.UUID {
 		return uuid.Nil
 	}
 	return id
-}
-
-func validateMessage(msg model.Message) error {
-	if len(msg.To) == 0 {
-		return errors.New("at least one recipient is required")
-	}
-
-	for _, to := range msg.To {
-		if strings.TrimSpace(to.Email) == "" {
-			return errors.New("recipient email cannot be empty")
-		}
-	}
-
-	if strings.TrimSpace(msg.Subject) == "" {
-		return errors.New("subject is required")
-	}
-
-	if strings.TrimSpace(msg.TextBody) == "" {
-		return errors.New("body is required")
-	}
-
-	return nil
 }

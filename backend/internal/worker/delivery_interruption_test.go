@@ -36,6 +36,9 @@ func (r *outboxRecorder) ClaimNextBatch(context.Context, int32) ([]emailrepo.Out
 	return items, nil
 }
 func (r *outboxRecorder) ResetStuckJobs(context.Context) (int64, error) { return 0, nil }
+func (r *outboxRecorder) DeleteUnreferencedAttachmentBlobs(context.Context, time.Time, int32) (int64, error) {
+	return 0, nil
+}
 func (r *outboxRecorder) MarkSent(ctx context.Context, id string) error {
 	r.deadMark = r.deadMark || ctx.Err() != nil
 	r.sent = append(r.sent, id)

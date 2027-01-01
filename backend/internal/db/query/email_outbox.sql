@@ -143,14 +143,6 @@ SET
 WHERE id = ANY(sqlc.arg(ids)::uuid[])
   AND status = 'PROCESSING';
 
--- name: MarkEmailOutboxProcessing :exec
-UPDATE email_outbox
-SET
-  status = 'PROCESSING',
-  locked_at = now(),
-  updated_at = now()
-WHERE id = $1;
-
 -- name: ResetStuckEmailOutboxJobs :execrows
 -- Releases emails left PROCESSING by a worker that stopped mid-batch. The
 -- interrupted send counts as an attempt, so an email that keeps crashing the
@@ -171,36 +163,28 @@ WHERE status = 'PROCESSING'
 DELETE FROM email_outbox
 WHERE id = $1;
 
--- name: DeleteSentEmailOutboxOlderThan :execrows
+-- name: DeleteFinishedEmailOutboxBatch :execrows
+-- Deletes up to batch_size emails that finished before finished_before: SENT
+-- ones by when they were sent, FAILED and CANCELLED ones by when they last
+-- changed. A failed or cancelled email whose notification delivery still
+-- exists is kept, because the delivery reads its outcome from it (a SENT one
+-- reads the same without it).
 DELETE FROM email_outbox
-WHERE status = 'SENT'
-  AND sent_at IS NOT NULL
-  AND sent_at < $1;
-
--- name: CountEmailOutboxByStatus :one
-SELECT COUNT(*)::bigint
-FROM email_outbox
-WHERE status = $1;
-
--- name: ListEmailOutboxPendingDue :many
-SELECT *
-FROM email_outbox
-WHERE status IN ('PENDING', 'RETRYING')
-  AND attempts < max_attempts
-  AND (scheduled_at IS NULL OR scheduled_at <= now())
-ORDER BY created_at ASC
-LIMIT $1;
-
--- name: ListEmailOutboxFailures :many
-SELECT *
-FROM email_outbox
-WHERE status = 'FAILED'
-ORDER BY updated_at DESC
-LIMIT $1 OFFSET $2;
-
--- name: ListEmailOutboxByRecipient :many
-SELECT *
-FROM email_outbox
-WHERE to_addresses::text ILIKE '%' || $1 || '%'
-ORDER BY created_at DESC
-LIMIT $2 OFFSET $3;
+WHERE id IN (
+  SELECT e.id
+  FROM email_outbox e
+  WHERE (e.status = 'SENT' AND e.sent_at < sqlc.arg(finished_before))
+     OR (
+       e.status IN ('FAILED', 'CANCELLED')
+       AND e.updated_at < sqlc.arg(finished_before)
+       AND NOT EXISTS (
+         SELECT 1
+         FROM notification_deliveries d
+         WHERE d.id = CASE
+           WHEN e.metadata->>'delivery_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           THEN (e.metadata->>'delivery_id')::uuid
+         END
+       )
+     )
+  LIMIT sqlc.arg(batch_size)
+);

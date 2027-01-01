@@ -25,7 +25,6 @@ type Querier interface {
 	ClaimPendingNotificationDeliveries(ctx context.Context, arg ClaimPendingNotificationDeliveriesParams) ([]NotificationDelivery, error)
 	CompleteProcess(ctx context.Context, id uuid.UUID) error
 	CompleteSurveillanceImportBatch(ctx context.Context, arg CompleteSurveillanceImportBatchParams) error
-	CountEmailOutboxByStatus(ctx context.Context, status string) (int64, error)
 	CountInboxNotifications(ctx context.Context, arg CountInboxNotificationsParams) (int64, error)
 	CountNotificationDeliveries(ctx context.Context, arg CountNotificationDeliveriesParams) (int64, error)
 	CountPendingNotificationDeliveriesByChannel(ctx context.Context, channel string) (int64, error)
@@ -71,6 +70,12 @@ type Querier interface {
 	DeleteEmailOutboxByID(ctx context.Context, id uuid.UUID) error
 	DeleteFacility(ctx context.Context, id uuid.UUID) error
 	DeleteFacilityMetricsByWeek(ctx context.Context, epiWeekID uuid.UUID) error
+	// Deletes up to batch_size emails that finished before finished_before: SENT
+	// ones by when they were sent, FAILED and CANCELLED ones by when they last
+	// changed. A failed or cancelled email whose notification delivery still
+	// exists is kept, because the delivery reads its outcome from it (a SENT one
+	// reads the same without it).
+	DeleteFinishedEmailOutboxBatch(ctx context.Context, arg DeleteFinishedEmailOutboxBatchParams) (int64, error)
 	DeleteIndicator(ctx context.Context, id uuid.UUID) error
 	DeleteNotificationByID(ctx context.Context, id uuid.UUID) error
 	// Deletes one batch of notifications older than the cutoff, oldest first.
@@ -79,9 +84,13 @@ type Querier interface {
 	DeleteOldNotifications(ctx context.Context) error
 	DeleteProcessedSurveillanceImportRawRows(ctx context.Context, batchID uuid.UUID) error
 	DeleteRegion(ctx context.Context, id uuid.UUID) error
-	DeleteSentEmailOutboxOlderThan(ctx context.Context, sentAt sql.NullTime) (int64, error)
 	DeleteStorageLocation(ctx context.Context, id uuid.UUID) error
 	DeleteSubCounty(ctx context.Context, id uuid.UUID) error
+	// Deletes up to batch_size stored files that were stored before stored_before
+	// and that nothing refers to any more. A file is referred to by blob_id from
+	// the attachments of an email outbox row or of a notification delivery's
+	// payload; these are the only places the portal writes a blob_id.
+	DeleteUnreferencedEmailAttachmentBlobs(ctx context.Context, arg DeleteUnreferencedEmailAttachmentBlobsParams) (int64, error)
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	DeleteWeeklyStatus(ctx context.Context, id uuid.UUID) error
 	DismissInboxNotification(ctx context.Context, arg DismissInboxNotificationParams) (int64, error)
@@ -180,12 +189,9 @@ type Querier interface {
 	ListDocumentsByUser(ctx context.Context, arg ListDocumentsByUserParams) ([]Document, error)
 	ListDocumentsInHealthContext(ctx context.Context, arg ListDocumentsInHealthContextParams) ([]Document, error)
 	ListEmailOutbox(ctx context.Context, arg ListEmailOutboxParams) ([]EmailOutbox, error)
-	ListEmailOutboxByRecipient(ctx context.Context, arg ListEmailOutboxByRecipientParams) ([]EmailOutbox, error)
 	ListEmailOutboxByStatus(ctx context.Context, arg ListEmailOutboxByStatusParams) ([]EmailOutbox, error)
-	ListEmailOutboxFailures(ctx context.Context, arg ListEmailOutboxFailuresParams) ([]EmailOutbox, error)
 	// The newest outbox email for each of the given email deliveries.
 	ListEmailOutboxForDeliveries(ctx context.Context, deliveryIds []string) ([]ListEmailOutboxForDeliveriesRow, error)
-	ListEmailOutboxPendingDue(ctx context.Context, limit int32) ([]EmailOutbox, error)
 	ListEpiWeeksByYear(ctx context.Context, epiYear int32) ([]EpiWeek, error)
 	ListFacilities(ctx context.Context) ([]ListFacilitiesRow, error)
 	ListFacilitiesByDistrict(ctx context.Context, districtID uuid.NullUUID) ([]Facility, error)
@@ -260,7 +266,6 @@ type Querier interface {
 	MarkDocumentPending(ctx context.Context, id uuid.UUID) (Document, error)
 	MarkDocumentProcessing(ctx context.Context, id uuid.UUID) (Document, error)
 	MarkEmailOutboxFailed(ctx context.Context, arg MarkEmailOutboxFailedParams) error
-	MarkEmailOutboxProcessing(ctx context.Context, id uuid.UUID) error
 	// The email is not claimed again until the backoff has passed, so a short SMTP
 	// outage does not use up every attempt within a few polls.
 	MarkEmailOutboxRetry(ctx context.Context, arg MarkEmailOutboxRetryParams) error
@@ -276,6 +281,9 @@ type Querier interface {
 	MarkSurveillanceImportRawRowFailed(ctx context.Context, arg MarkSurveillanceImportRawRowFailedParams) error
 	MarkSurveillanceImportRawRowProcessed(ctx context.Context, id uuid.UUID) error
 	NotificationEmailDisabledFor(ctx context.Context, email string) (bool, error)
+	// Storing a file that is already stored marks it as just stored, so the
+	// clean-up below cannot remove it before the email that refers to it is
+	// saved.
 	PutEmailAttachmentBlob(ctx context.Context, arg PutEmailAttachmentBlobParams) error
 	// Withdraws the email and SMS of a deleted announcement that are not sent
 	// yet: queued deliveries are cancelled, and emails already handed to the
