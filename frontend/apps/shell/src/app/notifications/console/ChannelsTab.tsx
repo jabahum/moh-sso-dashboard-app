@@ -68,13 +68,13 @@ export function ChannelsTab({
 
             <dl className="notifications-console__facts">
               <div className="notifications-console__fact">
-                <dt>Sent</dt>
+                <dt>Sent, last 7 days</dt>
                 <dd>
                   {channel.sent} of {channel.total}
                 </dd>
               </div>
               <div className="notifications-console__fact">
-                <dt>Failed</dt>
+                <dt>Failed, last 7 days</dt>
                 <dd>{channel.failed}</dd>
               </div>
               <div className="notifications-console__fact">
@@ -116,7 +116,7 @@ export function ChannelsTab({
                   Send a test SMS
                 </Button>
               ) : null}
-              {channel.total > 0 ? (
+              {channel.total > 0 || channel.pending > 0 ? (
                 <Link className="cds--link" to="/admin/notifications/deliveries">
                   Delivery log
                 </Link>

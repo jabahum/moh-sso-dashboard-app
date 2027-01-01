@@ -77,7 +77,6 @@ provider; startup validation fails without them. The sender ID is optional: when
 SMS_ENABLED=false
 SMS_PROVIDER=mock
 SMS_DEFAULT_COUNTRY_CODE=+256
-SMS_FROM_NAME=MOH
 SMS_MAX_LENGTH=160
 SMS_SEND_TIMEOUT=10s
 SMS_REQUIRE_VERIFIED_PHONE=true
@@ -90,8 +89,7 @@ AFRICASTALKING_SENDER_ID=
 These are the defaults in `backend/internal/config/config.go` and in `infra/env/dev.env.example`
 and `infra/env/prod.env.example`. Phone numbers are normalised with `SMS_DEFAULT_COUNTRY_CODE`
 (a leading `0` is replaced by the country code) and must have 8 to 15 digits. `SMS_MAX_LENGTH`
-counts characters. `SMS_FROM_NAME` fills an empty message sender, but neither the mock nor the
-Africa's Talking provider uses it (Africa's Talking sends `AFRICASTALKING_SENDER_ID`). Each provider
+counts characters. Africa's Talking sends messages from `AFRICASTALKING_SENDER_ID`. Each provider
 call is bounded by `SMS_SEND_TIMEOUT`.
 
 `SMS_REQUIRE_VERIFIED_PHONE` (default `true`) sends announcement SMS only to numbers people have

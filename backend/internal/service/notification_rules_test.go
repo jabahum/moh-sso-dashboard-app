@@ -6,16 +6,21 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/moh-sso-dashboard/internal/config"
 	"github.com/moh-sso-dashboard/internal/model"
 	notificationAdmin "github.com/moh-sso-dashboard/internal/repository/notification_admin"
 )
 
 type fakeNotificationAdminRepo struct {
-	rules      map[string]notificationAdmin.Rule
-	stats      []notificationAdmin.TypeStat
-	countSince int64
-	listCalls  int
-	deleted    []string
+	rules       map[string]notificationAdmin.Rule
+	stats       []notificationAdmin.TypeStat
+	countSince  int64
+	countedType string
+	emailQueued bool
+	listCalls   int
+	deleted     []string
+	activity    []notificationAdmin.ActivityRow
 }
 
 func (f *fakeNotificationAdminRepo) ListRules(context.Context) ([]notificationAdmin.Rule, error) {
@@ -42,19 +47,24 @@ func (f *fakeNotificationAdminRepo) DeleteRule(_ context.Context, notificationTy
 	return nil
 }
 
-func (f *fakeNotificationAdminRepo) TypeStats(context.Context, time.Time) ([]notificationAdmin.TypeStat, error) {
+func (f *fakeNotificationAdminRepo) TypeStats(context.Context, time.Time, time.Time) ([]notificationAdmin.TypeStat, error) {
 	return f.stats, nil
 }
 
-func (f *fakeNotificationAdminRepo) CountSince(context.Context, string, time.Time) (int64, error) {
+func (f *fakeNotificationAdminRepo) CountSince(_ context.Context, notificationType string, _ time.Time) (int64, error) {
+	f.countedType = notificationType
 	return f.countSince, nil
 }
 
-func (f *fakeNotificationAdminRepo) Activity(context.Context, notificationAdmin.ActivityFilter) ([]notificationAdmin.ActivityRow, int64, error) {
-	return nil, 0, nil
+func (f *fakeNotificationAdminRepo) AdminEmailQueuedSince(context.Context, string, string, time.Time) (bool, error) {
+	return f.emailQueued, nil
 }
 
-func (f *fakeNotificationAdminRepo) ChannelTotals(context.Context, time.Time) ([]notificationAdmin.ChannelTotal, error) {
+func (f *fakeNotificationAdminRepo) Activity(context.Context, notificationAdmin.ActivityFilter) ([]notificationAdmin.ActivityRow, bool, error) {
+	return f.activity, false, nil
+}
+
+func (f *fakeNotificationAdminRepo) ChannelTotals(context.Context, time.Time, time.Time) ([]notificationAdmin.ChannelTotal, error) {
 	return []notificationAdmin.ChannelTotal{{Channel: "in_app", Total: 4, Sent: 1, Pending: 3, Stuck: 2}}, nil
 }
 
@@ -108,11 +118,51 @@ func TestRepeatedRuleEmailsOnceWhenTheCountIsReached(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for seen, want := range map[int64]bool{1: false, 2: false, 3: true, 4: false} {
-		repo.countSince = seen
-		if got := svc.adminEmailAllowed(ctx, "TOKEN_REFRESH_FAILED"); got != want {
-			t.Fatalf("after %d in the window: email=%v, want %v", seen, got, want)
+	// The notification being sent is not stored yet: with 2 already in the
+	// window it is the third.
+	for _, step := range []struct {
+		stored int64
+		queued bool
+		want   bool
+	}{
+		{stored: 0, want: false},
+		{stored: 1, want: false},
+		{stored: 2, want: true},
+		// Two sent at once both see a count past the threshold: the one
+		// that finds no admin email queued yet sends it.
+		{stored: 4, want: true},
+		{stored: 4, queued: true, want: false},
+	} {
+		repo.countSince, repo.emailQueued = step.stored, step.queued
+		if got := svc.adminEmailAllowed(ctx, " token_refresh_failed "); got != step.want {
+			t.Fatalf("%d stored, queued=%v: email=%v, want %v", step.stored, step.queued, got, step.want)
 		}
+		if repo.countedType != "TOKEN_REFRESH_FAILED" {
+			t.Fatalf("counted type %q, want the normalized type", repo.countedType)
+		}
+	}
+}
+
+func TestRepeatedRuleEmailsOncePerWindowAcrossReplicas(t *testing.T) {
+	counter := newFakeCounter()
+	repo := &fakeNotificationAdminRepo{rules: map[string]notificationAdmin.Rule{
+		"TOKEN_REFRESH_FAILED": {Type: "TOKEN_REFRESH_FAILED", AdminEmail: AdminEmailRepeated, RepeatCount: 3, RepeatWindowMinutes: 60},
+	}}
+	// Every replica sees the same stored count and no admin email queued yet,
+	// as when they send at the same moment; only one takes the email.
+	repo.countSince = 5
+	emails := 0
+	for i := 0; i < 3; i++ {
+		cfg := &config.Config{}
+		cfg.Notification.SystemAdminEmail = testAdminEmail
+		svc := NewNotificationsService(cfg, &fakeNotificationsRepo{}, &fakeNotificationDeliveryRepo{}, nil, counter).(*notificationsService)
+		svc.SetAdminRepository(repo)
+		if svc.adminEmailAllowed(context.Background(), "TOKEN_REFRESH_FAILED") {
+			emails++
+		}
+	}
+	if emails != 1 {
+		t.Fatalf("want one admin email across the replicas, got %d", emails)
 	}
 }
 
@@ -245,5 +295,39 @@ func TestQueueTestEmailSendsToTheGivenAddress(t *testing.T) {
 	}
 	if emails != 1 {
 		t.Fatalf("want one test email even to the admin address, got %d", emails)
+	}
+}
+
+func TestActivityGivesChannelCountsAndSingleDeliveries(t *testing.T) {
+	single := uuid.New()
+	repo := &fakeNotificationAdminRepo{activity: []notificationAdmin.ActivityRow{{
+		NotificationID: uuid.New(), Type: "ANNOUNCEMENT_PUBLISHED", Title: "News", Recipient: "role:admin", Count: 1,
+		Channels: []notificationAdmin.ActivityChannel{
+			{Channel: "email", Total: 1200, Sent: 1100, Failed: 3, Waiting: 97},
+			{Channel: "sms", Total: 40, Sent: 38, Waiting: 2},
+			{Channel: "in_app", Total: 1, Sent: 1, DeliveryID: uuid.NullUUID{UUID: single, Valid: true}, Status: "SENT", Outcome: "SENT", Attempts: 0, MaxAttempts: 1},
+		},
+	}}}
+	svc := newRulesTestService(repo)
+	page, err := svc.ListNotificationActivity(context.Background(), NotificationActivityFilter{Limit: 50})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("%+v %v", page, err)
+	}
+	item := page.Items[0]
+	if item.Recipient != "" || item.RecipientRole != "admin" {
+		t.Fatalf("recipient %+v", item)
+	}
+	byChannel := map[string]NotificationActivityDelivery{}
+	for _, d := range item.Deliveries {
+		byChannel[d.Channel] = d
+	}
+	if d := byChannel["email"]; d.ID != nil || d.Outcome != "FAILED" || d.Count != 1200 || d.Failed != 3 || d.Status != "" {
+		t.Fatalf("email summary %+v", d)
+	}
+	if d := byChannel["sms"]; d.Outcome != "PENDING" || d.Waiting != 2 {
+		t.Fatalf("sms summary %+v", d)
+	}
+	if d := byChannel["in_app"]; d.ID == nil || *d.ID != single || d.Status != "SENT" || d.Outcome != "SENT" || d.MaxAttempts != 1 {
+		t.Fatalf("single in-app delivery %+v", d)
 	}
 }

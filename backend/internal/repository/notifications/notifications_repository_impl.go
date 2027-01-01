@@ -90,25 +90,6 @@ func (r *notificationsRepository) Notify(
 	return mapDBNotification(n), nil
 }
 
-func (r *notificationsRepository) GetNotificationByID(
-	ctx context.Context,
-	id uuid.UUID,
-) (*model.Notification, error) {
-	if r == nil || r.db == nil {
-		return nil, errors.New("notifications repository or database is nil")
-	}
-
-	n, err := r.db.GetNotificationByID(ctx, id)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("get notification by id: %w", err)
-	}
-
-	return mapDBNotification(n), nil
-}
-
 func (r *notificationsRepository) DeleteNotificationsCreatedBefore(ctx context.Context, before time.Time, batch int32) (int64, error) {
 	if r == nil || r.db == nil {
 		return 0, errors.New("notifications repository or database is nil")

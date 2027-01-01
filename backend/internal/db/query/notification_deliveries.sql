@@ -31,10 +31,19 @@ RETURNING *;
 
 
 -- name: ListNotificationDeliveriesByNotificationID :many
+-- One page of a notification's deliveries, oldest first. An announcement can
+-- have thousands, so the list is always paged.
 SELECT *
 FROM notification_deliveries
-WHERE notification_id = $1
-ORDER BY created_at ASC;
+WHERE notification_id = sqlc.arg(notification_id)
+ORDER BY created_at ASC, id ASC
+LIMIT sqlc.arg(row_limit)::int OFFSET sqlc.arg(row_offset)::int;
+
+
+-- name: CountNotificationDeliveriesByNotificationID :one
+SELECT COUNT(*)::bigint
+FROM notification_deliveries
+WHERE notification_id = $1;
 
 
 -- name: GetNotificationDeliveryByID :one

@@ -247,9 +247,10 @@ jobs:
           go test -race ./internal/features/rbac -run 'TestApplicationManifest|TestConcurrentApplicationManifest|TestApplicationRegistryPostgres|TestAccessRolesFollowTheirSystemRoles|TestAnAccessRoleWithoutASystemRoleStillOpens|TestRemovingTheLastTwoAccessRolesAtOnceKeepsOne|TestLiveApplicationSettings|TestRolePermissionsSaveTogether|TestListWorkingAccessRoles|TestSystemRolesCarryTheirPermissions'
           go test ./internal/bootstrap -run TestStartupSyncLockLetsOneReplicaRunIt
           go test ./internal/repository/email -run 'TestEmailOutboxPostgres|TestPrivateEmailKeepsNoContentOnceSent|TestFinishedEmailsArePrunedAfterRetention|TestEnqueueStoresAttachmentsAsBlobs|TestUnreferencedAttachmentBlobsArePruned'
-          go test ./internal/repository/notification_delivery -run 'TestInsertDeliveriesQueuesAllOrNothing|TestAttachmentBlobsRoundTrip|TestRecallAnnouncementWithdrawsOnlyUnsentSends|TestDeliveryStateRules'
+          go test ./internal/repository/notification_delivery -run 'TestInsertDeliveriesQueuesAllOrNothing|TestAttachmentBlobsRoundTrip|TestRecallAnnouncementWithdrawsOnlyUnsentSends|TestDeliveryStateRules|TestNotificationDeliveriesArePagedPostgres'
           go test ./internal/repository/notifications -run TestNotifyStoresTheNotificationWithItsDeliveries
-          go test ./internal/repository/notification_preferences -run 'TestPhoneVerificationMarksOnlyTheSavedNumber|TestPhoneVerificationLimitsHoldUnderParallelRequests'
+          go test ./internal/repository/notification_preferences -run 'TestPhoneVerificationMarksOnlyTheSavedNumber|TestPhoneVerificationLimitsHoldUnderParallelRequests|TestEmailSettingsForReadsEveryAddressInOneQueryPostgres|TestEmailLookupMigrationRollsBackPostgres'
+          go test ./internal/repository/notification_admin -run TestNotificationAdminRepositoryPostgres
           go test ./internal/features/platform -run TestApplicationSendsFollowPreferencesPostgres
           go test ./internal/db/migrationtest -run TestAnnouncementTimesKeepTheirMomentAndIgnoreSessionTimeZone
 

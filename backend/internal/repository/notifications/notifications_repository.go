@@ -13,7 +13,6 @@ type NotificationsRepository interface {
 	// Notify stores a notification together with its deliveries, in one
 	// transaction: either both are stored or neither is.
 	Notify(ctx context.Context, notification model.Notification, deliveries []notificationDelivery.NewDelivery) (*model.Notification, error)
-	GetNotificationByID(ctx context.Context, id uuid.UUID) (*model.Notification, error)
 	// DeleteNotificationsCreatedBefore deletes up to batch notifications older
 	// than before, oldest first, and reports how many it deleted.
 	DeleteNotificationsCreatedBefore(ctx context.Context, before time.Time, batch int32) (int64, error)

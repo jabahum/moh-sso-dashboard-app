@@ -3,6 +3,7 @@ package notifications
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -56,9 +57,12 @@ func (h *Handler) ListNotificationDeliveries(c *gin.Context) {
 		return
 	}
 
-	deliveries, err := h.NotificationsSvc.ListNotificationDeliveries(
+	limit, offset := pageParams(c, service.DefaultNotificationDeliveriesPage, service.MaxNotificationDeliveriesPage)
+	deliveries, total, err := h.NotificationsSvc.ListNotificationDeliveries(
 		c.Request.Context(),
 		notificationID,
+		limit,
+		offset,
 	)
 	if err != nil {
 		response.Fail(
@@ -73,7 +77,25 @@ func (h *Handler) ListNotificationDeliveries(c *gin.Context) {
 	items := toNotificationDeliveryResponses(deliveries)
 	h.attachInAppReads(c.Request.Context(), notificationID, items)
 	h.attachOutboxEmails(c.Request.Context(), items)
-	response.OK(c, http.StatusOK, items)
+	response.OK(c, http.StatusOK, NotificationDeliveryListResponse{
+		Items:  items,
+		Total:  total,
+		Limit:  limit,
+		Offset: offset,
+	})
+}
+
+// pageParams reads limit and offset from the query: limit falls back to
+// fallback when missing or invalid and is capped at maxLimit.
+func pageParams(c *gin.Context, fallback, maxLimit int32) (int32, int32) {
+	limit, offset := fallback, int32(0)
+	if v, err := strconv.Atoi(c.Query("limit")); err == nil && v > 0 {
+		limit = int32(min(v, int(maxLimit)))
+	}
+	if v, err := strconv.Atoi(c.Query("offset")); err == nil && v >= 0 {
+		offset = int32(min(v, math.MaxInt32))
+	}
+	return limit, offset
 }
 
 // attachInAppReads adds who has read the notification to its in-app
@@ -458,7 +480,7 @@ func (h *Handler) UpdateNotificationPreferences(c *gin.Context) {
 		status := http.StatusInternalServerError
 		code := "INTERNAL_ERROR"
 		message := "Failed to update notification preferences"
-		if isNotificationPreferencesValidationError(err) {
+		if errors.Is(err, service.ErrInvalidPreferences) {
 			status = http.StatusBadRequest
 			code = "VALIDATION_FAILED"
 			message = err.Error()
@@ -479,24 +501,6 @@ func (h *Handler) UpdateNotificationPreferences(c *gin.Context) {
 /* =========================================================
  * Helpers
  * ========================================================= */
-
-func isNotificationPreferencesValidationError(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	switch err.Error() {
-	case "phone number is required",
-		"phone number must include country code",
-		"phone number must be 8 to 15 digits",
-		"phone number is required when SMS notifications are enabled",
-		"quiet_hours_start must use HH:MM format",
-		"quiet_hours_end must use HH:MM format":
-		return true
-	default:
-		return false
-	}
-}
 
 // signedInEmail returns the signed-in user's email address, or "".
 func signedInEmail(c *gin.Context) string {

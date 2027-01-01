@@ -112,9 +112,6 @@ func (s *smsService) Send(ctx context.Context, message SMSMessage) (SMSResult, e
 	defer cancel()
 
 	message.To = to
-	if strings.TrimSpace(message.From) == "" {
-		message.From = s.cfg.FromName
-	}
 	message.Body = body
 
 	result, err := s.provider.Send(sendCtx, message)

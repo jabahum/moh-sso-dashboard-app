@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, InlineNotification, TextInput, Tile } from "@carbon/react";
 import { Notification, Save } from "@carbon/react/icons";
 
@@ -9,18 +9,12 @@ import {
   useSendPhoneVerificationCodeMutation,
   useUpdateNotificationPreferencesMutation,
 } from "@/app/api/notifications.api";
-
-function apiErrorMessage(error: unknown): string | undefined {
-  const data = (error as { data?: { error?: { message?: unknown }; message?: unknown } })?.data;
-  if (typeof data?.error?.message === "string") return data.error.message;
-  if (typeof data?.message === "string") return data.message;
-  return undefined;
-}
+import { apiErrorMessage } from "@/app/api/api-error";
 
 export default function NotificationSettingsPage() {
   const { data: notificationPreferences, isLoading: preferencesLoading } =
     useGetNotificationPreferencesQuery();
-  const [updateNotificationPreferences, { isLoading: preferencesSaving, error: preferencesError }] =
+  const [updateNotificationPreferences, { isLoading: preferencesSaving }] =
     useUpdateNotificationPreferencesMutation();
   const [emailEnabled, setEmailEnabled] = useState(true);
   const [smsEnabled, setSmsEnabled] = useState(false);
@@ -28,6 +22,11 @@ export default function NotificationSettingsPage() {
   const [quietHoursStart, setQuietHoursStart] = useState("");
   const [quietHoursEnd, setQuietHoursEnd] = useState("");
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  // Set once the person changes a field and cleared when they save, so a
+  // refetch of the preferences (after verifying the phone, say) does not
+  // overwrite what they are typing.
+  const [dirty, setDirty] = useState(false);
   const [
     sendPhoneVerificationCode,
     { isLoading: codeSending, error: sendError, reset: resetSend },
@@ -77,8 +76,9 @@ export default function NotificationSettingsPage() {
     }
   };
 
+  // The form shows the saved preferences until the person edits it.
   useEffect(() => {
-    if (!notificationPreferences) {
+    if (!notificationPreferences || dirty) {
       return;
     }
 
@@ -87,18 +87,45 @@ export default function NotificationSettingsPage() {
     setPhoneNumber(notificationPreferences.phone_number ?? "");
     setQuietHoursStart(notificationPreferences.quiet_hours_start ?? "");
     setQuietHoursEnd(notificationPreferences.quiet_hours_end ?? "");
-  }, [notificationPreferences]);
+  }, [notificationPreferences, dirty]);
+
+  // A code sent to the old number cannot verify a new one.
+  const previousSavedPhone = useRef(savedPhone);
+  useEffect(() => {
+    if (previousSavedPhone.current === savedPhone) return;
+    previousSavedPhone.current = savedPhone;
+    setCodeSent(null);
+    setCode("");
+    resetSend();
+  }, [savedPhone, resetSend]);
+
+  const edit =
+    <T,>(setter: (value: T) => void) =>
+    (value: T) => {
+      setter(value);
+      setDirty(true);
+      setSaved(false);
+      setSaveError("");
+    };
 
   const saveNotificationPreferences = async () => {
     setSaved(false);
-    await updateNotificationPreferences({
-      email_enabled: emailEnabled,
-      sms_enabled: smsEnabled,
-      phone_number: phoneNumber,
-      quiet_hours_start: quietHoursStart,
-      quiet_hours_end: quietHoursEnd,
-    }).unwrap();
-    setSaved(true);
+    setSaveError("");
+    try {
+      await updateNotificationPreferences({
+        email_enabled: emailEnabled,
+        sms_enabled: smsEnabled,
+        phone_number: phoneNumber,
+        quiet_hours_start: quietHoursStart,
+        quiet_hours_end: quietHoursEnd,
+      }).unwrap();
+      setDirty(false);
+      setSaved(true);
+    } catch (error) {
+      setSaveError(
+        apiErrorMessage(error, "Check the phone number and quiet hours format, then try again."),
+      );
+    }
   };
 
   return (
@@ -127,7 +154,7 @@ export default function NotificationSettingsPage() {
             labelText="Email notifications"
             checked={emailEnabled}
             disabled={preferencesLoading || preferencesSaving}
-            onChange={(_, { checked }) => setEmailEnabled(checked)}
+            onChange={(_, { checked }) => edit(setEmailEnabled)(checked)}
           />
 
           <Checkbox
@@ -135,7 +162,7 @@ export default function NotificationSettingsPage() {
             labelText="SMS notifications"
             checked={smsEnabled}
             disabled={preferencesLoading || preferencesSaving}
-            onChange={(_, { checked }) => setSmsEnabled(checked)}
+            onChange={(_, { checked }) => edit(setSmsEnabled)(checked)}
           />
 
           <TextInput
@@ -144,7 +171,7 @@ export default function NotificationSettingsPage() {
             placeholder="+256..."
             value={phoneNumber}
             disabled={preferencesLoading || preferencesSaving}
-            onChange={(event) => setPhoneNumber(event.target.value)}
+            onChange={(event) => edit(setPhoneNumber)(event.target.value)}
           />
 
           <div className="settings-form-grid">
@@ -154,7 +181,7 @@ export default function NotificationSettingsPage() {
               placeholder="22:00"
               value={quietHoursStart}
               disabled={preferencesLoading || preferencesSaving}
-              onChange={(event) => setQuietHoursStart(event.target.value)}
+              onChange={(event) => edit(setQuietHoursStart)(event.target.value)}
             />
 
             <TextInput
@@ -163,7 +190,7 @@ export default function NotificationSettingsPage() {
               placeholder="06:00"
               value={quietHoursEnd}
               disabled={preferencesLoading || preferencesSaving}
-              onChange={(event) => setQuietHoursEnd(event.target.value)}
+              onChange={(event) => edit(setQuietHoursEnd)(event.target.value)}
             />
           </div>
           <p className="settings-card__text" id="settings-notification-quiet-hours-help">
@@ -254,20 +281,22 @@ export default function NotificationSettingsPage() {
                   kind="error"
                   lowContrast
                   title={sendError ? "Code not sent" : "Not verified"}
-                  subtitle={
-                    apiErrorMessage(sendError ?? confirmError) ?? "Something went wrong; try again."
-                  }
+                  subtitle={apiErrorMessage(
+                    sendError ?? confirmError,
+                    "Something went wrong; try again.",
+                  )}
                 />
               ) : null}
             </div>
           ) : null}
 
-          {preferencesError ? (
+          {saveError ? (
             <InlineNotification
               kind="error"
               lowContrast
+              hideCloseButton
               title="Unable to save preferences"
-              subtitle="Check the phone number and quiet hours format, then try again."
+              subtitle={saveError}
             />
           ) : null}
 

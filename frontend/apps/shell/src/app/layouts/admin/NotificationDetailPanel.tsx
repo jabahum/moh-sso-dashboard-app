@@ -2,19 +2,24 @@ import { Button, InlineLoading, InlineNotification, Tag } from "@carbon/react";
 import { ArrowLeft, ArrowRight, Checkmark, Renew } from "@carbon/react/icons";
 import { useEffect, useRef, useState } from "react";
 import {
+  apiErrorMessage,
+  NOTIFICATION_DELIVERIES_PAGE,
   useGetNotificationQuery,
   useGetNotificationDeliveriesQuery,
   useRetryNotificationDeliveryMutation,
   useMarkNotificationAsReadMutation,
 } from "../../api";
+import { PERMISSIONS, useAuthorization } from "@moh-sso/auth";
 import type { Notification, NotificationDelivery } from "@moh-sso/types";
-import { getSeverityTagType, getSeverityLabel } from "@moh-sso/ui";
+import { formatDateTime, getSeverityTagType, getSeverityLabel } from "@moh-sso/ui";
 import { Link } from "react-router-dom";
 
 import {
   deliveryEmail,
   deliveryOutcome,
+  deliveryStatusTagType,
   isRetryable,
+  notificationDeliveriesPath,
   outboxEmailPath,
 } from "../../notifications/delivery-outcome";
 
@@ -24,30 +29,6 @@ const inAppReads = (delivery: NotificationDelivery): InAppReads => delivery as I
 const readByLabel = (count: number) =>
   count === 0 ? "Nobody yet" : count === 1 ? "1 person" : `${count} people`;
 
-function formatDate(value?: string | null): string {
-  const date = value ? new Date(value) : null;
-  return !date || Number.isNaN(date.getTime())
-    ? "Not available"
-    : new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(date);
-}
-
-function statusTag(status: string): "green" | "red" | "warm-gray" | "blue" | "gray" {
-  switch (status.toUpperCase()) {
-    case "SENT":
-      return "green";
-    case "FAILED":
-      return "red";
-    case "RETRY":
-      return "warm-gray";
-    case "PROCESSING":
-      return "blue";
-    default:
-      return "gray";
-  }
-}
 function label(value: string): string {
   return value
     .replaceAll("_", " ")
@@ -71,15 +52,23 @@ export function NotificationDetailPanel({
     initial.id,
   );
   const {
-    data: deliveries = [],
+    data: page,
     isLoading,
     isError,
     refetch,
-  } = useGetNotificationDeliveriesQuery(initial.id, { skip: !showDeliveries });
+  } = useGetNotificationDeliveriesQuery(
+    { notificationId: initial.id, limit: NOTIFICATION_DELIVERIES_PAGE },
+    { skip: !showDeliveries },
+  );
+  const deliveries = page?.items ?? [];
+  const totalDeliveries = page?.total ?? 0;
+  // The outbox is a separate page that needs email:read.
+  const { can } = useAuthorization();
+  const canReadEmail = can(PERMISSIONS.emailRead);
   const [retryDelivery] = useRetryNotificationDeliveryMutation();
   const [markRead, { isLoading: marking }] = useMarkNotificationAsReadMutation();
   const [retrying, setRetrying] = useState<string | null>(null);
-  const [retryError, setRetryError] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<{ id: string; message: string } | null>(null);
   const [error, setError] = useState("");
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -124,7 +113,7 @@ export function NotificationDetailPanel({
           </div>
           <div>
             <dt>Received</dt>
-            <dd>{formatDate(notification.created_at)}</dd>
+            <dd>{formatDateTime(notification.created_at)}</dd>
           </div>
         </dl>
         {!notification.read && (
@@ -165,6 +154,15 @@ export function NotificationDetailPanel({
             <p className="notification-detail-panel__empty">No delivery records yet.</p>
           ) : (
             <div className="notification-detail-panel__deliveries">
+              {totalDeliveries > deliveries.length && (
+                <p className="notification-detail-panel__more">
+                  Showing the first {deliveries.length} of {totalDeliveries.toLocaleString()}{" "}
+                  deliveries.{" "}
+                  <Link to={notificationDeliveriesPath(notification.id)}>
+                    See them all in Deliveries
+                  </Link>
+                </p>
+              )}
               {deliveries.map((delivery) => (
                 <article
                   key={delivery.id}
@@ -178,22 +176,22 @@ export function NotificationDetailPanel({
                         {delivery.attempts} of {delivery.max_attempts} attempts
                       </span>
                     </div>
-                    <Tag size="sm" type={statusTag(deliveryOutcome(delivery))}>
+                    <Tag size="sm" type={deliveryStatusTagType(deliveryOutcome(delivery))}>
                       {label(deliveryOutcome(delivery))}
                     </Tag>
                   </div>
                   <dl className="notification-detail-panel__meta">
                     <div>
                       <dt>Scheduled</dt>
-                      <dd>{formatDate(delivery.scheduled_at)}</dd>
+                      <dd>{formatDateTime(delivery.scheduled_at)}</dd>
                     </div>
                     <div>
                       <dt>Sent</dt>
-                      <dd>{formatDate(delivery.sent_at)}</dd>
+                      <dd>{formatDateTime(delivery.sent_at)}</dd>
                     </div>
                     <div>
                       <dt>Updated</dt>
-                      <dd>{formatDate(delivery.updated_at)}</dd>
+                      <dd>{formatDateTime(delivery.updated_at)}</dd>
                     </div>
                     {typeof inAppReads(delivery).read_count === "number" && (
                       <>
@@ -204,7 +202,7 @@ export function NotificationDetailPanel({
                         {inAppReads(delivery).first_read_at && (
                           <div>
                             <dt>First read</dt>
-                            <dd>{formatDate(inAppReads(delivery).first_read_at)}</dd>
+                            <dd>{formatDateTime(inAppReads(delivery).first_read_at)}</dd>
                           </div>
                         )}
                       </>
@@ -215,7 +213,7 @@ export function NotificationDetailPanel({
                       {deliveryEmail(delivery)?.last_error || delivery.last_error}
                     </p>
                   )}
-                  {deliveryEmail(delivery) && (
+                  {canReadEmail && deliveryEmail(delivery) && (
                     <Link
                       className="notification-detail-panel__email-link"
                       to={outboxEmailPath(deliveryEmail(delivery)!.outbox_id)}
@@ -238,8 +236,14 @@ export function NotificationDetailPanel({
                             deliveryId: delivery.id,
                             notificationId: notification.id,
                           }).unwrap();
-                        } catch {
-                          setRetryError(delivery.id);
+                        } catch (error) {
+                          setRetryError({
+                            id: delivery.id,
+                            message: apiErrorMessage(
+                              error,
+                              "Could not retry the delivery. Please try again.",
+                            ),
+                          });
                         } finally {
                           setRetrying(null);
                         }
@@ -248,9 +252,9 @@ export function NotificationDetailPanel({
                       {retrying === delivery.id ? "Retrying…" : "Retry delivery"}
                     </Button>
                   )}
-                  {retryError === delivery.id && (
+                  {retryError?.id === delivery.id && (
                     <p role="alert" className="notification-detail-panel__error">
-                      Could not retry the delivery. Please try again.
+                      {retryError.message}
                     </p>
                   )}
                 </article>

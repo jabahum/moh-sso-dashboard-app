@@ -27,6 +27,9 @@ type fakeNotificationDeliveryRepo struct {
 	sent        []notificationDeliveryRepository.MarkSentWithProviderParams
 	batches     [][]notificationDeliveryRepository.NewDelivery
 	batchErr    error
+
+	listLimit, listOffset int32
+	countByNotification   int64
 }
 
 // store records the deliveries the notifications repository stores with a
@@ -78,8 +81,12 @@ func (f *fakeNotificationDeliveryRepo) RecallAnnouncement(context.Context, uuid.
 	return 0, nil
 }
 
-func (f *fakeNotificationDeliveryRepo) ListByNotificationID(context.Context, uuid.UUID) ([]db.NotificationDelivery, error) {
+func (f *fakeNotificationDeliveryRepo) ListByNotificationID(_ context.Context, _ uuid.UUID, limit, offset int32) ([]db.NotificationDelivery, error) {
+	f.listLimit, f.listOffset = limit, offset
 	return nil, nil
+}
+func (f *fakeNotificationDeliveryRepo) CountByNotificationID(context.Context, uuid.UUID) (int64, error) {
+	return f.countByNotification, nil
 }
 func (f *fakeNotificationDeliveryRepo) GetByID(_ context.Context, id uuid.UUID) (db.NotificationDelivery, error) {
 	if f.delivery.ID != id {
@@ -168,9 +175,6 @@ func (f *fakeNotificationsRepo) Notify(_ context.Context, notification model.Not
 	notification.CreatedAt = time.Now()
 	f.saved = append(f.saved, notification)
 	return &notification, nil
-}
-func (f *fakeNotificationsRepo) GetNotificationByID(context.Context, uuid.UUID) (*model.Notification, error) {
-	return nil, nil
 }
 func (f *fakeNotificationsRepo) DeleteNotificationsCreatedBefore(_ context.Context, before time.Time, _ int32) (int64, error) {
 	f.pruneCalls = append(f.pruneCalls, before)

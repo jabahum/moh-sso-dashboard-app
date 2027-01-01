@@ -27,6 +27,7 @@ type Querier interface {
 	CompleteSurveillanceImportBatch(ctx context.Context, arg CompleteSurveillanceImportBatchParams) error
 	CountInboxNotifications(ctx context.Context, arg CountInboxNotificationsParams) (int64, error)
 	CountNotificationDeliveries(ctx context.Context, arg CountNotificationDeliveriesParams) (int64, error)
+	CountNotificationDeliveriesByNotificationID(ctx context.Context, notificationID uuid.UUID) (int64, error)
 	CountPendingNotificationDeliveriesByChannel(ctx context.Context, channel string) (int64, error)
 	CreateAlert(ctx context.Context, arg CreateAlertParams) (Alert, error)
 	// =====================================================
@@ -139,9 +140,7 @@ type Querier interface {
 	GetLatestImportBatchByDocumentID(ctx context.Context, documentID uuid.NullUUID) (SurveillanceImportBatch, error)
 	GetLatestProcessByDocumentID(ctx context.Context, documentID uuid.UUID) (Process, error)
 	GetNationalWeeklyStatusSummary(ctx context.Context, epiWeekID uuid.UUID) ([]GetNationalWeeklyStatusSummaryRow, error)
-	GetNotificationByID(ctx context.Context, id uuid.UUID) (Notification, error)
 	GetNotificationDeliveryByID(ctx context.Context, id uuid.UUID) (NotificationDelivery, error)
-	GetNotificationPreferencesByUserID(ctx context.Context, userID string) (NotificationPreference, error)
 	// How many people have read a notification, and when it was first read.
 	// first_read_at is meaningless when read_count is 0.
 	GetNotificationReads(ctx context.Context, notificationID uuid.UUID) (GetNotificationReadsRow, error)
@@ -212,10 +211,11 @@ type Querier interface {
 	ListNationalWeeklyStatusesByWeek(ctx context.Context, epiWeekID uuid.UUID) ([]WeeklyStatus, error)
 	ListNationalWeeklySubjectsByWeek(ctx context.Context, epiWeekID uuid.UUID) ([]ListNationalWeeklySubjectsByWeekRow, error)
 	ListNotificationDeliveries(ctx context.Context, arg ListNotificationDeliveriesParams) ([]NotificationDelivery, error)
-	ListNotificationDeliveriesByNotificationID(ctx context.Context, notificationID uuid.UUID) ([]NotificationDelivery, error)
+	// One page of a notification's deliveries, oldest first. An announcement can
+	// have thousands, so the list is always paged.
+	ListNotificationDeliveriesByNotificationID(ctx context.Context, arg ListNotificationDeliveriesByNotificationIDParams) ([]NotificationDelivery, error)
 	// Counts each delivery by the outcome it reached (see notification_delivery_outcome).
 	ListNotificationDeliveryMetrics(ctx context.Context) ([]ListNotificationDeliveryMetricsRow, error)
-	ListNotificationPreferencesForSMS(ctx context.Context, arg ListNotificationPreferencesForSMSParams) ([]NotificationPreference, error)
 	ListProcesses(ctx context.Context, arg ListProcessesParams) ([]Process, error)
 	// -- name: InsertProcessEvent :one
 	// INSERT INTO process_events (
@@ -278,7 +278,6 @@ type Querier interface {
 	MarkNotificationDeliverySent(ctx context.Context, id uuid.UUID) error
 	MarkSurveillanceImportRawRowFailed(ctx context.Context, arg MarkSurveillanceImportRawRowFailedParams) error
 	MarkSurveillanceImportRawRowProcessed(ctx context.Context, id uuid.UUID) error
-	NotificationEmailDisabledFor(ctx context.Context, email string) (bool, error)
 	// Storing a file that is already stored marks it as just stored, so the
 	// clean-up below cannot remove it before the email that refers to it is
 	// saved.
@@ -365,7 +364,6 @@ type Querier interface {
 	UpsertIndicator(ctx context.Context, arg UpsertIndicatorParams) (Indicator, error)
 	UpsertNationalDiseaseWeeklyStatus(ctx context.Context, arg UpsertNationalDiseaseWeeklyStatusParams) (WeeklyStatus, error)
 	UpsertNationalIndicatorWeeklyStatus(ctx context.Context, arg UpsertNationalIndicatorWeeklyStatusParams) (WeeklyStatus, error)
-	UpsertNotificationPreferences(ctx context.Context, arg UpsertNotificationPreferencesParams) (NotificationPreference, error)
 	UpsertRegion(ctx context.Context, arg UpsertRegionParams) (Region, error)
 	UpsertRegionDiseaseWeeklyStatus(ctx context.Context, arg UpsertRegionDiseaseWeeklyStatusParams) (WeeklyStatus, error)
 	UpsertRegionIndicatorWeeklyStatus(ctx context.Context, arg UpsertRegionIndicatorWeeklyStatusParams) (WeeklyStatus, error)

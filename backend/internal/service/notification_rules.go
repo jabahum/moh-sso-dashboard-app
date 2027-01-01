@@ -28,6 +28,7 @@ const (
 
 	notificationRulesCacheTTL = 30 * time.Second
 	notificationActivityDays  = 90
+	channelTotalsDays         = 7
 	stuckDeliveryAge          = 10 * time.Minute
 
 	emailTestNotificationType = "EMAIL_TEST"
@@ -72,14 +73,28 @@ type NotificationActivityFilter struct {
 	Offset  int32
 }
 
-// NotificationActivityDelivery is one channel's delivery state.
+// NotificationActivityDelivery sums one channel's deliveries of a row's
+// newest notification. ID, Status, LastError and the attempts describe the
+// delivery when the channel has only one; an announcement can have thousands
+// on one channel, and then only the counts are given.
 type NotificationActivityDelivery struct {
-	ID          uuid.UUID `json:"id"`
-	Channel     string    `json:"channel"`
-	Status      string    `json:"status"`
+	ID      *uuid.UUID `json:"id,omitempty"`
+	Channel string     `json:"channel"`
+	// Outcome is the status the channel's deliveries reached: for an email
+	// handed to the outbox, the outbox email's status. With several
+	// deliveries: FAILED if any failed, else PENDING if any is waiting, else
+	// SENT if any was sent, else CANCELLED.
+	Outcome string `json:"outcome"`
+	// Status is the single delivery's own status, which retry and cancel act on.
+	Status      string    `json:"status,omitempty"`
+	Count       int64     `json:"count"`
+	Sent        int64     `json:"sent"`
+	Failed      int64     `json:"failed"`
+	Waiting     int64     `json:"waiting"`
+	Cancelled   int64     `json:"cancelled"`
 	LastError   string    `json:"last_error,omitempty"`
-	Attempts    int32     `json:"attempts"`
-	MaxAttempts int32     `json:"max_attempts"`
+	Attempts    int32     `json:"attempts,omitempty"`
+	MaxAttempts int32     `json:"max_attempts,omitempty"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
@@ -100,14 +115,17 @@ type NotificationActivityItem struct {
 	Deliveries     []NotificationActivityDelivery `json:"deliveries"`
 }
 
-// NotificationActivityPage is one page of activity.
+// NotificationActivityPage is one page of activity. HasMore says whether
+// another page follows; matches are not counted.
 type NotificationActivityPage struct {
-	Items []NotificationActivityItem `json:"items"`
-	Total int64                      `json:"total"`
-	Since time.Time                  `json:"since"`
+	Items   []NotificationActivityItem `json:"items"`
+	HasMore bool                       `json:"has_more"`
+	Since   time.Time                  `json:"since"`
 }
 
-// NotificationChannelStatus describes one delivery channel.
+// NotificationChannelStatus describes one delivery channel. Total, Sent,
+// Failed and LastSentAt cover the last 7 days; Pending and Stuck count every
+// delivery still waiting.
 type NotificationChannelStatus struct {
 	Channel    string            `json:"channel"`
 	Configured bool              `json:"configured"`
@@ -262,20 +280,51 @@ func (s *notificationsService) adminEmailAllowed(ctx context.Context, notificati
 	case AdminEmailAlways:
 		return true
 	case AdminEmailRepeated:
-		if s.adminRepo == nil {
-			return false
-		}
-		// The notification itself is already saved, so it is counted. Email
-		// once, when the window reaches the count.
-		seen, err := s.adminRepo.CountSince(ctx, notificationType, time.Now().Add(-time.Duration(window)*time.Minute))
-		if err != nil {
-			log.Printf("notification repeat count failed (type=%s): %v", t, err)
-			return true
-		}
-		return seen == int64(count)
+		return s.repeatedAdminEmailDue(ctx, t, count, time.Duration(window)*time.Minute)
 	default:
 		return false
 	}
+}
+
+const repeatEmailKeyPrefix = "notifications:repeat-email:"
+
+// repeatedAdminEmailDue reports whether a type under the "repeated" rule is
+// emailed to admins now: once count of it were sent within the window, and at
+// most once per window. The notification being sent is not stored yet, so it
+// is added to the count.
+//
+// Several backend processes can send the same type at once, so the count is
+// only a threshold (>=, never ==) and the email is claimed: admins are not
+// emailed when the window already holds an admin email of this type, and
+// the shared counter (Redis) lets only one process take the window's email.
+func (s *notificationsService) repeatedAdminEmailDue(ctx context.Context, t string, count int, window time.Duration) bool {
+	if s.adminRepo == nil {
+		return false
+	}
+	since := time.Now().Add(-window)
+	seen, err := s.adminRepo.CountSince(ctx, t, since)
+	if err != nil {
+		log.Printf("notification repeat count failed (type=%s): %v", t, err)
+		return true
+	}
+	if seen+1 < int64(count) {
+		return false
+	}
+	queued, err := s.adminRepo.AdminEmailQueuedSince(ctx, t, s.systemAdminEmail(), since)
+	if err != nil {
+		log.Printf("notification repeat email lookup failed (type=%s): %v", t, err)
+	} else if queued {
+		return false
+	}
+	if s.counter == nil {
+		return true
+	}
+	claimed, err := s.counter.Claim(ctx, repeatEmailKeyPrefix+t, window)
+	if err != nil {
+		log.Printf("notification repeat email claim failed (type=%s): %v", t, err)
+		return true
+	}
+	return claimed
 }
 
 func (s *notificationsService) requireAdminRepo() error {
@@ -291,7 +340,8 @@ func (s *notificationsService) ListNotificationRules(ctx context.Context) ([]Not
 	if err := s.requireAdminRepo(); err != nil {
 		return nil, err
 	}
-	stats, err := s.adminRepo.TypeStats(ctx, time.Now().AddDate(0, 0, -7))
+	now := time.Now()
+	stats, err := s.adminRepo.TypeStats(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -notificationActivityDays))
 	if err != nil {
 		return nil, err
 	}
@@ -437,7 +487,7 @@ func (s *notificationsService) ListNotificationActivity(
 		return NotificationActivityPage{}, err
 	}
 	since := time.Now().AddDate(0, 0, -notificationActivityDays)
-	rows, total, err := s.adminRepo.Activity(ctx, notificationAdmin.ActivityFilter{
+	rows, hasMore, err := s.adminRepo.Activity(ctx, notificationAdmin.ActivityFilter{
 		Search:  filter.Search,
 		Channel: filter.Channel,
 		Status:  filter.Status,
@@ -464,25 +514,47 @@ func (s *notificationsService) ListNotificationActivity(
 			Count:          row.Count,
 			FirstAt:        row.FirstAt,
 			LastAt:         row.LastAt,
-			Deliveries:     make([]NotificationActivityDelivery, 0, len(row.Deliveries)),
+			Deliveries:     make([]NotificationActivityDelivery, 0, len(row.Channels)),
 		}
 		if role, ok := strings.CutPrefix(row.Recipient, "role:"); ok {
 			item.Recipient, item.RecipientRole = "", role
 		}
-		for _, d := range row.Deliveries {
-			item.Deliveries = append(item.Deliveries, NotificationActivityDelivery{
-				ID:          d.ID,
-				Channel:     d.Channel,
-				Status:      d.Status,
-				LastError:   d.LastError,
-				Attempts:    d.Attempts,
-				MaxAttempts: d.MaxAttempts,
-				UpdatedAt:   d.UpdatedAt,
-			})
+		for _, c := range row.Channels {
+			item.Deliveries = append(item.Deliveries, activityDelivery(c))
 		}
 		items = append(items, item)
 	}
-	return NotificationActivityPage{Items: items, Total: total, Since: since}, nil
+	return NotificationActivityPage{Items: items, HasMore: hasMore, Since: since}, nil
+}
+
+func activityDelivery(c notificationAdmin.ActivityChannel) NotificationActivityDelivery {
+	d := NotificationActivityDelivery{
+		Channel:   c.Channel,
+		Count:     c.Total,
+		Sent:      c.Sent,
+		Failed:    c.Failed,
+		Waiting:   c.Waiting,
+		Cancelled: c.Cancelled,
+		UpdatedAt: c.UpdatedAt,
+	}
+	if c.DeliveryID.Valid {
+		id := c.DeliveryID.UUID
+		d.ID = &id
+		d.Outcome, d.Status = c.Outcome, c.Status
+		d.LastError, d.Attempts, d.MaxAttempts = c.LastError, c.Attempts, c.MaxAttempts
+		return d
+	}
+	switch {
+	case c.Failed > 0:
+		d.Outcome = string(model.NotificationDeliveryFailed)
+	case c.Waiting > 0:
+		d.Outcome = string(model.NotificationDeliveryPending)
+	case c.Sent > 0:
+		d.Outcome = string(model.NotificationDeliverySent)
+	default:
+		d.Outcome = string(model.NotificationDeliveryCancelled)
+	}
+	return d
 }
 
 // ListNotificationChannels reports each channel's setup and totals. Secrets
@@ -491,7 +563,8 @@ func (s *notificationsService) ListNotificationChannels(ctx context.Context) ([]
 	if err := s.requireAdminRepo(); err != nil {
 		return nil, err
 	}
-	totals, err := s.adminRepo.ChannelTotals(ctx, time.Now().Add(-stuckDeliveryAge))
+	now := time.Now()
+	totals, err := s.adminRepo.ChannelTotals(ctx, now.AddDate(0, 0, -channelTotalsDays), now.Add(-stuckDeliveryAge))
 	if err != nil {
 		return nil, err
 	}
@@ -535,7 +608,6 @@ func (s *notificationsService) ListNotificationChannels(ctx context.Context) ([]
 			if cfg != nil {
 				c.Configured = cfg.SMS.Enabled
 				c.Details["Provider"] = firstNonEmpty(cfg.SMS.Provider, "None")
-				c.Details["Sender name"] = cfg.SMS.FromName
 				c.Details["Default country code"] = cfg.SMS.DefaultCountryCode
 			}
 			c.Summary = "Switched off"

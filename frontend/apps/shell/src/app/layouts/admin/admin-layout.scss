@@ -471,6 +471,12 @@
   line-height: 1.5;
   color: var(--cds-text-secondary, #525252);
 }
+.notification-detail-panel__more {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--cds-text-secondary, #525252);
+}
 .notification-detail-panel__email-link {
   display: inline-flex;
   align-items: center;

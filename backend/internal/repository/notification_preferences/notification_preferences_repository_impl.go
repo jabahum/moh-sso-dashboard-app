@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
+	"github.com/lib/pq"
 	storepkg "github.com/moh-sso-dashboard/internal/db/sqlc"
 )
 
@@ -114,99 +116,55 @@ func (r *repository) Upsert(
 	return scanNotificationPreference(row)
 }
 
-func (r *repository) ListForSMS(
-	ctx context.Context,
-	arg ListNotificationPreferencesForSMSParams,
-) ([]NotificationPreference, error) {
+func (r *repository) EmailSettingsFor(ctx context.Context, emails []string) (map[string]EmailSettings, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("notification preferences database is nil")
 	}
 
+	seen := make(map[string]bool, len(emails))
+	addresses := make([]string, 0, len(emails))
+	for _, email := range emails {
+		email = strings.ToLower(strings.TrimSpace(email))
+		if email == "" || seen[email] {
+			continue
+		}
+		seen[email] = true
+		addresses = append(addresses, email)
+	}
+	settings := make(map[string]EmailSettings, len(addresses))
+	if len(addresses) == 0 {
+		return settings, nil
+	}
+
+	// idx_notification_preferences_lower_email (migration 000091) finds the rows.
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT
-			id,
-			user_id,
-			email,
-			email_enabled,
-			sms_enabled,
-			phone_number,
-			phone_verified,
-			quiet_hours_start,
-			quiet_hours_end,
-			created_at,
-			updated_at
+			lower(email),
+			bool_and(email_enabled),
+			COALESCE((ARRAY_AGG(quiet_hours_start ORDER BY updated_at DESC)
+				FILTER (WHERE COALESCE(quiet_hours_start, '') <> '' AND COALESCE(quiet_hours_end, '') <> ''))[1], ''),
+			COALESCE((ARRAY_AGG(quiet_hours_end ORDER BY updated_at DESC)
+				FILTER (WHERE COALESCE(quiet_hours_start, '') <> '' AND COALESCE(quiet_hours_end, '') <> ''))[1], '')
 		FROM notification_preferences
-		WHERE sms_enabled = TRUE
-			AND phone_number IS NOT NULL
-			AND trim(phone_number) <> ''
-		ORDER BY updated_at DESC
-		LIMIT $1 OFFSET $2
-	`, arg.Limit, arg.Offset)
+		WHERE lower(email) = ANY($1::text[])
+		GROUP BY lower(email)
+	`, pq.Array(addresses))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	preferences := make([]NotificationPreference, 0)
 	for rows.Next() {
-		preference, err := scanNotificationPreference(rows)
-		if err != nil {
+		var (
+			email   string
+			setting EmailSettings
+		)
+		if err := rows.Scan(&email, &setting.EmailEnabled, &setting.QuietHoursStart, &setting.QuietHoursEnd); err != nil {
 			return nil, err
 		}
-		preferences = append(preferences, preference)
+		settings[email] = setting
 	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return preferences, nil
-}
-
-func (r *repository) EmailDisabledFor(ctx context.Context, email string) (bool, error) {
-	if r == nil || r.db == nil {
-		return false, errors.New("notification preferences database is nil")
-	}
-
-	var disabled bool
-	err := r.db.QueryRowContext(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM notification_preferences
-			WHERE lower(email) = lower($1)
-				AND email_enabled = FALSE
-		)
-	`, email).Scan(&disabled)
-	if err != nil {
-		return false, err
-	}
-
-	return disabled, nil
-}
-
-func (r *repository) QuietHoursFor(ctx context.Context, email string) (string, string, error) {
-	if r == nil || r.db == nil {
-		return "", "", errors.New("notification preferences database is nil")
-	}
-
-	var start, end string
-	err := r.db.QueryRowContext(ctx, `
-		SELECT quiet_hours_start, quiet_hours_end
-		FROM notification_preferences
-		WHERE lower(email) = lower($1)
-			AND COALESCE(quiet_hours_start, '') <> ''
-			AND COALESCE(quiet_hours_end, '') <> ''
-		ORDER BY updated_at DESC
-		LIMIT 1
-	`, email).Scan(&start, &end)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", "", nil
-	}
-	if err != nil {
-		return "", "", err
-	}
-
-	return start, end, nil
+	return settings, rows.Err()
 }
 
 type notificationPreferenceScanner interface {

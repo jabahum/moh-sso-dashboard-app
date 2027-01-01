@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useToast } from "@moh-sso/ui";
 
+import { apiErrorMessage } from "../../api";
 import { useSendTestEmailMutation } from "./console.api";
 
 export function TestEmailPanel({ defaultTo, onSent }: { defaultTo?: string; onSent: () => void }) {
@@ -34,8 +35,11 @@ export function TestEmailPanel({ defaultTo, onSent }: { defaultTo?: string; onSe
                 subtitle: "It shows in Activity once the worker sends it.",
               });
               onSent();
-            } catch {
-              toast.error({ title: "Couldn't queue the test email" });
+            } catch (error) {
+              toast.error({
+                title: "Couldn't queue the test email",
+                subtitle: apiErrorMessage(error, "Try again in a moment."),
+              });
             }
           }}
         >

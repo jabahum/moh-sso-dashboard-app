@@ -48,39 +48,21 @@ func TestNotificationAdminRepositoryPostgres(t *testing.T) {
 	}
 	defer db.Close()
 
-	// The columns these queries read, as the earlier migrations create them.
-	if _, err = db.ExecContext(ctx, `
-		CREATE TABLE notifications (
-			id UUID PRIMARY KEY,
-			type TEXT NOT NULL,
-			title TEXT NOT NULL,
-			message TEXT NOT NULL,
-			severity TEXT,
-			target_role TEXT NOT NULL,
-			created_at TIMESTAMPTZ DEFAULT now()
-		);
-		CREATE TABLE notification_deliveries (
-			id UUID PRIMARY KEY,
-			notification_id UUID NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
-			channel TEXT NOT NULL,
-			status TEXT NOT NULL DEFAULT 'PENDING',
-			recipient JSONB,
-			sent_at TIMESTAMPTZ,
-			attempts INTEGER NOT NULL DEFAULT 0,
-			max_attempts INTEGER NOT NULL DEFAULT 5,
-			last_error TEXT,
-			created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-			updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-		);
-	`); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(filepath.Join("..", "..", "db", "migrations", "000072_notification_rules.up.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = db.ExecContext(ctx, string(raw)); err != nil {
-		t.Fatalf("migration: %v", err)
+	// The tables these queries read, as their migrations create them.
+	for _, name := range []string{
+		"000002_create_notifications_schema.up.sql",
+		"000020_create_email_outbox_schema.up.sql",
+		"000024_create_schema_notification_deliveries.up.sql",
+		"000072_notification_rules.up.sql",
+		"000077_notification_delivery_outcome.up.sql",
+	} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "db", "migrations", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = db.ExecContext(ctx, string(raw)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
 	}
 
 	now := time.Now().UTC()
@@ -117,42 +99,91 @@ func TestNotificationAdminRepositoryPostgres(t *testing.T) {
 		[3]string{"sms", "FAILED", ""}, [3]string{"email", "SENT", "s.nambi@health.go.ug"})
 	notify("SYSTEM_STARTUP", "System started", now.AddDate(0, 0, -100))
 
+	// An announcement emailed to many people: one outbox email failed
+	// after its delivery was handed over (SENT), so it reads FAILED.
+	announcement := notify("ANNOUNCEMENT_PUBLISHED", "Clinic hours change", now.Add(-5*time.Minute),
+		[3]string{"in_app", "SENT", ""},
+		[3]string{"email", "SENT", "a@health.go.ug"},
+		[3]string{"email", "SENT", "b@health.go.ug"},
+		[3]string{"email", "SENT", "c@health.go.ug"})
+	var handedOver uuid.UUID
+	if err := db.QueryRowContext(ctx, `SELECT id FROM notification_deliveries
+		WHERE notification_id = $1 AND recipient->>'email' = 'b@health.go.ug'`, announcement).Scan(&handedOver); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO email_outbox (to_addresses, subject, status, metadata)
+		VALUES ('["b@health.go.ug"]', 's', 'FAILED', jsonb_build_object('delivery_id', $1::text))`, handedOver.String()); err != nil {
+		t.Fatal(err)
+	}
+
 	repo := NewRepositoryForDB(db)
 	since := now.AddDate(0, 0, -90)
 
-	grouped, total, err := repo.Activity(ctx, ActivityFilter{Group: true, Since: since, Limit: 50})
+	grouped, more, err := repo.Activity(ctx, ActivityFilter{Group: true, Since: since, Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if total != 3 || len(grouped) != 3 {
-		t.Fatalf("grouped: total %d, %d rows", total, len(grouped))
+	if more || len(grouped) != 4 {
+		t.Fatalf("grouped: more=%v, %d rows", more, len(grouped))
 	}
-	if grouped[0].NotificationID != latestAccess || grouped[0].Recipient != "admin@moh.go.ug" || len(grouped[0].Deliveries) != 2 {
-		t.Fatalf("newest first with its deliveries: %+v", grouped[0])
+	if grouped[0].NotificationID != announcement || grouped[0].Recipient != "a@health.go.ug" {
+		t.Fatalf("newest first: %+v", grouped[0])
 	}
-	if grouped[2].Type != "SYSTEM_STARTUP" || grouped[2].Count != 3 {
-		t.Fatalf("restarts fold into one row of 3 (the 100-day-old one is out of range): %+v", grouped[2])
+	channelsOf := func(row ActivityRow) map[string]ActivityChannel {
+		out := map[string]ActivityChannel{}
+		for _, c := range row.Channels {
+			out[c.Channel] = c
+		}
+		return out
+	}
+	// Three emails are summed, not listed; the single in-app one is given.
+	email := channelsOf(grouped[0])["email"]
+	if email.Total != 3 || email.Sent != 2 || email.Failed != 1 || email.DeliveryID.Valid || email.Status != "" {
+		t.Fatalf("announcement emails: %+v", email)
+	}
+	if inApp := channelsOf(grouped[0])["in_app"]; inApp.Total != 1 || !inApp.DeliveryID.Valid || inApp.Outcome != "SENT" {
+		t.Fatalf("announcement in-app: %+v", inApp)
+	}
+	if grouped[1].NotificationID != latestAccess || grouped[1].Recipient != "admin@moh.go.ug" || len(grouped[1].Channels) != 2 {
+		t.Fatalf("access request with its channels: %+v", grouped[1])
+	}
+	if grouped[3].Type != "SYSTEM_STARTUP" || grouped[3].Count != 3 {
+		t.Fatalf("restarts fold into one row of 3 (the 100-day-old one is out of range): %+v", grouped[3])
 	}
 
-	ungrouped, total, err := repo.Activity(ctx, ActivityFilter{Since: since, Limit: 2})
-	if err != nil || total != 5 || len(ungrouped) != 2 {
-		t.Fatalf("ungrouped page: total %d, %d rows, %v", total, len(ungrouped), err)
+	// Pages: one row more than asked says another page follows.
+	ungrouped, more, err := repo.Activity(ctx, ActivityFilter{Since: since, Limit: 2})
+	if err != nil || !more || len(ungrouped) != 2 || ungrouped[0].NotificationID != announcement {
+		t.Fatalf("ungrouped first page: more=%v, %d rows, %v", more, len(ungrouped), err)
+	}
+	last, more, err := repo.Activity(ctx, ActivityFilter{Since: since, Limit: 2, Offset: 4})
+	if err != nil || more || len(last) != 2 {
+		t.Fatalf("ungrouped last page: more=%v, %d rows, %v", more, len(last), err)
+	}
+	if _, more, _ := repo.Activity(ctx, ActivityFilter{Group: true, Since: since, Limit: 3}); !more {
+		t.Fatal("grouped: a fourth row follows a page of three")
 	}
 
-	failedSMS, total, err := repo.Activity(ctx, ActivityFilter{Channel: "sms", Status: "failed", Group: true, Since: since, Limit: 50})
-	if err != nil || total != 1 || failedSMS[0].Recipient != "s.nambi@health.go.ug" || failedSMS[0].Deliveries[0].LastError != "provider refused" {
+	failedSMS, _, err := repo.Activity(ctx, ActivityFilter{Channel: "sms", Status: "failed", Group: true, Since: since, Limit: 50})
+	if err != nil || len(failedSMS) != 1 || failedSMS[0].Recipient != "s.nambi@health.go.ug" || channelsOf(failedSMS[0])["sms"].LastError != "provider refused" {
 		t.Fatalf("failed SMS filter: %+v %v", failedSMS, err)
 	}
+	// The status filter matches the outcome: the announcement's delivery
+	// is SENT, but its outbox email failed.
+	failedEmail, _, err := repo.Activity(ctx, ActivityFilter{Channel: "email", Status: "FAILED", Since: since, Limit: 50})
+	if err != nil || len(failedEmail) != 1 || failedEmail[0].NotificationID != announcement {
+		t.Fatalf("failed email filter: %+v %v", failedEmail, err)
+	}
 
-	searched, total, err := repo.Activity(ctx, ActivityFilter{Search: "nambi", Group: true, Since: since, Limit: 50})
-	if err != nil || total != 1 || searched[0].Type != "ACCESS_READY" {
+	searched, _, err := repo.Activity(ctx, ActivityFilter{Search: "nambi", Group: true, Since: since, Limit: 50})
+	if err != nil || len(searched) != 1 || searched[0].Type != "ACCESS_READY" {
 		t.Fatalf("search by recipient: %+v %v", searched, err)
 	}
-	if _, total, _ := repo.Activity(ctx, ActivityFilter{Search: "%", Group: true, Since: since, Limit: 50}); total != 0 {
-		t.Fatalf("a %% search is literal, matched %d", total)
+	if rows, _, _ := repo.Activity(ctx, ActivityFilter{Search: "%", Group: true, Since: since, Limit: 50}); len(rows) != 0 {
+		t.Fatalf("a %% search is literal, matched %d", len(rows))
 	}
 
-	stats, err := repo.TypeStats(ctx, now.AddDate(0, 0, -7))
+	stats, err := repo.TypeStats(ctx, now.AddDate(0, 0, -7), since)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,15 +191,26 @@ func TestNotificationAdminRepositoryPostgres(t *testing.T) {
 	for _, stat := range stats {
 		byType[stat.Type] = stat
 	}
-	if byType["SYSTEM_STARTUP"].Since != 3 || byType["ACCOUNT_REQUESTED"].LatestTitle != "Account requested" {
+	if byType["SYSTEM_STARTUP"].Since != 3 || byType["ACCOUNT_REQUESTED"].LatestTitle != "Account requested" ||
+		!byType["SYSTEM_STARTUP"].LastAt.After(now.Add(-2*time.Hour)) {
 		t.Fatalf("stats %+v", byType)
 	}
 
 	if count, err := repo.CountSince(ctx, "SYSTEM_STARTUP", now.Add(-90*time.Minute)); err != nil || count != 1 {
 		t.Fatalf("count in the last 90 minutes: %d %v", count, err)
 	}
+	if queued, err := repo.AdminEmailQueuedSince(ctx, "SYSTEM_STARTUP", "Admin@MOH.go.ug", now.Add(-90*time.Minute)); err != nil || !queued {
+		t.Fatalf("admin email queued in the last 90 minutes: %v %v", queued, err)
+	}
+	if queued, err := repo.AdminEmailQueuedSince(ctx, "ACCESS_READY", "admin@moh.go.ug", since); err != nil || queued {
+		t.Fatalf("no admin email for ACCESS_READY: %v %v", queued, err)
+	}
 
-	totals, err := repo.ChannelTotals(ctx, now.Add(-5*time.Minute))
+	// A delivery waiting for days is still counted as waiting and stuck,
+	// while sent and failed cover the recent window only.
+	notify("ACCOUNT_REQUESTED", "Account requested", now.AddDate(0, 0, -20),
+		[3]string{"email", "PENDING", "admin@moh.go.ug"}, [3]string{"email", "SENT", "admin@moh.go.ug"})
+	totals, err := repo.ChannelTotals(ctx, now.AddDate(0, 0, -7), now.Add(-5*time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +218,8 @@ func TestNotificationAdminRepositoryPostgres(t *testing.T) {
 	for _, total := range totals {
 		channels[total.Channel] = total
 	}
-	if channels["email"].Sent != 5 || channels["sms"].Failed != 1 || channels["in_app"].Stuck != 1 || !channels["email"].LastSentAt.Valid {
+	if channels["email"].Sent != 8 || channels["email"].Pending != 1 || channels["email"].Stuck != 1 ||
+		channels["sms"].Failed != 1 || channels["in_app"].Stuck != 1 || !channels["email"].LastSentAt.Valid {
 		t.Fatalf("channel totals %+v", channels)
 	}
 

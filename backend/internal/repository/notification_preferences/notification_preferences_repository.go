@@ -34,19 +34,21 @@ type UpsertNotificationPreferencesParams struct {
 	QuietHoursEnd   sql.NullString
 }
 
-type ListNotificationPreferencesForSMSParams struct {
-	Limit  int32
-	Offset int32
+// EmailSettings are the email settings saved with one address.
+type EmailSettings struct {
+	// EmailEnabled is false when anyone with the address switched email off.
+	EmailEnabled bool
+	// QuietHoursStart and QuietHoursEnd ("HH:MM") are the newest quiet hours
+	// set for the address, or empty when none are.
+	QuietHoursStart string
+	QuietHoursEnd   string
 }
 
 type NotificationPreferencesRepository interface {
 	GetByUserID(ctx context.Context, userID string) (NotificationPreference, error)
 	Upsert(ctx context.Context, arg UpsertNotificationPreferencesParams) (NotificationPreference, error)
-	ListForSMS(ctx context.Context, arg ListNotificationPreferencesForSMSParams) ([]NotificationPreference, error)
-	// EmailDisabledFor reports whether a user with this email address has
-	// switched email notifications off.
-	EmailDisabledFor(ctx context.Context, email string) (bool, error)
-	// QuietHoursFor returns the quiet hours ("HH:MM") set by the person with
-	// this email, or empty strings when they set none.
-	QuietHoursFor(ctx context.Context, email string) (start, end string, err error)
+	// EmailSettingsFor returns, in one query, the settings saved for each of
+	// the given addresses, keyed by lower-case address. Addresses nobody
+	// saved settings for are left out.
+	EmailSettingsFor(ctx context.Context, emails []string) (map[string]EmailSettings, error)
 }

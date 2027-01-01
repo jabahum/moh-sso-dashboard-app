@@ -34,7 +34,10 @@ type MarkSentWithProviderParams struct {
 
 type NotificationDeliveryRepository interface {
 	Create(ctx context.Context, arg db.CreateNotificationDeliveryParams) (db.NotificationDelivery, error)
-	ListByNotificationID(ctx context.Context, notificationID uuid.UUID) ([]db.NotificationDelivery, error)
+	// ListByNotificationID returns one page of a notification's deliveries,
+	// oldest first; CountByNotificationID says how many there are in all.
+	ListByNotificationID(ctx context.Context, notificationID uuid.UUID, limit, offset int32) ([]db.NotificationDelivery, error)
+	CountByNotificationID(ctx context.Context, notificationID uuid.UUID) (int64, error)
 	GetByID(ctx context.Context, id uuid.UUID) (db.NotificationDelivery, error)
 
 	ClaimPending(ctx context.Context, channel string, limit int32) ([]db.NotificationDelivery, error)

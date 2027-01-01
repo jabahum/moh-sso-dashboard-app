@@ -52,6 +52,7 @@ async function fixture(page, options = {}) {
     retries: 0,
     deleted: 0,
     writes: [],
+    deliveryPages: [],
     ...options,
   };
   const errors = [];
@@ -86,8 +87,9 @@ async function fixture(page, options = {}) {
       state.retries++;
       return fulfill(null);
     }
-    if (path.endsWith("/notice-1/deliveries"))
-      return fulfill([
+    if (path.endsWith("/notice-1/deliveries")) {
+      state.deliveryPages.push(Object.fromEntries(url.searchParams));
+      const items = [
         {
           id: "app",
           channel: "in_app",
@@ -107,8 +109,16 @@ async function fixture(page, options = {}) {
           updated_at: alerts[0].created_at,
           last_error: "Email delivery was rejected. Please try again.",
         },
-      ]);
-    if (path.endsWith("/deliveries")) return fulfill([]);
+      ];
+      // An announcement-sized notification: only the first page is sent.
+      return fulfill({
+        items,
+        total: state.deliveryTotal ?? items.length,
+        limit: Number(url.searchParams.get("limit")),
+        offset: 0,
+      });
+    }
+    if (path.endsWith("/deliveries")) return fulfill({ items: [], total: 0, limit: 50, offset: 0 });
     if (path.endsWith("/notifications")) {
       if (state.failList) return route.fulfill({ status: 503, json: { success: false } });
       const items =
@@ -458,4 +468,47 @@ test("people without notifications:read get their bell but no delivery history",
   await panel.getByRole("button", { name: "Mark as read", exact: true }).click();
   await expect.poll(() => state.writes).toEqual(["PATCH /me/notifications/notice-1/read"]);
   expect(errors).toEqual([]);
+});
+
+test("a notification with many deliveries shows the first page and links to the rest", async ({
+  page,
+}) => {
+  const { state } = await fixture(page, { deliveryTotal: 1200 });
+  await page.goto("/admin/home");
+  await page.getByRole("button", { name: "View Token refresh failed", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Notifications", exact: true });
+  await expect(panel.getByText(/Showing the first 2 of 1,200 deliveries/)).toBeVisible();
+  expect(state.deliveryPages.at(-1)).toMatchObject({ limit: "50", offset: "0" });
+  await panel.getByRole("link", { name: "See them all in Deliveries" }).click();
+  await expect(page).toHaveURL(/\/admin\/notifications\/deliveries\?search=notice-1/);
+});
+
+test("the unread badge refreshes when the portal comes back into view", async ({ page }) => {
+  const { state } = await fixture(page);
+  await page.goto("/admin/home");
+  await expect(
+    page.getByRole("button", { name: "Notifications, 2 unread", exact: true }),
+  ).toBeVisible();
+  // Someone reads one elsewhere; coming back to the tab shows it.
+  state.items[0].read = true;
+  await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event("focus")));
+  await expect(
+    page.getByRole("button", { name: "Notifications, 1 unread", exact: true }),
+  ).toBeVisible();
+});
+
+test("the overview table asks the server for unread notifications", async ({ page }) => {
+  const requests = [];
+  page.on("request", (request) => {
+    if (/\/me\/notifications\?/.test(request.url())) requests.push(new URL(request.url()));
+  });
+  await fixture(page);
+  await page.goto("/admin/home");
+  const table = page.getByRole("table", { name: "Notifications", exact: true });
+  await expect(table.getByRole("row")).toHaveCount(3);
+  expect(
+    requests.some(
+      (url) => url.searchParams.get("unread") === "true" && url.searchParams.get("limit") === "100",
+    ),
+  ).toBe(true);
 });

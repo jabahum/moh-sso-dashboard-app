@@ -23,6 +23,7 @@ import {
   useResetNotificationRulesMutation,
   useUpdateNotificationRuleMutation,
 } from "./console.api";
+import { apiErrorMessage } from "../../api";
 import { usePagedRows } from "../../ui-containers/usePagedRows";
 import { adminEmailLabel, formatShortDateTime, ruleDiffersFromSuggestion } from "./console.format";
 import type { AdminEmailMode, NotificationRule } from "./console.types";
@@ -121,8 +122,10 @@ export function RulesTab({ canWrite }: { canWrite: boolean }) {
         subtitle: adminEmailLabel(mode, repeatCount, repeatWindowMinutes),
       });
     } catch (error) {
-      const message = (error as { data?: { error?: { message?: string } } })?.data?.error?.message;
-      toast.error({ title: `Couldn't save ${rule.label}`, subtitle: message });
+      toast.error({
+        title: `Couldn't save ${rule.label}`,
+        subtitle: apiErrorMessage(error, "Try again in a moment."),
+      });
     } finally {
       setSavingType(null);
     }

@@ -120,13 +120,26 @@ func insertDeliveryRows(ctx context.Context, tx *sql.Tx, notificationID uuid.UUI
 func (r *notificationDeliveryRepository) ListByNotificationID(
 	ctx context.Context,
 	notificationID uuid.UUID,
+	limit, offset int32,
 ) ([]db.NotificationDelivery, error) {
-	deliveries, err := r.store.ListNotificationDeliveriesByNotificationID(ctx, notificationID)
+	deliveries, err := r.store.ListNotificationDeliveriesByNotificationID(ctx, db.ListNotificationDeliveriesByNotificationIDParams{
+		NotificationID: notificationID,
+		RowLimit:       limit,
+		RowOffset:      offset,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list notification deliveries by notification id: %w", err)
 	}
 
 	return deliveries, nil
+}
+
+func (r *notificationDeliveryRepository) CountByNotificationID(ctx context.Context, notificationID uuid.UUID) (int64, error) {
+	count, err := r.store.CountNotificationDeliveriesByNotificationID(ctx, notificationID)
+	if err != nil {
+		return 0, fmt.Errorf("count notification deliveries by notification id: %w", err)
+	}
+	return count, nil
 }
 
 func (r *notificationDeliveryRepository) GetByID(

@@ -18,7 +18,12 @@ import {
   Tag,
 } from "@carbon/react";
 import { useId, useMemo, useState } from "react";
-import { getSeverityLabel, getSeverityTagType, normalizeSeverity } from "@moh-sso/ui";
+import {
+  formatDateTime,
+  getSeverityLabel,
+  getSeverityTagType,
+  normalizeSeverity,
+} from "@moh-sso/ui";
 import {
   useGetNotificationsQuery,
   useGetUnreadNotificationsCountQuery,
@@ -49,16 +54,6 @@ const SEVERITIES = [
   })),
 ];
 
-function receivedAt(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Date unavailable"
-    : new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(date);
-}
-
 export function NotificationsTable() {
   const instance = useId();
   const [search, setSearch] = useState("");
@@ -75,7 +70,11 @@ export function NotificationsTable() {
     isFetching,
     isError,
     refetch,
-  } = useGetNotificationsQuery({ limit: LIMIT, offset: 0 }, { refetchOnMountOrArgChange: true });
+  } = useGetNotificationsQuery(
+    // Unread ones are asked for by themselves, so the latest LIMIT are all unread.
+    { limit: LIMIT, offset: 0, ...(status === "unread" ? { unread: true } : {}) },
+    { refetchOnMountOrArgChange: true },
+  );
   const { data: unreadCount } = useGetUnreadNotificationsCountQuery();
   const [markRead] = useMarkNotificationAsReadMutation();
   const [markAllRead, markingAll] = useMarkAllNotificationsAsReadMutation();
@@ -116,7 +115,7 @@ export function NotificationsTable() {
           <h4 id={`${instance}-heading`}>Notifications</h4>
           <p>
             {items.length >= LIMIT
-              ? `Latest ${LIMIT} notifications. Search and filters apply to this recent activity.`
+              ? `Latest ${LIMIT} ${status === "unread" ? "unread " : ""}notifications. Search and filters apply to these.`
               : "Search recent alerts and updates, or open a notification for full details."}
           </p>
         </div>
@@ -263,7 +262,7 @@ export function NotificationsTable() {
                               </Tag>
                             </TableCell>
                             <TableCell className="notifications-table__date">
-                              {receivedAt(item.created_at)}
+                              {formatDateTime(item.created_at)}
                             </TableCell>
                             <TableCell>
                               <OverflowMenu
@@ -310,7 +309,9 @@ export function NotificationsTable() {
                     <p>
                       {items.length
                         ? "No notifications match your filters."
-                        : "No notifications yet."}
+                        : status === "unread"
+                          ? "No unread notifications."
+                          : "No notifications yet."}
                     </p>
                     {items.length > 0 && (
                       <Button kind="ghost" size="sm" onClick={reset}>

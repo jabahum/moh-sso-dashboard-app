@@ -117,7 +117,8 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     path: "/admin/emails",
     icon: Email,
     group: "communications",
-    requiredAnyPermissions: [PERMISSIONS.emailRead, PERMISSIONS.emailManage],
+    // The same permission as the Emails route.
+    requiredPermission: PERMISSIONS.emailRead,
   },
   {
     id: "notifications",

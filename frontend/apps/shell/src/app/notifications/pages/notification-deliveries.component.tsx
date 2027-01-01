@@ -25,7 +25,11 @@ import { ArrowRight, Close, Email, Renew, Send } from "@carbon/react/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { PERMISSIONS, useAuthorization } from "@moh-sso/auth";
+
 import {
+  apiErrorMessage,
+  isRateLimited,
   useCancelNotificationDeliveryMutation,
   useGetAllNotificationDeliveriesQuery,
   useGetNotificationDeliveryMetricsQuery,
@@ -51,6 +55,7 @@ import {
 import {
   deliveryEmail,
   deliveryOutcome,
+  deliveryStatusTagType,
   EMAIL_OUTBOX_PATH,
   isCancellable,
   isRetryable,
@@ -61,22 +66,6 @@ import "./notification-deliveries.scss";
 
 const CHANNEL_OPTIONS = ["", "in_app", "email", "sms", "webhook"];
 const STATUS_OPTIONS = ["", "PENDING", "PROCESSING", "SENT", "FAILED", "RETRY", "CANCELLED"];
-
-function deliveryStatusKind(status: string) {
-  switch (status.toUpperCase()) {
-    case "SENT":
-      return "green";
-    case "FAILED":
-      return "red";
-    case "RETRY":
-      return "magenta";
-    case "PENDING":
-    case "PROCESSING":
-      return "blue";
-    default:
-      return "gray";
-  }
-}
 
 const headers = [
   { key: "channel", header: "Channel" },
@@ -113,7 +102,8 @@ function DeliveryDetailPanel({
   onOpenEmail,
 }: {
   delivery: NotificationDelivery;
-  onOpenEmail: (outboxId: string) => void;
+  /** Left out for people who cannot open the email outbox. */
+  onOpenEmail?: (outboxId: string) => void;
 }) {
   const email = deliveryEmail(delivery);
   return (
@@ -172,14 +162,16 @@ function DeliveryDetailPanel({
             {email.last_error && (
               <p className="notification-delivery-panel__error">{email.last_error}</p>
             )}
-            <Button
-              kind="tertiary"
-              size="sm"
-              renderIcon={ArrowRight}
-              onClick={() => onOpenEmail(email.outbox_id)}
-            >
-              Open in email outbox
-            </Button>
+            {onOpenEmail ? (
+              <Button
+                kind="tertiary"
+                size="sm"
+                renderIcon={ArrowRight}
+                onClick={() => onOpenEmail(email.outbox_id)}
+              >
+                Open in email outbox
+              </Button>
+            ) : null}
           </section>
         )}
 
@@ -240,8 +232,11 @@ export function TestSMSPanel({ onSent }: { onSent: () => void }) {
                 subtitle: "The delivery worker will send it.",
               });
               onSent();
-            } catch {
-              toast.error({ title: "Unable to queue test SMS" });
+            } catch (error) {
+              toast.error({
+                title: "Unable to queue test SMS",
+                subtitle: apiErrorMessage(error, "Try again in a moment."),
+              });
             }
           }}
         >
@@ -273,11 +268,27 @@ export default function NotificationDeliveriesPage() {
       { replace: true },
     );
   const [page, setPage] = useState(1);
-  // A tile or another page can change the filters through the address too.
+  // A tile or another page can change the filters through the address too;
+  // any change of filter starts again at the first page.
   useEffect(() => {
     setPage(1);
   }, [channel, status, search]);
   const [pageSize, setPageSize] = useState(20);
+  // Typing waits a moment before searching, so each keystroke is not a request.
+  const [searchText, setSearchText] = useState(search);
+  useEffect(() => {
+    setSearchText(search);
+  }, [search]);
+  useEffect(() => {
+    if (searchText === search) return;
+    const id = window.setTimeout(() => setFilter("search", searchText), 300);
+    return () => window.clearTimeout(id);
+    // setFilter changes every render; the search text is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchText, search]);
+  const { can } = useAuthorization();
+  const canWrite = can(PERMISSIONS.notificationsWrite);
+  const canReadEmail = can(PERMISSIONS.emailRead);
 
   const query = {
     channel,
@@ -323,11 +334,19 @@ export default function NotificationDeliveriesPage() {
   const openDelivery = (delivery: NotificationDelivery) => {
     openPanel({
       title: `Delivery: ${formatCodeLabel(delivery.channel)}`,
-      content: <DeliveryDetailPanel delivery={delivery} onOpenEmail={openEmail} />,
+      content: (
+        <DeliveryDetailPanel
+          delivery={delivery}
+          onOpenEmail={canReadEmail ? openEmail : undefined}
+        />
+      ),
     });
   };
 
   // Bulk actions apply only to the selected rows the row menu would allow.
+  // They go one at a time: retries and cancels share a per-minute limit, so
+  // firing them all at once would have most refused. The first refusal for
+  // the limit stops the run.
   const runBulk = async (
     action: "retry" | "cancel",
     selected: NotificationDelivery[],
@@ -336,19 +355,35 @@ export default function NotificationDeliveriesPage() {
     const targets = selected.filter(action === "retry" ? isRetryable : isCancellable);
     if (targets.length === 0) return;
     setBulkAction(action);
-    const results = await Promise.allSettled(
-      targets.map((delivery) => {
-        const args = { deliveryId: delivery.id, notificationId: delivery.notification_id };
-        return (action === "retry" ? retryDelivery(args) : cancelDelivery(args)).unwrap();
-      }),
-    );
+    let done = 0;
+    let failed = 0;
+    let limited = false;
+    let lastError: unknown = null;
+    for (const delivery of targets) {
+      const args = { deliveryId: delivery.id, notificationId: delivery.notification_id };
+      try {
+        await (action === "retry" ? retryDelivery(args) : cancelDelivery(args)).unwrap();
+        done++;
+      } catch (error) {
+        if (isRateLimited(error)) {
+          limited = true;
+          break;
+        }
+        failed++;
+        lastError = error;
+      }
+    }
     setBulkAction(null);
-    const failed = results.filter((result) => result.status === "rejected").length;
-    const done = targets.length - failed;
-    if (failed > 0) {
+    const summary = `${done} of ${targets.length} done`;
+    if (limited) {
+      toast.warning({
+        title: action === "retry" ? "Retries paused" : "Cancellations paused",
+        subtitle: `${summary}; try the rest in a minute.`,
+      });
+    } else if (failed > 0) {
       toast.error({
         title: action === "retry" ? "Some retries failed" : "Some cancellations failed",
-        subtitle: `${done} of ${targets.length} deliveries updated.`,
+        subtitle: `${summary}. ${apiErrorMessage(lastError, "")}`.trim(),
       });
     } else if (action === "retry") {
       toast.success({ title: "Deliveries queued for retry", subtitle: `${done} queued.` });
@@ -356,6 +391,20 @@ export default function NotificationDeliveriesPage() {
       toast.warning({ title: "Deliveries cancelled", subtitle: `${done} cancelled.` });
     }
     onDone();
+  };
+
+  const runOne = async (action: "retry" | "cancel", delivery: NotificationDelivery) => {
+    const args = { deliveryId: delivery.id, notificationId: delivery.notification_id };
+    try {
+      await (action === "retry" ? retryDelivery(args) : cancelDelivery(args)).unwrap();
+      if (action === "retry") toast.success({ title: "Delivery queued for retry" });
+      else toast.warning({ title: "Delivery cancelled" });
+    } catch (error) {
+      toast.error({
+        title: action === "retry" ? "Unable to retry delivery" : "Unable to cancel delivery",
+        subtitle: apiErrorMessage(error, "Try again in a moment."),
+      });
+    }
   };
 
   return (
@@ -373,27 +422,31 @@ export default function NotificationDeliveriesPage() {
         isError ? (
           <ErrorState
             title="Failed to load notification deliveries"
-            description={String((error as { message?: string })?.message ?? "Please try again.")}
+            description={apiErrorMessage(error, "Please try again.")}
             primaryAction={{ label: "Retry", onClick: refetch }}
           />
         ) : undefined
       }
       toolbarActions={
         <>
-          <Button kind="tertiary" renderIcon={Email} onClick={() => navigate(EMAIL_OUTBOX_PATH)}>
-            Email outbox
-          </Button>
-          <Button
-            renderIcon={Send}
-            onClick={() =>
-              openPanel({
-                title: "Send test SMS",
-                content: <TestSMSPanel onSent={closePanel} />,
-              })
-            }
-          >
-            Send test SMS
-          </Button>
+          {canReadEmail ? (
+            <Button kind="tertiary" renderIcon={Email} onClick={() => navigate(EMAIL_OUTBOX_PATH)}>
+              Email outbox
+            </Button>
+          ) : null}
+          {canWrite ? (
+            <Button
+              renderIcon={Send}
+              onClick={() =>
+                openPanel({
+                  title: "Send test SMS",
+                  content: <TestSMSPanel onSent={closePanel} />,
+                })
+              }
+            >
+              Send test SMS
+            </Button>
+          ) : null}
         </>
       }
       topContent={
@@ -425,20 +478,14 @@ export default function NotificationDeliveriesPage() {
             id="notification-delivery-search"
             labelText="Search deliveries"
             placeholder="Search by recipient, notification ID, delivery ID, provider message ID..."
-            value={search}
-            onChange={(event) => {
-              setFilter("search", event.target.value);
-              setPage(1);
-            }}
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
           />
           <Select
             id="notification-delivery-channel"
             labelText="Channel"
             value={channel}
-            onChange={(event) => {
-              setFilter("channel", event.target.value);
-              setPage(1);
-            }}
+            onChange={(event) => setFilter("channel", event.target.value)}
           >
             {CHANNEL_OPTIONS.map((option) => (
               <SelectItem
@@ -452,10 +499,7 @@ export default function NotificationDeliveriesPage() {
             id="notification-delivery-status"
             labelText="Status"
             value={status}
-            onChange={(event) => {
-              setFilter("status", event.target.value);
-              setPage(1);
-            }}
+            onChange={(event) => setFilter("status", event.target.value)}
           >
             {STATUS_OPTIONS.map((option) => (
               <SelectItem
@@ -489,34 +533,36 @@ export default function NotificationDeliveriesPage() {
 
               return (
                 <>
-                  <TableBulkActions
-                    label="Delivery bulk actions"
-                    totalSelected={selectedDeliveries.length}
-                    onCancel={onCancel}
-                    busy={busy}
-                    busyLabel={bulkAction === "cancel" ? "Cancelling…" : "Retrying…"}
-                  >
-                    <TableBatchAction
-                      renderIcon={Renew}
-                      iconDescription="Retry"
-                      disabled={busy || !selectedDeliveries.some(isRetryable)}
-                      onClick={() => runBulk("retry", selectedDeliveries, onCancel)}
+                  {canWrite ? (
+                    <TableBulkActions
+                      label="Delivery bulk actions"
+                      totalSelected={selectedDeliveries.length}
+                      onCancel={onCancel}
+                      busy={busy}
+                      busyLabel={bulkAction === "cancel" ? "Cancelling…" : "Retrying…"}
                     >
-                      Retry
-                    </TableBatchAction>
-                    <TableBatchAction
-                      renderIcon={Close}
-                      iconDescription="Cancel deliveries"
-                      disabled={busy || !selectedDeliveries.some(isCancellable)}
-                      onClick={() => runBulk("cancel", selectedDeliveries, onCancel)}
-                    >
-                      Cancel deliveries
-                    </TableBatchAction>
-                  </TableBulkActions>
+                      <TableBatchAction
+                        renderIcon={Renew}
+                        iconDescription="Retry"
+                        disabled={busy || !selectedDeliveries.some(isRetryable)}
+                        onClick={() => runBulk("retry", selectedDeliveries, onCancel)}
+                      >
+                        Retry
+                      </TableBatchAction>
+                      <TableBatchAction
+                        renderIcon={Close}
+                        iconDescription="Cancel deliveries"
+                        disabled={busy || !selectedDeliveries.some(isCancellable)}
+                        onClick={() => runBulk("cancel", selectedDeliveries, onCancel)}
+                      >
+                        Cancel deliveries
+                      </TableBatchAction>
+                    </TableBulkActions>
+                  ) : null}
                   <Table size="lg">
                     <TableHead>
                       <TableRow>
-                        <TableSelectAll {...getSelectionProps()} />
+                        {canWrite ? <TableSelectAll {...getSelectionProps()} /> : null}
                         {headers
                           .filter((header) => header.key !== "raw")
                           .map((header) => {
@@ -537,7 +583,7 @@ export default function NotificationDeliveriesPage() {
 
                         return (
                           <TableRow key={key} {...rowProps}>
-                            <TableSelectRow {...getSelectionProps({ row })} />
+                            {canWrite ? <TableSelectRow {...getSelectionProps({ row })} /> : null}
                             {row.cells.map((cell) => {
                               if (cell.info.header === "raw") return null;
                               if (cell.info.header === "status") {
@@ -545,7 +591,7 @@ export default function NotificationDeliveriesPage() {
                                   <TableCell key={cell.id}>
                                     <TableStatusTag
                                       status={formatCodeLabel(String(cell.value))}
-                                      kind={deliveryStatusKind(String(cell.value))}
+                                      kind={deliveryStatusTagType(String(cell.value))}
                                     />
                                   </TableCell>
                                 );
@@ -571,7 +617,7 @@ export default function NotificationDeliveriesPage() {
                                         itemText="View details"
                                         onClick={() => openDelivery(delivery)}
                                       />
-                                      {deliveryEmail(delivery) && (
+                                      {canReadEmail && deliveryEmail(delivery) && (
                                         <OverflowMenuItem
                                           itemText="View email"
                                           onClick={() =>
@@ -579,38 +625,22 @@ export default function NotificationDeliveriesPage() {
                                           }
                                         />
                                       )}
-                                      <OverflowMenuItem
-                                        itemText="Retry delivery"
-                                        disabled={!isRetryable(delivery)}
-                                        onClick={async () => {
-                                          try {
-                                            await retryDelivery({
-                                              deliveryId: delivery.id,
-                                              notificationId: delivery.notification_id,
-                                            }).unwrap();
-                                            toast.success({ title: "Delivery queued for retry" });
-                                          } catch {
-                                            toast.error({ title: "Unable to retry delivery" });
-                                          }
-                                        }}
-                                      />
-                                      <OverflowMenuItem
-                                        itemText="Cancel delivery"
-                                        isDelete
-                                        hasDivider
-                                        disabled={!isCancellable(delivery)}
-                                        onClick={async () => {
-                                          try {
-                                            await cancelDelivery({
-                                              deliveryId: delivery.id,
-                                              notificationId: delivery.notification_id,
-                                            }).unwrap();
-                                            toast.warning({ title: "Delivery cancelled" });
-                                          } catch {
-                                            toast.error({ title: "Unable to cancel delivery" });
-                                          }
-                                        }}
-                                      />
+                                      {canWrite && (
+                                        <OverflowMenuItem
+                                          itemText="Retry delivery"
+                                          disabled={!isRetryable(delivery)}
+                                          onClick={() => runOne("retry", delivery)}
+                                        />
+                                      )}
+                                      {canWrite && (
+                                        <OverflowMenuItem
+                                          itemText="Cancel delivery"
+                                          isDelete
+                                          hasDivider
+                                          disabled={!isCancellable(delivery)}
+                                          onClick={() => runOne("cancel", delivery)}
+                                        />
+                                      )}
                                     </OverflowMenu>
                                   </RowActionsCell>
                                 );
