@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -452,32 +451,42 @@ func addReplyToRecipients(m *mail.Msg, recipients []model.Address) error {
 	return nil
 }
 
+// addAttachments adds each attachment's bytes to the message. An inline file
+// is embedded with its Content-ID, so the HTML body can show it with
+// cid:<content_id>; every file keeps its content type when one is given.
+// NormalizeAttachments has already turned server-file paths and base64 into
+// bytes, so only bytes are accepted here.
 func addAttachments(m *mail.Msg, attachments []model.Attachment) error {
 	for _, att := range attachments {
-		path := strings.TrimSpace(att.Path)
 		fileName := strings.TrimSpace(att.FileName)
+		if len(att.Data) == 0 {
+			return fmt.Errorf("attachment %q has no data", fileName)
+		}
+		if fileName == "" {
+			fileName = "attachment"
+		}
 
-		switch {
-		case path != "":
-			if _, err := os.Stat(path); err != nil {
-				return fmt.Errorf("attachment path %q: %w", path, err)
+		var opts []mail.FileOption
+		if contentType := strings.TrimSpace(att.ContentType); contentType != "" {
+			opts = append(opts, mail.WithFileContentType(mail.ContentType(contentType)))
+		}
+
+		if att.Inline {
+			contentID := strings.Trim(strings.TrimSpace(att.ContentID), "<>")
+			if contentID == "" || strings.ContainsAny(contentID, "<>\r\n\t ") {
+				return fmt.Errorf("inline attachment %q needs a content_id without spaces or angle brackets", fileName)
 			}
-
-			if fileName != "" {
-				m.AttachFile(path, mail.WithFileName(fileName))
-			} else {
-				m.AttachFile(path)
+			// The header carries the ID in angle brackets; the HTML refers to
+			// it as cid:<content_id> without them.
+			opts = append(opts, mail.WithFileContentID("<"+contentID+">"))
+			if err := m.EmbedReader(fileName, utils.NewReadSeeker(att.Data), opts...); err != nil {
+				return fmt.Errorf("embed attachment %q: %w", fileName, err)
 			}
+			continue
+		}
 
-		case len(att.Data) > 0:
-			if fileName == "" {
-				fileName = "attachment"
-			}
-
-			m.AttachReader(fileName, utils.NewReadSeeker(att.Data))
-
-		default:
-			return fmt.Errorf("attachment %q missing path or data", fileName)
+		if err := m.AttachReader(fileName, utils.NewReadSeeker(att.Data), opts...); err != nil {
+			return fmt.Errorf("attach %q: %w", fileName, err)
 		}
 	}
 

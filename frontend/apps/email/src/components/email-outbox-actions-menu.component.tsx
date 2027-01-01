@@ -5,6 +5,8 @@ import type { EmailOutboxItem } from "../types";
 type EmailOutboxActionsMenuProps = {
   email: EmailOutboxItem;
   isMutating?: boolean;
+  /** Whether the user may retry and delete emails (email:manage). */
+  canManage?: boolean;
   onView: () => void;
   onRetry: () => void;
   onDelete: () => void;
@@ -13,12 +15,13 @@ type EmailOutboxActionsMenuProps = {
 export function EmailOutboxActionsMenu({
   email,
   isMutating = false,
+  canManage = false,
   onView,
   onRetry,
   onDelete,
 }: EmailOutboxActionsMenuProps) {
   // Only a failed email can be retried; the backend refuses any other status.
-  const canRetry = email.status === "FAILED";
+  const canRetry = canManage && email.status === "FAILED";
 
   return (
     <OverflowMenu size="sm" flipped>
@@ -26,13 +29,15 @@ export function EmailOutboxActionsMenu({
 
       {canRetry && <OverflowMenuItem itemText="Retry" onClick={onRetry} disabled={isMutating} />}
 
-      <OverflowMenuItem
-        itemText="Delete"
-        onClick={onDelete}
-        disabled={isMutating}
-        isDelete
-        hasDivider
-      />
+      {canManage && (
+        <OverflowMenuItem
+          itemText="Delete"
+          onClick={onDelete}
+          disabled={isMutating}
+          isDelete
+          hasDivider
+        />
+      )}
     </OverflowMenu>
   );
 }

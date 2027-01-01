@@ -285,13 +285,16 @@ func (h *Handler) Delete(c *gin.Context) {
 	response.OK(c, http.StatusOK, MessageResponse{Message: "email deleted successfully"})
 }
 
+// maxListLimit caps how many outbox emails one list request returns.
+const maxListLimit = 100
+
 func parsePagination(c *gin.Context) (int32, int32) {
 	limit := int32(20)
 	offset := int32(0)
 
 	if v := strings.TrimSpace(c.Query("limit")); v != "" {
 		if parsed, err := strconv.ParseInt(v, 10, 32); err == nil && parsed > 0 {
-			limit = int32(parsed)
+			limit = int32(min(parsed, maxListLimit))
 		}
 	}
 

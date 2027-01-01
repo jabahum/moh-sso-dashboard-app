@@ -123,23 +123,6 @@ func (tm *TemplateManager) RegisterMany(templates map[string]string, overwrite b
 	return nil
 }
 
-func (tm *TemplateManager) Exists(name string) bool {
-	if tm == nil {
-		return false
-	}
-
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return false
-	}
-
-	tm.mu.RLock()
-	defer tm.mu.RUnlock()
-
-	_, ok := tm.templates[name]
-	return ok
-}
-
 func (tm *TemplateManager) Render(name string, data any) (string, error) {
 	b, err := tm.RenderToBytes(name, data)
 	if err != nil {

@@ -192,27 +192,6 @@ func TestEmailOutboxPostgres(t *testing.T) {
 		}
 	})
 
-	t.Run("only sent emails past the retention are deleted", func(t *testing.T) {
-		old, fresh := enqueue(), enqueue()
-		for _, id := range []string{old, fresh} {
-			if err := repo.MarkSent(ctx, id); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if _, err := conn.Exec(`UPDATE email_outbox SET sent_at = now() - interval '31 days' WHERE id = $1`, old); err != nil {
-			t.Fatal(err)
-		}
-		deleted, err := repo.DeleteSentOlderThan(ctx, sql.NullTime{Time: time.Now().Add(-30 * 24 * time.Hour), Valid: true})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if deleted != 1 {
-			t.Fatalf("deleted %d emails, want 1", deleted)
-		}
-		if _, err := repo.GetByID(ctx, fresh); err != nil {
-			t.Fatalf("recent sent email was deleted: %v", err)
-		}
-	})
 }
 
 // An email carrying a private link keeps no content once sent; an ordinary

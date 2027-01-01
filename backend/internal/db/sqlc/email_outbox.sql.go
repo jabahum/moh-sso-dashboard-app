@@ -83,19 +83,6 @@ func (q *Queries) ClaimEmailOutboxBatch(ctx context.Context, limit int32) ([]Ema
 	return items, nil
 }
 
-const countEmailOutboxByStatus = `-- name: CountEmailOutboxByStatus :one
-SELECT COUNT(*)::bigint
-FROM email_outbox
-WHERE status = $1
-`
-
-func (q *Queries) CountEmailOutboxByStatus(ctx context.Context, status string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countEmailOutboxByStatus, status)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const createEmailOutbox = `-- name: CreateEmailOutbox :one
 INSERT INTO email_outbox (
   message_id,
@@ -222,15 +209,40 @@ func (q *Queries) DeleteEmailOutboxByID(ctx context.Context, id uuid.UUID) error
 	return err
 }
 
-const deleteSentEmailOutboxOlderThan = `-- name: DeleteSentEmailOutboxOlderThan :execrows
+const deleteFinishedEmailOutboxBatch = `-- name: DeleteFinishedEmailOutboxBatch :execrows
 DELETE FROM email_outbox
-WHERE status = 'SENT'
-  AND sent_at IS NOT NULL
-  AND sent_at < $1
+WHERE id IN (
+  SELECT e.id
+  FROM email_outbox e
+  WHERE (e.status = 'SENT' AND e.sent_at < $1)
+     OR (
+       e.status IN ('FAILED', 'CANCELLED')
+       AND e.updated_at < $1
+       AND NOT EXISTS (
+         SELECT 1
+         FROM notification_deliveries d
+         WHERE d.id = CASE
+           WHEN e.metadata->>'delivery_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           THEN (e.metadata->>'delivery_id')::uuid
+         END
+       )
+     )
+  LIMIT $2
+)
 `
 
-func (q *Queries) DeleteSentEmailOutboxOlderThan(ctx context.Context, sentAt sql.NullTime) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteSentEmailOutboxOlderThan, sentAt)
+type DeleteFinishedEmailOutboxBatchParams struct {
+	FinishedBefore sql.NullTime `json:"finished_before"`
+	BatchSize      int32        `json:"batch_size"`
+}
+
+// Deletes up to batch_size emails that finished before finished_before: SENT
+// ones by when they were sent, FAILED and CANCELLED ones by when they last
+// changed. A failed or cancelled email whose notification delivery still
+// exists is kept, because the delivery reads its outcome from it (a SENT one
+// reads the same without it).
+func (q *Queries) DeleteFinishedEmailOutboxBatch(ctx context.Context, arg DeleteFinishedEmailOutboxBatchParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteFinishedEmailOutboxBatch, arg.FinishedBefore, arg.BatchSize)
 	if err != nil {
 		return 0, err
 	}
@@ -290,68 +302,6 @@ type ListEmailOutboxParams struct {
 
 func (q *Queries) ListEmailOutbox(ctx context.Context, arg ListEmailOutboxParams) ([]EmailOutbox, error) {
 	rows, err := q.db.QueryContext(ctx, listEmailOutbox, arg.Limit, arg.Offset)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []EmailOutbox{}
-	for rows.Next() {
-		var i EmailOutbox
-		if err := rows.Scan(
-			&i.ID,
-			&i.MessageID,
-			&i.FromAddress,
-			&i.ToAddresses,
-			&i.CcAddresses,
-			&i.BccAddresses,
-			&i.ReplyToAddresses,
-			&i.Subject,
-			&i.TextBody,
-			&i.HtmlBody,
-			&i.TemplateName,
-			&i.TemplateData,
-			&i.Attachments,
-			&i.Headers,
-			&i.Metadata,
-			&i.Status,
-			&i.Attempts,
-			&i.MaxAttempts,
-			&i.LastError,
-			&i.ScheduledAt,
-			&i.LockedAt,
-			&i.SentAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listEmailOutboxByRecipient = `-- name: ListEmailOutboxByRecipient :many
-SELECT id, message_id, from_address, to_addresses, cc_addresses, bcc_addresses, reply_to_addresses, subject, text_body, html_body, template_name, template_data, attachments, headers, metadata, status, attempts, max_attempts, last_error, scheduled_at, locked_at, sent_at, created_at, updated_at
-FROM email_outbox
-WHERE to_addresses::text ILIKE '%' || $1 || '%'
-ORDER BY created_at DESC
-LIMIT $2 OFFSET $3
-`
-
-type ListEmailOutboxByRecipientParams struct {
-	Column1 sql.NullString `json:"column_1"`
-	Limit   int32          `json:"limit"`
-	Offset  int32          `json:"offset"`
-}
-
-func (q *Queries) ListEmailOutboxByRecipient(ctx context.Context, arg ListEmailOutboxByRecipientParams) ([]EmailOutbox, error) {
-	rows, err := q.db.QueryContext(ctx, listEmailOutboxByRecipient, arg.Column1, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -460,125 +410,6 @@ func (q *Queries) ListEmailOutboxByStatus(ctx context.Context, arg ListEmailOutb
 	return items, nil
 }
 
-const listEmailOutboxFailures = `-- name: ListEmailOutboxFailures :many
-SELECT id, message_id, from_address, to_addresses, cc_addresses, bcc_addresses, reply_to_addresses, subject, text_body, html_body, template_name, template_data, attachments, headers, metadata, status, attempts, max_attempts, last_error, scheduled_at, locked_at, sent_at, created_at, updated_at
-FROM email_outbox
-WHERE status = 'FAILED'
-ORDER BY updated_at DESC
-LIMIT $1 OFFSET $2
-`
-
-type ListEmailOutboxFailuresParams struct {
-	Limit  int32 `json:"limit"`
-	Offset int32 `json:"offset"`
-}
-
-func (q *Queries) ListEmailOutboxFailures(ctx context.Context, arg ListEmailOutboxFailuresParams) ([]EmailOutbox, error) {
-	rows, err := q.db.QueryContext(ctx, listEmailOutboxFailures, arg.Limit, arg.Offset)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []EmailOutbox{}
-	for rows.Next() {
-		var i EmailOutbox
-		if err := rows.Scan(
-			&i.ID,
-			&i.MessageID,
-			&i.FromAddress,
-			&i.ToAddresses,
-			&i.CcAddresses,
-			&i.BccAddresses,
-			&i.ReplyToAddresses,
-			&i.Subject,
-			&i.TextBody,
-			&i.HtmlBody,
-			&i.TemplateName,
-			&i.TemplateData,
-			&i.Attachments,
-			&i.Headers,
-			&i.Metadata,
-			&i.Status,
-			&i.Attempts,
-			&i.MaxAttempts,
-			&i.LastError,
-			&i.ScheduledAt,
-			&i.LockedAt,
-			&i.SentAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listEmailOutboxPendingDue = `-- name: ListEmailOutboxPendingDue :many
-SELECT id, message_id, from_address, to_addresses, cc_addresses, bcc_addresses, reply_to_addresses, subject, text_body, html_body, template_name, template_data, attachments, headers, metadata, status, attempts, max_attempts, last_error, scheduled_at, locked_at, sent_at, created_at, updated_at
-FROM email_outbox
-WHERE status IN ('PENDING', 'RETRYING')
-  AND attempts < max_attempts
-  AND (scheduled_at IS NULL OR scheduled_at <= now())
-ORDER BY created_at ASC
-LIMIT $1
-`
-
-func (q *Queries) ListEmailOutboxPendingDue(ctx context.Context, limit int32) ([]EmailOutbox, error) {
-	rows, err := q.db.QueryContext(ctx, listEmailOutboxPendingDue, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []EmailOutbox{}
-	for rows.Next() {
-		var i EmailOutbox
-		if err := rows.Scan(
-			&i.ID,
-			&i.MessageID,
-			&i.FromAddress,
-			&i.ToAddresses,
-			&i.CcAddresses,
-			&i.BccAddresses,
-			&i.ReplyToAddresses,
-			&i.Subject,
-			&i.TextBody,
-			&i.HtmlBody,
-			&i.TemplateName,
-			&i.TemplateData,
-			&i.Attachments,
-			&i.Headers,
-			&i.Metadata,
-			&i.Status,
-			&i.Attempts,
-			&i.MaxAttempts,
-			&i.LastError,
-			&i.ScheduledAt,
-			&i.LockedAt,
-			&i.SentAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const markEmailOutboxFailed = `-- name: MarkEmailOutboxFailed :exec
 UPDATE email_outbox
 SET
@@ -598,20 +429,6 @@ type MarkEmailOutboxFailedParams struct {
 
 func (q *Queries) MarkEmailOutboxFailed(ctx context.Context, arg MarkEmailOutboxFailedParams) error {
 	_, err := q.db.ExecContext(ctx, markEmailOutboxFailed, arg.Attempts, arg.LastError, arg.ID)
-	return err
-}
-
-const markEmailOutboxProcessing = `-- name: MarkEmailOutboxProcessing :exec
-UPDATE email_outbox
-SET
-  status = 'PROCESSING',
-  locked_at = now(),
-  updated_at = now()
-WHERE id = $1
-`
-
-func (q *Queries) MarkEmailOutboxProcessing(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, markEmailOutboxProcessing, id)
 	return err
 }
 

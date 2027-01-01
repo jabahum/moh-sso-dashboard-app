@@ -3,6 +3,7 @@ import { ArrowRight } from "@carbon/react/icons";
 import { formatCodeLabel, formatDateTime } from "@moh-sso/framework";
 
 import type { EmailOutboxItem } from "../../types";
+import { getRecipients, getStatusTagType, getSubject } from "../../utils";
 import "./email-outbox-details.scss";
 
 type Props = {
@@ -21,20 +22,12 @@ function formatJson(value?: Record<string, unknown> | null) {
   }
 }
 
-function getRecipients(email?: EmailOutboxItem | null) {
-  return email?.message?.to?.map((recipient) => recipient.email).join(", ") || "—";
-}
-
 function getCcRecipients(email?: EmailOutboxItem | null) {
   return email?.message?.cc?.map((recipient) => recipient.email).join(", ") || "—";
 }
 
 function getBccRecipients(email?: EmailOutboxItem | null) {
   return email?.message?.bcc?.map((recipient) => recipient.email).join(", ") || "—";
-}
-
-function getSubject(email?: EmailOutboxItem | null) {
-  return email?.message?.subject || "—";
 }
 
 function getBody(email?: EmailOutboxItem | null) {
@@ -160,23 +153,4 @@ export function EmailDetailsContent({ email, onOpenNotification }: Props) {
       </section>
     </Stack>
   );
-}
-
-function getStatusTagType(status?: string) {
-  switch (status) {
-    case "SENT":
-      return "green";
-    case "FAILED":
-      return "red";
-    case "PROCESSING":
-      return "blue";
-    case "RETRYING":
-      return "magenta";
-    case "CANCELLED":
-      return "warm-gray";
-    case "PENDING":
-      return "gray";
-    default:
-      return "cool-gray";
-  }
 }

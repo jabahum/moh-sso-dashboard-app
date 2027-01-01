@@ -2,7 +2,6 @@ package worker
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"testing"
 	"time"
@@ -20,10 +19,22 @@ type retryRecordingEmailRepository struct {
 	failed     []int32
 	resets     int
 	prunedTo   []time.Time
+	blobPrunes []time.Time
+	// fullBatches is how many prune calls return a full batch first.
+	fullBatches int
 }
 
-func (r *retryRecordingEmailRepository) DeleteSentOlderThan(_ context.Context, before sql.NullTime) (int64, error) {
-	r.prunedTo = append(r.prunedTo, before.Time)
+func (r *retryRecordingEmailRepository) DeleteFinishedBatch(_ context.Context, before time.Time, limit int32) (int64, error) {
+	r.prunedTo = append(r.prunedTo, before)
+	if r.fullBatches > 0 {
+		r.fullBatches--
+		return int64(limit), nil
+	}
+	return 0, nil
+}
+
+func (r *retryRecordingEmailRepository) DeleteUnreferencedAttachmentBlobs(_ context.Context, before time.Time, _ int32) (int64, error) {
+	r.blobPrunes = append(r.blobPrunes, before)
 	return 0, nil
 }
 
@@ -103,9 +114,10 @@ func TestEmailWorkerReleasesStuckEmailsOncePerInterval(t *testing.T) {
 	}
 }
 
-// Sent emails are deleted only when a retention is set, at most once an hour,
-// and only those sent before the retention window.
-func TestEmailWorkerPrunesSentEmailsOnlyWithRetention(t *testing.T) {
+// Finished emails are deleted only when a retention is set, at most once an
+// hour, and only those finished before the retention window. Unused
+// attachment files are cleaned up either way, once they are a day old.
+func TestEmailWorkerPrunesFinishedEmailsOnlyWithRetention(t *testing.T) {
 	repo := &retryRecordingEmailRepository{}
 	worker, err := NewEmailWorker(repo, failingEmailSender{}, time.Second, 20, logger.NewLogger())
 	if err != nil {
@@ -115,8 +127,15 @@ func TestEmailWorkerPrunesSentEmailsOnlyWithRetention(t *testing.T) {
 	if len(repo.prunedTo) != 0 {
 		t.Fatal("pruned with no retention set")
 	}
+	if len(repo.blobPrunes) != 1 {
+		t.Fatalf("cleaned up attachment files %d times, want 1", len(repo.blobPrunes))
+	}
+	if age := time.Since(repo.blobPrunes[0]); age < 24*time.Hour-time.Minute || age > 24*time.Hour+time.Minute {
+		t.Fatalf("cleaned up files stored before %s ago, want a day", age)
+	}
 
-	worker.SetSentRetention(30 * 24 * time.Hour)
+	worker.SetRetention(30 * 24 * time.Hour)
+	worker.lastPrune = time.Time{}
 	worker.process(context.Background())
 	worker.process(context.Background())
 	if len(repo.prunedTo) != 1 {
@@ -124,5 +143,19 @@ func TestEmailWorkerPrunesSentEmailsOnlyWithRetention(t *testing.T) {
 	}
 	if age := time.Since(repo.prunedTo[0]); age < 30*24*time.Hour-time.Minute || age > 30*24*time.Hour+time.Minute {
 		t.Fatalf("pruned emails sent before %s ago, want 30 days", age)
+	}
+}
+
+// A backlog is deleted in batches until a batch comes back short.
+func TestEmailWorkerPrunesInBatches(t *testing.T) {
+	repo := &retryRecordingEmailRepository{fullBatches: 2}
+	worker, err := NewEmailWorker(repo, failingEmailSender{}, time.Second, 20, logger.NewLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.SetRetention(24 * time.Hour)
+	worker.process(context.Background())
+	if len(repo.prunedTo) != 3 {
+		t.Fatalf("ran %d delete batches, want 3 (two full, one short)", len(repo.prunedTo))
 	}
 }

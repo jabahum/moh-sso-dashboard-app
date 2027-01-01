@@ -3,6 +3,8 @@ package data_quality
 import (
 	"context"
 	"fmt"
+	"html"
+	"net/url"
 	"reflect"
 	"strings"
 
@@ -215,18 +217,18 @@ func (s *service) sendApprovalEmailToGroupMembers(ctx context.Context, input res
 
 	var bodyBuilder strings.Builder
 	var textBuilder strings.Builder
-	bodyBuilder.WriteString(fmt.Sprintf("<p>Hello,</p><p>Issue <strong>%s</strong> has been <strong>resolved</strong> by team member <strong>%s</strong>:</p>", issueCode, approverIdentifier))
+	bodyBuilder.WriteString(fmt.Sprintf("<p>Hello,</p><p>Issue <strong>%s</strong> has been <strong>resolved</strong> by team member <strong>%s</strong>:</p>", html.EscapeString(issueCode), html.EscapeString(approverIdentifier)))
 
 	bodyBuilder.WriteString("<div style='border: 1px solid #e0e0e0; border-left: 4px solid #198038; padding: 12px 16px; margin-bottom: 16px; background-color: #f8f9fa; border-radius: 4px;'>")
-	bodyBuilder.WriteString(fmt.Sprintf("<div style='font-size: 15px; font-weight: bold; color: #198038;'>Issue Code: %s &nbsp; (Status: %s)</div>", issueCode, statusStr))
-	bodyBuilder.WriteString(fmt.Sprintf("<div style='margin-top: 6px; font-size: 14px; color: #161616;'><strong>Description:</strong> %s</div>", desc))
+	bodyBuilder.WriteString(fmt.Sprintf("<div style='font-size: 15px; font-weight: bold; color: #198038;'>Issue Code: %s &nbsp; (Status: %s)</div>", html.EscapeString(issueCode), html.EscapeString(statusStr)))
+	bodyBuilder.WriteString(fmt.Sprintf("<div style='margin-top: 6px; font-size: 14px; color: #161616;'><strong>Description:</strong> %s</div>", html.EscapeString(desc)))
 
 	metaParts := make([]string, 0, 2)
 	if datasetStr != "" {
-		metaParts = append(metaParts, fmt.Sprintf("<strong>Dataset:</strong> %s", datasetStr))
+		metaParts = append(metaParts, fmt.Sprintf("<strong>Dataset:</strong> %s", html.EscapeString(datasetStr)))
 	}
 	if orgUnitStr != "" {
-		metaParts = append(metaParts, fmt.Sprintf("<strong>Organization Unit:</strong> %s", orgUnitStr))
+		metaParts = append(metaParts, fmt.Sprintf("<strong>Organization Unit:</strong> %s", html.EscapeString(orgUnitStr)))
 	}
 	if len(metaParts) > 0 {
 		bodyBuilder.WriteString(fmt.Sprintf("<div style='margin-top: 6px; font-size: 12px; color: #525252;'>%s</div>", strings.Join(metaParts, " &nbsp;|&nbsp; ")))
@@ -234,13 +236,14 @@ func (s *service) sendApprovalEmailToGroupMembers(ctx context.Context, input res
 	bodyBuilder.WriteString("</div>")
 
 	if resolutionAction != "" {
-		bodyBuilder.WriteString(fmt.Sprintf("<div style='background-color: #defbe6; border: 1px solid #a7f0ba; padding: 10px 14px; border-radius: 4px; margin-bottom: 16px;'><strong>Resolution Notes:</strong> %s</div>", resolutionAction))
+		bodyBuilder.WriteString(fmt.Sprintf("<div style='background-color: #defbe6; border: 1px solid #a7f0ba; padding: 10px 14px; border-radius: 4px; margin-bottom: 16px;'><strong>Resolution Notes:</strong> %s</div>", html.EscapeString(resolutionAction)))
 	}
 
-	issueLink := fmt.Sprintf("%s/apps/dwh/issue-tracker/issues?issueCode=%s", portalURL, issueCode)
+	issueLink := fmt.Sprintf("%s/apps/dwh/issue-tracker/issues?issueCode=%s", portalURL, url.QueryEscape(issueCode))
+	htmlLink := html.EscapeString(issueLink)
 
-	bodyBuilder.WriteString(fmt.Sprintf("<p style='margin-top: 20px;'><a href='%s' style='background-color: #198038; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;'>View Issue Details in MOH Portal &rarr;</a></p>", issueLink))
-	bodyBuilder.WriteString(fmt.Sprintf("<p style='font-size: 13px; color: #6f6f6f; margin-top: 12px;'>Or visit directly: <a href='%s' style='color: #198038;'>%s</a></p>", issueLink, issueLink))
+	bodyBuilder.WriteString(fmt.Sprintf("<p style='margin-top: 20px;'><a href='%s' style='background-color: #198038; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;'>View Issue Details in MOH Portal &rarr;</a></p>", htmlLink))
+	bodyBuilder.WriteString(fmt.Sprintf("<p style='font-size: 13px; color: #6f6f6f; margin-top: 12px;'>Or visit directly: <a href='%s' style='color: #198038;'>%s</a></p>", htmlLink, htmlLink))
 	bodyBuilder.WriteString("<hr style='border: none; border-top: 1px solid #e0e0e0; margin-top: 24px;'/>")
 	bodyBuilder.WriteString("<p style='font-size: 12px; color: #777;'>This is an automated group notification from the MOH Issue Tracker.</p>")
 
@@ -260,11 +263,36 @@ func (s *service) sendApprovalEmailToGroupMembers(ctx context.Context, input res
 		TextBody: textBuilder.String(),
 	}
 
-	// Send notification using dedicated GM/Gmail SMTP config function
-	if err := email.SendEmailViaGM(ctx, msg, s.cfg); err != nil {
-		if !isNilInterface(s.emailService) {
-			_ = s.emailService.Send(ctx, msg)
+	s.sendIssueEmail(ctx, msg)
+}
+
+// sendIssueEmail sends an issue-tracker email. By default
+// (ISSUE_TRACKER_DIRECT_EMAIL=true) it goes straight through the SMTP_*_GM
+// account, and through the portal sender if that fails. With the setting off
+// it is queued in the email outbox instead.
+func (s *service) sendIssueEmail(ctx context.Context, msg model.Message) {
+	if s.cfg == nil || s.cfg.Email.IssueTrackerDirect {
+		if err := email.SendEmailViaGM(ctx, msg, s.cfg); err != nil {
+			if !isNilInterface(s.emailService) {
+				_ = s.emailService.Send(ctx, msg)
+			}
 		}
+		return
+	}
+	s.queueIssueEmail(ctx, msg)
+}
+
+// queueIssueEmail queues the email through the portal's email outbox, one copy
+// per recipient so nobody sees the others' addresses. The outbox worker sends
+// it and retries a failed send.
+func (s *service) queueIssueEmail(ctx context.Context, msg model.Message) {
+	if isNilInterface(s.emailService) {
+		return
+	}
+	for _, recipient := range msg.To {
+		copyOf := msg
+		copyOf.To = []model.Address{recipient}
+		_ = s.emailService.Queue(ctx, copyOf)
 	}
 }
 
@@ -350,18 +378,18 @@ func (s *service) sendAssignmentEmail(ctx context.Context, input assignIssuesInp
 
 		// HTML Card for each issue
 		bodyBuilder.WriteString("<div style='border: 1px solid #e0e0e0; border-left: 4px solid #0f62fe; padding: 12px 16px; margin-bottom: 12px; background-color: #f8f9fa; border-radius: 4px;'>")
-		bodyBuilder.WriteString(fmt.Sprintf("<div style='font-size: 15px; font-weight: bold; color: #0f62fe;'>Issue Code: %s</div>", code))
-		bodyBuilder.WriteString(fmt.Sprintf("<div style='margin-top: 6px; font-size: 14px; color: #161616;'><strong>Description:</strong> %s</div>", desc))
+		bodyBuilder.WriteString(fmt.Sprintf("<div style='font-size: 15px; font-weight: bold; color: #0f62fe;'>Issue Code: %s</div>", html.EscapeString(code)))
+		bodyBuilder.WriteString(fmt.Sprintf("<div style='margin-top: 6px; font-size: 14px; color: #161616;'><strong>Description:</strong> %s</div>", html.EscapeString(desc)))
 
 		metaParts := make([]string, 0, 3)
 		if datasetStr != "" {
-			metaParts = append(metaParts, fmt.Sprintf("<strong>Dataset:</strong> %s", datasetStr))
+			metaParts = append(metaParts, fmt.Sprintf("<strong>Dataset:</strong> %s", html.EscapeString(datasetStr)))
 		}
 		if orgUnitStr != "" {
-			metaParts = append(metaParts, fmt.Sprintf("<strong>Organization Unit:</strong> %s", orgUnitStr))
+			metaParts = append(metaParts, fmt.Sprintf("<strong>Organization Unit:</strong> %s", html.EscapeString(orgUnitStr)))
 		}
 		if dataElementStr != "" {
-			metaParts = append(metaParts, fmt.Sprintf("<strong>Data Element:</strong> %s", dataElementStr))
+			metaParts = append(metaParts, fmt.Sprintf("<strong>Data Element:</strong> %s", html.EscapeString(dataElementStr)))
 		}
 		if len(metaParts) > 0 {
 			bodyBuilder.WriteString(fmt.Sprintf("<div style='margin-top: 6px; font-size: 12px; color: #525252;'>%s</div>", strings.Join(metaParts, " &nbsp;|&nbsp; ")))
@@ -378,15 +406,16 @@ func (s *service) sendAssignmentEmail(ctx context.Context, input assignIssuesInp
 	bodyBuilder.WriteString("</div>")
 
 	if strings.TrimSpace(input.Comment) != "" {
-		bodyBuilder.WriteString(fmt.Sprintf("<div style='background-color: #edf5ff; border: 1px solid #c6e2ff; padding: 10px 14px; border-radius: 4px; margin-bottom: 16px;'><strong>Comment:</strong> %s</div>", strings.TrimSpace(input.Comment)))
+		bodyBuilder.WriteString(fmt.Sprintf("<div style='background-color: #edf5ff; border: 1px solid #c6e2ff; padding: 10px 14px; border-radius: 4px; margin-bottom: 16px;'><strong>Comment:</strong> %s</div>", html.EscapeString(strings.TrimSpace(input.Comment))))
 		textBuilder.WriteString(fmt.Sprintf("Comment: %s\n\n", strings.TrimSpace(input.Comment)))
 	}
 
 	firstCode := issueCodes[0]
-	issueLink := fmt.Sprintf("%s/apps/dwh/issue-tracker/issues?issueCode=%s", portalURL, firstCode)
+	issueLink := fmt.Sprintf("%s/apps/dwh/issue-tracker/issues?issueCode=%s", portalURL, url.QueryEscape(firstCode))
+	htmlLink := html.EscapeString(issueLink)
 
-	bodyBuilder.WriteString(fmt.Sprintf("<p style='margin-top: 20px;'><a href='%s' style='background-color: #0f62fe; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;'>View Assigned Issue(s) in MOH Portal &rarr;</a></p>", issueLink))
-	bodyBuilder.WriteString(fmt.Sprintf("<p style='font-size: 13px; color: #6f6f6f; margin-top: 12px;'>Or visit directly: <a href='%s' style='color: #0f62fe;'>%s</a></p>", issueLink, issueLink))
+	bodyBuilder.WriteString(fmt.Sprintf("<p style='margin-top: 20px;'><a href='%s' style='background-color: #0f62fe; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block;'>View Assigned Issue(s) in MOH Portal &rarr;</a></p>", htmlLink))
+	bodyBuilder.WriteString(fmt.Sprintf("<p style='font-size: 13px; color: #6f6f6f; margin-top: 12px;'>Or visit directly: <a href='%s' style='color: #0f62fe;'>%s</a></p>", htmlLink, htmlLink))
 	bodyBuilder.WriteString("<hr style='border: none; border-top: 1px solid #e0e0e0; margin-top: 24px;'/>")
 	bodyBuilder.WriteString("<p style='font-size: 12px; color: #777;'>This is an automated notification from the MOH Integrated Health Portal Issue Tracker.</p>")
 
@@ -401,12 +430,7 @@ func (s *service) sendAssignmentEmail(ctx context.Context, input assignIssuesInp
 		TextBody: textBuilder.String(),
 	}
 
-	// Dedicated email function using SMTP_HOST_GM configurations (Gmail SMTP)
-	if err := email.SendEmailViaGM(ctx, msg, s.cfg); err != nil {
-		if !isNilInterface(s.emailService) {
-			_ = s.emailService.Send(ctx, msg)
-		}
-	}
+	s.sendIssueEmail(ctx, msg)
 }
 
 func (s *service) ListIssueResolutionTransactions(ctx context.Context, issueCode string, limit int, offset int, scope healthContextScope) ([]issueStageResponse, error) {

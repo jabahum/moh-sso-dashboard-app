@@ -142,7 +142,7 @@ func (s *Service) ResolveHealthContextEmailRecipients(
 	for _, userID := range userIDs {
 		wanted[strings.TrimSpace(userID)] = struct{}{}
 	}
-	users, err := s.userRepo.ListUsers()
+	users, err := s.listUsers(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -171,6 +171,9 @@ func (s *Service) ResolveHealthContextEmailRecipients(
 	return result, nil
 }
 
+// ResolveGroupEmailRecipients returns the people in the given groups, by the
+// email address stored with each group member. When a user directory is
+// configured, it is listed once and disabled users are left out.
 func (s *Service) ResolveGroupEmailRecipients(
 	ctx context.Context,
 	groupIDs []string,
@@ -193,33 +196,39 @@ func (s *Service) ResolveGroupEmailRecipients(
 		return nil, fmt.Errorf("resolve recipient group IDs: %w", err)
 	}
 
-	seen := make(map[string]model.Address)
+	var members []rbacfeature.GroupMember
 	for _, groupID := range resolvedGroupIDs {
 		groupID = strings.TrimSpace(groupID)
 		if groupID == "" {
 			continue
 		}
-
-		members, err := s.rbacRepo.ListGroupMembers(ctx, groupID)
+		groupMembers, err := s.rbacRepo.ListGroupMembers(ctx, groupID)
 		if err != nil {
 			return nil, fmt.Errorf("list group members for %s: %w", groupID, err)
 		}
+		members = append(members, groupMembers...)
+	}
+	if len(members) == 0 {
+		return nil, nil
+	}
 
-		for _, member := range members {
-			address, ok := s.groupMemberEmailAddress(ctx, member)
-			if !ok {
-				continue
-			}
+	directory, err := s.userDirectory(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
 
-			email := strings.ToLower(strings.TrimSpace(address.Email))
-			if email == "" {
-				continue
-			}
-
-			address.Email = email
-			if _, exists := seen[email]; exists {
-				continue
-			}
+	seen := make(map[string]model.Address)
+	for _, member := range members {
+		address, ok := groupMemberAddress(member, directory)
+		if !ok {
+			continue
+		}
+		email := strings.ToLower(strings.TrimSpace(address.Email))
+		if email == "" {
+			continue
+		}
+		address.Email = email
+		if _, exists := seen[email]; !exists {
 			seen[email] = address
 		}
 	}
@@ -232,60 +241,84 @@ func (s *Service) ResolveGroupEmailRecipients(
 	return out, nil
 }
 
-func (s *Service) groupMemberEmailAddress(
-	ctx context.Context,
-	member rbacfeature.GroupMember,
-) (model.Address, bool) {
-	rawUserID := strings.TrimSpace(member.UserID)
-	username := strings.TrimSpace(member.Username)
-	memberEmail := strings.TrimSpace(member.Email)
+// userDirectory indexes every user by ID and by username (both lowercase). It
+// is nil when no user repository is configured.
+type userDirectory map[string]model.User
 
-	if s.userRepo != nil {
-		var user *model.User
-
-		if userID, err := uuid.Parse(rawUserID); err == nil && userID != uuid.Nil {
-			user, _ = s.userRepo.GetUserByID(userID)
-		} else {
-			lookupUsername := username
-			if lookupUsername == "" {
-				lookupUsername = rawUserID
-			}
-			if lookupUsername != "" {
-				user, _ = s.userRepo.GetUserByUsername(ctx, lookupUsername)
-			}
+func (s *Service) userDirectory(ctx context.Context) (userDirectory, error) {
+	if s.userRepo == nil {
+		return nil, nil
+	}
+	users, err := s.listUsers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	directory := make(userDirectory, 2*len(users))
+	for _, user := range users {
+		if id := strings.ToLower(strings.TrimSpace(user.ID)); id != "" {
+			directory[id] = user
 		}
+		if username := strings.ToLower(strings.TrimSpace(user.Username)); username != "" {
+			directory["username:"+username] = user
+		}
+	}
+	return directory, nil
+}
 
-		if user != nil {
+// listUsers lists every user once, with the request's context when the
+// repository accepts one.
+func (s *Service) listUsers(ctx context.Context) ([]model.User, error) {
+	if withContext, ok := s.userRepo.(interface {
+		ListUsersWithContext(context.Context) ([]model.User, error)
+	}); ok {
+		return withContext.ListUsersWithContext(ctx)
+	}
+	return s.userRepo.ListUsers()
+}
+
+// groupMemberAddress gives the address to email a group member at: the email
+// stored with the membership, or the user's own when none was stored. A
+// disabled user gets nothing.
+func groupMemberAddress(member rbacfeature.GroupMember, directory userDirectory) (model.Address, bool) {
+	username := strings.TrimSpace(member.Username)
+	email := strings.TrimSpace(member.Email)
+
+	name := username
+	if directory != nil {
+		user, found := directory[strings.ToLower(strings.TrimSpace(member.UserID))]
+		if !found && username != "" {
+			user, found = directory["username:"+strings.ToLower(username)]
+		}
+		if found {
 			if !user.Enabled {
 				return model.Address{}, false
 			}
-
-			if email := strings.TrimSpace(user.Email); email != "" {
-				name := strings.TrimSpace(user.FullName)
-				if name == "" {
-					name = strings.TrimSpace(strings.Join([]string{
-						strings.TrimSpace(user.FirstName),
-						strings.TrimSpace(user.LastName),
-					}, " "))
-				}
-				if name == "" {
-					name = strings.TrimSpace(user.Username)
-				}
-				return model.Address{Name: name, Email: email}, true
+			if email == "" {
+				email = strings.TrimSpace(user.Email)
+			}
+			if fullName := userDisplayName(user); fullName != "" {
+				name = fullName
 			}
 		}
 	}
 
-	if memberEmail == "" {
+	if email == "" {
 		return model.Address{}, false
 	}
-
-	name := username
 	if name == "" {
-		name = memberEmail
+		name = email
 	}
+	return model.Address{Name: name, Email: email}, true
+}
 
-	return model.Address{Name: name, Email: memberEmail}, true
+func userDisplayName(user model.User) string {
+	if name := strings.TrimSpace(user.FullName); name != "" {
+		return name
+	}
+	if name := strings.TrimSpace(strings.TrimSpace(user.FirstName) + " " + strings.TrimSpace(user.LastName)); name != "" {
+		return name
+	}
+	return strings.TrimSpace(user.Username)
 }
 
 func (s *Service) resolveGroupIDs(

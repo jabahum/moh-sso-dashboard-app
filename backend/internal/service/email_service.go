@@ -30,9 +30,7 @@ type queueWriter interface {
 
 type EmailService interface {
 	Send(ctx context.Context, msg model.Message) error
-	SendTemplate(ctx context.Context, msg model.Message) error
 	Queue(ctx context.Context, msg model.Message) error
-	SendBulk(ctx context.Context, messages []model.Message) error
 }
 
 type service struct {
@@ -73,13 +71,19 @@ func NewEmailService(
 	}, nil
 }
 
+// Send renders the message's template, if it names one, checks the message
+// and its attachments, and sends it straight away.
 func (s *service) Send(ctx context.Context, msg model.Message) error {
 	if err := s.requireSender(); err != nil {
 		return err
 	}
 
 	if strings.TrimSpace(msg.TemplateName) != "" {
-		return s.SendTemplate(ctx, msg)
+		rendered, err := s.applyTemplate(msg)
+		if err != nil {
+			return fmt.Errorf("apply template: %w", err)
+		}
+		msg = rendered
 	}
 
 	var err error
@@ -94,36 +98,6 @@ func (s *service) Send(ctx context.Context, msg model.Message) error {
 
 	if err := s.sender.Send(ctx, msg); err != nil {
 		return fmt.Errorf("send email: %w", err)
-	}
-
-	return nil
-}
-
-func (s *service) SendTemplate(ctx context.Context, msg model.Message) error {
-	if err := s.requireSender(); err != nil {
-		return err
-	}
-
-	if err := s.requireTemplateManager(); err != nil {
-		return err
-	}
-
-	renderedMsg, err := s.applyTemplate(msg)
-	if err != nil {
-		return fmt.Errorf("apply template: %w", err)
-	}
-
-	if err := utils.ValidateMessage(renderedMsg); err != nil {
-		return fmt.Errorf("validate templated message: %w", err)
-	}
-
-	renderedMsg.Attachments, err = emailutil.NormalizeAttachments(s.cfg, renderedMsg.Attachments)
-	if err != nil {
-		return fmt.Errorf("validate attachments: %w", err)
-	}
-
-	if err := s.sender.Send(ctx, renderedMsg); err != nil {
-		return fmt.Errorf("send templated email: %w", err)
 	}
 
 	return nil
@@ -155,43 +129,6 @@ func (s *service) Queue(ctx context.Context, msg model.Message) error {
 
 	if err := s.queue.Enqueue(ctx, msg); err != nil {
 		return fmt.Errorf("queue email: %w", err)
-	}
-
-	return nil
-}
-
-func (s *service) SendBulk(ctx context.Context, messages []model.Message) error {
-	if err := s.requireSender(); err != nil {
-		return err
-	}
-
-	if len(messages) == 0 {
-		return nil
-	}
-
-	for i, msg := range messages {
-		if strings.TrimSpace(msg.TemplateName) != "" {
-			renderedMsg, err := s.applyTemplate(msg)
-			if err != nil {
-				return fmt.Errorf("apply template for bulk message at index %d: %w", i, err)
-			}
-
-			msg = renderedMsg
-		}
-
-		if err := utils.ValidateMessage(msg); err != nil {
-			return fmt.Errorf("validate bulk message at index %d: %w", i, err)
-		}
-
-		var err error
-		msg.Attachments, err = emailutil.NormalizeAttachments(s.cfg, msg.Attachments)
-		if err != nil {
-			return fmt.Errorf("validate attachments for bulk message at index %d: %w", i, err)
-		}
-
-		if err := s.sender.Send(ctx, msg); err != nil {
-			return fmt.Errorf("send bulk message at index %d: %w", i, err)
-		}
 	}
 
 	return nil

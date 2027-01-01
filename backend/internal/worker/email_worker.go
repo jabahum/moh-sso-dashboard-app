@@ -2,7 +2,6 @@ package worker
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 
@@ -27,9 +26,10 @@ type EmailWorker struct {
 	logger    *logger.Logger
 	// lastStuckReset is when emails stuck in PROCESSING were last released.
 	lastStuckReset time.Time
-	// sentRetention is how long SENT emails are kept; 0 keeps them forever.
-	sentRetention time.Duration
-	lastPrune     time.Time
+	// retention is how long finished (SENT, FAILED, CANCELLED) emails are
+	// kept; 0 keeps them forever.
+	retention time.Duration
+	lastPrune time.Time
 	// pausedUntil holds off claiming while the mail server refuses mail.
 	pausedUntil time.Time
 }
@@ -38,8 +38,21 @@ type EmailWorker struct {
 // could not be reached or asked it to wait.
 const smtpUnavailablePause = 30 * time.Second
 
-// pruneInterval is how often sent emails past their retention are deleted.
+// pruneInterval is how often finished emails past their retention, and
+// stored attachment files nothing refers to, are deleted.
 const pruneInterval = time.Hour
+
+// pruneBatchSize is how many rows one delete removes, so no delete holds its
+// locks for long; pruneMaxBatches bounds one clean-up run.
+const (
+	pruneBatchSize  = 500
+	pruneMaxBatches = 100
+)
+
+// blobGracePeriod is how long a stored attachment file is kept after it was
+// last stored, whether or not anything refers to it yet: the file is stored
+// just before the email or delivery that refers to it is saved.
+const blobGracePeriod = 24 * time.Hour
 
 // stuckResetInterval is how often the worker releases emails another worker
 // left PROCESSING when it stopped mid-batch.
@@ -115,7 +128,7 @@ func (w *EmailWorker) process(ctx context.Context) {
 	}
 
 	w.releaseStuck(ctx)
-	w.pruneSent(ctx)
+	w.prune(ctx)
 	if time.Now().Before(w.pausedUntil) {
 		if w.heartbeat != nil {
 			w.heartbeat(ctx)
@@ -251,30 +264,64 @@ func (w *EmailWorker) releaseStuck(ctx context.Context) {
 	}
 }
 
-// SetSentRetention makes the worker delete SENT emails this long after they
-// were sent. Zero or less keeps them forever.
-func (w *EmailWorker) SetSentRetention(retention time.Duration) { w.sentRetention = retention }
+// SetRetention makes the worker delete SENT emails this long after they were
+// sent, and FAILED and CANCELLED emails this long after they last changed.
+// Zero or less keeps them forever.
+func (w *EmailWorker) SetRetention(retention time.Duration) { w.retention = retention }
 
-// pruneSent deletes SENT emails older than the retention, at most once per
+// prune deletes finished emails older than the retention, then stored
+// attachment files nothing refers to any more, at most once per
 // pruneInterval.
-func (w *EmailWorker) pruneSent(ctx context.Context) {
-	if w.sentRetention <= 0 {
-		return
-	}
+func (w *EmailWorker) prune(ctx context.Context) {
 	now := time.Now()
 	if !w.lastPrune.IsZero() && now.Sub(w.lastPrune) < pruneInterval {
 		return
 	}
 	w.lastPrune = now
 
-	deleted, err := w.repo.DeleteSentOlderThan(ctx, sql.NullTime{Time: now.Add(-w.sentRetention), Valid: true})
+	if w.retention > 0 {
+		cutoff := now.Add(-w.retention)
+		deleted, err := pruneInBatches(ctx, func(ctx context.Context) (int64, error) {
+			return w.repo.DeleteFinishedBatch(ctx, cutoff, pruneBatchSize)
+		})
+		if err != nil {
+			w.logger.Error("email worker failed to delete old finished emails", "error", err)
+		}
+		if deleted > 0 {
+			w.logger.Info("email worker deleted old finished emails", "count", deleted)
+		}
+	}
+
+	storedBefore := now.Add(-blobGracePeriod)
+	deleted, err := pruneInBatches(ctx, func(ctx context.Context) (int64, error) {
+		return w.repo.DeleteUnreferencedAttachmentBlobs(ctx, storedBefore, pruneBatchSize)
+	})
 	if err != nil {
-		w.logger.Error("email worker failed to delete old sent emails", "error", err)
-		return
+		w.logger.Error("email worker failed to delete unused attachment files", "error", err)
 	}
 	if deleted > 0 {
-		w.logger.Info("email worker deleted old sent emails", "count", deleted)
+		w.logger.Info("email worker deleted unused attachment files", "count", deleted)
 	}
+}
+
+// pruneInBatches runs deleteBatch until it deletes less than a full batch,
+// the context ends or pruneMaxBatches have run, and returns the total.
+func pruneInBatches(ctx context.Context, deleteBatch func(context.Context) (int64, error)) (int64, error) {
+	var total int64
+	for range pruneMaxBatches {
+		if ctx.Err() != nil {
+			return total, nil
+		}
+		deleted, err := deleteBatch(ctx)
+		total += deleted
+		if err != nil {
+			return total, err
+		}
+		if deleted < pruneBatchSize {
+			return total, nil
+		}
+	}
+	return total, nil
 }
 
 func (w *EmailWorker) SetHeartbeat(callback func(context.Context)) { w.heartbeat = callback }

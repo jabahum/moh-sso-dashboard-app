@@ -15,28 +15,6 @@ type ApiEnvelope<T> = {
   data: T;
 };
 
-function normalizeEmailOutboxItem(item: EmailOutboxItemResponse): EmailOutboxItem {
-  return {
-    id: item.id,
-    tenant_id: item.tenant_id,
-    message_id: item.message_id,
-    message: item.message,
-    status: item.status,
-    attempts: item.attempts,
-    max_attempts: item.max_attempts,
-    last_error: item.last_error,
-    scheduled_at: item.scheduled_at,
-    locked_at: item.locked_at,
-    sent_at: item.sent_at,
-    created_at: item.created_at,
-    updated_at: item.updated_at,
-  };
-}
-
-function normalizeEmailOutboxItems(items: EmailOutboxItemResponse[]): EmailOutboxItem[] {
-  return items.map(normalizeEmailOutboxItem);
-}
-
 export const emailApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     sendEmail: builder.mutation<ApiEnvelope<SendEmailResponse>, SendEmailRequest>({
@@ -77,8 +55,7 @@ export const emailApi = baseApi.injectEndpoints({
           offset: params?.offset ?? 0,
         },
       }),
-      transformResponse: (response: ApiEnvelope<EmailOutboxItemResponse[]>) =>
-        normalizeEmailOutboxItems(response.data ?? []),
+      transformResponse: (response: ApiEnvelope<EmailOutboxItemResponse[]>) => response.data ?? [],
       providesTags: ["Emails"],
     }),
 
@@ -87,8 +64,7 @@ export const emailApi = baseApi.injectEndpoints({
         url: `/emails/${id}`,
         method: "GET",
       }),
-      transformResponse: (response: ApiEnvelope<EmailOutboxItemResponse>) =>
-        normalizeEmailOutboxItem(response.data),
+      transformResponse: (response: ApiEnvelope<EmailOutboxItemResponse>) => response.data,
       providesTags: (_result, _error, id) => [{ type: "Emails", id }],
     }),
 
@@ -101,8 +77,7 @@ export const emailApi = baseApi.injectEndpoints({
           offset,
         },
       }),
-      transformResponse: (response: ApiEnvelope<EmailOutboxItemResponse[]>) =>
-        normalizeEmailOutboxItems(response.data ?? []),
+      transformResponse: (response: ApiEnvelope<EmailOutboxItemResponse[]>) => response.data ?? [],
       providesTags: ["Emails"],
     }),
 

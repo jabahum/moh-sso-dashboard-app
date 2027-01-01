@@ -27,6 +27,13 @@ import {
 } from "../api";
 
 import type { EmailStatus, EmailOutboxItem } from "../types";
+import {
+  apiErrorMessage,
+  getRecipients,
+  getStatusTagType,
+  getSubject,
+  isRateLimited,
+} from "../utils";
 
 import {
   ErrorState,
@@ -34,6 +41,7 @@ import {
   formatDateTime,
   PageLoading,
   PageShell,
+  useAuthorization,
   useFirstLoad,
   useHeaderPanel,
   useModal,
@@ -95,31 +103,40 @@ const headers = [
   { key: "raw", header: "" }, // hidden
 ];
 
-function getStatusTagType(status?: string) {
-  switch (status) {
-    case "SENT":
-      return "green";
-    case "FAILED":
-      return "red";
-    case "PROCESSING":
-      return "blue";
-    case "RETRYING":
-      return "magenta";
-    case "CANCELLED":
-      return "warm-gray";
-    case "PENDING":
-      return "gray";
-    default:
-      return "cool-gray";
+type BulkOutcome = {
+  done: number;
+  total: number;
+  /** The server refused a request for sending too many; the rest were not tried. */
+  rateLimited: boolean;
+  failed: number;
+  firstError?: unknown;
+};
+
+/**
+ * Runs an action on each email one after another, not all at once: retry and
+ * delete share a limit of 30 requests a minute, so a burst would be refused.
+ * It stops at the first refusal for sending too many requests.
+ */
+async function runOneByOne(
+  emails: EmailOutboxItem[],
+  action: (email: EmailOutboxItem) => Promise<unknown>,
+): Promise<BulkOutcome> {
+  const outcome: BulkOutcome = { done: 0, total: emails.length, rateLimited: false, failed: 0 };
+  for (const email of emails) {
+    try {
+      await action(email);
+      outcome.done += 1;
+    } catch (error) {
+      if (isRateLimited(error)) {
+        outcome.rateLimited = true;
+        outcome.firstError ??= error;
+        break;
+      }
+      outcome.failed += 1;
+      outcome.firstError ??= error;
+    }
   }
-}
-
-function getRecipients(item?: EmailOutboxItem) {
-  return item?.message?.to?.map((recipient) => recipient.email).join(", ") || "—";
-}
-
-function getSubject(item?: EmailOutboxItem) {
-  return item?.message?.subject || "—";
+  return outcome;
 }
 
 function toApiStatus(status: StatusFilter): "ALL" | EmailStatus {
@@ -131,6 +148,9 @@ export default function EmailOutbox() {
   const { openPanel, closePanel } = useHeaderPanel();
   const { openModal, closeModal } = useModal();
   const toast = useToast();
+  const { can } = useAuthorization();
+  const canSend = can("email:send");
+  const canManage = can("email:manage");
 
   const [bulkAction, setBulkAction] = useState<"retry" | "delete" | null>(null);
 
@@ -142,7 +162,6 @@ export default function EmailOutbox() {
   const [linkedEmailId] = useState(() => new URLSearchParams(window.location.search).get("email"));
   const linkedEmail = useGetEmailByIdQuery(linkedEmailId ?? "", { skip: !linkedEmailId });
   const openedLinkedEmail = useRef(false);
-  const [search, setSearch] = useState("");
 
   /* -----------------------------
    * Pagination
@@ -200,7 +219,7 @@ export default function EmailOutbox() {
    * ----------------------------- */
   useEffect(() => {
     setPage(1);
-  }, [statusFilter, search]);
+  }, [statusFilter]);
 
   // Keep the status filter in the address, so a filtered view can be shared.
   useEffect(() => {
@@ -208,32 +227,10 @@ export default function EmailOutbox() {
   }, [statusFilter]);
 
   /* -----------------------------
-   * Client-side search within current page
-   * ----------------------------- */
-  const filteredEmails = useMemo(() => {
-    const q = search.trim().toLowerCase();
-
-    if (!q) return emails;
-
-    return emails.filter((item) => {
-      const subject = getSubject(item).toLowerCase();
-      const recipients = getRecipients(item).toLowerCase();
-      const status = item.status?.toLowerCase() ?? "";
-
-      return (
-        subject.includes(q) ||
-        recipients.includes(q) ||
-        status.includes(q) ||
-        item.id.toLowerCase().includes(q)
-      );
-    });
-  }, [emails, search]);
-
-  /* -----------------------------
    * Rows
    * ----------------------------- */
   const rows = useMemo(() => {
-    return filteredEmails.map((item) => ({
+    return emails.map((item) => ({
       id: item.id,
       subject: getSubject(item),
       to: getRecipients(item),
@@ -245,7 +242,7 @@ export default function EmailOutbox() {
       actions: "",
       raw: item,
     }));
-  }, [filteredEmails]);
+  }, [emails]);
 
   const refetchEmails = () => {
     if (apiStatus === "ALL") {
@@ -279,10 +276,10 @@ export default function EmailOutbox() {
         title: "Email re-queued",
         subtitle: getSubject(item),
       });
-    } catch {
+    } catch (error) {
       toast.error({
         title: "Retry failed",
-        subtitle: "Please check the email worker logs and try again.",
+        subtitle: apiErrorMessage(error, "Please check the email worker logs and try again."),
       });
     }
   };
@@ -296,10 +293,10 @@ export default function EmailOutbox() {
         title: "Email deleted",
         subtitle: getSubject(item),
       });
-    } catch {
+    } catch (error) {
       toast.error({
         title: "Delete failed",
-        subtitle: "Please try again.",
+        subtitle: apiErrorMessage(error, "Please try again."),
       });
     }
   };
@@ -311,7 +308,7 @@ export default function EmailOutbox() {
   };
 
   const handleView = (item: EmailOutboxItem) => {
-    const canRetry = item.status === "FAILED";
+    const canRetry = canManage && item.status === "FAILED";
 
     openPanel({
       title: "Email details",
@@ -327,11 +324,15 @@ export default function EmailOutbox() {
             },
           }
         : {}),
-      secondaryActionLabel: "Delete record",
-      onSecondaryAction: () => {
-        closePanel();
-        handleDelete(item);
-      },
+      ...(canManage
+        ? {
+            secondaryActionLabel: "Delete record",
+            onSecondaryAction: () => {
+              closePanel();
+              handleDelete(item);
+            },
+          }
+        : {}),
     });
   };
 
@@ -378,28 +379,68 @@ export default function EmailOutbox() {
     }
   }, [linkedEmail.data, linkedEmail.isError, toast]);
 
-  const deleteSelectedEmails = async (selectedEmails: EmailOutboxItem[]) => {
-    try {
-      setBulkAction("delete");
-
-      await Promise.all(selectedEmails.map((email) => deleteEmail(email.id).unwrap()));
-      closeModal();
-
-      toast.success({
-        title: "Emails deleted",
-        subtitle: `${selectedEmails.length} email record(s) deleted.`,
+  /** Tells how a one-by-one bulk action went. */
+  const reportBulkOutcome = (outcome: BulkOutcome, verb: "re-queued" | "deleted") => {
+    const { done, total, failed, rateLimited, firstError } = outcome;
+    if (rateLimited) {
+      toast.warning({
+        title: "Too many requests",
+        subtitle: `${done} of ${total} done; try the rest in a minute.`,
       });
-    } catch {
+    } else if (failed > 0) {
       toast.error({
-        title: "Delete failed",
-        subtitle: "Some emails could not be deleted.",
+        title: verb === "deleted" ? "Delete failed" : "Retry failed",
+        subtitle: `${done} of ${total} done. ${apiErrorMessage(firstError, "Some emails could not be changed.")}`,
       });
+    } else {
+      toast.success({
+        title: verb === "deleted" ? "Emails deleted" : "Emails re-queued",
+        subtitle: `${done} email record(s) ${verb}.`,
+      });
+    }
+  };
+
+  const retrySelectedEmails = async (
+    selectedEmails: EmailOutboxItem[],
+    clearSelection: () => void,
+  ) => {
+    // Only failed emails can be retried; others are skipped.
+    const failed = selectedEmails.filter((email) => email.status === "FAILED");
+    if (failed.length === 0) {
+      toast.error({
+        title: "Nothing to retry",
+        subtitle: "Only failed emails can be retried.",
+      });
+      return;
+    }
+    setBulkAction("retry");
+    try {
+      const outcome = await runOneByOne(failed, (email) => retryEmail(email.id).unwrap());
+      reportBulkOutcome(outcome, "re-queued");
+      // Keep the selection when some were not done, so they can be tried again.
+      if (outcome.done === outcome.total) clearSelection();
     } finally {
       setBulkAction(null);
     }
   };
 
-  const handleBulkDelete = (selectedEmails: EmailOutboxItem[]) => {
+  const deleteSelectedEmails = async (
+    selectedEmails: EmailOutboxItem[],
+    clearSelection: () => void,
+  ) => {
+    // The confirmation closes at once; the bulk bar shows progress.
+    closeModal();
+    setBulkAction("delete");
+    try {
+      const outcome = await runOneByOne(selectedEmails, (email) => deleteEmail(email.id).unwrap());
+      reportBulkOutcome(outcome, "deleted");
+      if (outcome.done === outcome.total) clearSelection();
+    } finally {
+      setBulkAction(null);
+    }
+  };
+
+  const handleBulkDelete = (selectedEmails: EmailOutboxItem[], clearSelection: () => void) => {
     openModal({
       title: "Delete email records",
       onClose: closeModal,
@@ -411,7 +452,7 @@ export default function EmailOutbox() {
       primaryAction: {
         label: "Delete",
         kind: "danger",
-        onClick: () => void deleteSelectedEmails(selectedEmails),
+        onClick: () => void deleteSelectedEmails(selectedEmails, clearSelection),
       },
       secondaryAction: {
         label: "Cancel",
@@ -431,13 +472,15 @@ export default function EmailOutbox() {
           actions={
             <>
               {isFetching && !isLoading && <InlineLoading description="Refreshing emails…" />}
-              <Button
-                renderIcon={Add}
-                onClick={handleOpenSendEmailPanel}
-                disabled={isLoading || isError}
-              >
-                Send email
-              </Button>
+              {canSend && (
+                <Button
+                  renderIcon={Add}
+                  onClick={handleOpenSendEmailPanel}
+                  disabled={isLoading || isError}
+                >
+                  Send email
+                </Button>
+              )}
             </>
           }
         >
@@ -446,7 +489,7 @@ export default function EmailOutbox() {
           ) : isError ? (
             <ErrorState
               title="Failed to load emails"
-              description={(error as any)?.data?.message ?? "Failed to load emails"}
+              description={apiErrorMessage(error, "Failed to load emails")}
               primaryAction={{ label: "Retry", onClick: refetchEmails }}
             />
           ) : (
@@ -454,15 +497,10 @@ export default function EmailOutbox() {
               {/* Filters */}
               <Tile className="email-outbox-page__filter-tile">
                 <EmailOutboxFilters
-                  search={search}
                   status={statusFilter}
                   statusOptions={STATUS_OPTIONS}
-                  onSearchChange={setSearch}
                   onStatusChange={setStatusFilter}
-                  onReset={() => {
-                    setSearch("");
-                    setStatusFilter("all");
-                  }}
+                  onReset={() => setStatusFilter("all")}
                 />
               </Tile>
 
@@ -486,55 +524,27 @@ export default function EmailOutbox() {
 
                     return (
                       <>
-                        <EmailOutboxBulkActions
-                          onCancel={getBatchActionProps().onCancel}
-                          emails={selectedEmails}
-                          loadingAction={bulkAction}
-                          onRetry={async () => {
-                            // Only failed emails can be retried; others are skipped.
-                            const failed = selectedEmails.filter(
-                              (email) => email.status === "FAILED",
-                            );
-                            const skipped = selectedEmails.length - failed.length;
-                            if (failed.length === 0) {
-                              toast.error({
-                                title: "Nothing to retry",
-                                subtitle: "Only failed emails can be retried.",
-                              });
-                              return;
+                        {canManage && (
+                          <EmailOutboxBulkActions
+                            onCancel={getBatchActionProps().onCancel}
+                            emails={selectedEmails}
+                            loadingAction={bulkAction}
+                            onRetry={() =>
+                              void retrySelectedEmails(
+                                selectedEmails,
+                                getBatchActionProps().onCancel,
+                              )
                             }
-                            try {
-                              setBulkAction("retry");
-
-                              await Promise.all(
-                                failed.map((email) => retryEmail(email.id).unwrap()),
-                              );
-
-                              toast.success({
-                                title: "Emails re-queued",
-                                subtitle:
-                                  skipped > 0
-                                    ? `${failed.length} failed email(s) re-queued; ${skipped} not failed, skipped.`
-                                    : `${failed.length} email(s) re-queued.`,
-                              });
-                            } catch {
-                              toast.error({
-                                title: "Retry failed",
-                                subtitle: "Some emails could not be re-queued.",
-                              });
-                            } finally {
-                              setBulkAction(null);
+                            onDelete={() =>
+                              handleBulkDelete(selectedEmails, getBatchActionProps().onCancel)
                             }
-                          }}
-                          onDelete={async () => {
-                            handleBulkDelete(selectedEmails);
-                          }}
-                        />
+                          />
+                        )}
 
                         <Table>
                           <TableHead>
                             <TableRow>
-                              <TableSelectAll {...getSelectionProps()} />
+                              {canManage && <TableSelectAll {...getSelectionProps()} />}
 
                               {headers
                                 .filter((header) => header.key !== "raw")
@@ -562,7 +572,9 @@ export default function EmailOutbox() {
 
                                 return (
                                   <TableRow {...getRowProps({ row })}>
-                                    <TableSelectRow {...getSelectionProps({ row })} />
+                                    {canManage && (
+                                      <TableSelectRow {...getSelectionProps({ row })} />
+                                    )}
 
                                     {row.cells.map((cell) => {
                                       if (cell.info.header === "raw") return null;
@@ -594,15 +606,14 @@ export default function EmailOutbox() {
                                       if (cell.info.header === "actions") {
                                         return (
                                           <TableCell key={cell.id}>
-                                            {row.isSelected && (
-                                              <EmailOutboxActionsMenu
-                                                email={email}
-                                                isMutating={Boolean(bulkAction)}
-                                                onView={() => handleView(email)}
-                                                onRetry={() => handleRetry(email)}
-                                                onDelete={() => handleDelete(email)}
-                                              />
-                                            )}
+                                            <EmailOutboxActionsMenu
+                                              email={email}
+                                              isMutating={Boolean(bulkAction)}
+                                              canManage={canManage}
+                                              onView={() => handleView(email)}
+                                              onRetry={() => handleRetry(email)}
+                                              onDelete={() => handleDelete(email)}
+                                            />
                                           </TableCell>
                                         );
                                       }
