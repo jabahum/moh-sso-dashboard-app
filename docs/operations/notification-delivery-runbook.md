@@ -25,8 +25,9 @@ The full delivery log, with bulk retry and cancel, is still at:
 
 Required permissions:
 
-- `notifications:read` to view the page, deliveries and metrics
-- `notifications:write` to retry, cancel, change rules, or send a test email or SMS
+- `notifications:read` to view the page, channel totals and rules
+- `notifications:write` to see deliveries and activity, retry, cancel, change rules, or send a
+  test email or SMS
 
 ## Which notifications send email
 
@@ -40,7 +41,7 @@ these types are emailed (`adminAlertEmailTypes` in
 | Backup failed | `BACKUP_FAILED` |
 | Client deleted, client secret rotated | `CLIENT_DELETED`, `CLIENT_SECRET_ROTATED` |
 | Account locked, suspicious sign-in | `ACCOUNT_LOCKED`, `SUSPICIOUS_LOGIN` |
-| Repeated failed sign-ins: 5 from one IP address within 15 minutes, one email per burst | `LOGIN_FAILED_REPEATED` |
+| Repeated failed sign-ins: 5 from one IP address within 15 minutes, one email per burst, counted across all backend replicas | `LOGIN_FAILED_REPEATED` |
 | Application access removal incomplete | `IDENTITY_SYNC_REVOCATION_INCOMPLETE` |
 | Import failed, surveillance alert import failed | `IMPORT_FAILED`, `SURVEILLANCE_ALERT_IMPORT_FAILED` |
 | Policy violation | `POLICY_VIOLATION` |
@@ -55,8 +56,8 @@ Admins can change this per type in **Admin → Notifications → Rules**:
 
 - **Every time**: email each one.
 - **When it repeats**: email once the type has been sent a set number of times within a set
-  window, for example 3 times in an hour. It sends one email when the count is reached, not one
-  per notification after it.
+  window, for example 3 times in an hour, counting the notification being sent. It sends at most
+  one email per window, even with several backend replicas, not one per notification after it.
 - **In-app only**: never email.
 
 Changes are saved in `notification_rules` and take effect within 30 seconds. **Use suggestion**

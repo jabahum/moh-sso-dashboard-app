@@ -77,7 +77,7 @@ const outboxEmail = {
   updated_at: "2026-12-24T09:20:00Z",
 };
 
-async function fixture(page) {
+async function fixture(page, { permissions = admin.permissions } = {}) {
   const errors = [];
   const requests = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -86,7 +86,7 @@ async function fixture(page) {
     const path = url.pathname;
     requests.push({ path, params: Object.fromEntries(url.searchParams) });
     const fulfill = (data) => route.fulfill({ json: { success: true, data } });
-    if (path.endsWith("/auth/me")) return fulfill({ user: admin });
+    if (path.endsWith("/auth/me")) return fulfill({ user: { ...admin, permissions } });
     if (path.includes("unread")) return fulfill({ count: 0 });
     if (path.endsWith("/deliveries/metrics"))
       return fulfill({
@@ -190,5 +190,111 @@ test("the outbox opens on the status in its address", async ({ page }) => {
     .toBe(true);
   await expect(page.locator("#main-content").getByText("Weekly report").first()).toBeVisible();
   await expect(page).toHaveURL(/status=failed/);
+  expect(errors).toEqual([]);
+});
+
+test("without email:read the log offers no way into the outbox", async ({ page }) => {
+  const { errors, requests } = await fixture(page, {
+    permissions: admin.permissions.filter((permission) => !permission.startsWith("email:")),
+  });
+  await page.goto("/admin/notifications/deliveries");
+  const main = page.locator("#main-content");
+
+  const emailRow = main.getByRole("row").filter({ hasText: "reviewer@example.org" });
+  await expect(emailRow.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Email outbox", exact: true })).toHaveCount(0);
+  // Managing deliveries is still allowed.
+  await expect(main.getByRole("button", { name: "Send test SMS", exact: true })).toBeVisible();
+
+  await emailRow.locator("button.cds--overflow-menu").click();
+  await expect(page.getByRole("menuitem", { name: "View email", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Retry delivery", exact: true })).toBeVisible();
+  await page.getByRole("menuitem", { name: "View details", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Delivery: Email" });
+  await expect(panel.getByRole("region", { name: "Email" })).toContainText(
+    "smtp: connection refused",
+  );
+  await expect(panel.getByRole("button", { name: "Open in email outbox" })).toHaveCount(0);
+  expect(requests.some((request) => request.path.includes("/emails"))).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("without notifications:write the delivery log and its actions stay closed", async ({
+  page,
+}) => {
+  const { errors, requests } = await fixture(page, {
+    permissions: admin.permissions.filter((permission) => permission !== "notifications:write"),
+  });
+  await page.goto("/admin/notifications/deliveries");
+  const main = page.locator("#main-content");
+
+  await expect(main.getByRole("heading", { name: "Notification Deliveries" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send test SMS" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cancel deliveries" })).toHaveCount(0);
+  expect(deliveryRequests(requests)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("bulk retries go one at a time and stop at the rate limit", async ({ page }) => {
+  const failed = [1, 2, 3, 4].map((n) =>
+    delivery(`d-fail-${n}`, "sms", "FAILED", { recipient: { phone: `+25677000000${n}` } }),
+  );
+  const retried = [];
+  let inFlight = 0;
+  let mostInFlight = 0;
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/ssobackend/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const fulfill = (data) => route.fulfill({ json: { success: true, data } });
+    if (path.endsWith("/auth/me")) return fulfill({ user: admin });
+    if (path.includes("unread")) return fulfill({ count: 0 });
+    if (path.endsWith("/deliveries/metrics")) return fulfill({ items: [] });
+    if (path.endsWith("/admin/notifications/deliveries"))
+      return fulfill({ items: failed, total: failed.length, limit: 20, offset: 0 });
+    const id = path.match(/\/deliveries\/([^/]+)\/retry$/)?.[1];
+    if (id) {
+      inFlight++;
+      mostInFlight = Math.max(mostInFlight, inFlight);
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 50));
+      inFlight--;
+      if (retried.length === 2) {
+        return route.fulfill({
+          status: 429,
+          json: { success: false, error: { code: "RATE_LIMITED", message: "Too many requests" } },
+        });
+      }
+      retried.push(id);
+      return fulfill(null);
+    }
+    return fulfill([]);
+  });
+
+  await page.goto("/admin/notifications/deliveries");
+  const main = page.locator("#main-content");
+  await expect(main.locator("tbody tr")).toHaveCount(4);
+  await main.getByRole("checkbox", { name: /select all/i }).check({ force: true });
+  await main.getByRole("button", { name: "Retry", exact: true }).click();
+
+  await expect(page.getByText("2 of 4 done; try the rest in a minute.")).toBeVisible();
+  expect(retried).toEqual(["d-fail-1", "d-fail-2"]);
+  expect(mostInFlight).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("the delivery search waits for typing to pause", async ({ page }) => {
+  const { errors, requests } = await fixture(page);
+  await page.goto("/admin/notifications/deliveries");
+  const main = page.locator("#main-content");
+  await expect(main.locator("tbody tr")).toHaveCount(2);
+  const before = deliveryRequests(requests).length;
+
+  await main.getByRole("searchbox").pressSequentially("reviewer", { delay: 20 });
+  await expect
+    .poll(() => deliveryRequests(requests).at(-1)?.params)
+    .toMatchObject({ search: "reviewer" });
+  expect(deliveryRequests(requests).length - before).toBe(1);
+  await expect(page).toHaveURL(/search=reviewer/);
   expect(errors).toEqual([]);
 });

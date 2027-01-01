@@ -74,6 +74,17 @@ const channels = [
   },
 ];
 
+// One channel's single delivery, as the activity API sends it.
+const single = (delivery) => ({
+  count: 1,
+  sent: delivery.status === "SENT" ? 1 : 0,
+  failed: delivery.status === "FAILED" ? 1 : 0,
+  waiting: ["PENDING", "PROCESSING", "RETRY"].includes(delivery.status) ? 1 : 0,
+  cancelled: delivery.status === "CANCELLED" ? 1 : 0,
+  outcome: delivery.status,
+  ...delivery,
+});
+
 const activity = [
   {
     notification_id: "n-access",
@@ -88,22 +99,22 @@ const activity = [
     first_at: iso(2),
     last_at: iso(2),
     deliveries: [
-      {
+      single({
         id: "d-access-app",
         channel: "in_app",
         status: "PENDING",
         attempts: 0,
         max_attempts: 1,
         updated_at: iso(2),
-      },
-      {
+      }),
+      single({
         id: "d-access-mail",
         channel: "email",
         status: "SENT",
         attempts: 1,
         max_attempts: 5,
         updated_at: iso(2),
-      },
+      }),
     ],
   },
   {
@@ -120,14 +131,14 @@ const activity = [
     first_at: iso(72),
     last_at: iso(5),
     deliveries: [
-      {
+      single({
         id: "d-started",
         channel: "in_app",
         status: "SENT",
         attempts: 1,
         max_attempts: 1,
         updated_at: iso(5),
-      },
+      }),
     ],
   },
   {
@@ -143,15 +154,15 @@ const activity = [
     first_at: iso(30),
     last_at: iso(30),
     deliveries: [
-      {
+      single({
         id: "d-clims-mail",
         channel: "email",
         status: "SENT",
         attempts: 1,
         max_attempts: 5,
         updated_at: iso(30),
-      },
-      {
+      }),
+      single({
         id: "d-clims-sms",
         channel: "sms",
         status: "FAILED",
@@ -159,7 +170,7 @@ const activity = [
         attempts: 3,
         max_attempts: 3,
         updated_at: iso(30),
-      },
+      }),
     ],
   },
 ];
@@ -214,6 +225,7 @@ function rulesFixture() {
 async function fixture(page) {
   const state = {
     rules: rulesFixture(),
+    activity: globalThis.structuredClone(activity),
     activityQueries: [],
     ruleUpdates: [],
     resets: [],
@@ -234,7 +246,7 @@ async function fixture(page) {
     if (path.endsWith("/admin/notifications/channels")) return fulfill({ items: channels });
     if (path.endsWith("/admin/notifications/activity")) {
       state.activityQueries.push(Object.fromEntries(url.searchParams));
-      return fulfill({ items: activity, total: activity.length, since: iso(2160) });
+      return fulfill({ items: state.activity, has_more: false, since: iso(2160) });
     }
     if (path.endsWith("/admin/notifications/rules") && method === "GET")
       return fulfill({ items: state.rules });
@@ -266,6 +278,14 @@ async function fixture(page) {
     const retry = path.match(/\/deliveries\/([^/]+)\/retry$/)?.[1];
     if (retry) {
       state.retried.push(retry);
+      // The retried delivery is queued again.
+      for (const item of state.activity) {
+        for (const delivery of item.deliveries) {
+          if (delivery.id === retry) {
+            Object.assign(delivery, { status: "RETRY", outcome: "RETRY", failed: 0, waiting: 1 });
+          }
+        }
+      }
       return fulfill(null);
     }
     return fulfill([]);
@@ -385,4 +405,85 @@ test("notifications rules page through more types than fit on one page", async (
   await main.getByRole("searchbox").fill("Type 1");
   await expect(rows).toHaveCount(5);
   await expect(main.getByRole("button", { name: "Next page" })).toHaveCount(0);
+});
+
+test("activity sums an announcement's deliveries and the detail panel follows a retry", async ({
+  page,
+}) => {
+  const state = await fixture(page);
+  state.activity.unshift({
+    notification_id: "n-announcement",
+    type: "ANNOUNCEMENT_PUBLISHED",
+    title: "Clinic hours change",
+    message: "Clinics open at 8:00 from Monday.",
+    severity: "info",
+    category: "Announcements",
+    action_needed: false,
+    recipient: "a@health.go.ug",
+    count: 1,
+    first_at: iso(1),
+    last_at: iso(1),
+    deliveries: [
+      {
+        channel: "email",
+        outcome: "FAILED",
+        count: 1200,
+        sent: 1100,
+        failed: 3,
+        waiting: 97,
+        cancelled: 0,
+        updated_at: iso(1),
+      },
+    ],
+  });
+  await page.goto("/admin/notifications");
+  const main = page.locator("#main-content");
+  const rows = main.locator(".notifications-console__table tbody tr");
+  await expect(rows).toHaveCount(4);
+
+  // Twelve hundred emails are one summed chip, with no per-delivery retry.
+  await expect(rows.nth(0)).toContainText("Email ×1,200 · 3 failed");
+  await expect(rows.nth(0).getByRole("button", { name: /^Retry/ })).toHaveCount(0);
+  await rows.nth(0).getByRole("button", { name: "Clinic hours change" }).click();
+  const announcement = page.getByRole("dialog", { name: "Clinic hours change" });
+  await expect(announcement).toContainText("1,200 deliveries: 1,100 sent · 3 failed · 97 waiting");
+  await announcement.getByRole("link", { name: "Open in Deliveries" }).click();
+  await expect(page).toHaveURL(/\/admin\/notifications\/deliveries\?search=n-announcement/);
+
+  // Back on the console, a retry from the detail panel shows the new state.
+  await page.goto("/admin/notifications");
+  await rows.nth(3).getByRole("button", { name: "Your access to CLIMS is ready" }).click();
+  const panel = page.getByRole("dialog", { name: "Your access to CLIMS is ready" });
+  await expect(panel).toContainText("SMS · Failed");
+  await panel.getByRole("button", { name: "Retry SMS" }).click();
+  await expect.poll(() => state.retried).toEqual(["d-clims-sms"]);
+  await expect(panel).toContainText("SMS · Retry");
+  await expect(panel).not.toContainText("SMS · Failed");
+});
+
+test("activity pages forward without counting every match", async ({ page }) => {
+  const state = await fixture(page);
+  await page.route(`${API}/admin/notifications/activity**`, async (route) => {
+    const url = new URL(route.request().url());
+    state.activityQueries.push(Object.fromEntries(url.searchParams));
+    const offset = Number(url.searchParams.get("offset"));
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          items: offset === 0 ? activity : activity.slice(0, 1),
+          has_more: offset === 0,
+          since: iso(2160),
+        },
+      },
+    });
+  });
+  await page.goto("/admin/notifications");
+  const main = page.locator("#main-content");
+  const rows = main.locator(".notifications-console__table tbody tr");
+  await expect(rows).toHaveCount(3);
+  await main.getByRole("button", { name: "Next page" }).click();
+  await expect.poll(() => state.activityQueries.at(-1)).toMatchObject({ offset: "50" });
+  await expect(rows).toHaveCount(1);
+  await expect(main.getByRole("button", { name: "Next page" })).toBeDisabled();
 });

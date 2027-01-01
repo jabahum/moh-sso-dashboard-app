@@ -783,8 +783,8 @@ them needs `notifications:write`:
 | --- | --- | --- | --- |
 | `POST` | `/test-sms` | `notifications:write` | Send a test SMS. |
 | `POST` | `/test-email` | `notifications:write` | Send a test email. Body `{"to"}`; defaults to the admin address. |
-| `GET` | `/activity` | `notifications:write` | Notifications from the last 90 days with each channel's delivery status. Supports `search`, `channel`, `status`, `group` (default `true`: repeats to one recipient become one row), `limit` (max 200) and `offset`. |
-| `GET` | `/channels` | `notifications:read` | Setup and delivery totals per channel, including deliveries stuck in Pending for over 10 minutes. No secrets. |
+| `GET` | `/activity` | `notifications:write` | Notifications from the last 90 days with each channel's deliveries summed (`count`, `sent`, `failed`, `waiting`, `cancelled`, `outcome`; `id`, `status` and attempts when the channel has one delivery). Supports `search`, `channel`, `status` (matches the outcome), `group` (default `true`: repeats to one recipient become one row), `limit` (max 200) and `offset`. Returns `has_more` instead of a total. |
+| `GET` | `/channels` | `notifications:read` | Setup per channel, sent and failed deliveries over the last 7 days, and waiting deliveries of any age, including those stuck in Pending for over 10 minutes. No secrets. |
 | `GET` | `/rules` | `notifications:read` | Every notification type with its admin email rule, the suggested rule and its count in the last 7 days. |
 | `PUT` | `/rules/:type` | `notifications:write` | Set a type's admin email rule: `admin_email` is `always`, `repeated` or `off`; `repeated` takes `repeat_count` (2–1000) and `repeat_window_minutes` (1–10080). Returns all rules. |
 | `POST` | `/rules/reset` | `notifications:write` | Go back to the suggested rule for `types` (1–200). Returns all rules. |
@@ -793,7 +793,7 @@ them needs `notifications:write`:
 | `GET` | `/deliveries/:deliveryID` | `notifications:write` | Get one delivery. |
 | `POST` | `/deliveries/:deliveryID/retry` | `notifications:write` | Requeue a failed/retry/cancelled delivery. |
 | `POST` | `/deliveries/:deliveryID/cancel` | `notifications:write` | Cancel a delivery. |
-| `GET` | `/:id/deliveries` | `notifications:write` | List delivery status/history for one notification. |
+| `GET` | `/:id/deliveries` | `notifications:write` | One notification's deliveries, oldest first. Supports `limit` (default 50, max 200) and `offset`; returns `{"items","total","limit","offset"}`. |
 
 Delivery statuses include `PENDING`, `PROCESSING`, `SENT`, `FAILED`, `RETRY`, and `CANCELLED`.
 
@@ -816,7 +816,7 @@ Current-user preferences:
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/notifications/preferences` | — | Get the current user's notification preferences. |
-| `PUT` | `/api/v1/notifications/preferences` | — | Update the current user's notification preferences. |
+| `PUT` | `/api/v1/notifications/preferences` | — | Update the current user's notification preferences. A phone number or quiet hours that cannot be read return `400`. |
 
 Notifications submitted by integrated applications use the [Platform integration API](#platform-integration-api).
 

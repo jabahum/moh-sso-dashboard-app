@@ -55,7 +55,15 @@ stays read for everyone. Notifications from connected applications (`application
 audience yet and are sent by email only.
 
 Everyone signed in has a bell, served by `/api/v1/me/notifications`. Delivery history and
-technical details in the bell are shown only to people with `notifications:write`.
+technical details in the bell are shown only to people with `notifications:write`. The unread
+count refreshes every two minutes while the portal tab is in view, and at once when the person
+comes back to the tab. The overview's notifications table asks for `unread=true` when it is
+filtered to unread, so the server returns unread notifications rather than the newest page.
+
+A notification's deliveries (`GET /api/v1/admin/notifications/:id/deliveries`) are paged: `limit`
+(default 50, at most 200) and `offset`, oldest first. The response is
+`{"items": [...], "total": n, "limit": 50, "offset": 0}`; an announcement to everyone can have
+thousands. The bell's detail view shows the first page and links to the rest in Deliveries.
 
 ## Delivery channels
 
@@ -96,7 +104,7 @@ withdrawn.
 
 An in-app delivery is `SENT` as soon as the notification is stored, because the bell reads it from
 the notifications table. Whether it reached anyone shows as reads instead: in a notification's
-delivery list (`GET /api/v1/notifications/:id/deliveries`), the in-app delivery carries
+delivery list (`GET /api/v1/admin/notifications/:id/deliveries`), the in-app delivery carries
 `read_count` (people who have read it) and `first_read_at`, and Delivery history shows them as
 "Read by" and "First read".
 
@@ -144,6 +152,10 @@ they end, so the worker sends it then. Critical notifications are sent straight 
 deliveries the sender already scheduled. Quiet hours are matched by the email address saved with
 the person's preferences; a failed lookup sends the email rather than holding it.
 
+The email settings of every recipient of a notification (email turned off, quiet hours) are read
+in one query, matched on the lower-cased address (index `idx_notification_preferences_lower_email`,
+migration 91), so an announcement to many people does not look each address up on its own.
+
 ### Phone verification
 
 SMS reaches only phone numbers their owner has verified. In Settings → Notifications, after saving a
@@ -181,10 +193,13 @@ already have gone out, and an admin decides whether to retry it.
 
 ## Admin dashboard
 
-**Admin → Notifications** (`/admin/notifications`) shows totals and stuck deliveries per channel,
-an Activity list, the rules that decide which notifications email admins, and each channel's
+**Admin → Notifications** (`/admin/notifications`) shows each channel's sent and failed deliveries
+over the last 7 days (by when their notification was created) and its waiting and stuck
+deliveries of any age, an Activity list, the rules that decide which notifications email admins, and each channel's
 setup. The rules are stored as overrides in `notification_rules`. A type without one uses the
-built-in rule in `notification_email_policy.go`. See the
+built-in rule in `notification_email_policy.go`. Failed sign-ins and the "When it repeats" rule
+are counted in Redis, so all backend replicas share one count and one email per window; if Redis
+cannot be reached, each replica counts on its own. See the
 [runbook](./operations/notification-delivery-runbook.md#which-notifications-send-email).
 
 The full delivery log is at:
@@ -205,7 +220,28 @@ The dashboard supports:
 
 Delivery records show who was sent what, so the delivery list and detail, a notification's
 deliveries and the activity feed require `notifications:write`, as do retries, cancellations and
-test messages. `notifications:read` covers the delivery totals, channels and rules.
+test messages. `notifications:read` covers the delivery totals, channels and rules. Links into the
+Email outbox (the Email outbox button, View email, Open in email outbox) are shown only to people
+with `email:read`.
+
+Bulk retry and cancel in Deliveries send one request at a time, because the notifications write
+policy limits how many go through a minute. When the limit is reached the run stops and says how
+many were done ("2 of 4 done; try the rest in a minute"). The search box waits 300 ms after typing
+stops before it searches.
+
+### Activity
+
+`GET /api/v1/admin/notifications/activity` lists notifications newest first, grouping repeats of
+one type unless `group=false`. Each item's `deliveries` has one entry per channel of its newest
+notification, with counts rather than every delivery: `count`, `sent`, `failed`, `waiting`,
+`cancelled` and `outcome` (`FAILED` if any failed, else `PENDING` if any are waiting, else `SENT`,
+else `CANCELLED`). When a channel has a single delivery, the entry also carries its `id`, own
+`status`, `attempts`, `max_attempts` and `last_error`, and the console offers retry and cancel for
+it. A channel with several deliveries links to them in Deliveries.
+
+The `status` filter matches the outcome (an email handed to the outbox matches its outbox email's
+status). Matches are not counted: the response has `has_more` instead of a total, and the console
+pages forward and back without a page count.
 
 ## API
 
@@ -239,7 +275,10 @@ an announcement's email or SMS withdrawn when it was deleted) cannot be retried,
 can send a message twice or send one that was taken back. A retry sets the delivery to `RETRY`,
 due immediately; a `FAILED` delivery starts again with `attempts` at 0. A worker's own outcome
 (sent, retry, failed) applies only while it still holds the delivery. Retry, cancel and test SMS
-are also rate limited by the notifications write policy.
+are also rate limited by the notifications write policy (`429` once the limit is reached).
+
+Saving preferences with a phone number that cannot be read as a Ugandan number, or quiet hours
+that are not `HH:MM`, returns `400 VALIDATION_FAILED` with the reason.
 
 Delivery responses include the recipient, template data and payload (so phone numbers, email
 addresses and message bodies are visible to `notifications:write` holders) plus provider metadata.
