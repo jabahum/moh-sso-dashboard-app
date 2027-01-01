@@ -128,13 +128,6 @@ func toAnnouncementAttachmentResponse(
 	return toAnnouncementAttachmentResponseWithDownloadBase(announcementID, attachment, "/api/v1/admin/announcements")
 }
 
-func toUserAnnouncementAttachmentResponse(
-	announcementID uuid.UUID,
-	attachment AnnouncementAttachment,
-) AnnouncementAttachmentResponse {
-	return toAnnouncementAttachmentResponseWithDownloadBase(announcementID, attachment, "/api/v1/announcements")
-}
-
 func toAnnouncementAttachmentResponseWithDownloadBase(
 	announcementID uuid.UUID,
 	attachment AnnouncementAttachment,

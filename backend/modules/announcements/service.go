@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,6 +25,8 @@ type Service struct {
 	emailAttachments EmailAttachmentNormalizer
 	recall           NotificationRecaller
 	audit            AuditRecorder
+	audienceCache    *audienceCache
+	cacheOnce        sync.Once
 }
 
 // DeletedStatusReader is implemented by repositories that can read an
@@ -297,7 +300,7 @@ func (s *Service) CreateAnnouncementFromInput(
 		AudienceType:  announcementAudienceTypeValue(input.AudienceType),
 		NotifyByEmail: input.NotifyByEmail,
 		NotifyBySms:   input.NotifyBySMS,
-		SmsMessage:    normalizeSMSMessage(input.SMSMessage),
+		SmsMessage:    smsMessageIfSent(input.NotifyBySMS, input.SMSMessage),
 		CreatedBy:     input.CreatedBy,
 	})
 	if err != nil {
@@ -396,7 +399,7 @@ func (s *Service) UpdateAnnouncementFromInput(
 		AudienceType:  announcementAudienceTypeValue(input.AudienceType),
 		NotifyByEmail: input.NotifyByEmail,
 		NotifyBySms:   input.NotifyBySMS,
-		SmsMessage:    normalizeSMSMessage(input.SMSMessage),
+		SmsMessage:    smsMessageIfSent(input.NotifyBySMS, input.SMSMessage),
 		UpdatedBy: uuid.NullUUID{
 			UUID:  input.UpdatedBy,
 			Valid: input.UpdatedBy != uuid.Nil,
@@ -2932,3 +2935,22 @@ func announcementLinkOrDefault(item Announcement, fallback string) string {
 }
 
 func announcementJSON(value any) json.RawMessage { data, _ := json.Marshal(value); return data }
+
+// cachedAudience returns the service's audience cache, creating it on first use.
+func (s *Service) cachedAudience() *audienceCache {
+	s.cacheOnce.Do(func() {
+		if s.audienceCache == nil {
+			s.audienceCache = newAudienceCache()
+		}
+	})
+	return s.audienceCache
+}
+
+// smsMessageIfSent keeps the SMS text only while SMS is chosen, so unticking
+// SMS does not leave old text behind.
+func smsMessageIfSent(notifyBySMS bool, value sql.NullString) sql.NullString {
+	if !notifyBySMS {
+		return sql.NullString{}
+	}
+	return normalizeSMSMessage(value)
+}

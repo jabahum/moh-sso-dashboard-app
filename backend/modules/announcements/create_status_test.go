@@ -2,6 +2,7 @@ package announcements
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -115,5 +116,30 @@ func TestCreateDraftNeedsOnlyWritePermission(t *testing.T) {
 	createModule(t, repo, false).ServeHTTP(w, createRequest("DRAFT"))
 	if w.Code != http.StatusCreated || len(repo.created) != 1 || len(repo.published) != 0 {
 		t.Fatalf("draft create: got %d", w.Code)
+	}
+}
+
+func TestCreateNeedsAnAudienceAndSensibleTimes(t *testing.T) {
+	for name, body := range map[string]string{
+		"no audience":               `{"title":"T","message":"B","status":"DRAFT"}`,
+		"expires before publishing": `{"title":"T","message":"B","audience_type":"ALL_USERS","status":"DRAFT","publish_at":"2099-01-02T08:00:00Z","expires_at":"2099-01-01T08:00:00Z"}`,
+	} {
+		repo := &createRepo{}
+		req := httptest.NewRequest(http.MethodPost, "/admin/announcements", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		createModule(t, repo, true).ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest || len(repo.created) != 0 {
+			t.Fatalf("%s: got %d created=%d", name, w.Code, len(repo.created))
+		}
+	}
+}
+
+func TestSMSTextIsDroppedWhenSMSIsOff(t *testing.T) {
+	if got := smsMessageIfSent(false, sql.NullString{String: "old text", Valid: true}); got.Valid {
+		t.Fatalf("kept %q", got.String)
+	}
+	if got := smsMessageIfSent(true, sql.NullString{String: " text ", Valid: true}); got.String != "text" {
+		t.Fatalf("got %q", got.String)
 	}
 }

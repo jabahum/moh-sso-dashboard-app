@@ -214,6 +214,9 @@ func main() {
 	check(attachment.Checksum.String == "sha256-fixture" && attachment.UploadedBy == by, "attachment values")
 	check(must(r.CountAttachments(ctx, item.ID)) == 1, "attachment count")
 	check(len(must(r.ListAttachmentsByAnnouncementID(ctx, item.ID))) == 1, "attachment list")
+	batch, isBatch := r.(a.AttachmentBatchLister)
+	byAnnouncement := must(batch.ListAttachmentsForAnnouncements(ctx, []uuid.UUID{item.ID, uuid.New()}))
+	check(isBatch && len(byAnnouncement) == 1 && len(byAnnouncement[item.ID]) == 1, "attachments of several announcements")
 	check(len(must(r.ListEmailAttachments(ctx, item.ID))) == 1, "email attachment list")
 	check(must(r.GetAttachmentByID(ctx, a.GetAnnouncementAttachmentByIDParams{ID: attachment.ID, AnnouncementID: item.ID})).ID == attachment.ID, "get attachment")
 	_, err = r.GetAttachmentByID(ctx, a.GetAnnouncementAttachmentByIDParams{ID: attachment.ID, AnnouncementID: uuid.New()})
@@ -267,6 +270,23 @@ func main() {
 	items = must(r.ListForUser(ctx, a.ListAnnouncementsForUserParams{UserID: actor, Limit: 20}))
 	check(len(items) == 2 && has(items, targetedUser.ID) && has(items, public.ID), "user audience")
 	check(len(must(r.ListForUser(ctx, a.ListAnnouncementsForUserParams{UserID: bad, Limit: 20}))) == 1, "other user isolation")
+	// The feed query decides every audience it can in the database.
+	feed, isFeed := r.(a.FeedCandidateLister)
+	check(isFeed, "feed query")
+	feedFor := func(q a.FeedCandidateQuery) []a.Announcement {
+		q.Limit = 20
+		return must(feed.ListFeedCandidates(ctx, q))
+	}
+	items = feedFor(a.FeedCandidateQuery{UserID: actor, Roles: []string{" manager "}, ClientIDs: []string{strings.ToUpper(client.String())}})
+	check(len(items) == 4 && has(items, public.ID) && has(items, targetedClient.ID) && has(items, targetedRole.ID) && has(items, targetedUser.ID), "feed for a user with a role and a client")
+	check(len(feedFor(a.FeedCandidateQuery{UserID: bad})) == 1, "feed for someone outside every audience")
+	items = feedFor(a.FeedCandidateQuery{UserID: bad, IsAdmin: true})
+	check(len(items) == 2 && has(items, admin.ID), "feed for an admin")
+	items = feedFor(a.FeedCandidateQuery{UserID: actor, Roles: []string{"Manager"}, ClientIDs: []string{client.String()}, SelectRole: "MANAGER"})
+	check(len(items) == 2 && has(items, targetedRole.ID) && has(items, public.ID), "feed narrowed to a role")
+	items = feedFor(a.FeedCandidateQuery{UserID: actor, Roles: []string{"Manager"}, ClientIDs: []string{client.String()}, SelectClient: client.String()})
+	check(len(items) == 2 && has(items, targetedClient.ID) && has(items, public.ID), "feed narrowed to a client")
+	check(len(must(feed.ListFeedCandidates(ctx, a.FeedCandidateQuery{UserID: actor, Roles: []string{"manager"}, Limit: 1, Offset: 1}))) == 1, "feed paging")
 	stats := must(r.GetStats(ctx))
 	check(stats.Total == 8 && stats.PublishedCount == 7 && stats.DraftCount == 1 && stats.ActiveCount == 5, "stats")
 	ok(r.SoftDelete(ctx, public.ID, actor))

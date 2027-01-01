@@ -7,41 +7,6 @@ import (
 	db "github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements/internal/postgres"
 )
 
-func toSQLAnnouncement(value Announcement) db.Announcement {
-	return db.Announcement{
-		ID:                      value.ID,
-		Title:                   value.Title,
-		Message:                 value.Message,
-		Summary:                 value.Summary,
-		Level:                   db.AnnouncementLevel(value.Level),
-		Tag:                     value.Tag,
-		LinkUrl:                 value.LinkUrl,
-		Priority:                value.Priority,
-		IsPinned:                value.IsPinned,
-		Status:                  db.AnnouncementStatus(value.Status),
-		PublishAt:               value.PublishAt,
-		ExpiresAt:               value.ExpiresAt,
-		AudienceType:            db.AnnouncementAudienceType(value.AudienceType),
-		CreatedBy:               value.CreatedBy,
-		UpdatedBy:               value.UpdatedBy,
-		PublishedBy:             value.PublishedBy,
-		ArchivedBy:              value.ArchivedBy,
-		CreatedAt:               value.CreatedAt,
-		UpdatedAt:               value.UpdatedAt,
-		PublishedAt:             value.PublishedAt,
-		ArchivedAt:              value.ArchivedAt,
-		DeletedAt:               value.DeletedAt,
-		DeletedBy:               value.DeletedBy,
-		Version:                 value.Version,
-		NotifyByEmail:           value.NotifyByEmail,
-		EmailNotificationSentAt: value.EmailNotificationSentAt,
-		LinkLabel:               value.LinkLabel,
-		NotifyBySms:             value.NotifyBySms,
-		SmsMessage:              value.SmsMessage,
-		SmsNotificationQueuedAt: value.SmsNotificationQueuedAt,
-	}
-}
-
 func fromSQLAnnouncement(value db.Announcement) Announcement {
 	return Announcement{
 		ID:                      value.ID,
@@ -74,28 +39,6 @@ func fromSQLAnnouncement(value db.Announcement) Announcement {
 		NotifyBySms:             value.NotifyBySms,
 		SmsMessage:              value.SmsMessage,
 		SmsNotificationQueuedAt: value.SmsNotificationQueuedAt,
-	}
-}
-
-func toSQLAnnouncementAttachment(value AnnouncementAttachment) db.AnnouncementAttachment {
-	return db.AnnouncementAttachment{
-		ID:               value.ID,
-		AnnouncementID:   value.AnnouncementID,
-		FileName:         value.FileName,
-		OriginalFileName: value.OriginalFileName,
-		ContentType:      value.ContentType,
-		FileSize:         value.FileSize,
-		StorageProvider:  value.StorageProvider,
-		StorageKey:       value.StorageKey,
-		Checksum:         value.Checksum,
-		UploadedBy:       value.UploadedBy,
-		IncludeInEmail:   value.IncludeInEmail,
-		Inline:           value.Inline,
-		ContentID:        value.ContentID,
-		SortOrder:        value.SortOrder,
-		CreatedAt:        value.CreatedAt,
-		DeletedAt:        value.DeletedAt,
-		DeletedBy:        value.DeletedBy,
 	}
 }
 
@@ -140,25 +83,6 @@ func toSQLCreateAnnouncementAttachmentParams(value CreateAnnouncementAttachmentP
 	}
 }
 
-func fromSQLCreateAnnouncementAttachmentParams(value db.CreateAnnouncementAttachmentParams) CreateAnnouncementAttachmentParams {
-	return CreateAnnouncementAttachmentParams{
-		ID:               value.ID,
-		AnnouncementID:   value.AnnouncementID,
-		FileName:         value.FileName,
-		OriginalFileName: value.OriginalFileName,
-		ContentType:      value.ContentType,
-		FileSize:         value.FileSize,
-		StorageProvider:  value.StorageProvider,
-		StorageKey:       value.StorageKey,
-		Checksum:         value.Checksum,
-		UploadedBy:       value.UploadedBy,
-		IncludeInEmail:   value.IncludeInEmail,
-		Inline:           value.Inline,
-		ContentID:        value.ContentID,
-		SortOrder:        value.SortOrder,
-	}
-}
-
 func toSQLCreateAnnouncementParams(value CreateAnnouncementParams) db.CreateAnnouncementParams {
 	return db.CreateAnnouncementParams{
 		Title:         value.Title,
@@ -181,37 +105,8 @@ func toSQLCreateAnnouncementParams(value CreateAnnouncementParams) db.CreateAnno
 	}
 }
 
-func fromSQLCreateAnnouncementParams(value db.CreateAnnouncementParams) CreateAnnouncementParams {
-	return CreateAnnouncementParams{
-		Title:         value.Title,
-		Message:       value.Message,
-		Summary:       value.Summary,
-		Level:         AnnouncementLevel(value.Level),
-		Tag:           value.Tag,
-		LinkUrl:       value.LinkUrl,
-		LinkLabel:     value.LinkLabel,
-		Priority:      value.Priority,
-		IsPinned:      value.IsPinned,
-		Status:        AnnouncementStatus(value.Status),
-		PublishAt:     value.PublishAt,
-		ExpiresAt:     value.ExpiresAt,
-		AudienceType:  AnnouncementAudienceType(value.AudienceType),
-		NotifyByEmail: value.NotifyByEmail,
-		NotifyBySms:   value.NotifyBySms,
-		SmsMessage:    value.SmsMessage,
-		CreatedBy:     value.CreatedBy,
-	}
-}
-
 func toSQLDraftAnnouncementParams(value DraftAnnouncementParams) db.DraftAnnouncementParams {
 	return db.DraftAnnouncementParams{
-		ID:        value.ID,
-		UpdatedBy: value.UpdatedBy,
-	}
-}
-
-func fromSQLDraftAnnouncementParams(value db.DraftAnnouncementParams) DraftAnnouncementParams {
-	return DraftAnnouncementParams{
 		ID:        value.ID,
 		UpdatedBy: value.UpdatedBy,
 	}
@@ -221,24 +116,6 @@ func toSQLGetAnnouncementAttachmentByIDParams(value GetAnnouncementAttachmentByI
 	return db.GetAnnouncementAttachmentByIDParams{
 		ID:             value.ID,
 		AnnouncementID: value.AnnouncementID,
-	}
-}
-
-func fromSQLGetAnnouncementAttachmentByIDParams(value db.GetAnnouncementAttachmentByIDParams) GetAnnouncementAttachmentByIDParams {
-	return GetAnnouncementAttachmentByIDParams{
-		ID:             value.ID,
-		AnnouncementID: value.AnnouncementID,
-	}
-}
-
-func toSQLGetAnnouncementStatsRow(value GetAnnouncementStatsRow) db.GetAnnouncementStatsRow {
-	return db.GetAnnouncementStatsRow{
-		Total:          value.Total,
-		DraftCount:     value.DraftCount,
-		ScheduledCount: value.ScheduledCount,
-		PublishedCount: value.PublishedCount,
-		ArchivedCount:  value.ArchivedCount,
-		ActiveCount:    value.ActiveCount,
 	}
 }
 
@@ -260,22 +137,8 @@ func toSQLListActivePublishedAnnouncementsParams(value ListActivePublishedAnnoun
 	}
 }
 
-func fromSQLListActivePublishedAnnouncementsParams(value db.ListActivePublishedAnnouncementsParams) ListActivePublishedAnnouncementsParams {
-	return ListActivePublishedAnnouncementsParams{
-		Limit:  value.Limit,
-		Offset: value.Offset,
-	}
-}
-
 func toSQLListAnnouncementsAdminParams(value ListAnnouncementsAdminParams) db.ListAnnouncementsAdminParams {
 	return db.ListAnnouncementsAdminParams{
-		Limit:  value.Limit,
-		Offset: value.Offset,
-	}
-}
-
-func fromSQLListAnnouncementsAdminParams(value db.ListAnnouncementsAdminParams) ListAnnouncementsAdminParams {
-	return ListAnnouncementsAdminParams{
 		Limit:  value.Limit,
 		Offset: value.Offset,
 	}
@@ -289,24 +152,8 @@ func toSQLListAnnouncementsByStatusParams(value ListAnnouncementsByStatusParams)
 	}
 }
 
-func fromSQLListAnnouncementsByStatusParams(value db.ListAnnouncementsByStatusParams) ListAnnouncementsByStatusParams {
-	return ListAnnouncementsByStatusParams{
-		Status: AnnouncementStatus(value.Status),
-		Limit:  value.Limit,
-		Offset: value.Offset,
-	}
-}
-
 func toSQLListAnnouncementsCreatedByUserParams(value ListAnnouncementsCreatedByUserParams) db.ListAnnouncementsCreatedByUserParams {
 	return db.ListAnnouncementsCreatedByUserParams{
-		CreatedBy: value.CreatedBy,
-		Limit:     value.Limit,
-		Offset:    value.Offset,
-	}
-}
-
-func fromSQLListAnnouncementsCreatedByUserParams(value db.ListAnnouncementsCreatedByUserParams) ListAnnouncementsCreatedByUserParams {
-	return ListAnnouncementsCreatedByUserParams{
 		CreatedBy: value.CreatedBy,
 		Limit:     value.Limit,
 		Offset:    value.Offset,
@@ -321,24 +168,8 @@ func toSQLListAnnouncementsForClientParams(value ListAnnouncementsForClientParam
 	}
 }
 
-func fromSQLListAnnouncementsForClientParams(value db.ListAnnouncementsForClientParams) ListAnnouncementsForClientParams {
-	return ListAnnouncementsForClientParams{
-		ClientID: value.ClientID,
-		Limit:    value.Limit,
-		Offset:   value.Offset,
-	}
-}
-
 func toSQLListAnnouncementsForRoleParams(value ListAnnouncementsForRoleParams) db.ListAnnouncementsForRoleParams {
 	return db.ListAnnouncementsForRoleParams{
-		RoleName:   value.RoleName,
-		PageOffset: value.PageOffset,
-		PageLimit:  value.PageLimit,
-	}
-}
-
-func fromSQLListAnnouncementsForRoleParams(value db.ListAnnouncementsForRoleParams) ListAnnouncementsForRoleParams {
-	return ListAnnouncementsForRoleParams{
 		RoleName:   value.RoleName,
 		PageOffset: value.PageOffset,
 		PageLimit:  value.PageLimit,
@@ -353,14 +184,6 @@ func toSQLListAnnouncementsForUserParams(value ListAnnouncementsForUserParams) d
 	}
 }
 
-func fromSQLListAnnouncementsForUserParams(value db.ListAnnouncementsForUserParams) ListAnnouncementsForUserParams {
-	return ListAnnouncementsForUserParams{
-		UserID: value.UserID,
-		Limit:  value.Limit,
-		Offset: value.Offset,
-	}
-}
-
 func toSQLScheduleAnnouncementParams(value ScheduleAnnouncementParams) db.ScheduleAnnouncementParams {
 	return db.ScheduleAnnouncementParams{
 		ID:        value.ID,
@@ -369,24 +192,8 @@ func toSQLScheduleAnnouncementParams(value ScheduleAnnouncementParams) db.Schedu
 	}
 }
 
-func fromSQLScheduleAnnouncementParams(value db.ScheduleAnnouncementParams) ScheduleAnnouncementParams {
-	return ScheduleAnnouncementParams{
-		ID:        value.ID,
-		PublishAt: value.PublishAt,
-		UpdatedBy: value.UpdatedBy,
-	}
-}
-
 func toSQLSearchAnnouncementsAdminParams(value SearchAnnouncementsAdminParams) db.SearchAnnouncementsAdminParams {
 	return db.SearchAnnouncementsAdminParams{
-		SearchText: value.SearchText,
-		PageOffset: value.PageOffset,
-		PageLimit:  value.PageLimit,
-	}
-}
-
-func fromSQLSearchAnnouncementsAdminParams(value db.SearchAnnouncementsAdminParams) SearchAnnouncementsAdminParams {
-	return SearchAnnouncementsAdminParams{
 		SearchText: value.SearchText,
 		PageOffset: value.PageOffset,
 		PageLimit:  value.PageLimit,
@@ -401,27 +208,8 @@ func toSQLSoftDeleteAnnouncementAttachmentParams(value SoftDeleteAnnouncementAtt
 	}
 }
 
-func fromSQLSoftDeleteAnnouncementAttachmentParams(value db.SoftDeleteAnnouncementAttachmentParams) SoftDeleteAnnouncementAttachmentParams {
-	return SoftDeleteAnnouncementAttachmentParams{
-		ID:             value.ID,
-		AnnouncementID: value.AnnouncementID,
-		DeletedBy:      value.DeletedBy,
-	}
-}
-
 func toSQLUpdateAnnouncementAttachmentParams(value UpdateAnnouncementAttachmentParams) db.UpdateAnnouncementAttachmentParams {
 	return db.UpdateAnnouncementAttachmentParams{
-		ID:             value.ID,
-		AnnouncementID: value.AnnouncementID,
-		IncludeInEmail: value.IncludeInEmail,
-		Inline:         value.Inline,
-		ContentID:      value.ContentID,
-		SortOrder:      value.SortOrder,
-	}
-}
-
-func fromSQLUpdateAnnouncementAttachmentParams(value db.UpdateAnnouncementAttachmentParams) UpdateAnnouncementAttachmentParams {
-	return UpdateAnnouncementAttachmentParams{
 		ID:             value.ID,
 		AnnouncementID: value.AnnouncementID,
 		IncludeInEmail: value.IncludeInEmail,
@@ -453,40 +241,10 @@ func toSQLUpdateAnnouncementParams(value UpdateAnnouncementParams) db.UpdateAnno
 	}
 }
 
-func fromSQLUpdateAnnouncementParams(value db.UpdateAnnouncementParams) UpdateAnnouncementParams {
-	return UpdateAnnouncementParams{
-		ID:            value.ID,
-		Title:         value.Title,
-		Message:       value.Message,
-		Summary:       value.Summary,
-		Level:         AnnouncementLevel(value.Level),
-		Tag:           value.Tag,
-		LinkUrl:       value.LinkUrl,
-		LinkLabel:     value.LinkLabel,
-		Priority:      value.Priority,
-		IsPinned:      value.IsPinned,
-		PublishAt:     value.PublishAt,
-		ExpiresAt:     value.ExpiresAt,
-		AudienceType:  AnnouncementAudienceType(value.AudienceType),
-		NotifyByEmail: value.NotifyByEmail,
-		NotifyBySms:   value.NotifyBySms,
-		SmsMessage:    value.SmsMessage,
-		UpdatedBy:     value.UpdatedBy,
-	}
-}
-
 func toSQLUpdateAnnouncementStatusParams(value UpdateAnnouncementStatusParams) db.UpdateAnnouncementStatusParams {
 	return db.UpdateAnnouncementStatusParams{
 		ID:        value.ID,
 		Status:    db.AnnouncementStatus(value.Status),
-		UpdatedBy: value.UpdatedBy,
-	}
-}
-
-func fromSQLUpdateAnnouncementStatusParams(value db.UpdateAnnouncementStatusParams) UpdateAnnouncementStatusParams {
-	return UpdateAnnouncementStatusParams{
-		ID:        value.ID,
-		Status:    AnnouncementStatus(value.Status),
 		UpdatedBy: value.UpdatedBy,
 	}
 }

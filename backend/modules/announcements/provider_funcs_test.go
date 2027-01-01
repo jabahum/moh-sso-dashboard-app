@@ -3,8 +3,9 @@ package announcements
 import (
 	"context"
 	"errors"
-	"github.com/google/uuid"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func TestFunctionalProvidersForwardContextValuesAndErrors(t *testing.T) {

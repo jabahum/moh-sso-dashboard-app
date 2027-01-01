@@ -76,14 +76,20 @@ func (h *httpHandler) visible(ctx context.Context, actor Actor, item Announcemen
 			return false, err
 		}
 		for _, id := range ids {
-			members, err := s.groups.ListGroupMembers(ctx, id.String())
+			groupID := id.String()
+			member, err := s.cachedAudience().contains("group:"+groupID, actor.UserID.String(), func() ([]string, error) {
+				members, err := s.groups.ListGroupMembers(ctx, groupID)
+				ids := make([]string, len(members))
+				for i, member := range members {
+					ids[i] = member.UserID
+				}
+				return ids, err
+			})
 			if err != nil {
 				return false, err
 			}
-			for _, member := range members {
-				if strings.EqualFold(member.UserID, actor.UserID.String()) {
-					return true, nil
-				}
+			if member {
+				return true, nil
 			}
 		}
 	case AnnouncementAudienceTypeSPECIFICHEALTHCONTEXTS, AnnouncementAudienceTypeHEALTHCONTEXTANDDESCENDANTS:
@@ -95,11 +101,15 @@ func (h *httpHandler) visible(ctx context.Context, actor Actor, item Announcemen
 			return false, err
 		}
 		for _, mapping := range mappings {
-			ids, err := s.healthContexts.ListAudienceUserIDs(ctx, []uuid.UUID{mapping.ContextNodeID}, mapping.IncludeDescendants)
+			mapping := mapping
+			key := fmt.Sprintf("health:%s:%t", mapping.ContextNodeID, mapping.IncludeDescendants)
+			member, err := s.cachedAudience().contains(key, actor.UserID.String(), func() ([]string, error) {
+				return s.healthContexts.ListAudienceUserIDs(ctx, []uuid.UUID{mapping.ContextNodeID}, mapping.IncludeDescendants)
+			})
 			if err != nil {
 				return false, err
 			}
-			if actorHas(ids, actor.UserID.String()) {
+			if member {
 				return true, nil
 			}
 		}
@@ -142,26 +152,40 @@ func (h *httpHandler) listVisible(c *httpRequest) {
 	}
 	limit, offset := normalizeLimit(getPageLimit(c, 20)), normalizeOffset(getPageOffset(c))
 	result := make([]Announcement, 0, limit)
+	lister, inDatabase := h.announcementService.repo.(FeedCandidateLister)
 	// Apply pagination AFTER audience filtering, never to an unfiltered union.
 	for page := int32(0); ; page += 100 {
-		items, err := h.announcementService.repo.ListActivePublished(c.Request.Context(), ListActivePublishedAnnouncementsParams{Limit: 100, Offset: page})
+		var items []Announcement
+		var err error
+		if inDatabase {
+			items, err = lister.ListFeedCandidates(c.Request.Context(), FeedCandidateQuery{
+				UserID: c.actor.UserID, IsAdmin: actorIsAdmin(c.actor), Roles: c.actor.RealmRoles,
+				ClientIDs: c.actor.ClientIDs, SelectRole: role, SelectClient: client, Limit: 100, Offset: page,
+			})
+		} else {
+			items, err = h.announcementService.repo.ListActivePublished(c.Request.Context(), ListActivePublishedAnnouncementsParams{Limit: 100, Offset: page})
+		}
 		if err != nil {
 			c.fail(500, "INTERNAL_ERROR", "failed to fetch announcements")
 			return
 		}
 		for _, item := range items {
-			allowed, err := h.visible(c.Request.Context(), c.actor, item)
-			if err != nil {
-				// Fail closed for this item only: one group or health-context
-				// lookup failing must not take down the whole feed.
-				h.reportSkippedAnnouncement(c, item, err)
-				continue
-			}
-			if !allowed {
-				continue
+			// The database has already matched everything but group and
+			// health-context audiences, and any role or client selector.
+			if !inDatabase || hostCheckedAudience(item.AudienceType) {
+				allowed, err := h.visible(c.Request.Context(), c.actor, item)
+				if err != nil {
+					// Fail closed for this item only: one group or health-context
+					// lookup failing must not take down the whole feed.
+					h.reportSkippedAnnouncement(c, item, err)
+					continue
+				}
+				if !allowed {
+					continue
+				}
 			}
 			// Optional selectors narrow the verified audience; they never grant access.
-			if role != "" || client != "" {
+			if !inDatabase && (role != "" || client != "") {
 				selected, err := h.selected(c.Request.Context(), item, role, client)
 				if err != nil {
 					h.reportSkippedAnnouncement(c, item, err)

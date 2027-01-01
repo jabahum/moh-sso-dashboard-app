@@ -51,16 +51,6 @@ func (p *portablePublisher) Publish(ctx context.Context, item Notification) erro
 	return errors.New("best effort failure")
 }
 
-type portableNormalizer struct {
-	items []Attachment
-	err   error
-}
-
-func (p *portableNormalizer) NormalizeAttachments(items []Attachment) ([]Attachment, error) {
-	p.items = items
-	return items, p.err
-}
-
 func TestPortableCoreCreateAndPublishUseOnlyFeatureContracts(t *testing.T) {
 	type contextKey struct{}
 	ctx := context.WithValue(context.Background(), contextKey{}, "request")
