@@ -24,6 +24,7 @@ type databases struct {
 	DQA         *sql.DB
 	Observatory *sql.DB
 	observatory *observatoryMonitor
+	dwh         *dwhMonitor
 	registry    *geography.Replicator
 }
 
@@ -71,23 +72,37 @@ func initDatabases(ctx context.Context, cfg *config.Config) (databases, error) {
 		return databases{}, err
 	}
 
+	// The data warehouse serves data quality, the issue tracker and report
+	// health hierarchies. Outside development, a warehouse that refuses or
+	// cannot be reached must not keep the rest of the portal (sign-in, the
+	// launcher, administration) from starting: its pool is opened without
+	// waiting, reconnects by itself once the warehouse accepts it again, and
+	// /health reports it as degraded meanwhile.
 	dwhCfg := dbConfig(cfg.DwhDbSource())
 	if cfg.IsDevelopment() {
 		dwhCfg.WaitTimeout = 6 * time.Second
 	}
 	dwhDB, err := db.InitDB(ctx, dwhCfg)
 	if err != nil {
-		if !cfg.IsDevelopment() {
-			primaryDB.Close()
-			remoteDB.Close()
-			return databases{}, err
+		if cfg.IsDevelopment() {
+			log.Warn().
+				Err(err).
+				Str("dwh_host", cfg.DWHHost).
+				Str("dwh_db", cfg.DWHDBName).
+				Msg("DWH database unavailable in development; continuing without DWH connection")
+			dwhDB = nil
+		} else {
+			// Connection errors can carry connection metadata; report the host only.
+			log.Error().
+				Str("dwh_host", cfg.DWHHost).
+				Str("dwh_db", cfg.DWHDBName).
+				Msg("DWH database unavailable at startup; portal starts without it and keeps retrying")
+			if dwhDB, err = db.OpenDB(dwhCfg); err != nil {
+				primaryDB.Close()
+				remoteDB.Close()
+				return databases{}, err
+			}
 		}
-		log.Warn().
-			Err(err).
-			Str("dwh_host", cfg.DWHHost).
-			Str("dwh_db", cfg.DWHDBName).
-			Msg("DWH database unavailable in development; continuing without DWH connection")
-		dwhDB = nil
 	}
 
 	var dqaDB *sql.DB
@@ -98,17 +113,23 @@ func initDatabases(ctx context.Context, cfg *config.Config) (databases, error) {
 		}
 		dqaDB, err = db.InitDB(ctx, dqaCfg)
 		if err != nil {
-			if !cfg.IsDevelopment() {
-				primaryDB.Close()
-				remoteDB.Close()
-				dwhDB.Close()
-				return databases{}, err
+			if cfg.IsDevelopment() {
+				log.Warn().
+					Err(err).
+					Str("dwh_host", cfg.DWHHost).
+					Msg("DQA database connection failed in development; falling back to DWH connection")
+				dqaDB = dwhDB
+			} else {
+				log.Error().
+					Str("dwh_host", cfg.DWHHost).
+					Msg("DQA database unavailable at startup; portal starts without it and keeps retrying")
+				if dqaDB, err = db.OpenDB(dqaCfg); err != nil {
+					primaryDB.Close()
+					remoteDB.Close()
+					dwhDB.Close()
+					return databases{}, err
+				}
 			}
-			log.Warn().
-				Err(err).
-				Str("dwh_host", cfg.DWHHost).
-				Msg("DQA database connection failed in development; falling back to DWH connection")
-			dqaDB = dwhDB
 		}
 	}
 
@@ -121,6 +142,9 @@ func initDatabases(ctx context.Context, cfg *config.Config) (databases, error) {
 	if err != nil {
 		dbs.Close()
 		return databases{}, err
+	}
+	if dbs.DWH != nil {
+		dbs.dwh = startDWHMonitor(ctx, 30*time.Second, dbs.DWH.PingContext)
 	}
 	registry := geography.NewReplicator(dbs.Primary, dbs.Observatory)
 	dbs.registry = registry
@@ -145,6 +169,9 @@ func initDatabases(ctx context.Context, cfg *config.Config) (databases, error) {
 }
 
 func (dbs databases) Close() {
+	if dbs.dwh != nil {
+		dbs.dwh.Close()
+	}
 	if dbs.observatory != nil {
 		dbs.observatory.Close()
 	}

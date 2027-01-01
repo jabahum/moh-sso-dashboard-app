@@ -2762,6 +2762,8 @@ components:
       properties:
         database:
           type: string
+        dwh:
+          type: string
         keycloak:
           type: string
         observatory:

@@ -14,11 +14,14 @@ import (
 
 type HealthHandler struct {
 	ObservatoryReady func() bool
-	DBCheck          func(ctx context.Context) error
-	RemoteDBCheck    func(ctx context.Context) error
-	KeycloakCheck    func(ctx context.Context) error
-	Redis            *redis.Client
-	startedAt        time.Time
+	// DWHReady reports the data warehouse, which is optional: when it is down
+	// /health says degraded, but the portal stays ready.
+	DWHReady      func() bool
+	DBCheck       func(ctx context.Context) error
+	RemoteDBCheck func(ctx context.Context) error
+	KeycloakCheck func(ctx context.Context) error
+	Redis         *redis.Client
+	startedAt     time.Time
 }
 
 func NewHealthHandler(
@@ -141,6 +144,15 @@ func (h *HealthHandler) HandleHealth(c *gin.Context) {
 		}
 	}
 
+	dwh := ""
+	if h.DWHReady != nil {
+		dwh = "ok"
+		if !h.DWHReady() {
+			dwh = "unavailable"
+			status = "degraded"
+		}
+	}
+
 	httpStatus := http.StatusOK
 	if db == "unavailable" {
 		httpStatus = http.StatusServiceUnavailable
@@ -152,6 +164,7 @@ func (h *HealthHandler) HandleHealth(c *gin.Context) {
 		UptimeSeconds: int(time.Since(h.startedAt).Seconds()),
 		Components: &HealthComponentStatus{
 			Observatory: observatory,
+			DWH:         dwh,
 			Database:    db,
 			RemoteDB:    remoteDb,
 			Keycloak:    keycloak,

@@ -138,8 +138,14 @@ Redis server, client and readiness probe use the same `REDIS_PASSWORD`.
 
 ### Databases and uploads
 
-The backend needs reachable upload-management (`REMOTE_DB_*`) and warehouse
-(`DWH_*`) databases during startup; production does not create mock datasets.
+The backend needs a reachable upload-management (`REMOTE_DB_*`) database during
+startup; production does not create mock datasets. The warehouse (`DWH_*`) is
+checked at startup but does not stop it: if the warehouse refuses the login or
+cannot be reached, the portal starts without it, logs `DWH database
+unavailable`, reports `"dwh":"unavailable"` (status `degraded`) on `/health`, and
+reconnects by itself once the warehouse accepts it again. Warehouse-backed
+pages (data quality, issue-tracker data, report health hierarchies) fail until
+then.
 DQA credentials select the warehouse role that writes results, falling back to
 DWH credentials when its username is blank. `DB_ENABLE_SSL` currently applies to
 all database connections; the bundled primary Postgres defaults to no TLS.

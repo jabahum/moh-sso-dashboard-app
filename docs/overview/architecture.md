@@ -35,7 +35,7 @@ flowchart LR
   C -. "same sign-in" .-> K
 ```
 
-The backend keeps its own data in PostgreSQL and Redis, reads the Ministry's other databases, and talks to Keycloak and the connected systems on the user's behalf.
+The backend keeps its own data in PostgreSQL and Redis, reads the Ministry's other databases, and talks to Keycloak and the connected systems on the user's behalf. If the data warehouse refuses or cannot be reached, the portal still starts (since 1.38.1): only the warehouse-backed pages fail, `/health` shows the warehouse as unavailable, and it reconnects by itself.
 
 ## Components
 

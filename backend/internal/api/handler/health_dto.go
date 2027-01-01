@@ -4,6 +4,7 @@ import "github.com/moh-sso-dashboard/internal/version"
 
 type HealthComponentStatus struct {
 	Observatory string `json:"observatory,omitempty"`
+	DWH         string `json:"dwh,omitempty"`
 	Database    string `json:"database"`
 	RemoteDB    string `json:"remoteDB"`
 	Keycloak    string `json:"keycloak"`
