@@ -835,11 +835,14 @@ Mounted under `/api/v1/emails`.
 | `POST` | `/send` | `email:send` | Send immediately to the addresses given. An email to groups or health contexts is queued instead (see below). |
 | `POST` | `/queue` | `email:send` | Queue for worker delivery. |
 | `POST` | `/recipient-preview` | `email:send` | Preview the people selected groups and health contexts resolve to. |
-| `GET` | `/` | `email:read` | List emails. The body of an email carrying a private link (an account confirmation or a report download) is not returned (`content_hidden: true`), and is cleared once the email is sent. |
-| `GET` | `/status/:status` | `email:read` | List emails by status. |
+| `GET` | `/?limit=&offset=` | `email:read` | List emails, newest first. `limit` defaults to 20 and is capped at 100. The body of an email carrying a private link (an account confirmation or a report download) is not returned (`content_hidden: true`), and is cleared once the email is sent. |
+| `GET` | `/status/:status?limit=&offset=` | `email:read` | List emails by status, with the same `limit` and `offset`. |
 | `GET` | `/:id` | `email:read` | Get email detail. |
 | `POST` | `/:id/retry` | `email:manage` | Retry failed email. |
 | `DELETE` | `/:id` | `email:manage` | Delete email record. |
+
+Errors come back as `{ "error": { "code", "message" } }`. Retry and delete
+share a limit of 30 requests a minute (`429` past it).
 
 Attachment config:
 
@@ -856,7 +859,9 @@ EMAIL_ATTACHMENT_BASE_DIR=
 Used by `POST /api/v1/emails/send` and `POST /api/v1/emails/queue`. `subject` is
 required; each address needs `email`. Besides `to`, recipients can be resolved from
 Keycloak groups (`to_groups`, `to_group_paths`) or health contexts
-(`to_health_contexts`, with `include_health_context_descendants`).
+(`to_health_contexts`, with `include_health_context_descendants`). Group members
+are emailed at the address stored with their group membership; disabled users
+are left out.
 
 The portal sets the sender, reply-to address, headers and metadata itself; the
 request cannot. When groups or health contexts are chosen, every person (with
@@ -896,7 +901,12 @@ that count from `/recipient-preview` and asks for confirmation first.
 ```
 
 Attachments carry their bytes in `data_base64`. Files on the server (`path`
-attachments) are only for emails the portal writes itself, never this API.
+attachments) are only for emails the portal writes itself, never this API. A
+queued email keeps each file once in the attachment store and refers to it by
+`blob_id`, so the outbox row does not hold the bytes. An attachment with
+`"inline": true` and a `content_id` (no spaces or angle brackets) is embedded in
+the email for the HTML body to show as `<img src="cid:CONTENT_ID">`; every file
+keeps its `content_type`.
 
 ## Documents
 
