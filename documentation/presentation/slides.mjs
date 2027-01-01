@@ -7,7 +7,7 @@ export const deck = {
   title: 'The Integrated Health Portal and connecting your system',
   subtitle:
     'One sign-in and one front door for the Ministry’s health systems, and how your system connects and renders inside it.',
-  asOf: 'Release 1.34.0 · December 2026',
+  asOf: 'Release 1.38.0 · January 2027',
   file: 'integrated-health-portal.pptx',
 };
 
@@ -160,7 +160,7 @@ export const slides = [
     footer:
       'None of these need a change or release of the portal itself: an administrator imports your manifest.',
     notes:
-      'Most systems start with a launcher tile plus identity sync, then move to a hosted module when they want to live inside the portal.',
+      'Most systems start with a launcher tile plus identity sync, then move to a hosted module when they want to live inside the portal. Notifications sent through the Platform API follow each person’s email opt-out, quiet hours and verified phone number, and reach the bell only of people who use your system.',
   },
   {
     id: 'render-inside',

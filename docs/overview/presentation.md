@@ -9,7 +9,7 @@ description: Slides introducing the Integrated Health Portal and how a system co
 
 One sign-in and one front door for the Ministry’s health systems, and how your system connects and renders inside it.
 
-**[Download the PowerPoint (.pptx)](pathname:///files/integrated-health-portal.pptx)** · Release 1.34.0 · December 2026 · 14 slides with speaker notes
+**[Download the PowerPoint (.pptx)](pathname:///files/integrated-health-portal.pptx)** · Release 1.38.0 · January 2027 · 14 slides with speaker notes
 
 The slides are the short version of the [architecture](./architecture.md) for system owners and developers. Health workers should read the [User SOP](./user-sop.md).
 
@@ -19,7 +19,7 @@ The slides are the short version of the [architecture](./architecture.md) for sy
 
 One sign-in and one front door for the Ministry’s health systems, and how your system connects and renders inside it.
 
-portals.health.go.ug · Release 1.34.0 · December 2026
+portals.health.go.ug · Release 1.38.0 · January 2027
 
 > **Speaker notes:** Introduce the portal as the single front door to MoH systems. The second half of the talk is for system owners and developers: how to connect a system so it opens, or renders, inside the portal.
 
@@ -78,7 +78,7 @@ Data: PostgreSQL (portal data), Redis (sessions and rate limits), file storage f
 
 None of these need a change or release of the portal itself: an administrator imports your manifest.
 
-> **Speaker notes:** Most systems start with a launcher tile plus identity sync, then move to a hosted module when they want to live inside the portal.
+> **Speaker notes:** Most systems start with a launcher tile plus identity sync, then move to a hosted module when they want to live inside the portal. Notifications sent through the Platform API follow each person’s email opt-out, quiet hours and verified phone number, and reach the bell only of people who use your system.
 
 ## 7. The shell loads your module only for people allowed to see it
 

@@ -16,7 +16,7 @@ This SOP tells health workers and staff how to sign in to the Integrated Health 
 | Document control | |
 | --- | --- |
 | Owner | [Portal service owner, to be named] |
-| Applies to | Integrated Health Portal, production (release 1.30.0) |
+| Applies to | Integrated Health Portal, production (release 1.38.0) |
 | Review | Every 6 months, or after a release that changes sign-in, navigation or notifications |
 
 ## Before you start
@@ -58,7 +58,7 @@ The home page lists every system your account can open; a system you do not have
 | **Your applications** | Home page | One tile per system you can open. Type in **Find an application** to filter them |
 | App rail | Left edge | **Home**, your pinned systems, **More apps** (all applications) and **Help**. Administrators also see **Admin** |
 | Health context | Top bar | Shows the facility, district or national level you are working for. Shown only if you have one; you can switch only if you have more than one |
-| Notifications | Top bar, bell | Messages and alerts meant for you: decisions on your requests, and work for the roles and permissions you hold. Select one to read it; it is marked read for you only |
+| Notifications | Top bar, bell | Messages and alerts meant for you: decisions on your requests, and work for the roles and permissions you hold. The number on the bell is your unread count; it updates by itself every couple of minutes while the portal is open, and when you come back to the tab. Select one to read it; it is marked read for you only |
 | Account menu | Top right, your name | Your profile and settings, and **Sign out** |
 
 ### Switch your health context
@@ -113,7 +113,7 @@ What you can do depends on the access your account holds; tasks you are not allo
 | Schedule a regular report | **Report Scheduler → Scheduled reports** | Choose the report, set its parameters, health scope, recipients and how often it runs |
 | Report or follow a problem | **Issue Tracker** | Log a new issue with a clear title and steps, or open **assigned to you** to work on yours |
 | Read your messages | Bell in the top bar | Select a notification to read it |
-| Choose how you are notified | Account menu → **Settings → Notification preferences** | Pick delivery channels (email, SMS), enter and verify your phone number for SMS, set quiet hours, save. Emails that arrive during your quiet hours wait until they end (East Africa Time); urgent security alerts still arrive straight away |
+| Choose how you are notified | Account menu → **Settings → Notification preferences** | Pick delivery channels (email, SMS), enter and verify your phone number for SMS, set quiet hours, save. If something is wrong, such as a phone number that is too short, the page says what to fix. If you change your phone number, verify the new one: a code sent to the old number no longer counts. Emails that arrive during your quiet hours wait until they end (East Africa Time); urgent security alerts still arrive straight away. Systems connected to the portal follow the same choices when they notify you |
 | Update your profile | Account menu → **Settings → Profile** | Check your name, email and phone are correct |
 | Change your password or set up MFA | Account menu → **Settings → Security** | Open the account management portal (it opens in a new tab), change your password or set up a one-time code app |
 | Check where you are signed in | **Settings → Active sessions** | Review your sessions; end any you do not recognise |
