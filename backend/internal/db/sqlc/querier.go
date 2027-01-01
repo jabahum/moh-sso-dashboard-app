@@ -264,6 +264,8 @@ type Querier interface {
 	// The email is not claimed again until the backoff has passed, so a short SMTP
 	// outage does not use up every attempt within a few polls.
 	MarkEmailOutboxRetry(ctx context.Context, arg MarkEmailOutboxRetryParams) error
+	// A private email (one carrying a link that works without signing in) keeps
+	// no content once sent, so the link does not stay readable in the outbox.
 	MarkEmailOutboxSent(ctx context.Context, id uuid.UUID) error
 	MarkInboxNotificationRead(ctx context.Context, arg MarkInboxNotificationReadParams) (int64, error)
 	MarkNotificationDeliveryFailed(ctx context.Context, arg MarkNotificationDeliveryFailedParams) error

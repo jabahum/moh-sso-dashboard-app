@@ -326,6 +326,8 @@ func (s *Service) askToConfirmAccountRequest(ctx context.Context, request *Accou
 			"Details":     ignore,
 		},
 		TextBody: message + "\n\n" + link + "\n\n" + ignore,
+		// The link confirms the request: outbox readers must not see it.
+		Metadata: map[string]string{models.MessagePrivateKey: "true"},
 	}); err != nil {
 		return fmt.Errorf("email the confirmation link: %w", err)
 	}

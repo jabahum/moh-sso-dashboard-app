@@ -83,10 +83,15 @@ WHERE eo.id = picked.id
 RETURNING eo.*;
 
 -- name: MarkEmailOutboxSent :exec
+-- A private email (one carrying a link that works without signing in) keeps
+-- no content once sent, so the link does not stay readable in the outbox.
 UPDATE email_outbox
 SET status = 'SENT',
     sent_at = now(),
     locked_at = NULL,
+    text_body = CASE WHEN metadata->>'private' = 'true' THEN NULL ELSE text_body END,
+    html_body = CASE WHEN metadata->>'private' = 'true' THEN NULL ELSE html_body END,
+    template_data = CASE WHEN metadata->>'private' = 'true' THEN NULL ELSE template_data END,
     updated_at = now()
 WHERE id = $1;
 

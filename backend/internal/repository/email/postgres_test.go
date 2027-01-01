@@ -214,3 +214,41 @@ func TestEmailOutboxPostgres(t *testing.T) {
 		}
 	})
 }
+
+// An email carrying a private link keeps no content once sent; an ordinary
+// one keeps its content.
+func TestPrivateEmailKeepsNoContentOnceSent(t *testing.T) {
+	conn := outboxTestDatabase(t)
+	repo := NewEmailRepository(&config.Config{}, db.NewStore(conn), *logger.NewLogger())
+	ctx := context.Background()
+	send := func(metadata map[string]string) *OutboxMessage {
+		t.Helper()
+		item, err := repo.Enqueue(ctx, model.Message{
+			To: []model.Address{{Email: "user@example.org"}}, Subject: "Confirm",
+			TextBody: "https://portal/confirm?token=secret", HTMLBody: "<a>secret</a>",
+			TemplateData: model.TemplateData{"ActionURL": "secret"}, Metadata: metadata,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.MarkSent(ctx, item.ID); err != nil {
+			t.Fatal(err)
+		}
+		got, err := repo.GetByID(ctx, item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	private := send(map[string]string{model.MessagePrivateKey: "true"})
+	if private.Message.TextBody != "" || private.Message.HTMLBody != "" || len(private.Message.TemplateData) != 0 {
+		t.Fatalf("a sent private email kept its content: %+v", private.Message)
+	}
+	if private.Message.Subject != "Confirm" || private.Status != "SENT" {
+		t.Fatalf("sent private email: %+v", private)
+	}
+	plain := send(nil)
+	if plain.Message.TextBody == "" || plain.Message.HTMLBody == "" {
+		t.Fatalf("an ordinary email lost its content: %+v", plain.Message)
+	}
+}

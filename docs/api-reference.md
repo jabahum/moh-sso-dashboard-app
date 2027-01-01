@@ -832,10 +832,10 @@ Mounted under `/api/v1/emails`.
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/send` | `email:send` | Send immediately. |
+| `POST` | `/send` | `email:send` | Send immediately to the addresses given. An email to groups or health contexts is queued instead (see below). |
 | `POST` | `/queue` | `email:send` | Queue for worker delivery. |
-| `POST` | `/recipient-preview` | `email:send` | Preview the resolved recipient list. |
-| `GET` | `/` | `email:read` | List emails. |
+| `POST` | `/recipient-preview` | `email:send` | Preview the people selected groups and health contexts resolve to. |
+| `GET` | `/` | `email:read` | List emails. The body of an email carrying a private link (an account confirmation or a report download) is not returned (`content_hidden: true`), and is cleared once the email is sent. |
 | `GET` | `/status/:status` | `email:read` | List emails by status. |
 | `GET` | `/:id` | `email:read` | Get email detail. |
 | `POST` | `/:id/retry` | `email:manage` | Retry failed email. |
@@ -858,6 +858,12 @@ required; each address needs `email`. Besides `to`, recipients can be resolved f
 Keycloak groups (`to_groups`, `to_group_paths`) or health contexts
 (`to_health_contexts`, with `include_health_context_descendants`).
 
+The portal sets the sender, reply-to address, headers and metadata itself; the
+request cannot. When groups or health contexts are chosen, every person (with
+anyone in `to`, `cc` and `bcc`) gets their own queued copy addressed to them
+alone, and the response (`202`) gives `recipient_count`. The admin console shows
+that count from `/recipient-preview` and asks for confirmation first.
+
 ```json
 {
   "to": [
@@ -868,7 +874,6 @@ Keycloak groups (`to_groups`, `to_group_paths`) or health contexts
   ],
   "cc": [],
   "bcc": [],
-  "reply_to": [],
   "to_groups": [],
   "to_group_paths": [],
   "to_health_contexts": [],
@@ -886,13 +891,12 @@ Keycloak groups (`to_groups`, `to_group_paths`) or health contexts
       "inline": false
     }
   ],
-  "headers": {},
-  "metadata": {},
   "scheduled_at": "2026-06-16T09:00:00Z"
 }
 ```
 
-Attachment payloads must provide exactly one of `path` or `data_base64`.
+Attachments carry their bytes in `data_base64`. Files on the server (`path`
+attachments) are only for emails the portal writes itself, never this API.
 
 ## Documents
 

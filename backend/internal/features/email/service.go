@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/moh-sso-dashboard/internal/config"
+	emailutil "github.com/moh-sso-dashboard/internal/email"
 	healthcontextfeature "github.com/moh-sso-dashboard/internal/features/health_context"
 	rbacfeature "github.com/moh-sso-dashboard/internal/features/rbac"
 	userRepository "github.com/moh-sso-dashboard/internal/features/users"
@@ -21,6 +23,8 @@ type Service struct {
 	rbacRepo       rbacfeature.Repository
 	userRepo       userRepository.UserRepository
 	healthContexts *healthcontextfeature.Service
+	cfg            *config.Config
+	blobs          emailutil.AttachmentBlobs
 }
 
 func NewService(email sharedservice.EmailService, repo repository.EmailRepository) *Service {
@@ -59,40 +63,50 @@ func (s *Service) Queue(ctx context.Context, msg model.Message) error {
 	return s.email.Queue(ctx, msg)
 }
 
-func (s *Service) ExpandGroupRecipients(
-	ctx context.Context,
-	msg model.Message,
-	groupIDs []string,
-	groupPaths []string,
-) (model.Message, int, error) {
-	recipients, err := s.ResolveGroupEmailRecipients(ctx, groupIDs, groupPaths)
+// QueueToEach queues one copy of msg for each person, addressed to them
+// alone. The attachments are checked once and stored once; every copy refers
+// to the stored files. It returns how many copies it queued.
+func (s *Service) QueueToEach(ctx context.Context, msg model.Message, people []model.Address) (int, error) {
+	attachments, err := emailutil.NormalizeAttachments(s.cfg, msg.Attachments)
 	if err != nil {
-		return model.Message{}, 0, err
+		return 0, fmt.Errorf("validate attachments: %w", err)
 	}
-
-	seen := make(map[string]struct{}, len(msg.To)+len(recipients))
-	for _, recipient := range msg.To {
-		email := strings.ToLower(strings.TrimSpace(recipient.Email))
-		if email != "" {
-			seen[email] = struct{}{}
+	if attachments, err = emailutil.StoreAttachmentBlobs(ctx, s.blobs, attachments); err != nil {
+		return 0, err
+	}
+	msg.Attachments, msg.Cc, msg.Bcc = attachments, nil, nil
+	for i, person := range people {
+		copyOf := msg
+		copyOf.To = []model.Address{person}
+		if err := s.email.Queue(ctx, copyOf); err != nil {
+			return i, fmt.Errorf("queue email %d of %d: %w", i+1, len(people), err)
 		}
 	}
+	return len(people), nil
+}
 
-	added := 0
-	for _, recipient := range recipients {
-		email := strings.ToLower(strings.TrimSpace(recipient.Email))
-		if email == "" {
-			continue
+// SetAttachmentStore lets QueueToEach check attachments against the email
+// limits and store each file once.
+func (s *Service) SetAttachmentStore(cfg *config.Config, blobs emailutil.AttachmentBlobs) {
+	s.cfg, s.blobs = cfg, blobs
+}
+
+// uniqueAddresses joins address lists, keeping the first of each address
+// (compared without case).
+func uniqueAddresses(lists ...[]model.Address) []model.Address {
+	seen := map[string]bool{}
+	var out []model.Address
+	for _, list := range lists {
+		for _, address := range list {
+			key := strings.ToLower(strings.TrimSpace(address.Email))
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, address)
 		}
-		if _, exists := seen[email]; exists {
-			continue
-		}
-		msg.To = append(msg.To, recipient)
-		seen[email] = struct{}{}
-		added++
 	}
-
-	return msg, added, nil
+	return out
 }
 
 func (s *Service) ResolveHealthContextEmailRecipients(
@@ -155,25 +169,6 @@ func (s *Service) ResolveHealthContextEmailRecipients(
 		result = append(result, address)
 	}
 	return result, nil
-}
-
-func addUniqueAddresses(message model.Message, recipients []model.Address) model.Message {
-	seen := make(map[string]struct{}, len(message.To)+len(recipients))
-	for _, recipient := range message.To {
-		seen[strings.ToLower(strings.TrimSpace(recipient.Email))] = struct{}{}
-	}
-	for _, recipient := range recipients {
-		key := strings.ToLower(strings.TrimSpace(recipient.Email))
-		if key == "" {
-			continue
-		}
-		if _, exists := seen[key]; exists {
-			continue
-		}
-		message.To = append(message.To, recipient)
-		seen[key] = struct{}{}
-	}
-	return message
 }
 
 func (s *Service) ResolveGroupEmailRecipients(

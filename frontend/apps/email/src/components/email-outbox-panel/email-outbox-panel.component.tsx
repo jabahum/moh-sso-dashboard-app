@@ -3,12 +3,12 @@ import {
   Button,
   Checkbox,
   Form,
+  InlineNotification,
   Loading,
   MultiSelect,
   Select,
   SelectItem,
   Stack,
-  Tag,
   TextArea,
   TextInput,
   RadioButton,
@@ -16,8 +16,12 @@ import {
 } from "@carbon/react";
 import { TrashCan } from "@carbon/react/icons";
 
-import { useQueueEmailMutation, useSendEmailMutation } from "../../api";
-import type { EmailAttachment } from "../../types";
+import {
+  usePreviewEmailRecipientsMutation,
+  useQueueEmailMutation,
+  useSendEmailMutation,
+} from "../../api";
+import type { EmailAttachmentInput } from "../../types";
 import { usePanelActions, useAvailableHealthContexts, useToast } from "@moh-sso/framework";
 import { useListRbacGroupsQuery } from "@moh-sso/rbac";
 import "./email-outbox-panel.scss";
@@ -39,9 +43,8 @@ type EmailPanelComponentProps = {
   onSuccess?: () => void;
 };
 
-type EmailAttachmentDraft = EmailAttachment & {
+type EmailAttachmentDraft = EmailAttachmentInput & {
   id: string;
-  source: "file" | "path";
   file_size?: number;
 };
 
@@ -138,27 +141,25 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-function cleanAttachments(attachments: EmailAttachmentDraft[]): EmailAttachment[] {
-  return attachments.map(({ file_size: _fileSize, source: _source, id: _id, ...attachment }) => ({
+function cleanAttachments(attachments: EmailAttachmentDraft[]): EmailAttachmentInput[] {
+  return attachments.map(({ file_size: _fileSize, id: _id, ...attachment }) => ({
     ...attachment,
     content_id: attachment.content_id?.trim() || undefined,
     content_type: attachment.content_type?.trim() || undefined,
-    path: attachment.path?.trim() || undefined,
     data_base64: attachment.data_base64?.trim() || undefined,
   }));
 }
 
 function getAttachmentValidationError(attachments: EmailAttachmentDraft[]) {
   for (const attachment of attachments) {
-    const hasPath = Boolean(attachment.path?.trim());
     const hasData = Boolean(attachment.data_base64?.trim());
 
     if (!attachment.file_name.trim()) {
       return "Every attachment must have a file name.";
     }
 
-    if (hasPath === hasData) {
-      return "Each attachment must provide exactly one of path or data_base64.";
+    if (!hasData) {
+      return `${attachment.file_name} is empty.`;
     }
   }
 
@@ -269,15 +270,14 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
   const [scheduledAt, setScheduledAt] = useState("");
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>("queue");
   const [attachments, setAttachments] = useState<EmailAttachmentDraft[]>([]);
-  const [pathFileName, setPathFileName] = useState("");
-  const [pathContentType, setPathContentType] = useState("");
-  const [pathValue, setPathValue] = useState("");
-  const [pathInline, setPathInline] = useState(false);
-  const [pathContentId, setPathContentId] = useState("");
+  // The recipient count shown before an email to groups or work areas goes
+  // out, for the recipients it was counted for.
+  const [confirmation, setConfirmation] = useState<{ key: string; count: number } | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   const [sendEmail, sendState] = useSendEmailMutation();
   const [queueEmail, queueState] = useQueueEmailMutation();
+  const [previewRecipients, previewState] = usePreviewEmailRecipientsMutation();
   const {
     data: groups = [],
     isLoading: groupsLoading,
@@ -285,7 +285,7 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
   } = useListRbacGroupsQuery();
   const healthContexts = useAvailableHealthContexts();
 
-  const isSubmitting = sendState.isLoading || queueState.isLoading;
+  const isSubmitting = sendState.isLoading || queueState.isLoading || previewState.isLoading;
   const groupItems = useMemo(
     () =>
       groups
@@ -309,6 +309,18 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
   const hasDirectRecipient = recipient.trim().length > 0;
   const hasGroupRecipients = recipientGroupIds.length > 0;
   const hasHealthContextRecipients = recipientHealthContextIds.length > 0;
+  // An email to groups or work areas goes to each person on their own copy,
+  // queued; it needs the recipient count confirmed first.
+  const needsConfirmation = hasGroupRecipients || hasHealthContextRecipients;
+  const recipientKey = JSON.stringify([
+    recipient.trim().toLowerCase(),
+    cc,
+    bcc,
+    recipientGroupIds,
+    recipientHealthContextIds,
+    includeHealthContextDescendants,
+  ]);
+  const confirmedCount = confirmation?.key === recipientKey ? confirmation.count : null;
 
   const recipientError = submitted && hasDirectRecipient && !isValidEmail(recipient);
   const recipientRequiredError =
@@ -363,12 +375,8 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
     setTemplateName("");
     setScheduledAt("");
     setAttachments([]);
-    setPathFileName("");
-    setPathContentType("");
-    setPathValue("");
-    setPathInline(false);
-    setPathContentId("");
     setSubmitted(false);
+    setConfirmation(null);
   };
 
   const handleFileAttachments = async (files: FileList | null) => {
@@ -390,7 +398,6 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
       try {
         next.push({
           id: `${attachmentIdPrefix}-attachment-${nextAttachmentId.current++}`,
-          source: "file",
           file_name: file.name,
           content_type: file.type || "application/octet-stream",
           data_base64: await fileToBase64(file),
@@ -408,37 +415,6 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
     if (next.length > 0) {
       setAttachments((current) => [...current, ...next]);
     }
-  };
-
-  const addPathAttachment = () => {
-    const fileName = pathFileName.trim();
-    const path = pathValue.trim();
-
-    if (!fileName || !path) {
-      toast.error({
-        title: "Missing path attachment details",
-        subtitle: "Provide both a file name and a server-side path.",
-      });
-      return;
-    }
-
-    setAttachments((current) => [
-      ...current,
-      {
-        id: `path-${Date.now()}`,
-        source: "path",
-        file_name: fileName,
-        content_type: pathContentType.trim() || undefined,
-        path,
-        inline: pathInline,
-        content_id: pathInline ? pathContentId.trim() || undefined : undefined,
-      },
-    ]);
-    setPathFileName("");
-    setPathContentType("");
-    setPathValue("");
-    setPathInline(false);
-    setPathContentId("");
   };
 
   const removeAttachment = (id: string) => {
@@ -498,11 +474,6 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
       template_data: templateData,
       scheduled_at:
         deliveryMode === "queue" && scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
-      metadata: {
-        source: "admin-email-panel",
-        delivery_mode: deliveryMode,
-        template_name: useTemplate ? templateName : "",
-      },
       attachments: attachments.length > 0 ? cleanAttachments(attachments) : undefined,
     };
   };
@@ -524,7 +495,37 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
     try {
       const payload = buildPayload();
 
-      if (deliveryMode === "send") {
+      if (needsConfirmation && confirmedCount === null) {
+        const preview = await previewRecipients({
+          to_groups: payload.to_groups,
+          to_health_contexts: payload.to_health_contexts,
+          include_health_context_descendants: payload.include_health_context_descendants,
+        }).unwrap();
+        const people = new Set(
+          [
+            ...(preview.data?.recipients ?? []),
+            ...(payload.to ?? []),
+            ...(payload.cc ?? []),
+            ...(payload.bcc ?? []),
+          ]
+            .map((address) => address.email.trim().toLowerCase())
+            .filter(Boolean),
+        );
+        setConfirmation({
+          key: recipientKey,
+          count: Math.max(people.size, preview.data?.recipient_count ?? 0),
+        });
+        return;
+      }
+
+      if (needsConfirmation) {
+        const result = await queueEmail(payload).unwrap();
+        const count = result.data?.recipient_count ?? confirmedCount ?? 0;
+        toast.success({
+          title: "Email queued",
+          subtitle: `Each of ${count} ${count === 1 ? "person" : "people"} will get their own copy shortly.`,
+        });
+      } else if (deliveryMode === "send") {
         await sendEmail(payload).unwrap();
 
         toast.success({
@@ -535,7 +536,6 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
         });
       } else {
         await queueEmail(payload).unwrap();
-
         toast.success({
           title: "Email queued",
           subtitle: useTemplate
@@ -561,14 +561,20 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
           Clear
         </Button>
 
-        <Button type="submit" form={formId} disabled={isSubmitting}>
+        <Button type="submit" form={formId} disabled={isSubmitting || confirmedCount === 0}>
           {isSubmitting
-            ? deliveryMode === "send"
-              ? "Sending..."
-              : "Queueing..."
-            : deliveryMode === "send"
-              ? "Send email"
-              : "Queue email"}
+            ? previewState.isLoading
+              ? "Counting recipients..."
+              : deliveryMode === "send" && !needsConfirmation
+                ? "Sending..."
+                : "Queueing..."
+            : needsConfirmation
+              ? confirmedCount === null
+                ? "Review recipients"
+                : `Queue for ${confirmedCount} ${confirmedCount === 1 ? "person" : "people"}`
+              : deliveryMode === "send"
+                ? "Send email"
+                : "Queue email"}
         </Button>
       </div>
 
@@ -586,6 +592,23 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
 
         <Form id={formId} onSubmit={handleSubmit} className="email-form">
           <Stack gap={5}>
+            {needsConfirmation && confirmedCount !== null && (
+              <InlineNotification
+                kind={confirmedCount === 0 ? "error" : "warning"}
+                lowContrast
+                hideCloseButton
+                title={
+                  confirmedCount === 0
+                    ? "Nobody to send to"
+                    : `This email will go to ${confirmedCount} ${confirmedCount === 1 ? "person" : "people"}`
+                }
+                subtitle={
+                  confirmedCount === 0
+                    ? "The selected groups and work areas have no one with an email address."
+                    : "Each person gets their own copy, queued in the background. Check the count, then queue it."
+                }
+              />
+            )}
             <div className="moh-panel-section">
               <h3 className="moh-panel-section__title">Delivery</h3>
               <RadioButtonGroup
@@ -841,64 +864,6 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
                   />
                 </div>
 
-                <div className="email-form__path-attachment">
-                  <TextInput
-                    id="email-path-attachment-name"
-                    labelText="Server path attachment file name"
-                    value={pathFileName}
-                    onChange={(event) => setPathFileName(event.target.value)}
-                    placeholder="report.pdf"
-                    disabled={isSubmitting}
-                  />
-
-                  <TextInput
-                    id="email-path-attachment-content-type"
-                    labelText="Content type"
-                    value={pathContentType}
-                    onChange={(event) => setPathContentType(event.target.value)}
-                    placeholder="application/pdf"
-                    disabled={isSubmitting}
-                  />
-
-                  <TextInput
-                    id="email-path-attachment-path"
-                    labelText="Server path"
-                    value={pathValue}
-                    onChange={(event) => setPathValue(event.target.value)}
-                    placeholder="/data/uploads/report.pdf"
-                    disabled={isSubmitting}
-                  />
-
-                  <Checkbox
-                    id="email-path-attachment-inline"
-                    labelText="Inline"
-                    checked={pathInline}
-                    disabled={isSubmitting}
-                    onChange={(_, data) => setPathInline(Boolean(data.checked))}
-                  />
-
-                  {pathInline && (
-                    <TextInput
-                      id="email-path-attachment-content-id"
-                      labelText="Content ID"
-                      value={pathContentId}
-                      onChange={(event) => setPathContentId(event.target.value)}
-                      placeholder="logo"
-                      disabled={isSubmitting}
-                    />
-                  )}
-
-                  <Button
-                    type="button"
-                    kind="tertiary"
-                    size="sm"
-                    disabled={isSubmitting || !pathFileName.trim() || !pathValue.trim()}
-                    onClick={addPathAttachment}
-                  >
-                    Add path attachment
-                  </Button>
-                </div>
-
                 {attachments.length === 0 ? (
                   <p className="email-form__attachment-empty">No attachments added.</p>
                 ) : (
@@ -913,9 +878,6 @@ const EmailPanelComponent: React.FC<EmailPanelComponentProps> = ({ onSuccess }) 
                               ? ` · ${formatFileSize(attachment.file_size)}`
                               : ""}
                           </span>
-                          <Tag type={attachment.source === "file" ? "blue" : "purple"} size="sm">
-                            {attachment.source === "file" ? "File" : "Path"}
-                          </Tag>
                         </div>
 
                         <div className="email-form__attachment-meta">

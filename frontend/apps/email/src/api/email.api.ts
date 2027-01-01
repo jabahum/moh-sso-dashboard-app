@@ -6,6 +6,7 @@ import type {
   EmailRecipientPreviewRequest,
   EmailRecipientPreviewResponse,
   SendEmailRequest,
+  SendEmailResponse,
 } from "../types";
 import { baseApi } from "@moh-sso/framework";
 
@@ -38,7 +39,7 @@ function normalizeEmailOutboxItems(items: EmailOutboxItemResponse[]): EmailOutbo
 
 export const emailApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    sendEmail: builder.mutation<ApiEnvelope<{ message: string }>, SendEmailRequest>({
+    sendEmail: builder.mutation<ApiEnvelope<SendEmailResponse>, SendEmailRequest>({
       query: (body) => ({
         url: "/emails/send",
         method: "POST",
@@ -47,7 +48,7 @@ export const emailApi = baseApi.injectEndpoints({
       invalidatesTags: ["Emails"],
     }),
 
-    queueEmail: builder.mutation<ApiEnvelope<{ message: string }>, SendEmailRequest>({
+    queueEmail: builder.mutation<ApiEnvelope<SendEmailResponse>, SendEmailRequest>({
       query: (body) => ({
         url: "/emails/queue",
         method: "POST",

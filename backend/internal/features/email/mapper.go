@@ -21,27 +21,16 @@ func mapSendEmailRequest(req SendEmailRequest) (model.Message, error) {
 	}
 
 	msg := model.Message{
-		ID:           strings.TrimSpace(req.ID),
 		To:           mapAddresses(req.To),
 		Cc:           mapAddresses(req.Cc),
 		Bcc:          mapAddresses(req.Bcc),
-		ReplyTo:      mapAddresses(req.ReplyTo),
 		Subject:      strings.TrimSpace(req.Subject),
 		TextBody:     req.TextBody,
 		HTMLBody:     req.HTMLBody,
 		TemplateName: strings.TrimSpace(req.TemplateName),
 		TemplateData: req.TemplateData,
 		Attachments:  mapAttachments(req.Attachments),
-		Headers:      req.Headers,
-		Metadata:     req.Metadata,
 		ScheduledAt:  scheduledAt,
-	}
-
-	if req.From != nil {
-		msg.From = &model.Address{
-			Name:  strings.TrimSpace(req.From.Name),
-			Email: strings.TrimSpace(req.From.Email),
-		}
 	}
 
 	return msg, nil
@@ -67,7 +56,6 @@ func mapAttachments(in []EmailAttachmentRequest) []model.Attachment {
 		out = append(out, model.Attachment{
 			FileName:    strings.TrimSpace(a.FileName),
 			ContentType: strings.TrimSpace(a.ContentType),
-			Path:        strings.TrimSpace(a.Path),
 			DataBase64:  strings.TrimSpace(a.DataBase64),
 			ContentID:   strings.TrimSpace(a.ContentID),
 			Inline:      a.Inline,
@@ -104,7 +92,13 @@ func toOutboxMessageResponse(item emailrepo.OutboxMessage) OutboxMessageResponse
 }
 
 func toEmailMessageResponse(msg model.Message) EmailMessageResponse {
+	if model.MessageIsPrivate(msg.Metadata) {
+		// It carries a link that works without signing in; only its
+		// recipient may see it.
+		msg.TextBody, msg.HTMLBody, msg.TemplateData = "", "", nil
+	}
 	out := EmailMessageResponse{
+		ContentHidden:   model.MessageIsPrivate(msg.Metadata),
 		ID:              msg.ID,
 		To:              toAddressResponses(msg.To),
 		Cc:              toAddressResponses(msg.Cc),

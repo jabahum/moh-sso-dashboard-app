@@ -26,7 +26,13 @@ func (a reportEmailAdapter) Queue(ctx context.Context, message reportscheduler.M
 	for i, value := range message.Attachments {
 		attachments[i] = model.Attachment{FileName: value.FileName, ContentType: value.ContentType, DataBase64: value.DataBase64}
 	}
-	return a.backend.Queue(ctx, model.Message{To: addresses, Subject: message.Subject, TextBody: message.TextBody, HTMLBody: message.HTMLBody, Attachments: attachments, Metadata: message.Metadata})
+	// The email carries a download link that works without signing in, so
+	// the outbox hides its content (model.MessageIsPrivate).
+	metadata := map[string]string{model.MessagePrivateKey: "true"}
+	for key, value := range message.Metadata {
+		metadata[key] = value
+	}
+	return a.backend.Queue(ctx, model.Message{To: addresses, Subject: message.Subject, TextBody: message.TextBody, HTMLBody: message.HTMLBody, Attachments: attachments, Metadata: metadata})
 }
 
 func (a reportEmailAdapter) ResolveGroupEmailRecipients(ctx context.Context, ids, paths []string) ([]reportscheduler.Address, error) {
