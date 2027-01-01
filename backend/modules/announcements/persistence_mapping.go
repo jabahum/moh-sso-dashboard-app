@@ -14,27 +14,27 @@ var _ Repository = (*persistenceAdapter)(nil)
 var _ DeletedStatusReader = (*persistenceAdapter)(nil)
 
 func (a *persistenceAdapter) Create(ctx context.Context, params CreateAnnouncementParams) (Announcement, error) {
-	value, err := a.queries.Create(ctx, toSQLCreateAnnouncementParams(params))
+	value, err := a.queries.db.CreateAnnouncement(ctx, toSQLCreateAnnouncementParams(params))
 	return fromSQLAnnouncement(value), err
 }
 
 func (a *persistenceAdapter) GetByID(ctx context.Context, id uuid.UUID) (Announcement, error) {
-	value, err := a.queries.GetByID(ctx, id)
+	value, err := a.queries.db.GetAnnouncementByID(ctx, id)
 	return fromSQLAnnouncement(value), err
 }
 
 func (a *persistenceAdapter) Update(ctx context.Context, params UpdateAnnouncementParams) (Announcement, error) {
-	value, err := a.queries.Update(ctx, toSQLUpdateAnnouncementParams(params))
+	value, err := a.queries.db.UpdateAnnouncement(ctx, toSQLUpdateAnnouncementParams(params))
 	return fromSQLAnnouncement(value), err
 }
 
 func (a *persistenceAdapter) MarkEmailNotificationSent(ctx context.Context, id uuid.UUID) (Announcement, error) {
-	value, err := a.queries.MarkEmailNotificationSent(ctx, id)
+	value, err := a.queries.db.MarkAnnouncementEmailNotificationSent(ctx, id)
 	return fromSQLAnnouncement(value), err
 }
 
 func (a *persistenceAdapter) MarkSMSNotificationQueued(ctx context.Context, id uuid.UUID) (Announcement, error) {
-	value, err := a.queries.MarkSMSNotificationQueued(ctx, id)
+	value, err := a.queries.db.MarkAnnouncementSMSNotificationQueued(ctx, id)
 	return fromSQLAnnouncement(value), err
 }
 
@@ -43,12 +43,12 @@ func (a *persistenceAdapter) ListSMSRecipientsForUsers(ctx context.Context, user
 }
 
 func (a *persistenceAdapter) CreateAttachment(ctx context.Context, params CreateAnnouncementAttachmentParams) (AnnouncementAttachment, error) {
-	value, err := a.queries.CreateAttachment(ctx, toSQLCreateAnnouncementAttachmentParams(params))
+	value, err := a.queries.db.CreateAnnouncementAttachment(ctx, toSQLCreateAnnouncementAttachmentParams(params))
 	return fromSQLAnnouncementAttachment(value), err
 }
 
 func (a *persistenceAdapter) ListAttachmentsByAnnouncementID(ctx context.Context, announcementID uuid.UUID) ([]AnnouncementAttachment, error) {
-	value, err := a.queries.ListAttachmentsByAnnouncementID(ctx, announcementID)
+	value, err := a.queries.db.ListAnnouncementAttachmentsByAnnouncementID(ctx, announcementID)
 	if value == nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func (a *persistenceAdapter) ListAttachmentsByAnnouncementID(ctx context.Context
 }
 
 func (a *persistenceAdapter) ListEmailAttachments(ctx context.Context, announcementID uuid.UUID) ([]AnnouncementAttachment, error) {
-	value, err := a.queries.ListEmailAttachments(ctx, announcementID)
+	value, err := a.queries.db.ListAnnouncementEmailAttachments(ctx, announcementID)
 	if value == nil {
 		return nil, err
 	}
@@ -72,21 +72,21 @@ func (a *persistenceAdapter) ListEmailAttachments(ctx context.Context, announcem
 }
 
 func (a *persistenceAdapter) CountAttachments(ctx context.Context, announcementID uuid.UUID) (int64, error) {
-	return a.queries.CountAttachments(ctx, announcementID)
+	return a.queries.db.CountAnnouncementAttachments(ctx, announcementID)
 }
 
 func (a *persistenceAdapter) GetAttachmentByID(ctx context.Context, params GetAnnouncementAttachmentByIDParams) (AnnouncementAttachment, error) {
-	value, err := a.queries.GetAttachmentByID(ctx, toSQLGetAnnouncementAttachmentByIDParams(params))
+	value, err := a.queries.db.GetAnnouncementAttachmentByID(ctx, toSQLGetAnnouncementAttachmentByIDParams(params))
 	return fromSQLAnnouncementAttachment(value), err
 }
 
 func (a *persistenceAdapter) UpdateAttachment(ctx context.Context, params UpdateAnnouncementAttachmentParams) (AnnouncementAttachment, error) {
-	value, err := a.queries.UpdateAttachment(ctx, toSQLUpdateAnnouncementAttachmentParams(params))
+	value, err := a.queries.db.UpdateAnnouncementAttachment(ctx, toSQLUpdateAnnouncementAttachmentParams(params))
 	return fromSQLAnnouncementAttachment(value), err
 }
 
 func (a *persistenceAdapter) SoftDeleteAttachment(ctx context.Context, params SoftDeleteAnnouncementAttachmentParams) (AnnouncementAttachment, error) {
-	value, err := a.queries.SoftDeleteAttachment(ctx, toSQLSoftDeleteAnnouncementAttachmentParams(params))
+	value, err := a.queries.db.SoftDeleteAnnouncementAttachment(ctx, toSQLSoftDeleteAnnouncementAttachmentParams(params))
 	return fromSQLAnnouncementAttachment(value), err
 }
 
@@ -96,7 +96,7 @@ func (a *persistenceAdapter) SoftDelete(ctx context.Context, id uuid.UUID, delet
 
 // StatusIncludingDeleted implements DeletedStatusReader.
 func (a *persistenceAdapter) StatusIncludingDeleted(ctx context.Context, id uuid.UUID) (AnnouncementStatus, error) {
-	status, err := a.queries.StatusIncludingDeleted(ctx, id)
+	status, err := a.queries.db.GetAnnouncementStatusAnyState(ctx, id)
 	return AnnouncementStatus(status), err
 }
 
@@ -106,7 +106,7 @@ func (a *persistenceAdapter) Restore(ctx context.Context, id uuid.UUID, updatedB
 }
 
 func (a *persistenceAdapter) ListAdmin(ctx context.Context, params ListAnnouncementsAdminParams) ([]Announcement, error) {
-	value, err := a.queries.ListAdmin(ctx, toSQLListAnnouncementsAdminParams(params))
+	value, err := a.queries.db.ListAnnouncementsAdmin(ctx, toSQLListAnnouncementsAdminParams(params))
 	if value == nil {
 		return nil, err
 	}
@@ -118,11 +118,11 @@ func (a *persistenceAdapter) ListAdmin(ctx context.Context, params ListAnnouncem
 }
 
 func (a *persistenceAdapter) CountAdmin(ctx context.Context) (int64, error) {
-	return a.queries.CountAdmin(ctx)
+	return a.queries.db.CountAnnouncementsAdmin(ctx)
 }
 
 func (a *persistenceAdapter) ListByStatus(ctx context.Context, params ListAnnouncementsByStatusParams) ([]Announcement, error) {
-	value, err := a.queries.ListByStatus(ctx, toSQLListAnnouncementsByStatusParams(params))
+	value, err := a.queries.db.ListAnnouncementsByStatus(ctx, toSQLListAnnouncementsByStatusParams(params))
 	if value == nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func (a *persistenceAdapter) CountByStatus(ctx context.Context, status Announcem
 }
 
 func (a *persistenceAdapter) SearchAdmin(ctx context.Context, params SearchAnnouncementsAdminParams) ([]Announcement, error) {
-	value, err := a.queries.SearchAdmin(ctx, toSQLSearchAnnouncementsAdminParams(params))
+	value, err := a.queries.db.SearchAnnouncementsAdmin(ctx, toSQLSearchAnnouncementsAdminParams(params))
 	if value == nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (a *persistenceAdapter) CountSearchAdmin(ctx context.Context, search string
 }
 
 func (a *persistenceAdapter) ListActivePublished(ctx context.Context, params ListActivePublishedAnnouncementsParams) ([]Announcement, error) {
-	value, err := a.queries.ListActivePublished(ctx, toSQLListActivePublishedAnnouncementsParams(params))
+	value, err := a.queries.db.ListActivePublishedAnnouncements(ctx, toSQLListActivePublishedAnnouncementsParams(params))
 	if value == nil {
 		return nil, err
 	}
@@ -166,11 +166,11 @@ func (a *persistenceAdapter) ListActivePublished(ctx context.Context, params Lis
 }
 
 func (a *persistenceAdapter) CountActivePublished(ctx context.Context) (int64, error) {
-	return a.queries.CountActivePublished(ctx)
+	return a.queries.db.CountActivePublishedAnnouncements(ctx)
 }
 
 func (a *persistenceAdapter) ListCreatedByUser(ctx context.Context, params ListAnnouncementsCreatedByUserParams) ([]Announcement, error) {
-	value, err := a.queries.ListCreatedByUser(ctx, toSQLListAnnouncementsCreatedByUserParams(params))
+	value, err := a.queries.db.ListAnnouncementsCreatedByUser(ctx, toSQLListAnnouncementsCreatedByUserParams(params))
 	if value == nil {
 		return nil, err
 	}
@@ -182,11 +182,11 @@ func (a *persistenceAdapter) ListCreatedByUser(ctx context.Context, params ListA
 }
 
 func (a *persistenceAdapter) CountCreatedByUser(ctx context.Context, userID uuid.UUID) (int64, error) {
-	return a.queries.CountCreatedByUser(ctx, userID)
+	return a.queries.db.CountAnnouncementsCreatedByUser(ctx, userID)
 }
 
 func (a *persistenceAdapter) ClaimDueScheduled(ctx context.Context, limit int32) ([]Announcement, error) {
-	value, err := a.queries.ClaimDueScheduled(ctx, limit)
+	value, err := a.queries.db.ClaimDueScheduledAnnouncements(ctx, limit)
 	result := make([]Announcement, len(value))
 	for i, item := range value {
 		result[i] = fromSQLAnnouncement(item)
@@ -204,12 +204,12 @@ func (a *persistenceAdapter) ClaimDueNotifications(ctx context.Context, limit in
 }
 
 func (a *persistenceAdapter) CompleteNotifications(ctx context.Context, id uuid.UUID, emailQueued, smsQueued bool) (Announcement, error) {
-	value, err := a.queries.CompleteNotifications(ctx, id, emailQueued, smsQueued)
+	value, err := a.queries.db.CompleteAnnouncementNotifications(ctx, id, emailQueued, smsQueued)
 	return fromSQLAnnouncement(value), err
 }
 
 func (a *persistenceAdapter) SetEmailAttachmentsExcluded(ctx context.Context, id uuid.UUID, excluded bool) error {
-	return a.queries.SetEmailAttachmentsExcluded(ctx, id, excluded)
+	return a.queries.db.SetAnnouncementEmailAttachmentsExcluded(ctx, id, excluded)
 }
 
 func (a *persistenceAdapter) PublishNow(ctx context.Context, id uuid.UUID, publishedBy uuid.UUID) (Announcement, error) {
@@ -218,12 +218,12 @@ func (a *persistenceAdapter) PublishNow(ctx context.Context, id uuid.UUID, publi
 }
 
 func (a *persistenceAdapter) Draft(ctx context.Context, params DraftAnnouncementParams) (Announcement, error) {
-	value, err := a.queries.Draft(ctx, toSQLDraftAnnouncementParams(params))
+	value, err := a.queries.db.DraftAnnouncement(ctx, toSQLDraftAnnouncementParams(params))
 	return fromSQLAnnouncement(value), err
 }
 
 func (a *persistenceAdapter) Schedule(ctx context.Context, params ScheduleAnnouncementParams) (Announcement, error) {
-	value, err := a.queries.Schedule(ctx, toSQLScheduleAnnouncementParams(params))
+	value, err := a.queries.db.ScheduleAnnouncement(ctx, toSQLScheduleAnnouncementParams(params))
 	return fromSQLAnnouncement(value), err
 }
 
@@ -238,7 +238,7 @@ func (a *persistenceAdapter) UnarchiveToDraft(ctx context.Context, id uuid.UUID,
 }
 
 func (a *persistenceAdapter) UpdateStatus(ctx context.Context, params UpdateAnnouncementStatusParams) (Announcement, error) {
-	value, err := a.queries.UpdateStatus(ctx, toSQLUpdateAnnouncementStatusParams(params))
+	value, err := a.queries.db.UpdateAnnouncementStatus(ctx, toSQLUpdateAnnouncementStatusParams(params))
 	return fromSQLAnnouncement(value), err
 }
 
@@ -261,7 +261,7 @@ func (a *persistenceAdapter) ReplaceClientAudience(ctx context.Context, announce
 }
 
 func (a *persistenceAdapter) ListClientAudience(ctx context.Context, announcementID uuid.UUID) ([]uuid.UUID, error) {
-	return a.queries.ListClientAudience(ctx, announcementID)
+	return a.queries.db.ListAnnouncementClients(ctx, announcementID)
 }
 
 func (a *persistenceAdapter) AddRoleAudience(ctx context.Context, announcementID uuid.UUID, roleName string) error {
@@ -273,7 +273,7 @@ func (a *persistenceAdapter) ReplaceRoleAudience(ctx context.Context, announceme
 }
 
 func (a *persistenceAdapter) ListRoleAudience(ctx context.Context, announcementID uuid.UUID) ([]string, error) {
-	return a.queries.ListRoleAudience(ctx, announcementID)
+	return a.queries.db.ListAnnouncementRoles(ctx, announcementID)
 }
 
 func (a *persistenceAdapter) AddUserAudience(ctx context.Context, announcementID uuid.UUID, userID uuid.UUID) error {
@@ -285,7 +285,7 @@ func (a *persistenceAdapter) ReplaceUserAudience(ctx context.Context, announceme
 }
 
 func (a *persistenceAdapter) ListUserAudience(ctx context.Context, announcementID uuid.UUID) ([]uuid.UUID, error) {
-	return a.queries.ListUserAudience(ctx, announcementID)
+	return a.queries.db.ListAnnouncementUsers(ctx, announcementID)
 }
 
 func (a *persistenceAdapter) AddGroupAudience(ctx context.Context, announcementID uuid.UUID, groupID uuid.UUID) error {
@@ -313,7 +313,7 @@ func (a *persistenceAdapter) SaveAudienceSnapshot(ctx context.Context, announcem
 }
 
 func (a *persistenceAdapter) ListForClient(ctx context.Context, params ListAnnouncementsForClientParams) ([]Announcement, error) {
-	value, err := a.queries.ListForClient(ctx, toSQLListAnnouncementsForClientParams(params))
+	value, err := a.queries.db.ListAnnouncementsForClient(ctx, toSQLListAnnouncementsForClientParams(params))
 	if value == nil {
 		return nil, err
 	}
@@ -325,7 +325,7 @@ func (a *persistenceAdapter) ListForClient(ctx context.Context, params ListAnnou
 }
 
 func (a *persistenceAdapter) ListForRole(ctx context.Context, params ListAnnouncementsForRoleParams) ([]Announcement, error) {
-	value, err := a.queries.ListForRole(ctx, toSQLListAnnouncementsForRoleParams(params))
+	value, err := a.queries.db.ListAnnouncementsForRole(ctx, toSQLListAnnouncementsForRoleParams(params))
 	if value == nil {
 		return nil, err
 	}
@@ -337,7 +337,7 @@ func (a *persistenceAdapter) ListForRole(ctx context.Context, params ListAnnounc
 }
 
 func (a *persistenceAdapter) ListForUser(ctx context.Context, params ListAnnouncementsForUserParams) ([]Announcement, error) {
-	value, err := a.queries.ListForUser(ctx, toSQLListAnnouncementsForUserParams(params))
+	value, err := a.queries.db.ListAnnouncementsForUser(ctx, toSQLListAnnouncementsForUserParams(params))
 	if value == nil {
 		return nil, err
 	}
@@ -361,6 +361,6 @@ func (a *persistenceAdapter) ListPublicAnnouncements(ctx context.Context, limit 
 }
 
 func (a *persistenceAdapter) GetStats(ctx context.Context) (GetAnnouncementStatsRow, error) {
-	value, err := a.queries.GetStats(ctx)
+	value, err := a.queries.db.GetAnnouncementStats(ctx)
 	return fromSQLGetAnnouncementStatsRow(value), err
 }

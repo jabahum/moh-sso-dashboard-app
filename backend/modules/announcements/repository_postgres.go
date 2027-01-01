@@ -49,42 +49,6 @@ func (r *announcementsRepository) execTx(
 // Core CRUD
 // ---------------------------------
 
-func (r *announcementsRepository) Create(
-	ctx context.Context,
-	params db.CreateAnnouncementParams,
-) (db.Announcement, error) {
-	item, err := r.db.CreateAnnouncement(ctx, params)
-	if err != nil {
-		return db.Announcement{}, fmt.Errorf("create announcement: %w", err)
-	}
-
-	return item, nil
-}
-
-func (r *announcementsRepository) GetByID(
-	ctx context.Context,
-	id uuid.UUID,
-) (db.Announcement, error) {
-	item, err := r.db.GetAnnouncementByID(ctx, id)
-	if err != nil {
-		return db.Announcement{}, fmt.Errorf("get announcement by id: %w", err)
-	}
-
-	return item, nil
-}
-
-func (r *announcementsRepository) Update(
-	ctx context.Context,
-	params db.UpdateAnnouncementParams,
-) (db.Announcement, error) {
-	item, err := r.db.UpdateAnnouncement(ctx, params)
-	if err != nil {
-		return db.Announcement{}, fmt.Errorf("update announcement: %w", err)
-	}
-
-	return item, nil
-}
-
 func (r *announcementsRepository) rawDB() (*sql.DB, error) {
 	if r == nil || r.db == nil {
 		return nil, fmt.Errorf("announcement repository database is nil")
@@ -94,18 +58,6 @@ func (r *announcementsRepository) rawDB() (*sql.DB, error) {
 		return nil, fmt.Errorf("announcement repository store does not expose raw database")
 	}
 	return store.DB(), nil
-}
-
-func (r *announcementsRepository) MarkSMSNotificationQueued(
-	ctx context.Context,
-	id uuid.UUID,
-) (db.Announcement, error) {
-	item, err := r.db.MarkAnnouncementSMSNotificationQueued(ctx, id)
-	if err != nil {
-		return db.Announcement{}, fmt.Errorf("mark announcement sms notification queued: %w", err)
-	}
-
-	return item, nil
 }
 
 func (r *announcementsRepository) ListSMSRecipientsForUsers(
@@ -174,90 +126,6 @@ func (r *announcementsRepository) ListSMSRecipientsForUsers(
 	return recipients, nil
 }
 
-func (r *announcementsRepository) CreateAttachment(
-	ctx context.Context,
-	params db.CreateAnnouncementAttachmentParams,
-) (db.AnnouncementAttachment, error) {
-	item, err := r.db.CreateAnnouncementAttachment(ctx, params)
-	if err != nil {
-		return db.AnnouncementAttachment{}, fmt.Errorf("create announcement attachment: %w", err)
-	}
-
-	return item, nil
-}
-
-func (r *announcementsRepository) ListAttachmentsByAnnouncementID(
-	ctx context.Context,
-	announcementID uuid.UUID,
-) ([]db.AnnouncementAttachment, error) {
-	items, err := r.db.ListAnnouncementAttachmentsByAnnouncementID(ctx, announcementID)
-	if err != nil {
-		return nil, fmt.Errorf("list announcement attachments: %w", err)
-	}
-
-	return items, nil
-}
-
-func (r *announcementsRepository) ListEmailAttachments(
-	ctx context.Context,
-	announcementID uuid.UUID,
-) ([]db.AnnouncementAttachment, error) {
-	items, err := r.db.ListAnnouncementEmailAttachments(ctx, announcementID)
-	if err != nil {
-		return nil, fmt.Errorf("list announcement email attachments: %w", err)
-	}
-
-	return items, nil
-}
-
-func (r *announcementsRepository) CountAttachments(
-	ctx context.Context,
-	announcementID uuid.UUID,
-) (int64, error) {
-	count, err := r.db.CountAnnouncementAttachments(ctx, announcementID)
-	if err != nil {
-		return 0, fmt.Errorf("count announcement attachments: %w", err)
-	}
-
-	return count, nil
-}
-
-func (r *announcementsRepository) GetAttachmentByID(
-	ctx context.Context,
-	params db.GetAnnouncementAttachmentByIDParams,
-) (db.AnnouncementAttachment, error) {
-	item, err := r.db.GetAnnouncementAttachmentByID(ctx, params)
-	if err != nil {
-		return db.AnnouncementAttachment{}, fmt.Errorf("get announcement attachment: %w", err)
-	}
-
-	return item, nil
-}
-
-func (r *announcementsRepository) UpdateAttachment(
-	ctx context.Context,
-	params db.UpdateAnnouncementAttachmentParams,
-) (db.AnnouncementAttachment, error) {
-	item, err := r.db.UpdateAnnouncementAttachment(ctx, params)
-	if err != nil {
-		return db.AnnouncementAttachment{}, fmt.Errorf("update announcement attachment: %w", err)
-	}
-
-	return item, nil
-}
-
-func (r *announcementsRepository) SoftDeleteAttachment(
-	ctx context.Context,
-	params db.SoftDeleteAnnouncementAttachmentParams,
-) (db.AnnouncementAttachment, error) {
-	item, err := r.db.SoftDeleteAnnouncementAttachment(ctx, params)
-	if err != nil {
-		return db.AnnouncementAttachment{}, fmt.Errorf("delete announcement attachment: %w", err)
-	}
-
-	return item, nil
-}
-
 func (r *announcementsRepository) SoftDelete(
 	ctx context.Context,
 	id uuid.UUID,
@@ -272,10 +140,6 @@ func (r *announcementsRepository) SoftDelete(
 	}
 
 	return nil
-}
-
-func (r *announcementsRepository) StatusIncludingDeleted(ctx context.Context, id uuid.UUID) (db.AnnouncementStatus, error) {
-	return r.db.GetAnnouncementStatusAnyState(ctx, id)
 }
 
 func (r *announcementsRepository) Restore(
@@ -298,41 +162,6 @@ func (r *announcementsRepository) Restore(
 // Listing / search
 // ---------------------------------
 
-func (r *announcementsRepository) ListAdmin(
-	ctx context.Context,
-	params db.ListAnnouncementsAdminParams,
-) ([]db.Announcement, error) {
-	items, err := r.db.ListAnnouncementsAdmin(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("list announcements admin: %w", err)
-	}
-
-	return items, nil
-}
-
-func (r *announcementsRepository) CountAdmin(
-	ctx context.Context,
-) (int64, error) {
-	count, err := r.db.CountAnnouncementsAdmin(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("count announcements admin: %w", err)
-	}
-
-	return count, nil
-}
-
-func (r *announcementsRepository) ListByStatus(
-	ctx context.Context,
-	params db.ListAnnouncementsByStatusParams,
-) ([]db.Announcement, error) {
-	items, err := r.db.ListAnnouncementsByStatus(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("list announcements by status: %w", err)
-	}
-
-	return items, nil
-}
-
 func (r *announcementsRepository) CountByStatus(
 	ctx context.Context,
 	status AnnouncementStatus,
@@ -343,18 +172,6 @@ func (r *announcementsRepository) CountByStatus(
 	}
 
 	return count, nil
-}
-
-func (r *announcementsRepository) SearchAdmin(
-	ctx context.Context,
-	params db.SearchAnnouncementsAdminParams,
-) ([]db.Announcement, error) {
-	items, err := r.db.SearchAnnouncementsAdmin(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("search announcements admin: %w", err)
-	}
-
-	return items, nil
 }
 
 func (r *announcementsRepository) CountSearchAdmin(
@@ -375,69 +192,6 @@ func (r *announcementsRepository) CountSearchAdmin(
 	return count, nil
 }
 
-func (r *announcementsRepository) ListActivePublished(
-	ctx context.Context,
-	params db.ListActivePublishedAnnouncementsParams,
-) ([]db.Announcement, error) {
-	items, err := r.db.ListActivePublishedAnnouncements(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("list active published announcements: %w", err)
-	}
-
-	return items, nil
-}
-
-func (r *announcementsRepository) CountActivePublished(
-	ctx context.Context,
-) (int64, error) {
-	count, err := r.db.CountActivePublishedAnnouncements(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("count active published announcements: %w", err)
-	}
-
-	return count, nil
-}
-
-func (r *announcementsRepository) ListCreatedByUser(
-	ctx context.Context,
-	params db.ListAnnouncementsCreatedByUserParams,
-) ([]db.Announcement, error) {
-	items, err := r.db.ListAnnouncementsCreatedByUser(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("list announcements created by user: %w", err)
-	}
-
-	return items, nil
-}
-
-func (r *announcementsRepository) CountCreatedByUser(
-	ctx context.Context,
-	userID uuid.UUID,
-) (int64, error) {
-	count, err := r.db.CountAnnouncementsCreatedByUser(ctx, userID)
-	if err != nil {
-		return 0, fmt.Errorf("count announcements created by user: %w", err)
-	}
-
-	return count, nil
-}
-
-// ---------------------------------
-// Lifecycle actions
-// ---------------------------------
-
-func (r *announcementsRepository) ClaimDueScheduled(
-	ctx context.Context,
-	limit int32,
-) ([]db.Announcement, error) {
-	items, err := r.db.ClaimDueScheduledAnnouncements(ctx, limit)
-	if err != nil {
-		return nil, fmt.Errorf("claim due scheduled announcements: %w", err)
-	}
-
-	return items, nil
-}
-
 func (r *announcementsRepository) ClaimDueNotifications(
 	ctx context.Context,
 	limit int32,
@@ -448,26 +202,6 @@ func (r *announcementsRepository) ClaimDueNotifications(
 		return nil, fmt.Errorf("claim due announcement notifications: %w", err)
 	}
 	return items, nil
-}
-
-func (r *announcementsRepository) CompleteNotifications(
-	ctx context.Context,
-	id uuid.UUID,
-	emailQueued bool,
-	smsQueued bool,
-) (db.Announcement, error) {
-	item, err := r.db.CompleteAnnouncementNotifications(ctx, id, emailQueued, smsQueued)
-	if err != nil {
-		return db.Announcement{}, fmt.Errorf("complete announcement notifications: %w", err)
-	}
-	return item, nil
-}
-
-func (r *announcementsRepository) SetEmailAttachmentsExcluded(ctx context.Context, id uuid.UUID, excluded bool) error {
-	if err := r.db.SetAnnouncementEmailAttachmentsExcluded(ctx, id, excluded); err != nil {
-		return fmt.Errorf("set announcement email attachments excluded: %w", err)
-	}
-	return nil
 }
 
 func (r *announcementsRepository) PublishNow(
@@ -481,30 +215,6 @@ func (r *announcementsRepository) PublishNow(
 	})
 	if err != nil {
 		return db.Announcement{}, fmt.Errorf("publish announcement: %w", err)
-	}
-
-	return item, nil
-}
-
-func (r *announcementsRepository) Draft(
-	ctx context.Context,
-	params db.DraftAnnouncementParams,
-) (db.Announcement, error) {
-	item, err := r.db.DraftAnnouncement(ctx, params)
-	if err != nil {
-		return db.Announcement{}, fmt.Errorf("draft announcement: %w", err)
-	}
-
-	return item, nil
-}
-
-func (r *announcementsRepository) Schedule(
-	ctx context.Context,
-	params db.ScheduleAnnouncementParams,
-) (db.Announcement, error) {
-	item, err := r.db.ScheduleAnnouncement(ctx, params)
-	if err != nil {
-		return db.Announcement{}, fmt.Errorf("schedule announcement: %w", err)
 	}
 
 	return item, nil
@@ -537,18 +247,6 @@ func (r *announcementsRepository) UnarchiveToDraft(
 	})
 	if err != nil {
 		return db.Announcement{}, fmt.Errorf("unarchive announcement to draft: %w", err)
-	}
-
-	return item, nil
-}
-
-func (r *announcementsRepository) UpdateStatus(
-	ctx context.Context,
-	params db.UpdateAnnouncementStatusParams,
-) (db.Announcement, error) {
-	item, err := r.db.UpdateAnnouncementStatus(ctx, params)
-	if err != nil {
-		return db.Announcement{}, fmt.Errorf("update announcement status: %w", err)
 	}
 
 	return item, nil
@@ -638,18 +336,6 @@ func (r *announcementsRepository) ReplaceClientAudience(
 	return nil
 }
 
-func (r *announcementsRepository) ListClientAudience(
-	ctx context.Context,
-	announcementID uuid.UUID,
-) ([]uuid.UUID, error) {
-	items, err := r.db.ListAnnouncementClients(ctx, announcementID)
-	if err != nil {
-		return nil, fmt.Errorf("list client audience: %w", err)
-	}
-
-	return items, nil
-}
-
 func (r *announcementsRepository) AddRoleAudience(
 	ctx context.Context,
 	announcementID uuid.UUID,
@@ -694,18 +380,6 @@ func (r *announcementsRepository) ReplaceRoleAudience(
 	return nil
 }
 
-func (r *announcementsRepository) ListRoleAudience(
-	ctx context.Context,
-	announcementID uuid.UUID,
-) ([]string, error) {
-	items, err := r.db.ListAnnouncementRoles(ctx, announcementID)
-	if err != nil {
-		return nil, fmt.Errorf("list role audience: %w", err)
-	}
-
-	return items, nil
-}
-
 func (r *announcementsRepository) AddUserAudience(
 	ctx context.Context,
 	announcementID uuid.UUID,
@@ -748,18 +422,6 @@ func (r *announcementsRepository) ReplaceUserAudience(
 	}
 
 	return nil
-}
-
-func (r *announcementsRepository) ListUserAudience(
-	ctx context.Context,
-	announcementID uuid.UUID,
-) ([]uuid.UUID, error) {
-	items, err := r.db.ListAnnouncementUsers(ctx, announcementID)
-	if err != nil {
-		return nil, fmt.Errorf("list user audience: %w", err)
-	}
-
-	return items, nil
 }
 
 func (r *announcementsRepository) AddGroupAudience(
@@ -965,42 +627,6 @@ func (r *announcementsRepository) SaveAudienceSnapshot(
 // End-user targeting queries
 // ---------------------------------
 
-func (r *announcementsRepository) ListForClient(
-	ctx context.Context,
-	params db.ListAnnouncementsForClientParams,
-) ([]db.Announcement, error) {
-	items, err := r.db.ListAnnouncementsForClient(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("list announcements for client: %w", err)
-	}
-
-	return items, nil
-}
-
-func (r *announcementsRepository) ListForRole(
-	ctx context.Context,
-	params db.ListAnnouncementsForRoleParams,
-) ([]db.Announcement, error) {
-	items, err := r.db.ListAnnouncementsForRole(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("list announcements for role: %w", err)
-	}
-
-	return items, nil
-}
-
-func (r *announcementsRepository) ListForUser(
-	ctx context.Context,
-	params db.ListAnnouncementsForUserParams,
-) ([]db.Announcement, error) {
-	items, err := r.db.ListAnnouncementsForUser(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("list announcements for user: %w", err)
-	}
-
-	return items, nil
-}
-
 func (r *announcementsRepository) ListPublicAnnouncements(
 	ctx context.Context,
 	limit int32,
@@ -1010,26 +636,4 @@ func (r *announcementsRepository) ListPublicAnnouncements(
 		Limit:  limit,
 		Offset: offset,
 	})
-}
-
-func (r *announcementsRepository) MarkEmailNotificationSent(
-	ctx context.Context,
-	id uuid.UUID,
-) (db.Announcement, error) {
-	return r.db.MarkAnnouncementEmailNotificationSent(ctx, id)
-}
-
-// ---------------------------------
-// Reporting
-// ---------------------------------
-
-func (r *announcementsRepository) GetStats(
-	ctx context.Context,
-) (db.GetAnnouncementStatsRow, error) {
-	stats, err := r.db.GetAnnouncementStats(ctx)
-	if err != nil {
-		return db.GetAnnouncementStatsRow{}, fmt.Errorf("get announcement stats: %w", err)
-	}
-
-	return stats, nil
 }

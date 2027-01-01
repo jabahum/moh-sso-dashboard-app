@@ -22,7 +22,11 @@ Local/unversioned consumers report `dev`.
 - Create and update refuse an expiry that is not after the publish time, and an
   update that would leave an announcement scheduled without a publish time.
 - Unticking SMS clears the SMS text.
-- Unused mappers and test helpers removed.
+- Unused mappers and test helpers removed, and 34 repository methods that only
+  passed calls through to the queries are gone; the adapter calls the queries
+  directly. Errors from those calls no longer carry the extra description.
+- New test: for every audience type, the people who see an announcement in
+  their feed are the people emailed about it.
 - The PostgreSQL package check now runs against the portal's migrations rather
   than a copy of them, and fails when a new announcement migration is not
   listed.
