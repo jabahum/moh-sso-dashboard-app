@@ -12,9 +12,14 @@ export type EmailAttachment = {
   inline?: boolean;
 };
 
+/** An attachment sent with a new email: the file's bytes, base64-encoded. */
+export type EmailAttachmentInput = Omit<EmailAttachment, "path">;
+
+/**
+ * An email written in the admin console. The portal sets the sender, reply-to
+ * address, headers and metadata itself.
+ */
 export type SendEmailRequest = {
-  id?: string;
-  from?: EmailAddress;
   to?: EmailAddress[];
   to_groups?: string[];
   to_group_paths?: string[];
@@ -22,16 +27,19 @@ export type SendEmailRequest = {
   include_health_context_descendants?: boolean;
   cc?: EmailAddress[];
   bcc?: EmailAddress[];
-  reply_to?: EmailAddress[];
   subject: string;
   text_body?: string;
   html_body?: string;
   template_name?: string;
   template_data?: Record<string, unknown>;
-  attachments?: EmailAttachment[];
-  headers?: Record<string, string>;
-  metadata?: Record<string, string>;
+  attachments?: EmailAttachmentInput[];
   scheduled_at?: string;
+};
+
+export type SendEmailResponse = {
+  message: string;
+  /** How many people the email was sent or queued for. */
+  recipient_count?: number;
 };
 
 export type EmailRecipientPreviewRequest = {
@@ -65,6 +73,8 @@ export type EmailMessage = {
   metadata?: Record<string, string>;
   scheduled_at?: string | null;
   attachment_count?: number;
+  /** The email carries a private link; its body is not shown. */
+  content_hidden?: boolean;
 };
 
 export type EmailOutboxItemResponse = {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
@@ -53,8 +52,12 @@ func TestReportEmailAdapterPreservesOutboxAttachment(t *testing.T) {
 	if err != nil || len(attachments) != 1 || string(attachments[0].Data) != "%PDF-1.7" {
 		t.Fatalf("outbox attachment lost: %+v, %v", attachments, err)
 	}
-	if restored.Subject != message.Subject || restored.TextBody != message.TextBody || restored.HTMLBody != message.HTMLBody || !reflect.DeepEqual(restored.Metadata, message.Metadata) || restored.To[0].Name != "Recipient" {
+	if restored.Subject != message.Subject || restored.TextBody != message.TextBody || restored.HTMLBody != message.HTMLBody || restored.Metadata["report_execution_id"] != message.Metadata["report_execution_id"] || restored.To[0].Name != "Recipient" {
 		t.Fatalf("message fields lost: %+v", restored)
+	}
+	// The download link works without signing in, so the outbox hides it.
+	if !model.MessageIsPrivate(restored.Metadata) {
+		t.Fatalf("report email not marked private: %v", restored.Metadata)
 	}
 	capture.err = errors.New("outbox unavailable")
 	if err := adapter.Queue(context.Background(), message); !errors.Is(err, capture.err) {

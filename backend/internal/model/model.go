@@ -685,3 +685,14 @@ type Message struct {
 	Metadata     map[string]string `json:"metadata,omitempty"`
 	ScheduledAt  *time.Time        `json:"scheduled_at,omitempty"`
 }
+
+// MessagePrivateKey marks, in a message's metadata, an email that carries a
+// link working without signing in (an account confirmation or a report
+// download). The email outbox hides such an email's content from the admins
+// who can read the outbox, and clears it once the email is sent.
+const MessagePrivateKey = "private"
+
+// MessageIsPrivate reports whether the email is marked with MessagePrivateKey.
+func MessageIsPrivate(metadata map[string]string) bool {
+	return metadata[MessagePrivateKey] == "true"
+}

@@ -2561,8 +2561,6 @@ components:
           type: string
         inline:
           type: boolean
-        path:
-          type: string
       type: object
     email.EmailAttachmentResponse:
       properties:
@@ -2594,6 +2592,8 @@ components:
           items:
             $ref: '#/components/schemas/email.EmailAddressResponse'
           type: array
+        content_hidden:
+          type: boolean
         from:
           allOf:
             - $ref: '#/components/schemas/email.EmailAddressResponse'
@@ -2663,6 +2663,9 @@ components:
       properties:
         message:
           type: string
+        recipient_count:
+          format: int64
+          type: integer
       type: object
     email.OutboxMessageResponse:
       properties:
@@ -2720,28 +2723,10 @@ components:
           items:
             $ref: '#/components/schemas/email.EmailAddressRequest'
           type: array
-        from:
-          allOf:
-            - $ref: '#/components/schemas/email.EmailAddressRequest'
-          nullable: true
-        headers:
-          additionalProperties:
-            type: string
-          type: object
         html_body:
-          type: string
-        id:
           type: string
         include_health_context_descendants:
           type: boolean
-        metadata:
-          additionalProperties:
-            type: string
-          type: object
-        reply_to:
-          items:
-            $ref: '#/components/schemas/email.EmailAddressRequest'
-          type: array
         scheduled_at:
           nullable: true
           type: string
@@ -38604,6 +38589,27 @@ paths:
               $ref: '#/components/schemas/email.SendEmailRequest'
         required: true
       responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/email.MessageResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: OK
         "202":
           content:
             application/json:
@@ -38767,6 +38773,27 @@ paths:
                   - data
                 type: object
           description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $ref: '#/components/schemas/email.MessageResponse'
+                  meta:
+                    properties:
+                      requestId:
+                        type: string
+                    type: object
+                  success:
+                    enum:
+                      - true
+                    type: boolean
+                required:
+                  - success
+                  - data
+                type: object
+          description: Accepted
         "400":
           content:
             application/json:

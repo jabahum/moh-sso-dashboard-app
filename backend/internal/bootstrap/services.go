@@ -124,6 +124,7 @@ func buildServices(deps serviceDependencies) services {
 	emailFeatureService := emailfeature.NewService(emailService, deps.Repositories.Email)
 	emailFeatureService.SetRBACRepository(deps.Repositories.RBAC)
 	emailFeatureService.SetUserRepository(deps.Repositories.Users)
+	emailFeatureService.SetAttachmentStore(deps.Config, deps.Store)
 
 	reportSchedulerService := reportschedulerfeature.NewService(
 		reportschedulerfeature.NewRepository(deps.Databases.Primary),

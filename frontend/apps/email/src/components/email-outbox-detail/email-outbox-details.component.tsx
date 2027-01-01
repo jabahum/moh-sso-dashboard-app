@@ -38,6 +38,9 @@ function getSubject(email?: EmailOutboxItem | null) {
 }
 
 function getBody(email?: EmailOutboxItem | null) {
+  if (email?.message?.content_hidden) {
+    return "Hidden: this email carries a private link for its recipient only.";
+  }
   return email?.message?.html_body || email?.message?.text_body || "No message body available.";
 }
 

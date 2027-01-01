@@ -6,13 +6,6 @@
   width: 100%;
 }
 
-.email-form__path-attachment {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 1rem;
-  align-items: end;
-}
-
 .email-form__attachments {
   display: grid;
   gap: 0.75rem;

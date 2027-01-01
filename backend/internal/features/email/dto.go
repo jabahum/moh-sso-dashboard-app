@@ -10,15 +10,14 @@ type EmailAddressRequest struct {
 type EmailAttachmentRequest struct {
 	FileName    string `json:"file_name"`
 	ContentType string `json:"content_type,omitempty"`
-	Path        string `json:"path,omitempty"`
 	DataBase64  string `json:"data_base64,omitempty"`
 	ContentID   string `json:"content_id,omitempty"`
 	Inline      bool   `json:"inline,omitempty"`
 }
 
+// SendEmailRequest is an email written in the admin console. The sender,
+// reply-to address, headers and metadata are set by the portal.
 type SendEmailRequest struct {
-	ID                              string                   `json:"id,omitempty"`
-	From                            *EmailAddressRequest     `json:"from,omitempty"`
 	To                              []EmailAddressRequest    `json:"to,omitempty"`
 	ToGroups                        []string                 `json:"to_groups,omitempty"`
 	ToGroupPaths                    []string                 `json:"to_group_paths,omitempty"`
@@ -26,15 +25,12 @@ type SendEmailRequest struct {
 	IncludeHealthContextDescendants bool                     `json:"include_health_context_descendants,omitempty"`
 	Cc                              []EmailAddressRequest    `json:"cc,omitempty"`
 	Bcc                             []EmailAddressRequest    `json:"bcc,omitempty"`
-	ReplyTo                         []EmailAddressRequest    `json:"reply_to,omitempty"`
 	Subject                         string                   `json:"subject" binding:"required"`
 	TextBody                        string                   `json:"text_body,omitempty"`
 	HTMLBody                        string                   `json:"html_body,omitempty"`
 	TemplateName                    string                   `json:"template_name,omitempty"`
 	TemplateData                    map[string]any           `json:"template_data,omitempty"`
 	Attachments                     []EmailAttachmentRequest `json:"attachments,omitempty"`
-	Headers                         map[string]string        `json:"headers,omitempty"`
-	Metadata                        map[string]string        `json:"metadata,omitempty"`
 	ScheduledAt                     *string                  `json:"scheduled_at,omitempty"`
 }
 
@@ -52,6 +48,8 @@ type EmailRecipientPreviewResponse struct {
 
 type MessageResponse struct {
 	Message string `json:"message"`
+	// RecipientCount is how many people the email was sent or queued for.
+	RecipientCount int `json:"recipient_count,omitempty"`
 }
 
 type EmailAddressResponse struct {
@@ -68,6 +66,9 @@ type EmailAttachmentResponse struct {
 }
 
 type EmailMessageResponse struct {
+	// ContentHidden is true for an email carrying a private link (an account
+	// confirmation or a report download): its body is not returned.
+	ContentHidden   bool                      `json:"content_hidden,omitempty"`
 	ID              string                    `json:"id,omitempty"`
 	From            *EmailAddressResponse     `json:"from,omitempty"`
 	To              []EmailAddressResponse    `json:"to"`

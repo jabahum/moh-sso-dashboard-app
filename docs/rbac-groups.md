@@ -159,7 +159,7 @@ Role audiences (`SPECIFIC_ROLES`, and `ADMINS_ONLY`, which means `admin` or `sup
 
 Deleting an announcement withdraws its email and SMS that have not been sent yet, including emails still waiting in the email outbox (shown as `CANCELLED`). Messages already sent, or being sent at that moment, cannot be recalled.
 
-Direct admin email also supports group recipients. Admins can select groups instead of manually entering every address. The backend expands selected group IDs or group paths into email recipients before sending or queueing the message.
+Direct admin email also supports group recipients. Admins can select groups instead of manually entering every address. The backend expands selected group IDs or group paths into people and queues one copy for each person, addressed to them alone, so nobody sees the other recipients. The console shows how many people the email will reach and asks for confirmation before queueing it.
 
 Operational notes:
 
