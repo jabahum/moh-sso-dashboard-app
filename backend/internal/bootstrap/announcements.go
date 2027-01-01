@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/moh-sso-dashboard/internal/config"
 	emailutil "github.com/moh-sso-dashboard/internal/email"
 	"github.com/moh-sso-dashboard/internal/keycloak"
 	models "github.com/moh-sso-dashboard/internal/model"
@@ -54,15 +55,7 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 	)
 	groups := deps.Repositories.RBAC
 	cfg := deps.Config
-	settings := &a.Settings{}
-	settings.SMS.Enabled, settings.SMS.MaxLength = cfg.SMS.Enabled, cfg.SMS.MaxLength
-	settings.Announcement.MaxAttachments, settings.Announcement.MaxAttachmentBytes = cfg.Announcement.MaxAttachments, cfg.Announcement.MaxAttachmentBytes
-	settings.Announcement.AllowedAttachmentTypes = cfg.Announcement.AllowedAttachmentTypes
-	settings.Email.AllowedAttachmentTypes = cfg.Email.AllowedAttachmentTypes
-	settings.Notification.PlatformName, settings.Notification.SystemAdminName = cfg.Notification.PlatformName, cfg.Notification.SystemAdminName
-	settings.Notification.SystemAdminEmail, settings.Notification.AdminDashboardURL = cfg.Notification.SystemAdminEmail, cfg.Notification.AdminDashboardURL
-	settings.StorageProvider, settings.AppBaseURL = cfg.StorageProvider, cfg.AppBaseURL
-	settings.FrontendBaseURL, settings.FrontendRedirectURI = cfg.FrontendBaseURL, cfg.FrontendRedirectURI
+	settings := announcementSettings(cfg)
 
 	platform := modulePlatform(deps)
 	actorClients := newActorClientCache(func(ctx context.Context, id string) ([]keycloak.UserClientRoleAssignment, error) {
@@ -216,4 +209,20 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 		panic(err)
 	}
 	return module
+}
+
+// announcementSettings gives the announcements module the portal settings it
+// reads.
+func announcementSettings(cfg *config.Config) *a.Settings {
+	settings := &a.Settings{}
+	settings.SMS.Enabled, settings.SMS.MaxLength = cfg.SMS.Enabled, cfg.SMS.MaxLength
+	settings.SMS.RequireVerifiedPhone = cfg.SMS.RequireVerifiedPhone
+	settings.Announcement.MaxAttachments, settings.Announcement.MaxAttachmentBytes = cfg.Announcement.MaxAttachments, cfg.Announcement.MaxAttachmentBytes
+	settings.Announcement.AllowedAttachmentTypes = cfg.Announcement.AllowedAttachmentTypes
+	settings.Email.AllowedAttachmentTypes = cfg.Email.AllowedAttachmentTypes
+	settings.Notification.PlatformName, settings.Notification.SystemAdminName = cfg.Notification.PlatformName, cfg.Notification.SystemAdminName
+	settings.Notification.SystemAdminEmail, settings.Notification.AdminDashboardURL = cfg.Notification.SystemAdminEmail, cfg.Notification.AdminDashboardURL
+	settings.StorageProvider, settings.AppBaseURL = cfg.StorageProvider, cfg.AppBaseURL
+	settings.FrontendBaseURL, settings.FrontendRedirectURI = cfg.FrontendBaseURL, cfg.FrontendRedirectURI
+	return settings
 }
