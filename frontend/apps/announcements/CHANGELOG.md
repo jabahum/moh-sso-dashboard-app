@@ -1,5 +1,28 @@
 # @moh-sso/announcements
 
+## 1.38.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/rbac@1.38.0
+  - @moh-sso/users@1.38.0
+  - @moh-sso/framework@1.39.0
+  - @moh-sso/utils@1.39.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.37.0`.
+
+- Remove announcement API hooks nothing uses (`2324b328`)
+- Keep the announcement feed working and in order; store announcement times with their time zone (`7372afc8`)
+- Show announcement actions only to people who can take them (`9eb5e65a`)
+
 ## 1.37.0
 
 ### Minor Changes
@@ -15,6 +38,7 @@
   - @moh-sso/utils@1.38.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.36.0`.

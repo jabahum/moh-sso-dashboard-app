@@ -1,5 +1,26 @@
 # @moh-sso/email
 
+## 1.38.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/rbac@1.38.0
+  - @moh-sso/framework@1.39.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.37.0`.
+
+- Follow email permissions in the outbox and show server error messages (`f4e8b175`)
+- Admin email: portal-set sender, one copy per person for group emails, private links hidden in the outbox (`6e7b010d`)
+- Find role audiences as tokens carry them and recall unsent announcement sends (`9886f4d2`)
+
 ## 1.37.0
 
 ### Minor Changes
@@ -13,6 +34,7 @@
   - @moh-sso/framework@1.38.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.36.0`.

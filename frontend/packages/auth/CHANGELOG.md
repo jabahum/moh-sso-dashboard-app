@@ -1,5 +1,25 @@
 # @moh-sso/auth
 
+## 1.39.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/api@1.39.0
+  - @moh-sso/config@1.39.0
+  - @moh-sso/state@1.39.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.37.0`.
+
+- Sign people out only when the server says the session ended (`3057e8dd`)
+
 ## 1.38.0
 
 ### Minor Changes
@@ -14,6 +34,7 @@
   - @moh-sso/state@1.38.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.36.0`.
