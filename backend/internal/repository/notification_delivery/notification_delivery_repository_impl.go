@@ -65,26 +65,14 @@ func (r *notificationDeliveryRepository) Create(
 // deliveryBatchSize bounds the rows one INSERT carries.
 const deliveryBatchSize = 500
 
-func (r *notificationDeliveryRepository) CreateBatch(ctx context.Context, notificationID uuid.UUID, deliveries []NewDelivery) error {
-	if len(deliveries) == 0 {
-		return nil
-	}
-	if r.db == nil {
-		return fmt.Errorf("notification delivery repository has no database")
-	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin delivery batch: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
+// InsertDeliveries stores a notification's deliveries inside the caller's
+// transaction, so the notification and its deliveries are stored together.
+func InsertDeliveries(ctx context.Context, tx *sql.Tx, notificationID uuid.UUID, deliveries []NewDelivery) error {
 	for start := 0; start < len(deliveries); start += deliveryBatchSize {
 		end := min(start+deliveryBatchSize, len(deliveries))
 		if err := insertDeliveryRows(ctx, tx, notificationID, deliveries[start:end]); err != nil {
 			return err
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit delivery batch: %w", err)
 	}
 	return nil
 }
@@ -204,6 +192,7 @@ func (r *notificationDeliveryRepository) MarkSentWithProvider(
 			provider_response = $5,
 			updated_at = now()
 		WHERE id = $1
+		  AND status = 'PROCESSING'
 	`, arg.ID, arg.Provider, arg.ProviderMessageID, arg.ProviderStatus, arg.ProviderResponse)
 	if err != nil {
 		return fmt.Errorf("mark notification delivery sent with provider: %w", err)
@@ -242,15 +231,38 @@ func (r *notificationDeliveryRepository) RecallAnnouncement(ctx context.Context,
 	return withdrawn, nil
 }
 
-func (r *notificationDeliveryRepository) Cancel(
-	ctx context.Context,
-	id uuid.UUID,
-) error {
-	if err := r.store.CancelNotificationDelivery(ctx, id); err != nil {
-		return fmt.Errorf("cancel notification delivery: %w", err)
+func (r *notificationDeliveryRepository) Cancel(ctx context.Context, id uuid.UUID) (bool, error) {
+	n, err := r.store.CancelNotificationDelivery(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("cancel notification delivery: %w", err)
 	}
+	return n > 0, nil
+}
 
+func (r *notificationDeliveryRepository) Requeue(ctx context.Context, id uuid.UUID) (bool, error) {
+	n, err := r.store.RequeueNotificationDelivery(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("requeue notification delivery: %w", err)
+	}
+	return n > 0, nil
+}
+
+func (r *notificationDeliveryRepository) Release(ctx context.Context, ids []uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := r.store.ReleaseNotificationDeliveries(ctx, ids); err != nil {
+		return fmt.Errorf("release notification deliveries: %w", err)
+	}
 	return nil
+}
+
+func (r *notificationDeliveryRepository) ResetStuck(ctx context.Context, channel string) (int64, error) {
+	n, err := r.store.ResetStuckNotificationDeliveries(ctx, channel)
+	if err != nil {
+		return 0, fmt.Errorf("reset stuck notification deliveries: %w", err)
+	}
+	return n, nil
 }
 
 func (r *notificationDeliveryRepository) CountPendingByChannel(

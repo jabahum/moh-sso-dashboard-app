@@ -73,10 +73,13 @@ SET
   locked_at = NULL,
   last_error = NULL,
   updated_at = now()
-WHERE id = $1;
+WHERE id = $1
+  AND status = 'PROCESSING';
 
 
 -- name: MarkNotificationDeliveryRetry :exec
+-- The worker's own outcome: it only applies while the worker still holds the
+-- delivery, so it never overwrites a state set in the meantime.
 UPDATE notification_deliveries
 SET
   status = 'RETRY',
@@ -85,7 +88,8 @@ SET
   last_error = $2,
   scheduled_at = now() + ($3::text)::interval,
   updated_at = now()
-WHERE id = $1;
+WHERE id = $1
+  AND status = 'PROCESSING';
 
 
 -- name: MarkNotificationDeliveryFailed :exec
@@ -96,16 +100,73 @@ SET
   locked_at = NULL,
   last_error = $2,
   updated_at = now()
-WHERE id = $1;
+WHERE id = $1
+  AND status = 'PROCESSING';
 
 
--- name: CancelNotificationDelivery :exec
+-- name: CancelNotificationDelivery :execrows
+-- An administrator's cancel. Only a delivery still waiting qualifies: one a
+-- worker is sending cannot be stopped, and one already finished stays as it is.
 UPDATE notification_deliveries
 SET
   status = 'CANCELLED',
   locked_at = NULL,
   updated_at = now()
-WHERE id = $1;
+WHERE id = $1
+  AND status IN ('PENDING', 'RETRY');
+
+
+-- name: RequeueNotificationDelivery :execrows
+-- An administrator's retry: a waiting delivery is sent at once and a FAILED one
+-- is queued again with a fresh set of attempts. A delivery being sent, already
+-- sent or cancelled is left alone, so a retry can never send a message twice
+-- or send one that was withdrawn.
+UPDATE notification_deliveries
+SET
+  status = 'RETRY',
+  attempts = CASE WHEN status = 'FAILED' THEN 0 ELSE attempts END,
+  last_error = 'Manually queued for retry',
+  scheduled_at = now(),
+  locked_at = NULL,
+  updated_at = now()
+WHERE id = $1
+  AND status IN ('PENDING', 'RETRY', 'FAILED');
+
+
+-- name: ReleaseNotificationDeliveries :exec
+-- Hands back deliveries a stopping worker claimed but did not try, without
+-- using an attempt.
+UPDATE notification_deliveries
+SET
+  status = CASE WHEN attempts = 0 THEN 'PENDING' ELSE 'RETRY' END,
+  locked_at = NULL,
+  updated_at = now()
+WHERE id = ANY(sqlc.arg(ids)::uuid[])
+  AND status = 'PROCESSING';
+
+
+-- name: ResetStuckNotificationDeliveries :execrows
+-- Releases deliveries of one channel left PROCESSING by a worker that died
+-- mid-send. An email is queued again, counting the interrupted try as an
+-- attempt. An SMS is marked FAILED instead: it may have gone out already, and
+-- sending it again would text the person twice and cost twice, so an
+-- administrator decides whether to retry it.
+UPDATE notification_deliveries
+SET
+  status = CASE
+    WHEN channel = 'sms' OR attempts + 1 >= max_attempts THEN 'FAILED'
+    ELSE 'RETRY'
+  END,
+  attempts = attempts + 1,
+  last_error = CASE
+    WHEN channel = 'sms' THEN 'Sending was interrupted: the SMS may or may not have gone out, so it is not retried automatically'
+    ELSE 'Sending was interrupted: the worker stopped before finishing'
+  END,
+  locked_at = NULL,
+  updated_at = now()
+WHERE channel = sqlc.arg(channel)
+  AND status = 'PROCESSING'
+  AND COALESCE(locked_at, updated_at) < now() - interval '15 minutes';
 
 
 -- name: CountPendingNotificationDeliveriesByChannel :one

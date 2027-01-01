@@ -36,6 +36,7 @@ import {
   statusTone,
 } from "./console.format";
 import type { NotificationActivityDelivery, NotificationActivityItem } from "./console.types";
+import { isCancellable, isRetryable } from "../delivery-outcome";
 
 export interface ActivityFilters {
   search: string;
@@ -69,14 +70,6 @@ export function DeliveryChip({ delivery }: { delivery: NotificationActivityDeliv
       {channelLabel(delivery.channel)} · {statusLabel(delivery.status)}
     </span>
   );
-}
-
-function canRetry(delivery: NotificationActivityDelivery) {
-  return ["FAILED", "RETRY", "PENDING", "CANCELLED"].includes(delivery.status.toUpperCase());
-}
-
-function canCancel(delivery: NotificationActivityDelivery) {
-  return ["PENDING", "RETRY", "PROCESSING"].includes(delivery.status.toUpperCase());
 }
 
 function ActivityDetailPanel({
@@ -147,9 +140,9 @@ function ActivityDetailPanel({
               {delivery.last_error ? (
                 <p className="notifications-console__error">{delivery.last_error}</p>
               ) : null}
-              {canWrite && (canRetry(delivery) || canCancel(delivery)) ? (
+              {canWrite && (isRetryable(delivery) || isCancellable(delivery)) ? (
                 <div className="notifications-console__delivery-actions">
-                  {canRetry(delivery) ? (
+                  {isRetryable(delivery) ? (
                     <Button
                       size="sm"
                       kind="tertiary"
@@ -159,7 +152,7 @@ function ActivityDetailPanel({
                       Retry {channelLabel(delivery.channel)}
                     </Button>
                   ) : null}
-                  {canCancel(delivery) ? (
+                  {isCancellable(delivery) ? (
                     <Button
                       size="sm"
                       kind="ghost"

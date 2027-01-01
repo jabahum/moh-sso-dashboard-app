@@ -126,6 +126,15 @@ email that belong to no notification. Emails are retried and deleted there, not 
 `/admin/emails?status=failed` opens it filtered, and `/admin/emails?email=<outbox id>` opens that
 email's details. An email sent for a notification links back to that notification's deliveries.
 
+The email worker sends each email with up to `max_attempts` tries (default 5), 30 seconds,
+2 minutes, then 5 minutes apart. When the mail server cannot be reached or answers "try later" (a
+4xx reply, or 5.4.5 when the sending quota is used up), only the email being tried uses an
+attempt: the rest of its batch goes back to the queue unchanged and the worker waits 30 seconds
+before claiming more, so a burst does not use up every email's attempts during an outage. An
+address the server refuses for good fails at once. A worker told to stop finishes the email it is
+sending and hands back the rest; emails left `PROCESSING` for 15 minutes are queued again with the
+interrupted try counted.
+
 ### Quiet hours
 
 People set quiet hours in Settings → Notifications ("HH:MM" start and end, read in
@@ -161,8 +170,12 @@ state are deleted with them. `0` keeps notifications forever.
 
 A delivery's `max_attempts` defaults to 5 when the caller does not set one (test SMS uses 3). After
 a failed attempt the worker schedules the next one 30 seconds, 2 minutes, then 5 minutes later
-(`retryDelay` in `backend/internal/worker/notification_delivery_worker.go`). Deliveries left in
-`PROCESSING` (for example after a backend crash) are not reclaimed automatically.
+(`retryDelay` in `backend/internal/worker/notification_delivery_worker.go`). A worker that is told
+to stop (a deploy or restart) finishes the delivery it is sending, records the outcome, and hands
+the deliveries it has not tried back to the queue without using an attempt. Deliveries left in
+`PROCESSING` for 15 minutes (a backend that died mid-send) are released once a minute: an email
+goes back to `RETRY` with the interrupted try counted; an SMS becomes `FAILED`, because it may
+already have gone out, and an admin decides whether to retry it.
 
 ## Admin dashboard
 
@@ -183,8 +196,9 @@ The dashboard supports:
 - filtering by channel and status
 - searching by recipient JSON, delivery ID, notification ID, or provider message ID
 - viewing delivery details and safe provider metadata
-- retrying `FAILED`, `RETRY`, `PENDING` or `CANCELLED` deliveries
-- cancelling `PENDING`, `RETRY` or `PROCESSING` deliveries
+- retrying `PENDING` or `RETRY` deliveries (sends them now) and `FAILED` ones (with a fresh set of
+  attempts)
+- cancelling `PENDING` or `RETRY` deliveries
 - sending a test SMS
 
 Retries, cancellations and test SMS require `notifications:write`.
@@ -214,10 +228,13 @@ Supported delivery list query parameters:
 - `limit` (default 20)
 - `offset` (default 0)
 
-The API is less restrictive than the dashboard buttons: retry and cancel accept any delivery that
-is not `SENT`; a `SENT` delivery returns `409 INVALID_DELIVERY_STATE`. A manual retry sets the
-delivery to `RETRY`, due immediately, and increments `attempts`, so a delivery that had already
-reached `max_attempts` becomes `FAILED` again if the next attempt fails. Retry, cancel and test SMS
+Retry accepts `PENDING`, `RETRY` and `FAILED` deliveries; cancel accepts `PENDING` and `RETRY`.
+Any other state returns `409 INVALID_DELIVERY_STATE` with the reason, and an unknown delivery
+`404`. A delivery a worker is sending cannot be retried or cancelled, and a cancelled one (including
+an announcement's email or SMS withdrawn when it was deleted) cannot be retried, so neither action
+can send a message twice or send one that was taken back. A retry sets the delivery to `RETRY`,
+due immediately; a `FAILED` delivery starts again with `attempts` at 0. A worker's own outcome
+(sent, retry, failed) applies only while it still holds the delivery. Retry, cancel and test SMS
 are also rate limited by the notifications write policy.
 
 Delivery responses include the recipient, template data and payload (so phone numbers, email

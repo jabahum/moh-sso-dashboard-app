@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	db "github.com/moh-sso-dashboard/internal/db/sqlc"
 	logger "github.com/moh-sso-dashboard/internal/log"
 	"github.com/moh-sso-dashboard/internal/model"
@@ -27,6 +28,7 @@ type NotificationEmailDeliveryWorker struct {
 	batchSize            int32
 	maxRetries           int32
 	logger               *logger.Logger
+	lastStuckReset       time.Time
 }
 
 func NewNotificationEmailDeliveryWorker(
@@ -105,6 +107,7 @@ func (w *NotificationEmailDeliveryWorker) Start(ctx context.Context) error {
 }
 
 func (w *NotificationEmailDeliveryWorker) process(ctx context.Context) error {
+	resetStuckDeliveries(ctx, w.notificationDelivery, w.logger, string(model.NotificationChannelEmail), &w.lastStuckReset)
 	items, err := w.notificationDelivery.ClaimPending(
 		ctx,
 		string(model.NotificationChannelEmail),
@@ -124,7 +127,11 @@ func (w *NotificationEmailDeliveryWorker) process(ctx context.Context) error {
 		return nil
 	}
 
-	for _, item := range items {
+	for i, item := range items {
+		if ctx.Err() != nil {
+			releaseDeliveries(w.notificationDelivery, w.logger, items[i:])
+			return nil
+		}
 		if w.heartbeat != nil {
 			w.heartbeat(ctx)
 		}
@@ -145,6 +152,9 @@ func (w *NotificationEmailDeliveryWorker) processOne(
 	ctx context.Context,
 	item db.NotificationDelivery,
 ) error {
+	// A delivery that has started is finished and recorded even when the
+	// worker is asked to stop, so it is never left PROCESSING.
+	ctx = context.WithoutCancel(ctx)
 	msg, err := notificationDeliveryToEmailMessage(item)
 	if err != nil {
 		return w.failOrRetry(ctx, item, err)
@@ -236,6 +246,53 @@ func (w *NotificationEmailDeliveryWorker) failOrRetry(
 	)
 
 	return cause
+}
+
+// stuckDeliveryResetInterval is how often a worker releases deliveries another
+// worker left PROCESSING when it died mid-send.
+const stuckDeliveryResetInterval = time.Minute
+
+// resetStuckDeliveries releases the channel's deliveries left PROCESSING by a
+// worker that died mid-send, at most once per stuckDeliveryResetInterval.
+func resetStuckDeliveries(
+	ctx context.Context,
+	repo notificationDeliveryRepo.NotificationDeliveryRepository,
+	log *logger.Logger,
+	channel string,
+	last *time.Time,
+) {
+	now := time.Now()
+	if !last.IsZero() && now.Sub(*last) < stuckDeliveryResetInterval {
+		return
+	}
+	*last = now
+	released, err := repo.ResetStuck(ctx, channel)
+	if err != nil {
+		log.Error("failed to release stuck notification deliveries", "channel", channel, "error", err)
+		return
+	}
+	if released > 0 {
+		log.Warn("released notification deliveries stuck in processing", "channel", channel, "count", released)
+	}
+}
+
+// releaseDeliveries hands back claimed deliveries a stopping worker did not
+// try, without using an attempt.
+func releaseDeliveries(
+	repo notificationDeliveryRepo.NotificationDeliveryRepository,
+	log *logger.Logger,
+	items []db.NotificationDelivery,
+) {
+	if len(items) == 0 {
+		return
+	}
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.ID)
+	}
+	if err := repo.Release(context.Background(), ids); err != nil {
+		log.Error("failed to hand back claimed notification deliveries", "count", len(ids), "error", err)
+	}
 }
 
 func retryDelay(attempts int32) time.Duration {

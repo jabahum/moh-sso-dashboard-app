@@ -77,7 +77,7 @@ func (s *SMTPService) Send(ctx context.Context, msg model.Message) (sendErr erro
 		safeLogError = func(error) error { return errors.New("platform SMTP operation failed") }
 		defer func() {
 			if sendErr != nil {
-				sendErr = errors.New("platform SMTP operation failed")
+				sendErr = &platformSMTPError{cause: sendErr}
 			}
 		}()
 	}

@@ -25,6 +25,14 @@ preference and phone availability.
 5. The worker sends through the configured provider.
 6. The delivery becomes `SENT`, `RETRY`, or `FAILED`.
 
+Africa's Talking answers HTTP 201 even when it refuses an SMS, so the worker reads the recipient's
+`statusCode`: 100, 101 and 102 mean sent. 403 (invalid number), 404 (unsupported number type), 406
+(blacklisted) and 409 (do-not-disturb) fail the delivery at once, since trying again cannot
+succeed. Other refusals, such as 405 (insufficient balance), 401 (risk hold) or 5xx provider
+errors, are retried. An answer that cannot be read fails the delivery without a retry, because the
+SMS may have gone out. A worker that is stopping finishes the SMS it is sending; an SMS left
+`PROCESSING` for 15 minutes by a backend that died becomes `FAILED` rather than being sent again.
+
 ## Providers
 
 ### Disabled
@@ -136,5 +144,8 @@ exposes this as **Send test SMS**.
   intentionally.
 - Delivery stuck in `PENDING`: check `NOTIFICATION_DELIVERY_WORKER_ENABLED`, `SMS_ENABLED` and
   backend logs.
-- Delivery stuck in `PROCESSING`: check whether the backend crashed during processing; retry or cancel from the admin dashboard.
+- Delivery `FAILED` with "Sending was interrupted": the backend died while sending it, so the SMS may
+  or may not have gone out. Check with the person or the provider before retrying it.
 - Provider failure: inspect provider metadata and backend logs, then retry after fixing credentials/network issues.
+- `africas talking refused the sms: InsufficientBalance (405)`: top up the account; the delivery
+  retries on its own until its attempts run out.

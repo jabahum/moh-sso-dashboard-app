@@ -269,29 +269,51 @@ func (p *africasTalkingSMSProvider) Send(ctx context.Context, message SMSMessage
 		return SMSResult{}, fmt.Errorf("read africas talking response: %w", err)
 	}
 
-	var parsed africasTalkingSMSResponse
-	if len(body) > 0 {
-		_ = json.Unmarshal(body, &parsed)
-	}
-
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return SMSResult{}, fmt.Errorf("africas talking sms failed with status %d", resp.StatusCode)
 	}
 
-	result := SMSResult{
-		Provider: "africastalking",
-		Status:   "SENT",
-	}
+	return africasTalkingResult(body)
+}
 
-	if len(parsed.SMSMessageData.Recipients) > 0 {
-		recipient := parsed.SMSMessageData.Recipients[0]
-		result.MessageID = recipient.MessageID
-		if strings.TrimSpace(recipient.Status) != "" {
-			result.Status = recipient.Status
-		}
-	}
+// SMSRejectedError is a send the provider refused for good for this number,
+// such as an invalid or blacklisted number: trying again cannot succeed, so
+// the delivery fails at once instead of using up its retries.
+type SMSRejectedError struct {
+	Reason string
+}
 
-	return result, nil
+func (e *SMSRejectedError) Error() string { return "sms rejected: " + e.Reason }
+
+// africasTalkingResult reads the per-recipient outcome. Africa's Talking
+// answers a request it accepted with HTTP 201 even when it refused the
+// message, and puts the real outcome in each recipient's statusCode: only
+// 100 (processed), 101 (sent) and 102 (queued) mean the SMS is on its way.
+func africasTalkingResult(body []byte) (SMSResult, error) {
+	var parsed africasTalkingSMSResponse
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		// The provider accepted the request, so the SMS may have gone out:
+		// failing it without a retry avoids texting the person twice.
+		return SMSResult{}, &SMSRejectedError{Reason: "the provider's answer could not be read, so the SMS is not retried automatically"}
+	}
+	if len(parsed.SMSMessageData.Recipients) == 0 {
+		// No recipient at all means nothing was sent, for example with an
+		// unknown sender ID; that is a setup problem worth retrying.
+		return SMSResult{}, fmt.Errorf("africas talking sent nothing: %s", strings.TrimSpace(parsed.SMSMessageData.Message))
+	}
+	recipient := parsed.SMSMessageData.Recipients[0]
+	switch recipient.StatusCode {
+	case 100, 101, 102:
+		return SMSResult{Provider: "africastalking", MessageID: recipient.MessageID, Status: firstNonEmpty(recipient.Status, "SENT")}, nil
+	case 403, 404, 406, 409:
+		// InvalidPhoneNumber, UnsupportedNumberType, UserInBlacklist,
+		// DoNotDisturbRejection: the number will not take this SMS.
+		return SMSResult{}, &SMSRejectedError{Reason: fmt.Sprintf("%s (%d)", recipient.Status, recipient.StatusCode)}
+	default:
+		// RiskHold, InvalidSenderId, InsufficientBalance, CouldNotRoute and
+		// provider errors can clear up, so the delivery is retried.
+		return SMSResult{}, fmt.Errorf("africas talking refused the sms: %s (%d)", recipient.Status, recipient.StatusCode)
+	}
 }
 
 type africasTalkingSMSResponse struct {

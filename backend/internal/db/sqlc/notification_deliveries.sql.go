@@ -14,18 +14,24 @@ import (
 	"github.com/sqlc-dev/pqtype"
 )
 
-const cancelNotificationDelivery = `-- name: CancelNotificationDelivery :exec
+const cancelNotificationDelivery = `-- name: CancelNotificationDelivery :execrows
 UPDATE notification_deliveries
 SET
   status = 'CANCELLED',
   locked_at = NULL,
   updated_at = now()
 WHERE id = $1
+  AND status IN ('PENDING', 'RETRY')
 `
 
-func (q *Queries) CancelNotificationDelivery(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, cancelNotificationDelivery, id)
-	return err
+// An administrator's cancel. Only a delivery still waiting qualifies: one a
+// worker is sending cannot be stopped, and one already finished stays as it is.
+func (q *Queries) CancelNotificationDelivery(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, cancelNotificationDelivery, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const claimPendingNotificationDeliveries = `-- name: ClaimPendingNotificationDeliveries :many
@@ -540,6 +546,7 @@ SET
   last_error = $2,
   updated_at = now()
 WHERE id = $1
+  AND status = 'PROCESSING'
 `
 
 type MarkNotificationDeliveryFailedParams struct {
@@ -562,6 +569,7 @@ SET
   scheduled_at = now() + ($3::text)::interval,
   updated_at = now()
 WHERE id = $1
+  AND status = 'PROCESSING'
 `
 
 type MarkNotificationDeliveryRetryParams struct {
@@ -570,6 +578,8 @@ type MarkNotificationDeliveryRetryParams struct {
 	Column3   string         `json:"column_3"`
 }
 
+// The worker's own outcome: it only applies while the worker still holds the
+// delivery, so it never overwrites a state set in the meantime.
 func (q *Queries) MarkNotificationDeliveryRetry(ctx context.Context, arg MarkNotificationDeliveryRetryParams) error {
 	_, err := q.db.ExecContext(ctx, markNotificationDeliveryRetry, arg.ID, arg.LastError, arg.Column3)
 	return err
@@ -584,6 +594,7 @@ SET
   last_error = NULL,
   updated_at = now()
 WHERE id = $1
+  AND status = 'PROCESSING'
 `
 
 func (q *Queries) MarkNotificationDeliverySent(ctx context.Context, id uuid.UUID) error {
@@ -631,4 +642,78 @@ func (q *Queries) RecallAnnouncementDeliveries(ctx context.Context, announcement
 	var withdrawn int64
 	err := row.Scan(&withdrawn)
 	return withdrawn, err
+}
+
+const releaseNotificationDeliveries = `-- name: ReleaseNotificationDeliveries :exec
+UPDATE notification_deliveries
+SET
+  status = CASE WHEN attempts = 0 THEN 'PENDING' ELSE 'RETRY' END,
+  locked_at = NULL,
+  updated_at = now()
+WHERE id = ANY($1::uuid[])
+  AND status = 'PROCESSING'
+`
+
+// Hands back deliveries a stopping worker claimed but did not try, without
+// using an attempt.
+func (q *Queries) ReleaseNotificationDeliveries(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, releaseNotificationDeliveries, pq.Array(ids))
+	return err
+}
+
+const requeueNotificationDelivery = `-- name: RequeueNotificationDelivery :execrows
+UPDATE notification_deliveries
+SET
+  status = 'RETRY',
+  attempts = CASE WHEN status = 'FAILED' THEN 0 ELSE attempts END,
+  last_error = 'Manually queued for retry',
+  scheduled_at = now(),
+  locked_at = NULL,
+  updated_at = now()
+WHERE id = $1
+  AND status IN ('PENDING', 'RETRY', 'FAILED')
+`
+
+// An administrator's retry: a waiting delivery is sent at once and a FAILED one
+// is queued again with a fresh set of attempts. A delivery being sent, already
+// sent or cancelled is left alone, so a retry can never send a message twice
+// or send one that was withdrawn.
+func (q *Queries) RequeueNotificationDelivery(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, requeueNotificationDelivery, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const resetStuckNotificationDeliveries = `-- name: ResetStuckNotificationDeliveries :execrows
+UPDATE notification_deliveries
+SET
+  status = CASE
+    WHEN channel = 'sms' OR attempts + 1 >= max_attempts THEN 'FAILED'
+    ELSE 'RETRY'
+  END,
+  attempts = attempts + 1,
+  last_error = CASE
+    WHEN channel = 'sms' THEN 'Sending was interrupted: the SMS may or may not have gone out, so it is not retried automatically'
+    ELSE 'Sending was interrupted: the worker stopped before finishing'
+  END,
+  locked_at = NULL,
+  updated_at = now()
+WHERE channel = $1
+  AND status = 'PROCESSING'
+  AND COALESCE(locked_at, updated_at) < now() - interval '15 minutes'
+`
+
+// Releases deliveries of one channel left PROCESSING by a worker that died
+// mid-send. An email is queued again, counting the interrupted try as an
+// attempt. An SMS is marked FAILED instead: it may have gone out already, and
+// sending it again would text the person twice and cost twice, so an
+// administrator decides whether to retry it.
+func (q *Queries) ResetStuckNotificationDeliveries(ctx context.Context, channel string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, resetStuckNotificationDeliveries, channel)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

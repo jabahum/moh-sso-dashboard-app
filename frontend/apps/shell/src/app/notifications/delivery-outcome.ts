@@ -23,6 +23,20 @@ export type DeliveryWithOutcome = NotificationDelivery & {
 
 export const EMAIL_OUTBOX_PATH = "/admin/emails";
 
+/**
+ * Whether the retry API accepts the delivery: a waiting one is sent now and a
+ * failed one starts again. One being sent, already sent or cancelled is
+ * refused, so a retry never sends a message twice.
+ */
+export function isRetryable(delivery: { status: string }): boolean {
+  return ["PENDING", "RETRY", "FAILED"].includes(String(delivery.status).toUpperCase());
+}
+
+/** Whether the cancel API accepts the delivery: only one still waiting. */
+export function isCancellable(delivery: { status: string }): boolean {
+  return ["PENDING", "RETRY"].includes(String(delivery.status).toUpperCase());
+}
+
 export function deliveryOutcome(delivery: NotificationDelivery): string {
   return (delivery as DeliveryWithOutcome).outcome || delivery.status;
 }

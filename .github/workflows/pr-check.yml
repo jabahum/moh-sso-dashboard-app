@@ -247,7 +247,8 @@ jobs:
           go test -race ./internal/features/rbac -run 'TestApplicationManifest|TestConcurrentApplicationManifest|TestApplicationRegistryPostgres|TestAccessRolesFollowTheirSystemRoles|TestAnAccessRoleWithoutASystemRoleStillOpens|TestRemovingTheLastTwoAccessRolesAtOnceKeepsOne|TestLiveApplicationSettings|TestRolePermissionsSaveTogether|TestListWorkingAccessRoles|TestSystemRolesCarryTheirPermissions'
           go test ./internal/bootstrap -run TestStartupSyncLockLetsOneReplicaRunIt
           go test ./internal/repository/email -run TestEmailOutboxPostgres
-          go test ./internal/repository/notification_delivery -run 'TestCreateBatchQueuesAllOrNothing|TestAttachmentBlobsRoundTrip|TestRecallAnnouncementWithdrawsOnlyUnsentSends'
+          go test ./internal/repository/notification_delivery -run 'TestInsertDeliveriesQueuesAllOrNothing|TestAttachmentBlobsRoundTrip|TestRecallAnnouncementWithdrawsOnlyUnsentSends|TestDeliveryStateRules'
+          go test ./internal/repository/notifications -run TestNotifyStoresTheNotificationWithItsDeliveries
           go test ./internal/repository/notification_preferences -run TestPhoneVerificationMarksOnlyTheSavedNumber
           go test ./internal/db/migrationtest -run TestAnnouncementTimesKeepTheirMomentAndIgnoreSessionTimeZone
 

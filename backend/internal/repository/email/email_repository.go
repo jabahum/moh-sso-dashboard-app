@@ -19,6 +19,9 @@ type EmailRepository interface {
 	MarkRetry(ctx context.Context, id string, attempts int32, lastErr string, retryAfter time.Duration) error
 	MarkFailed(ctx context.Context, id string, attempts int32, lastErr string) error
 	ResetStuckJobs(ctx context.Context) (int64, error)
+	// ReleaseClaims hands claimed emails the worker did not try back to the
+	// queue, without using an attempt.
+	ReleaseClaims(ctx context.Context, ids []string) error
 	// RequeueFailed puts a FAILED email back in the queue; it reports false when
 	// the email is not FAILED.
 	RequeueFailed(ctx context.Context, id string) (bool, error)

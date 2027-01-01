@@ -52,6 +52,8 @@ import {
   deliveryEmail,
   deliveryOutcome,
   EMAIL_OUTBOX_PATH,
+  isCancellable,
+  isRetryable,
   outboxEmailPath,
 } from "../delivery-outcome";
 
@@ -325,18 +327,13 @@ export default function NotificationDeliveriesPage() {
     });
   };
 
-  const canRetry = (delivery: NotificationDelivery) =>
-    ["FAILED", "RETRY", "PENDING", "CANCELLED"].includes(String(delivery.status).toUpperCase());
-  const canCancel = (delivery: NotificationDelivery) =>
-    ["PENDING", "RETRY", "PROCESSING"].includes(String(delivery.status).toUpperCase());
-
   // Bulk actions apply only to the selected rows the row menu would allow.
   const runBulk = async (
     action: "retry" | "cancel",
     selected: NotificationDelivery[],
     onDone: () => void,
   ) => {
-    const targets = selected.filter(action === "retry" ? canRetry : canCancel);
+    const targets = selected.filter(action === "retry" ? isRetryable : isCancellable);
     if (targets.length === 0) return;
     setBulkAction(action);
     const results = await Promise.allSettled(
@@ -502,7 +499,7 @@ export default function NotificationDeliveriesPage() {
                     <TableBatchAction
                       renderIcon={Renew}
                       iconDescription="Retry"
-                      disabled={busy || !selectedDeliveries.some(canRetry)}
+                      disabled={busy || !selectedDeliveries.some(isRetryable)}
                       onClick={() => runBulk("retry", selectedDeliveries, onCancel)}
                     >
                       Retry
@@ -510,7 +507,7 @@ export default function NotificationDeliveriesPage() {
                     <TableBatchAction
                       renderIcon={Close}
                       iconDescription="Cancel deliveries"
-                      disabled={busy || !selectedDeliveries.some(canCancel)}
+                      disabled={busy || !selectedDeliveries.some(isCancellable)}
                       onClick={() => runBulk("cancel", selectedDeliveries, onCancel)}
                     >
                       Cancel deliveries
@@ -584,7 +581,7 @@ export default function NotificationDeliveriesPage() {
                                       )}
                                       <OverflowMenuItem
                                         itemText="Retry delivery"
-                                        disabled={!canRetry(delivery)}
+                                        disabled={!isRetryable(delivery)}
                                         onClick={async () => {
                                           try {
                                             await retryDelivery({
@@ -601,7 +598,7 @@ export default function NotificationDeliveriesPage() {
                                         itemText="Cancel delivery"
                                         isDelete
                                         hasDivider
-                                        disabled={!canCancel(delivery)}
+                                        disabled={!isCancellable(delivery)}
                                         onClick={async () => {
                                           try {
                                             await cancelDelivery({
