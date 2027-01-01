@@ -3,16 +3,13 @@ import type {
   AnnouncementAudiencePreview,
   AnnouncementAudiencePreviewRequest,
   AnnouncementAttachment,
-  AnnouncementStats,
   CreateAnnouncementRequest,
   ListAnnouncementsParams,
   PublishAnnouncementRequest,
   UpdateAnnouncementRequest,
   UpdateAnnouncementAttachmentRequest,
   UploadAnnouncementAttachmentRequest,
-  ScheduleAnnouncementRequest,
   SetAnnouncementPinnedRequest,
-  SetAnnouncementPriorityRequest,
 } from "../types";
 import { API, baseApi } from "@moh-sso/framework";
 
@@ -25,27 +22,6 @@ type ApiEnvelope<T> = {
 
 export const announcementApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    listAnnouncementsAdmin: builder.query<Announcement[], ListAnnouncementsParams | void>({
-      query: (params) => ({
-        url: "/admin/announcements",
-        params: {
-          limit: params?.limit ?? 20,
-          offset: params?.offset ?? 0,
-        },
-      }),
-      transformResponse: (response: ApiEnvelope<Announcement[]>) => response.data,
-      providesTags: (result) =>
-        result
-          ? [
-              ...result.map((item) => ({
-                type: "Announcements" as const,
-                id: item.id,
-              })),
-              { type: "Announcements" as const, id: "LIST" },
-            ]
-          : [{ type: "Announcements" as const, id: "LIST" }],
-    }),
-
     // Loads every announcement page by page, so the admin table's client-side
     // filters and pagination cover all announcements rather than a fixed first page.
     listAllAnnouncementsAdmin: builder.query<Announcement[], void>({
@@ -74,22 +50,6 @@ export const announcementApi = baseApi.injectEndpoints({
           : [{ type: "Announcements" as const, id: "LIST" }],
     }),
 
-    getAnnouncementById: builder.query<Announcement, string>({
-      query: (id) => ({
-        url: `/admin/announcements/${id}`,
-      }),
-      transformResponse: (response: ApiEnvelope<Announcement>) => response.data,
-      providesTags: (_result, _error, id) => [{ type: "Announcements" as const, id }],
-    }),
-
-    getAnnouncementStats: builder.query<AnnouncementStats, void>({
-      query: () => ({
-        url: "/admin/announcements/stats",
-      }),
-      transformResponse: (response: ApiEnvelope<AnnouncementStats>) => response.data,
-      providesTags: [{ type: "Announcements", id: "STATS" }],
-    }),
-
     previewAnnouncementAudience: builder.mutation<
       AnnouncementAudiencePreview,
       AnnouncementAudiencePreviewRequest
@@ -99,8 +59,7 @@ export const announcementApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
-      transformResponse: (response: ApiEnvelope<AnnouncementAudiencePreview>) =>
-        response.data,
+      transformResponse: (response: ApiEnvelope<AnnouncementAudiencePreview>) => response.data,
     }),
 
     createAnnouncement: builder.mutation<Announcement, CreateAnnouncementRequest>({
@@ -149,20 +108,6 @@ export const announcementApi = baseApi.injectEndpoints({
       ],
     }),
 
-    restoreAnnouncement: builder.mutation<Announcement, string>({
-      query: (id) => ({
-        url: `/admin/announcements/${id}/restore`,
-        method: "POST",
-      }),
-      transformResponse: (response: ApiEnvelope<Announcement>) => response.data,
-      invalidatesTags: (_result, _error, id) => [
-        { type: "Announcements", id },
-        { type: "Announcements", id: "LIST" },
-        { type: "Announcements", id: "STATS" },
-        { type: "Announcements", id: "MY_LIST" },
-      ],
-    }),
-
     publishAnnouncement: builder.mutation<
       Announcement,
       string | { id: string; body?: PublishAnnouncementRequest }
@@ -203,24 +148,6 @@ export const announcementApi = baseApi.injectEndpoints({
       ],
     }),
 
-    scheduleAnnouncement: builder.mutation<
-      Announcement,
-      { id: string; body: ScheduleAnnouncementRequest }
-    >({
-      query: ({ id, body }) => ({
-        url: `/admin/announcements/${id}/schedule`,
-        method: "POST",
-        body,
-      }),
-      transformResponse: (response: ApiEnvelope<Announcement>) => response.data,
-      invalidatesTags: (_result, _error, { id }) => [
-        { type: "Announcements", id },
-        { type: "Announcements", id: "LIST" },
-        { type: "Announcements", id: "STATS" },
-        { type: "Announcements", id: "MY_LIST" },
-      ],
-    }),
-
     archiveAnnouncement: builder.mutation<Announcement, string>({
       query: (id) => ({
         url: `/admin/announcements/${id}/archive`,
@@ -252,23 +179,6 @@ export const announcementApi = baseApi.injectEndpoints({
       ],
     }),
 
-    setAnnouncementPriority: builder.mutation<
-      Announcement,
-      { id: string; body: SetAnnouncementPriorityRequest }
-    >({
-      query: ({ id, body }) => ({
-        url: `/admin/announcements/${id}/priority`,
-        method: "PATCH",
-        body,
-      }),
-      transformResponse: (response: ApiEnvelope<Announcement>) => response.data,
-      invalidatesTags: (_result, _error, { id }) => [
-        { type: "Announcements", id },
-        { type: "Announcements", id: "LIST" },
-        { type: "Announcements", id: "MY_LIST" },
-      ],
-    }),
-
     listAnnouncementAttachments: builder.query<AnnouncementAttachment[], string>({
       query: (announcementId) => ({
         url: `/admin/announcements/${announcementId}/attachments`,
@@ -283,7 +193,14 @@ export const announcementApi = baseApi.injectEndpoints({
       AnnouncementAttachment,
       UploadAnnouncementAttachmentRequest
     >({
-      query: ({ announcementId, file, include_in_email = true, inline = false, content_id, sort_order }) => {
+      query: ({
+        announcementId,
+        file,
+        include_in_email = true,
+        inline = false,
+        content_id,
+        sort_order,
+      }) => {
         const body = new FormData();
         body.append("file", file);
         body.append("include_in_email", String(include_in_email));
@@ -397,21 +314,15 @@ export function buildUserAnnouncementAttachmentDownloadUrl(
 }
 
 export const {
-  useListAnnouncementsAdminQuery,
   useListAllAnnouncementsAdminQuery,
-  useGetAnnouncementByIdQuery,
-  useGetAnnouncementStatsQuery,
   usePreviewAnnouncementAudienceMutation,
   useCreateAnnouncementMutation,
   useUpdateAnnouncementMutation,
   useDeleteAnnouncementMutation,
-  useRestoreAnnouncementMutation,
   usePublishAnnouncementMutation,
-  useScheduleAnnouncementMutation,
   useDraftAnnouncementMutation,
   useArchiveAnnouncementMutation,
   useSetAnnouncementPinnedMutation,
-  useSetAnnouncementPriorityMutation,
   useListAnnouncementAttachmentsQuery,
   useUploadAnnouncementAttachmentMutation,
   useUpdateAnnouncementAttachmentMutation,
