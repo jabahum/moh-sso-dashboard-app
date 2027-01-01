@@ -150,7 +150,7 @@ export const adminRoutes = (
       path="notifications/deliveries"
       element={
         <AdminRoute>
-          <PermissionRoute permission={PERMISSIONS.notificationsRead}>
+          <PermissionRoute permission={PERMISSIONS.notificationsWrite}>
             <NotificationDeliveriesPage />
           </PermissionRoute>
         </AdminRoute>

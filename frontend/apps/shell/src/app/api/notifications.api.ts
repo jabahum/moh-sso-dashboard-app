@@ -126,21 +126,6 @@ export const notificationsApi = baseApi.injectEndpoints({
     }),
 
     /* --------------------------------
-     * Delete old notifications
-     * -------------------------------- */
-    deleteOldNotifications: builder.mutation<void, void>({
-      query: () => ({
-        url: API.admin.notifications.deleteOld(),
-        credentials: "include",
-        method: "DELETE",
-      }),
-
-      transformResponse: () => undefined,
-
-      invalidatesTags: ["Notification"],
-    }),
-
-    /* --------------------------------
      * Count notifications
      * -------------------------------- */
     countNotifications: builder.query<number, void>({
@@ -152,21 +137,6 @@ export const notificationsApi = baseApi.injectEndpoints({
       transformResponse: (res: ApiEnvelope<{ count: number }>) => res.data.count,
 
       providesTags: ["Notification"],
-    }),
-
-    /* --------------------------------
-     * Create notification (internal)
-     * -------------------------------- */
-    notify: builder.mutation<void, void>({
-      query: () => ({
-        url: API.admin.notifications.notify(),
-        credentials: "include",
-        method: "POST",
-      }),
-
-      transformResponse: () => undefined,
-
-      invalidatesTags: ["Notification"],
     }),
 
     /* --------------------------------
@@ -376,9 +346,7 @@ export const {
   useMarkNotificationAsReadMutation,
   useMarkAllNotificationsAsReadMutation,
   useDeleteNotificationMutation,
-  useDeleteOldNotificationsMutation,
   useCountNotificationsQuery,
-  useNotifyMutation,
   useGetNotificationQuery,
   useGetUnreadNotificationsCountQuery,
   useGetNotificationDeliveriesQuery,

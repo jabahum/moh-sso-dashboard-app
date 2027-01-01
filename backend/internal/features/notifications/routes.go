@@ -11,38 +11,35 @@ import (
 func RegisterAdminRoutes(admin *gin.RouterGroup, handler *Handler, limiter *ratelimit.Limiter) {
 	notifications := admin.Group("/notifications")
 	writeLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.NotificationsWritePolicy())
+	// Each person's own notifications are under /me/notifications. Delivery
+	// records show who was sent what, so reading them needs
+	// notifications:write like acting on them; notifications:read covers the
+	// counts, channels and rules.
 	{
-		notifications.POST("", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.Notify)
-		notifications.GET("", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListMyNotifications)
-		notifications.GET("/count", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.CountMyNotifications)
-		notifications.GET("/count/unread", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.CountMyUnreadNotifications)
-		notifications.DELETE("/cleanup", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.DeleteOldNotifications)
-		notifications.GET("/deliveries", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListAllNotificationDeliveries)
+		notifications.GET("/deliveries", middleware.RequirePermission(authz.PermissionNotificationsWrite), handler.ListAllNotificationDeliveries)
 		notifications.GET("/deliveries/metrics", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListNotificationDeliveryMetrics)
-		notifications.GET("/deliveries/:deliveryID", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.GetNotificationDelivery)
+		notifications.GET("/deliveries/:deliveryID", middleware.RequirePermission(authz.PermissionNotificationsWrite), handler.GetNotificationDelivery)
 		notifications.POST("/deliveries/:deliveryID/retry", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.RetryNotificationDelivery)
 		notifications.POST("/deliveries/:deliveryID/cancel", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.CancelNotificationDelivery)
 		notifications.POST("/test-sms", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.TestSMS)
 		notifications.POST("/test-email", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.TestEmail)
-		notifications.GET("/activity", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListNotificationActivity)
+		notifications.GET("/activity", middleware.RequirePermission(authz.PermissionNotificationsWrite), handler.ListNotificationActivity)
 		notifications.GET("/channels", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListNotificationChannels)
 		notifications.GET("/rules", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListNotificationRules)
 		notifications.POST("/rules/reset", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.ResetNotificationRules)
 		notifications.PUT("/rules/:type", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.UpdateNotificationRule)
-		notifications.GET("/:id/deliveries", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.ListNotificationDeliveries)
-		notifications.GET("/:id", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.GetMyNotification)
-		notifications.PATCH("/:id/read", middleware.RequirePermission(authz.PermissionNotificationsRead), handler.MarkMyNotificationRead)
-		notifications.DELETE("/:id", middleware.RequirePermission(authz.PermissionNotificationsWrite), writeLimit, handler.DeleteNotification)
+		notifications.GET("/:id/deliveries", middleware.RequirePermission(authz.PermissionNotificationsWrite), handler.ListNotificationDeliveries)
 	}
 }
 
-func RegisterProtectedRoutes(protected *gin.RouterGroup, handler *Handler) {
+func RegisterProtectedRoutes(protected *gin.RouterGroup, handler *Handler, limiter *ratelimit.Limiter) {
 	notifications := protected.Group("/notifications")
+	phoneLimit := ratelimit.MiddlewareForPolicy(limiter, ratelimit.PhoneVerificationPolicy())
 	{
 		notifications.GET("/preferences", handler.GetNotificationPreferences)
 		notifications.PUT("/preferences", handler.UpdateNotificationPreferences)
-		notifications.POST("/preferences/phone/verification", handler.SendPhoneVerificationCode)
-		notifications.POST("/preferences/phone/verify", handler.ConfirmPhoneVerificationCode)
+		notifications.POST("/preferences/phone/verification", phoneLimit, handler.SendPhoneVerificationCode)
+		notifications.POST("/preferences/phone/verify", phoneLimit, handler.ConfirmPhoneVerificationCode)
 	}
 
 	// The signed-in person's own notifications. Anyone signed in can read

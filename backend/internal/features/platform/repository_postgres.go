@@ -5,12 +5,38 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/lib/pq"
 	"github.com/moh-sso-dashboard/internal/observability"
+	"github.com/moh-sso-dashboard/internal/quiethours"
 )
 
-type PostgresRepository struct{ DB *sql.DB }
+type PostgresRepository struct {
+	DB *sql.DB
+	// RequireVerifiedPhone sends notification SMS only to phone numbers their
+	// owner has confirmed (SMS_REQUIRE_VERIFIED_PHONE).
+	RequireVerifiedPhone bool
+	// QuietHoursZone is the zone people's quiet hours are read in; nil means
+	// Africa/Kampala.
+	QuietHoursZone *time.Location
+}
+
+// quietHoursNow is the clock quiet hours are checked against; tests replace it.
+var quietHoursNow = time.Now
+
+// quietUntil returns when the quiet hours from start to end ("HH:MM") end, or
+// nil when they are not in effect now.
+func (r *PostgresRepository) quietUntil(start, end string) *time.Time {
+	zone := r.QuietHoursZone
+	if zone == nil {
+		zone = quiethours.Location("")
+	}
+	if until, quiet := quiethours.End(quietHoursNow().In(zone), start, end); quiet {
+		return &until
+	}
+	return nil
+}
 
 func (r *PostgresRepository) ResolveIdentity(ctx context.Context, token Token) (Principal, error) {
 	if token.Username != "service-account-"+token.ClientID {

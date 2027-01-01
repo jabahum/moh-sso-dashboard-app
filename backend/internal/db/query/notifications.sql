@@ -30,16 +30,6 @@ WHERE id = $1;
 
 
 
--- name: DeleteOldNotifications :exec
-DELETE FROM notifications
-WHERE created_at < NOW() - INTERVAL '90 days';
-
-
-
--- name: DeleteNotificationByID :exec
-DELETE FROM notifications
-WHERE id = $1;
-
 -- =====================================================
 -- A person's feed: notifications whose audience matches them, with their
 -- own read and dismissed state.

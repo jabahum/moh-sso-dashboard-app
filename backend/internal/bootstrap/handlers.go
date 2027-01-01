@@ -210,7 +210,7 @@ func buildHandlers(deps handlerDependencies) handlers {
 				WorkerStatuses:   deps.WorkerStatuses,
 				WorkerStaleAfter: 3 * deps.Config.NotificationDelivery.WorkerInterval,
 				CoreReady:        healthHandler.CheckCore, RequiredWorkers: enabledDeliveryWorkers(deps.Config),
-				Repository:        &platformfeature.PostgresRepository{DB: deps.Databases.Primary},
+				Repository:        platformRepository(deps.Databases.Primary, deps.Config),
 				IdentitySync:      platformfeature.NewIdentitySyncRegistry(deps.Databases.Primary, deps.Config.KeycloakTokenBaseURL(), deps.Config.KeycloakRealm, deps.AdminKeycloak).WithReservedClients(deps.Config.PortalOwnClientIDs()...),
 				ReservedClients:   deps.Config.PortalOwnClientSet(),
 				IdentitySyncOps:   identitySyncOperationsHandler(deps.Config, deps.Databases.Primary, deps.AdminKeycloak),

@@ -14,8 +14,6 @@ type NotificationsRepository interface {
 	// transaction: either both are stored or neither is.
 	Notify(ctx context.Context, notification model.Notification, deliveries []notificationDelivery.NewDelivery) (*model.Notification, error)
 	GetNotificationByID(ctx context.Context, id uuid.UUID) (*model.Notification, error)
-	DeleteNotification(ctx context.Context, id uuid.UUID) error
-	DeleteOldNotifications(ctx context.Context) error
 	// DeleteNotificationsCreatedBefore deletes up to batch notifications older
 	// than before, oldest first, and reports how many it deleted.
 	DeleteNotificationsCreatedBefore(ctx context.Context, before time.Time, batch int32) (int64, error)

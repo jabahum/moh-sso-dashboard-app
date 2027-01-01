@@ -249,7 +249,8 @@ jobs:
           go test ./internal/repository/email -run 'TestEmailOutboxPostgres|TestPrivateEmailKeepsNoContentOnceSent'
           go test ./internal/repository/notification_delivery -run 'TestInsertDeliveriesQueuesAllOrNothing|TestAttachmentBlobsRoundTrip|TestRecallAnnouncementWithdrawsOnlyUnsentSends|TestDeliveryStateRules'
           go test ./internal/repository/notifications -run TestNotifyStoresTheNotificationWithItsDeliveries
-          go test ./internal/repository/notification_preferences -run TestPhoneVerificationMarksOnlyTheSavedNumber
+          go test ./internal/repository/notification_preferences -run 'TestPhoneVerificationMarksOnlyTheSavedNumber|TestPhoneVerificationLimitsHoldUnderParallelRequests'
+          go test ./internal/features/platform -run TestApplicationSendsFollowPreferencesPostgres
           go test ./internal/db/migrationtest -run TestAnnouncementTimesKeepTheirMomentAndIgnoreSessionTimeZone
 
       - name: Surveillance import normalization

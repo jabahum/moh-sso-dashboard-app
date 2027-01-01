@@ -48,7 +48,7 @@ func TestPlatformPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	for _, name := range []string{"000002_create_notifications_schema.up.sql", "000020_create_email_outbox_schema.up.sql", "000024_create_schema_notification_deliveries.up.sql", "000026_create_system_rbac_schema.up.sql", "000027_extend_rbac_governance.up.sql", "000030_add_realm_role_system_roles.up.sql", "000033_extend_system_launch_behavior.up.sql", "000048_application_registry_lifecycle.up.sql", "000049_application_identities.up.sql", "000050_application_notifications.up.sql", "000051_platform_worker_health.up.sql", "000073_notification_audience.up.sql"} {
+	for _, name := range []string{"000002_create_notifications_schema.up.sql", "000020_create_email_outbox_schema.up.sql", "000024_create_schema_notification_deliveries.up.sql", "000026_create_system_rbac_schema.up.sql", "000027_extend_rbac_governance.up.sql", "000030_add_realm_role_system_roles.up.sql", "000033_extend_system_launch_behavior.up.sql", "000034_create_notification_preferences.up.sql", "000048_application_registry_lifecycle.up.sql", "000049_application_identities.up.sql", "000050_application_notifications.up.sql", "000051_platform_worker_health.up.sql", "000071_notification_preferences_email.up.sql", "000073_notification_audience.up.sql"} {
 		data, err := os.ReadFile(filepath.Join("..", "..", "db", "migrations", name))
 		if err != nil {
 			t.Fatal(err)

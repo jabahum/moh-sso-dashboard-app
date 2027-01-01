@@ -109,25 +109,6 @@ func (r *notificationsRepository) GetNotificationByID(
 	return mapDBNotification(n), nil
 }
 
-func (r *notificationsRepository) DeleteNotification(
-	ctx context.Context,
-	id uuid.UUID,
-) error {
-	if r == nil || r.db == nil {
-		return errors.New("notifications repository or database is nil")
-	}
-	return r.db.DeleteNotificationByID(ctx, id)
-}
-
-func (r *notificationsRepository) DeleteOldNotifications(
-	ctx context.Context,
-) error {
-	if r == nil || r.db == nil {
-		return errors.New("notifications repository or database is nil")
-	}
-	return r.db.DeleteOldNotifications(ctx)
-}
-
 func (r *notificationsRepository) DeleteNotificationsCreatedBefore(ctx context.Context, before time.Time, batch int32) (int64, error) {
 	if r == nil || r.db == nil {
 		return 0, errors.New("notifications repository or database is nil")

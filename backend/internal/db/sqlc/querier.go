@@ -72,11 +72,9 @@ type Querier interface {
 	DeleteFacility(ctx context.Context, id uuid.UUID) error
 	DeleteFacilityMetricsByWeek(ctx context.Context, epiWeekID uuid.UUID) error
 	DeleteIndicator(ctx context.Context, id uuid.UUID) error
-	DeleteNotificationByID(ctx context.Context, id uuid.UUID) error
 	// Deletes one batch of notifications older than the cutoff, oldest first.
 	// Deliveries and per-person read state go with them (ON DELETE CASCADE).
 	DeleteNotificationsCreatedBefore(ctx context.Context, arg DeleteNotificationsCreatedBeforeParams) (int64, error)
-	DeleteOldNotifications(ctx context.Context) error
 	DeleteProcessedSurveillanceImportRawRows(ctx context.Context, batchID uuid.UUID) error
 	DeleteRegion(ctx context.Context, id uuid.UUID) error
 	DeleteSentEmailOutboxOlderThan(ctx context.Context, sentAt sql.NullTime) (int64, error)

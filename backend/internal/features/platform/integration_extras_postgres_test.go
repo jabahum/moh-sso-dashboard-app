@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -317,5 +318,72 @@ func TestAnnouncementAndBatchEventsPostgres(t *testing.T) {
 	var batched int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM ihp_application_event_deliveries WHERE event_type='user.access_changed' AND application_client_id='clims'`).Scan(&batched); err != nil || batched != 3 {
 		t.Fatalf("batched: %d %v", batched, err)
+	}
+}
+
+// Connected-application sends follow people's notification preferences: no
+// email to someone who turned email off, emails inside quiet hours wait until
+// they end, and SMS only to confirmed phone numbers when that is required.
+func TestApplicationSendsFollowPreferencesPostgres(t *testing.T) {
+	db, ctx := extrasTestDB(t)
+	zone := time.FixedZone("EAT", 3*60*60)
+	repo := &PostgresRepository{DB: db, RequireVerifiedPhone: true, QuietHoursZone: zone}
+	restore := quietHoursNow
+	quietHoursNow = func() time.Time { return time.Date(2026, 12, 22, 23, 0, 0, 0, zone) }
+	t.Cleanup(func() { quietHoursNow = restore })
+	p := extrasPrincipal(t, ctx, repo, NotificationsWrite, NotificationsBroadcast)
+	off, quiet, unverified, verified := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	if _, err := db.ExecContext(ctx, `INSERT INTO notification_preferences (user_id,email,email_enabled,sms_enabled,phone_number,phone_verified,quiet_hours_start,quiet_hours_end) VALUES
+ ($1,'off@example.org',false,false,NULL,false,NULL,NULL),
+ ($2,'quiet@example.org',true,false,NULL,false,'22:00','06:00'),
+ ($3,'unverified@example.org',true,true,'+256700000003',false,NULL,NULL),
+ ($4,'verified@example.org',true,true,'+256700000004',true,NULL,NULL)`, off, quiet, unverified, verified); err != nil {
+		t.Fatal(err)
+	}
+	delivery := func(notification string) (status string, scheduled sql.NullTime) {
+		t.Helper()
+		if err := db.QueryRowContext(ctx, `SELECT d.status, d.scheduled_at FROM ihp_application_notifications n JOIN notification_deliveries d ON d.id=n.delivery_id WHERE n.id=$1`, notification).Scan(&status, &scheduled); err != nil {
+			t.Fatal(err)
+		}
+		return status, scheduled
+	}
+	submit := func(key, email string) string {
+		t.Helper()
+		input := NotificationInput{Title: "Result ready", Message: "Open CLIMS."}
+		input.Recipient.Email = email
+		result, err := repo.SubmitNotification(ctx, p, key, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.ID
+	}
+
+	if status, _ := delivery(submit("off", "OFF@example.org")); status != "CANCELLED" {
+		t.Fatalf("email to someone who turned email off: %s", status)
+	}
+	status, scheduled := delivery(submit("quiet", "quiet@example.org"))
+	if want := time.Date(2026, 12, 23, 6, 0, 0, 0, zone); status != "PENDING" || !scheduled.Valid || !scheduled.Time.Equal(want) {
+		t.Fatalf("email inside quiet hours: %s at %v, want PENDING at %v", status, scheduled, want)
+	}
+	if status, scheduled := delivery(submit("plain", "someone@example.org")); status != "PENDING" || scheduled.Valid {
+		t.Fatalf("email to someone without preferences: %s at %v", status, scheduled)
+	}
+
+	input := BroadcastInput{Title: "Lab closed", Message: "Use the regional lab.", Channels: []string{ChannelEmail, ChannelSMS}, Audience: BroadcastAudience{Roles: []string{"clims_lab"}}}
+	recipients := []BroadcastRecipient{{UserID: quiet, Email: "quiet@example.org"}, {UserID: unverified, Email: "unverified@example.org"}, {UserID: verified, Email: "verified@example.org"}}
+	result, err := repo.Broadcast(ctx, p, "closure", input, recipients, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.SMS != 1 || result.Email != 3 {
+		t.Fatalf("broadcast: %+v, want SMS only to the confirmed number", result)
+	}
+	var phone string
+	var quietHeld bool
+	if err := db.QueryRowContext(ctx, `SELECT recipient->>'phone' FROM notification_deliveries WHERE channel='sms'`).Scan(&phone); err != nil || phone != "+256700000004" {
+		t.Fatalf("sms went to %q (%v)", phone, err)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT scheduled_at IS NOT NULL FROM notification_deliveries WHERE channel='email' AND recipient->>'email'='quiet@example.org' AND payload ? 'broadcast_id'`).Scan(&quietHeld); err != nil || !quietHeld {
+		t.Fatalf("broadcast email inside quiet hours was not held (%v)", err)
 	}
 }

@@ -266,6 +266,12 @@ Responses:
 
 The response body is the notification status (next section).
 
+The recipient's notification settings apply. Someone who turned email off gets
+no email (the notification's status is `CANCELLED`), and an email to someone
+inside their quiet hours waits until the quiet hours end. The notification also
+shows in the recipient's portal bell when their account can open your
+application.
+
 Don't put patient-identifiable or other sensitive content in notifications; they
 travel as email.
 
@@ -568,8 +574,10 @@ curl -s -X POST https://portals.health.go.ug/api/v1/platform/notifications/broad
 | `audience.roles` | Your application's own roles, at most 20 |
 | `audience.userIds` | Keycloak user IDs, at most 500 |
 
-Email skips people who turned email off in their notification settings. SMS
-reaches only people who turned SMS on and gave a phone number; it carries the
+Email skips people who turned email off in their notification settings, and
+waits until the end of their quiet hours when it would arrive inside them. SMS
+reaches only people who turned SMS on and gave a phone number (a confirmed one,
+when the portal requires it); it carries the
 title and message, cut to 459 characters (three messages). At most 500 people
 are reached per broadcast and 20 broadcasts per application per hour. The
 answer counts who was reached on each channel. The `Idempotency-Key` works as

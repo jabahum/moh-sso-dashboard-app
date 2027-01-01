@@ -94,16 +94,6 @@ func (q *Queries) CreateNotification(ctx context.Context, arg CreateNotification
 	return i, err
 }
 
-const deleteNotificationByID = `-- name: DeleteNotificationByID :exec
-DELETE FROM notifications
-WHERE id = $1
-`
-
-func (q *Queries) DeleteNotificationByID(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, deleteNotificationByID, id)
-	return err
-}
-
 const deleteNotificationsCreatedBefore = `-- name: DeleteNotificationsCreatedBefore :execrows
 DELETE FROM notifications
 WHERE id IN (
@@ -128,16 +118,6 @@ func (q *Queries) DeleteNotificationsCreatedBefore(ctx context.Context, arg Dele
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const deleteOldNotifications = `-- name: DeleteOldNotifications :exec
-DELETE FROM notifications
-WHERE created_at < NOW() - INTERVAL '90 days'
-`
-
-func (q *Queries) DeleteOldNotifications(ctx context.Context) error {
-	_, err := q.db.ExecContext(ctx, deleteOldNotifications)
-	return err
 }
 
 const dismissInboxNotification = `-- name: DismissInboxNotification :execrows

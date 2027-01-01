@@ -34,13 +34,28 @@ func (f *fakeCodes) Get(context.Context, string) (prefs.PhoneVerificationCode, e
 	}
 	return *f.code, nil
 }
-func (f *fakeCodes) Save(_ context.Context, code prefs.PhoneVerificationCode) error {
+func (f *fakeCodes) Reserve(_ context.Context, code prefs.PhoneVerificationCode, limits prefs.SendLimits) (bool, error) {
+	code.SendCount, code.WindowStartedAt = 1, code.SentAt
+	if p := f.code; p != nil {
+		if code.SentAt.Sub(p.SentAt) < limits.ResendAfter {
+			return false, nil
+		}
+		if code.SentAt.Sub(p.WindowStartedAt) < limits.Window {
+			if p.SendCount >= limits.MaxSends {
+				return false, nil
+			}
+			code.SendCount, code.WindowStartedAt = p.SendCount+1, p.WindowStartedAt
+		}
+	}
 	f.code = &code
-	return nil
+	return true, nil
 }
-func (f *fakeCodes) RecordFailedAttempt(context.Context, string) error {
+func (f *fakeCodes) UseAttempt(_ context.Context, _ string, max int) (prefs.PhoneVerificationCode, bool, error) {
+	if f.code == nil || f.code.Attempts >= max {
+		return prefs.PhoneVerificationCode{}, false, nil
+	}
 	f.code.Attempts++
-	return nil
+	return *f.code, true, nil
 }
 func (f *fakeCodes) Delete(context.Context, string) error { f.code = nil; return nil }
 func (f *fakeCodes) MarkVerified(_ context.Context, _ string, phone string) (bool, error) {

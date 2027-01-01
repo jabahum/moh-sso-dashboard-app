@@ -48,8 +48,6 @@ type NotificationsService interface {
 	NotifyConfigChanged(ctx context.Context, changedBy string, keys []string)
 	NotifyBackupCompleted(ctx context.Context, backupID string, durationSeconds int)
 	NotifyBackupFailed(ctx context.Context, backupID string, err error)
-	DeleteNotification(ctx context.Context, notificationID string) error
-	DeleteOldNotifications(ctx context.Context) error
 	PruneNotifications(ctx context.Context, cutoff time.Time) (int64, error)
 	RunNotificationRetention(ctx context.Context, keep, interval time.Duration, onResult func(deleted int64, err error))
 	NotificationReads(ctx context.Context, id uuid.UUID) (int, *time.Time, error)
@@ -858,30 +856,6 @@ func (s *notificationsService) NotifyBackupFailed(
 			),
 		},
 	})
-}
-
-func (s *notificationsService) DeleteNotification(
-	ctx context.Context,
-	notificationID string,
-) error {
-	if s == nil || s.notificationsRepo == nil {
-		return errors.New("notifications service or repository is nil")
-	}
-
-	id, err := uuid.Parse(notificationID)
-	if err != nil {
-		return err
-	}
-
-	return s.notificationsRepo.DeleteNotification(ctx, id)
-}
-
-func (s *notificationsService) DeleteOldNotifications(ctx context.Context) error {
-	if s == nil || s.notificationsRepo == nil {
-		return errors.New("notifications service or repository is nil")
-	}
-
-	return s.notificationsRepo.DeleteOldNotifications(ctx)
 }
 
 func normalizeNotificationDeliveries(

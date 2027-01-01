@@ -54,8 +54,8 @@ shared `notifications.read` column is no longer written; a notification it alrea
 stays read for everyone. Notifications from connected applications (`application:<id>`) have no
 audience yet and are sent by email only.
 
-Everyone signed in has a bell. Delivery history and technical details in the bell are shown only
-to people with `notifications:read`.
+Everyone signed in has a bell, served by `/api/v1/me/notifications`. Delivery history and
+technical details in the bell are shown only to people with `notifications:write`.
 
 ## Delivery channels
 
@@ -153,12 +153,14 @@ and enters it (`POST /api/v1/notifications/preferences/phone/verify` with `{"cod
 - The code has 6 digits, expires after 10 minutes and allows 5 wrong tries; then a new one is
   needed. Only a hash of it is stored (`phone_verification_codes`).
 - A new code can be sent after 60 seconds, at most 5 times an hour (`429` with `Retry-After`
-  otherwise). A failed send still counts.
+  otherwise). A failed send still counts. Each limit is checked in the same database step that
+  records the send or the try, so parallel requests cannot get past them, and both endpoints are
+  also limited to 10 requests a minute per person.
 - Saving a different number clears the verification. A code sent before the number changed is
   refused.
 - Without SMS configured (`SMS_ENABLED`), the endpoints answer `503` and nobody can verify.
 - With `SMS_REQUIRE_VERIFIED_PHONE=true` (the default), announcement SMS (announcements module
-  v0.7.0 and later) skips numbers that are not verified; those people still get the email. With
+  v0.7.0 and later) and connected applications' broadcast SMS skip numbers that are not verified; those people still get the email. With
   `false`, every saved number gets SMS and verifying is optional. Preferences responses carry
   `phone_verification_required` so the settings page can say which applies.
 
@@ -201,7 +203,9 @@ The dashboard supports:
 - cancelling `PENDING` or `RETRY` deliveries
 - sending a test SMS
 
-Retries, cancellations and test SMS require `notifications:write`.
+Delivery records show who was sent what, so the delivery list and detail, a notification's
+deliveries and the activity feed require `notifications:write`, as do retries, cancellations and
+test messages. `notifications:read` covers the delivery totals, channels and rules.
 
 ## API
 
@@ -238,7 +242,8 @@ due immediately; a `FAILED` delivery starts again with `attempts` at 0. A worker
 are also rate limited by the notifications write policy.
 
 Delivery responses include the recipient, template data and payload (so phone numbers, email
-addresses and message bodies are visible to `notifications:read` holders) plus provider metadata.
+addresses and message bodies are visible to `notifications:write` holders) plus provider metadata.
+Notifications are created by the portal and connected applications, never through this admin API.
 For SMS, the stored provider metadata is limited to provider, message ID and status. Audit logs
 must not contain secrets, credentials, full provider authentication responses or message bodies.
 

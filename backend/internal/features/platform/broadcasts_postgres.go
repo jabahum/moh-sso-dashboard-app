@@ -76,18 +76,19 @@ func (r *PostgresRepository) Broadcast(ctx context.Context, p Principal, key str
 		ids[i] = recipient.UserID
 	}
 	type preference struct {
-		email, sms bool
-		phone      string
+		email, sms, verified bool
+		phone, start, end    string
 	}
 	prefs := map[string]preference{}
-	rows, err := tx.QueryContext(ctx, `SELECT user_id, email_enabled, sms_enabled, COALESCE(phone_number,'') FROM notification_preferences WHERE user_id = ANY($1::text[])`, pq.Array(ids))
+	rows, err := tx.QueryContext(ctx, `SELECT user_id, email_enabled, sms_enabled, phone_verified, COALESCE(phone_number,''),
+ COALESCE(quiet_hours_start,''), COALESCE(quiet_hours_end,'') FROM notification_preferences WHERE user_id = ANY($1::text[])`, pq.Array(ids))
 	if err != nil {
 		return BroadcastResult{}, err
 	}
 	for rows.Next() {
 		var id string
 		var pref preference
-		if err := rows.Scan(&id, &pref.email, &pref.sms, &pref.phone); err != nil {
+		if err := rows.Scan(&id, &pref.email, &pref.sms, &pref.verified, &pref.phone, &pref.start, &pref.end); err != nil {
 			rows.Close()
 			return BroadcastResult{}, err
 		}
@@ -103,12 +104,13 @@ func (r *PostgresRepository) Broadcast(ctx context.Context, p Principal, key str
 	wantInApp, wantEmail, wantSMS := slices.Contains(input.Channels, ChannelInApp), slices.Contains(input.Channels, ChannelEmail), slices.Contains(input.Channels, ChannelSMS)
 	var notificationIDs, audiences []string
 	var deliveryIDs, deliveryNotifications, channels, deliveryRecipients, payloads []string
+	var scheduled []*time.Time
 	emailPayload, _ := json.Marshal(map[string]string{"subject": input.Title, "text_body": input.Message, "application_id": p.ApplicationID, "broadcast_id": broadcastID})
 	smsPayload, _ := json.Marshal(map[string]string{"body": smsBody(input.Title, input.Message)})
 	for _, recipient := range recipients {
 		pref, hasPref := prefs[recipient.UserID]
 		email := wantEmail && recipient.Email != "" && (!hasPref || pref.email)
-		sms := wantSMS && hasPref && pref.sms && pref.phone != ""
+		sms := wantSMS && hasPref && pref.sms && pref.phone != "" && (pref.verified || !r.RequireVerifiedPhone)
 		if !wantInApp && !email && !sms {
 			continue
 		}
@@ -125,12 +127,15 @@ func (r *PostgresRepository) Broadcast(ctx context.Context, p Principal, key str
 			to, _ := json.Marshal(map[string]string{"email": recipient.Email, "name": recipient.Name})
 			deliveryIDs, deliveryNotifications, channels = append(deliveryIDs, uuid.NewString()), append(deliveryNotifications, notificationID), append(channels, ChannelEmail)
 			deliveryRecipients, payloads = append(deliveryRecipients, string(to)), append(payloads, string(emailPayload))
+			// An email inside the person's quiet hours waits until they end.
+			scheduled = append(scheduled, r.quietUntil(pref.start, pref.end))
 			result.Email++
 		}
 		if sms {
 			to, _ := json.Marshal(map[string]string{"phone": pref.phone})
 			deliveryIDs, deliveryNotifications, channels = append(deliveryIDs, uuid.NewString()), append(deliveryNotifications, notificationID), append(channels, ChannelSMS)
 			deliveryRecipients, payloads = append(deliveryRecipients, string(to)), append(payloads, string(smsPayload))
+			scheduled = append(scheduled, nil)
 			result.SMS++
 		}
 	}
@@ -143,9 +148,15 @@ func (r *PostgresRepository) Broadcast(ctx context.Context, p Principal, key str
 		}
 	}
 	if len(deliveryIDs) > 0 {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO notification_deliveries (id,notification_id,channel,recipient,payload,max_attempts)
- SELECT d.id, d.notification_id, d.channel, d.recipient, d.payload, 5 FROM unnest($1::uuid[], $2::uuid[], $3::text[], $4::jsonb[], $5::jsonb[]) AS d(id, notification_id, channel, recipient, payload)`,
-			pq.Array(deliveryIDs), pq.Array(deliveryNotifications), pq.Array(channels), pq.Array(deliveryRecipients), pq.Array(payloads)); err != nil {
+		at := make([]sql.NullTime, len(scheduled))
+		for i, when := range scheduled {
+			if when != nil {
+				at[i] = sql.NullTime{Time: *when, Valid: true}
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO notification_deliveries (id,notification_id,channel,recipient,payload,max_attempts,scheduled_at)
+ SELECT d.id, d.notification_id, d.channel, d.recipient, d.payload, 5, d.scheduled_at FROM unnest($1::uuid[], $2::uuid[], $3::text[], $4::jsonb[], $5::jsonb[], $6::timestamptz[]) AS d(id, notification_id, channel, recipient, payload, scheduled_at)`,
+			pq.Array(deliveryIDs), pq.Array(deliveryNotifications), pq.Array(channels), pq.Array(deliveryRecipients), pq.Array(payloads), pq.Array(at)); err != nil {
 			return BroadcastResult{}, err
 		}
 	}

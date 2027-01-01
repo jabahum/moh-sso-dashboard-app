@@ -16,6 +16,7 @@ const (
 	PolicyUsersPasswordAction  = "users-password-action"
 	PolicyEmailSend            = "email-send"
 	PolicyEmailManage          = "email-manage"
+	PolicyPhoneVerification    = "phone-verification"
 	PolicyDocumentsWrite       = "documents-write"
 	PolicyDocumentsProcess     = "documents-process"
 	PolicySurveillanceImport   = "surveillance-import"
@@ -80,6 +81,12 @@ func UsersPasswordActionPolicy() Policy {
 
 func EmailSendPolicy() Policy {
 	return PerUserPolicy(PolicyEmailSend, 30)
+}
+
+// PhoneVerificationPolicy limits requests for and tries of phone
+// verification codes per person, on top of the code limits themselves.
+func PhoneVerificationPolicy() Policy {
+	return PerUserPolicy(PolicyPhoneVerification, 10)
 }
 
 func EmailManagePolicy() Policy {

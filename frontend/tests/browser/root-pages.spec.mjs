@@ -39,6 +39,7 @@ const user = {
     "announcements:read",
     "email:read",
     "notifications:read",
+    "notifications:write",
     "rbac:read",
     "data_quality:read",
     "documents:read",

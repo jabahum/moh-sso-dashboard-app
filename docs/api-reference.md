@@ -775,31 +775,25 @@ Mounted under `/api/v1/admin/metrics`. Requires `metrics:read`.
 
 See [Notifications](notifications.md) and [SMS delivery](sms-delivery.md).
 
-Admin routes, mounted under `/api/v1/admin/notifications`:
+Admin routes, mounted under `/api/v1/admin/notifications`. Each person's own notifications are
+under `/api/v1/me/notifications` (below). Delivery records show who was sent what, so reading
+them needs `notifications:write`:
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/` | `notifications:write` | Create notification. Optional `audience` (`user:<id>`, `role:<role>` or `permission:<permission>`); without it, `target_role` (default `admin`). `user_id` is who it is about, not who receives it. An unknown audience is a 400. |
-| `GET` | `/` | `notifications:read` | The caller's own notifications, as `/api/v1/me/notifications`. |
-| `GET` | `/count` | `notifications:read` | Count the caller's notifications. |
-| `GET` | `/count/unread` | `notifications:read` | Count the caller's unread notifications. |
-| `DELETE` | `/cleanup` | `notifications:write` | Delete old notifications. |
 | `POST` | `/test-sms` | `notifications:write` | Send a test SMS. |
 | `POST` | `/test-email` | `notifications:write` | Send a test email. Body `{"to"}`; defaults to the admin address. |
-| `GET` | `/activity` | `notifications:read` | Notifications from the last 90 days with each channel's delivery status. Supports `search`, `channel`, `status`, `group` (default `true`: repeats to one recipient become one row), `limit` (max 200) and `offset`. |
+| `GET` | `/activity` | `notifications:write` | Notifications from the last 90 days with each channel's delivery status. Supports `search`, `channel`, `status`, `group` (default `true`: repeats to one recipient become one row), `limit` (max 200) and `offset`. |
 | `GET` | `/channels` | `notifications:read` | Setup and delivery totals per channel, including deliveries stuck in Pending for over 10 minutes. No secrets. |
 | `GET` | `/rules` | `notifications:read` | Every notification type with its admin email rule, the suggested rule and its count in the last 7 days. |
 | `PUT` | `/rules/:type` | `notifications:write` | Set a type's admin email rule: `admin_email` is `always`, `repeated` or `off`; `repeated` takes `repeat_count` (2–1000) and `repeat_window_minutes` (1–10080). Returns all rules. |
 | `POST` | `/rules/reset` | `notifications:write` | Go back to the suggested rule for `types` (1–200). Returns all rules. |
-| `GET` | `/deliveries` | `notifications:read` | List all notification deliveries. |
+| `GET` | `/deliveries` | `notifications:write` | List all notification deliveries. |
 | `GET` | `/deliveries/metrics` | `notifications:read` | Notification delivery metrics. |
-| `GET` | `/deliveries/:deliveryID` | `notifications:read` | Get one delivery. |
+| `GET` | `/deliveries/:deliveryID` | `notifications:write` | Get one delivery. |
 | `POST` | `/deliveries/:deliveryID/retry` | `notifications:write` | Requeue a failed/retry/cancelled delivery. |
 | `POST` | `/deliveries/:deliveryID/cancel` | `notifications:write` | Cancel a delivery. |
-| `GET` | `/:id/deliveries` | `notifications:read` | List delivery status/history for one notification. |
-| `GET` | `/:id` | `notifications:read` | Get one of the caller's notifications; 404 if it is not theirs. |
-| `PATCH` | `/:id/read` | `notifications:read` | Mark read for the caller only; 404 if it is not theirs. |
-| `DELETE` | `/:id` | `notifications:write` | Delete a notification for everyone. |
+| `GET` | `/:id/deliveries` | `notifications:write` | List delivery status/history for one notification. |
 
 Delivery statuses include `PENDING`, `PROCESSING`, `SENT`, `FAILED`, `RETRY`, and `CANCELLED`.
 

@@ -257,7 +257,9 @@ test("notification loading errors can be retried and empty views stay navigable"
   await expect(panel.getByText("No recent notifications", { exact: true })).toBeVisible();
 });
 
-test("overview table opens details and delivery retries respect permissions", async ({ page }) => {
+test("overview table opens details and hides deliveries without notifications:write", async ({
+  page,
+}) => {
   await fixture(page, { readOnly: true });
   await page.goto("/admin/home");
   await page.getByRole("button", { name: "View Token refresh failed", exact: true }).click();
@@ -265,10 +267,19 @@ test("overview table opens details and delivery retries respect permissions", as
   await expect(
     panel.getByRole("heading", { name: "Token refresh failed", exact: true }),
   ).toBeVisible();
-  await expect(panel.getByRole("article", { name: "Email delivery", exact: true })).toBeVisible();
+  // Delivery records show who was sent what: only notifications:write sees them.
+  await expect(panel.getByRole("article", { name: "Email delivery", exact: true })).toHaveCount(0);
   await expect(
     panel.getByRole("button", { name: "Retry Email delivery", exact: true }),
   ).toHaveCount(0);
+});
+
+test("delivery details show who read an in-app notification", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/admin/home");
+  await page.getByRole("button", { name: "View Token refresh failed", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Notifications", exact: true });
+  await expect(panel.getByRole("article", { name: "Email delivery", exact: true })).toBeVisible();
   // An in-app delivery says how many people have read the notification.
   const inApp = panel.getByRole("article", { name: "In app delivery", exact: true });
   await expect(inApp.getByText("Read by", { exact: true })).toBeVisible();

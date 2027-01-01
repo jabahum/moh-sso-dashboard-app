@@ -3,10 +3,11 @@ package platform
 import (
 	"context"
 	"errors"
-	"github.com/gin-gonic/gin"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 func validNotification() NotificationInput {
@@ -101,9 +102,13 @@ func (r recipientUsers) UserIDByEmail(_ context.Context, email string) (string, 
 	return r[email], nil
 }
 
+// The notification reaches the recipient's bell only when their account has
+// access to the sending application.
 func TestTheRecipientsPortalAccountIsLookedUpButNotHashed(t *testing.T) {
-	repo := &notificationTestRepository{testRepository: testRepository{principal: Principal{ApplicationID: "pilot", Scopes: []string{NotificationsWrite}}}}
-	h := &Handler{Repository: repo, Verifier: testVerifier{token: validToken()}, RecipientUsers: recipientUsers{"recipient@example.org": " user-1 "}}
+	repo := &notificationTestRepository{testRepository: testRepository{principal: Principal{ApplicationID: "clims", Scopes: []string{NotificationsWrite}}}}
+	h := &Handler{Repository: repo, Verifier: testVerifier{token: validToken()},
+		RecipientUsers: recipientUsers{"recipient@example.org": " user-1 ", "outsider@example.org": "user-2"},
+		People:         &fakePeople{everyone: map[string]bool{"user-1": true}}}
 	router := gin.New()
 	RegisterRoutes(router.Group("/api/v1"), router.Group("/api/v1"), h, nil)
 	send := func(email string) {
@@ -130,5 +135,9 @@ func TestTheRecipientsPortalAccountIsLookedUpButNotHashed(t *testing.T) {
 	send("stranger@example.org")
 	if repo.input.RecipientUserID != "" {
 		t.Fatalf("a stranger was matched to %q", repo.input.RecipientUserID)
+	}
+	send("outsider@example.org")
+	if repo.input.RecipientUserID != "" {
+		t.Fatalf("someone without access to the application got it in their bell: %q", repo.input.RecipientUserID)
 	}
 }
