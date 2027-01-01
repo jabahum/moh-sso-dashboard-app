@@ -278,18 +278,6 @@ func (r *notificationDeliveryRepository) ResetStuck(ctx context.Context, channel
 	return n, nil
 }
 
-func (r *notificationDeliveryRepository) CountPendingByChannel(
-	ctx context.Context,
-	channel string,
-) (int64, error) {
-	count, err := r.store.CountPendingNotificationDeliveriesByChannel(ctx, channel)
-	if err != nil {
-		return 0, fmt.Errorf("count pending notification deliveries by channel: %w", err)
-	}
-
-	return count, nil
-}
-
 func (r *notificationDeliveryRepository) List(
 	ctx context.Context,
 	arg db.ListNotificationDeliveriesParams,

@@ -129,9 +129,6 @@ func (f *fakeNotificationDeliveryRepo) Requeue(_ context.Context, id uuid.UUID) 
 	f.markRetry = true
 	return true, nil
 }
-func (f *fakeNotificationDeliveryRepo) CountPendingByChannel(context.Context, string) (int64, error) {
-	return 0, nil
-}
 func (f *fakeNotificationDeliveryRepo) List(context.Context, db.ListNotificationDeliveriesParams) ([]db.NotificationDelivery, error) {
 	return nil, nil
 }

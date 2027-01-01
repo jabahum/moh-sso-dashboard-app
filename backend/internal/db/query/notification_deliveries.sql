@@ -178,14 +178,6 @@ WHERE channel = sqlc.arg(channel)
   AND COALESCE(locked_at, updated_at) < now() - interval '15 minutes';
 
 
--- name: CountPendingNotificationDeliveriesByChannel :one
-SELECT COUNT(*)::bigint
-FROM notification_deliveries
-WHERE
-  channel = $1
-  AND status IN ('PENDING', 'RETRY')
-  AND (scheduled_at IS NULL OR scheduled_at <= now());
-
 
 -- name: ListNotificationDeliveries :many
 SELECT nd.*

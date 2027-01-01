@@ -26,7 +26,6 @@ type NotificationEmailDeliveryWorker struct {
 	emailSvc             service.EmailService
 	pollDelay            time.Duration
 	batchSize            int32
-	maxRetries           int32
 	logger               *logger.Logger
 	lastStuckReset       time.Time
 }
@@ -36,7 +35,6 @@ func NewNotificationEmailDeliveryWorker(
 	emailSvc service.EmailService,
 	pollDelay time.Duration,
 	batchSize int32,
-	maxRetries int32,
 	logger *logger.Logger,
 ) (*NotificationEmailDeliveryWorker, error) {
 	if notificationDelivery == nil {
@@ -59,16 +57,11 @@ func NewNotificationEmailDeliveryWorker(
 		batchSize = 20
 	}
 
-	if maxRetries <= 0 {
-		maxRetries = 3
-	}
-
 	return &NotificationEmailDeliveryWorker{
 		notificationDelivery: notificationDelivery,
 		emailSvc:             emailSvc,
 		pollDelay:            pollDelay,
 		batchSize:            batchSize,
-		maxRetries:           maxRetries,
 		logger:               logger,
 	}, nil
 }
@@ -84,7 +77,6 @@ func (w *NotificationEmailDeliveryWorker) Start(ctx context.Context) error {
 		"notification email delivery worker started",
 		"poll_delay", w.pollDelay.String(),
 		"batch_size", w.batchSize,
-		"max_retries", w.maxRetries,
 	)
 
 	for {

@@ -195,7 +195,7 @@ func startBackgroundWorkers(ctx context.Context, deps workerDependencies) (core.
 			interval = deps.Config.NotificationDelivery.WorkerInterval
 			batch = deps.Config.NotificationDelivery.BatchSize
 		}
-		notification, err := worker.NewNotificationEmailDeliveryWorker(deps.NotificationDeliveryRepository, deps.EmailService, interval, batch, 3, deps.Logger)
+		notification, err := worker.NewNotificationEmailDeliveryWorker(deps.NotificationDeliveryRepository, deps.EmailService, interval, batch, deps.Logger)
 		if err != nil {
 			return nil, fmt.Errorf("notification email worker: %w", err)
 		}
@@ -203,7 +203,7 @@ func startBackgroundWorkers(ctx context.Context, deps workerDependencies) (core.
 		notification.SetHeartbeat(heartbeat("notification-email"))
 		tasks = append(tasks, core.WorkerTask{Name: "notification-email", Run: notification.Start})
 		if deps.SMSService != nil && deps.SMSService.Enabled() {
-			sms, err := worker.NewNotificationSMSDeliveryWorker(deps.NotificationDeliveryRepository, deps.SMSService, interval, batch, 3, deps.Logger, deps.AuditService)
+			sms, err := worker.NewNotificationSMSDeliveryWorker(deps.NotificationDeliveryRepository, deps.SMSService, interval, batch, deps.Logger, deps.AuditService)
 			if err != nil {
 				return nil, fmt.Errorf("notification SMS worker: %w", err)
 			}
