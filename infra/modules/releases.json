@@ -1,8 +1,3 @@
 {
-  "releases": {
-    "announcements": {
-      "version": "v0.8.0",
-      "notes": "Feeds are filtered in one database query (FeedCandidateLister) that matches all, admin, user, role and client audiences and role/client selectors in stored order; group and health-context audiences are checked against the host with members reused for one minute; feed attachments load in one query (AttachmentBatchLister). Create requires audience_type. Create and update refuse an expiry not after the publish time and an update leaving an announcement scheduled without a publish time. Unticking SMS clears the SMS text. Unused mappers and 34 pass-through repository methods removed (their errors no longer carry the extra description). New test that feed and email reach the same people for every audience type. The PostgreSQL package check runs against the portal migrations."
-    }
-  }
+  "releases": {}
 }
