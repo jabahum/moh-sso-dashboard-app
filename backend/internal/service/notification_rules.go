@@ -608,7 +608,6 @@ func (s *notificationsService) ListNotificationChannels(ctx context.Context) ([]
 			if cfg != nil {
 				c.Configured = cfg.SMS.Enabled
 				c.Details["Provider"] = firstNonEmpty(cfg.SMS.Provider, "None")
-				c.Details["Sender name"] = cfg.SMS.FromName
 				c.Details["Default country code"] = cfg.SMS.DefaultCountryCode
 			}
 			c.Summary = "Switched off"

@@ -267,7 +267,6 @@ type SMSConfig struct {
 	Enabled            bool          `mapstructure:"SMS_ENABLED"`
 	Provider           string        `mapstructure:"SMS_PROVIDER"`
 	DefaultCountryCode string        `mapstructure:"SMS_DEFAULT_COUNTRY_CODE"`
-	FromName           string        `mapstructure:"SMS_FROM_NAME"`
 	MaxLength          int           `mapstructure:"SMS_MAX_LENGTH"`
 	SendTimeout        time.Duration `mapstructure:"SMS_SEND_TIMEOUT"`
 	// RequireVerifiedPhone sends announcement SMS only to numbers their owner
@@ -424,7 +423,6 @@ func setDefaults() {
 	viper.SetDefault("SMS_ENABLED", false)
 	viper.SetDefault("SMS_PROVIDER", "mock")
 	viper.SetDefault("SMS_DEFAULT_COUNTRY_CODE", "+256")
-	viper.SetDefault("SMS_FROM_NAME", "MOH")
 	viper.SetDefault("SMS_MAX_LENGTH", 160)
 	viper.SetDefault("SMS_SEND_TIMEOUT", "10s")
 	viper.SetDefault("SMS_REQUIRE_VERIFIED_PHONE", true)
@@ -559,7 +557,6 @@ func envBindings() map[string]string {
 		"SMS_ENABLED":                           "SMS_ENABLED",
 		"SMS_PROVIDER":                          "SMS_PROVIDER",
 		"SMS_DEFAULT_COUNTRY_CODE":              "SMS_DEFAULT_COUNTRY_CODE",
-		"SMS_FROM_NAME":                         "SMS_FROM_NAME",
 		"SMS_MAX_LENGTH":                        "SMS_MAX_LENGTH",
 		"SMS_SEND_TIMEOUT":                      "SMS_SEND_TIMEOUT",
 		"SMS_REQUIRE_VERIFIED_PHONE":            "SMS_REQUIRE_VERIFIED_PHONE",
@@ -747,10 +744,6 @@ func normalizeConfig(c *Config) {
 	c.SMS.DefaultCountryCode = normalizeCountryCode(c.SMS.DefaultCountryCode)
 	if c.SMS.DefaultCountryCode == "" {
 		c.SMS.DefaultCountryCode = "+256"
-	}
-	c.SMS.FromName = strings.TrimSpace(c.SMS.FromName)
-	if c.SMS.FromName == "" {
-		c.SMS.FromName = "MOH"
 	}
 	if c.SMS.MaxLength <= 0 {
 		c.SMS.MaxLength = 160
