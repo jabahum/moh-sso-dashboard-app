@@ -28,7 +28,6 @@ type Querier interface {
 	CountInboxNotifications(ctx context.Context, arg CountInboxNotificationsParams) (int64, error)
 	CountNotificationDeliveries(ctx context.Context, arg CountNotificationDeliveriesParams) (int64, error)
 	CountNotificationDeliveriesByNotificationID(ctx context.Context, notificationID uuid.UUID) (int64, error)
-	CountPendingNotificationDeliveriesByChannel(ctx context.Context, channel string) (int64, error)
 	CreateAlert(ctx context.Context, arg CreateAlertParams) (Alert, error)
 	// =====================================================
 	CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) error

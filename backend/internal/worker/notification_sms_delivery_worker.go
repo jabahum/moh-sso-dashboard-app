@@ -23,7 +23,6 @@ type NotificationSMSDeliveryWorker struct {
 	smsSvc               service.SMSService
 	pollDelay            time.Duration
 	batchSize            int32
-	maxRetries           int32
 	logger               *logger.Logger
 	auditService         *service.AuditService
 	lastStuckReset       time.Time
@@ -34,7 +33,6 @@ func NewNotificationSMSDeliveryWorker(
 	smsSvc service.SMSService,
 	pollDelay time.Duration,
 	batchSize int32,
-	maxRetries int32,
 	logger *logger.Logger,
 	auditService ...*service.AuditService,
 ) (*NotificationSMSDeliveryWorker, error) {
@@ -53,9 +51,6 @@ func NewNotificationSMSDeliveryWorker(
 	if batchSize <= 0 {
 		batchSize = 20
 	}
-	if maxRetries <= 0 {
-		maxRetries = 3
-	}
 
 	var audit *service.AuditService
 	if len(auditService) > 0 {
@@ -67,7 +62,6 @@ func NewNotificationSMSDeliveryWorker(
 		smsSvc:               smsSvc,
 		pollDelay:            pollDelay,
 		batchSize:            batchSize,
-		maxRetries:           maxRetries,
 		logger:               logger,
 		auditService:         audit,
 	}, nil
@@ -82,7 +76,6 @@ func (w *NotificationSMSDeliveryWorker) Start(ctx context.Context) error {
 		"notification sms delivery worker started",
 		"poll_delay", w.pollDelay.String(),
 		"batch_size", w.batchSize,
-		"max_retries", w.maxRetries,
 	)
 
 	for {

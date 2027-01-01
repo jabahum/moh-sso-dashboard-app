@@ -152,22 +152,6 @@ func (q *Queries) CountNotificationDeliveriesByNotificationID(ctx context.Contex
 	return column_1, err
 }
 
-const countPendingNotificationDeliveriesByChannel = `-- name: CountPendingNotificationDeliveriesByChannel :one
-SELECT COUNT(*)::bigint
-FROM notification_deliveries
-WHERE
-  channel = $1
-  AND status IN ('PENDING', 'RETRY')
-  AND (scheduled_at IS NULL OR scheduled_at <= now())
-`
-
-func (q *Queries) CountPendingNotificationDeliveriesByChannel(ctx context.Context, channel string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countPendingNotificationDeliveriesByChannel, channel)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const createNotificationDelivery = `-- name: CreateNotificationDelivery :one
 
 INSERT INTO notification_deliveries (
