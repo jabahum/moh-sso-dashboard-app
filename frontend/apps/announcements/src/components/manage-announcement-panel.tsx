@@ -8,14 +8,8 @@ import { useCreateAnnouncementMutation, useUpdateAnnouncementMutation } from "..
 import { AnnouncementForm } from "./announcements-form.component";
 import { AnnouncementAttachments } from "./announcement-attachments.component";
 import { PERMISSIONS, useAuthorization, useToast } from "@moh-sso/framework";
+import { getApiErrorMessage } from "../api/errors";
 import "./announcements.components.scss";
-
-function apiErrorMessage(error: unknown): string | null {
-  const data = (error as { data?: { message?: unknown; error?: { message?: unknown } } })?.data;
-  if (typeof data?.error?.message === "string") return data.error.message;
-  if (typeof data?.message === "string") return data.message;
-  return null;
-}
 
 type ManageAnnouncementsPanelProps = {
   mode: "create" | "edit";
@@ -69,9 +63,10 @@ export function ManageAnnouncementsPanel({
     } catch (error) {
       toast.error({
         title: mode === "create" ? "Create failed" : "Update failed",
-        subtitle:
-          apiErrorMessage(error) ??
-          (mode === "create" ? "Failed to create announcement." : "Failed to update announcement."),
+        subtitle: getApiErrorMessage(
+          error,
+          mode === "create" ? "Failed to create announcement." : "Failed to update announcement.",
+        ),
       });
       // Let the form know the save failed so it keeps the entered values.
       throw error;

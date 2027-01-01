@@ -47,28 +47,8 @@ import { AnnouncementFilters } from "../components/announcement-filters.componen
 import { AnnouncementBulkActions } from "../components/announcement-bulk-actions.component";
 import { AnnouncementActionsMenu } from "../components/announcement-actions-menu.component";
 import { ManageAnnouncementsPanel } from "../components/manage-announcement-panel";
+import { getApiErrorMessage } from "../api/errors";
 import "./announcements.scss";
-
-function getApiErrorMessage(error: unknown, fallback: string) {
-  if (!error || typeof error !== "object") {
-    return fallback;
-  }
-
-  const maybeError = error as {
-    data?: {
-      message?: unknown;
-      error?: {
-        message?: unknown;
-      };
-    };
-    error?: unknown;
-  };
-
-  if (typeof maybeError.data?.message === "string") return maybeError.data.message;
-  if (typeof maybeError.data?.error?.message === "string") return maybeError.data.error.message;
-  if (typeof maybeError.error === "string") return maybeError.error;
-  return fallback;
-}
 
 /* -----------------------------
  * Filters
@@ -337,10 +317,10 @@ export function AnnouncementsPage() {
         title: "Announcement deleted",
         subtitle: `${announcement.title} was deleted.`,
       });
-    } catch {
+    } catch (error) {
       toast.error({
         title: "Delete failed",
-        subtitle: "The announcement could not be deleted.",
+        subtitle: getApiErrorMessage(error, "The announcement could not be deleted."),
       });
     }
   };
@@ -367,25 +347,54 @@ export function AnnouncementsPage() {
     });
   };
 
-  const deleteSelectedAnnouncements = async (selectedAnnouncements: Announcement[]) => {
+  const BULK_LABELS: Record<NonNullable<typeof bulkAction>, { done: string; verb: string }> = {
+    publish: { done: "published", verb: "publish" },
+    draft: { done: "moved to draft", verb: "move to draft" },
+    archive: { done: "archived", verb: "archive" },
+    pin: { done: "pinned", verb: "pin" },
+    unpin: { done: "unpinned", verb: "unpin" },
+    delete: { done: "deleted", verb: "delete" },
+  };
+
+  // Runs the action on every selected announcement, then says which ones
+  // failed and why; the others have already gone through.
+  const runBulk = async (
+    action: NonNullable<typeof bulkAction>,
+    items: Announcement[],
+    run: (item: Announcement) => Promise<unknown>,
+  ): Promise<boolean> => {
+    setBulkAction(action);
     try {
-      setBulkAction("delete");
-
-      await Promise.all(selectedAnnouncements.map((item) => deleteAnnouncement(item.id).unwrap()));
-      closeModal();
-
+      const results = await Promise.allSettled(items.map((item) => run(item)));
+      const failed = results.flatMap((result, index) =>
+        result.status === "rejected"
+          ? [`${items[index].title}: ${getApiErrorMessage(result.reason, "failed")}`]
+          : [],
+      );
+      const label = BULK_LABELS[action];
+      const succeeded = items.length - failed.length;
+      if (failed.length === 0) {
+        toast.success({
+          title: `Announcements ${label.done}`,
+          subtitle: `${succeeded} announcement(s) ${label.done}.`,
+        });
+        return true;
+      }
       toast.error({
-        title: "Announcements deleted",
-        subtitle: `${selectedAnnouncements.length} announcement(s) deleted.`,
+        title: `Could not ${label.verb} ${failed.length} of ${items.length}`,
+        subtitle:
+          (succeeded > 0 ? `${succeeded} ${label.done}. ` : "") +
+          `Not ${label.done}: ${failed.join("; ")}`,
       });
-    } catch {
-      toast.error({
-        title: "Delete failed",
-        subtitle: "Some announcements could not be deleted.",
-      });
+      return false;
     } finally {
       setBulkAction(null);
     }
+  };
+
+  const deleteSelectedAnnouncements = async (selectedAnnouncements: Announcement[]) => {
+    await runBulk("delete", selectedAnnouncements, (item) => deleteAnnouncement(item.id).unwrap());
+    closeModal();
   };
 
   const handleBulkDelete = (selectedAnnouncements: Announcement[]) => {
@@ -510,127 +519,37 @@ export function AnnouncementsPage() {
                             onCancel={getBatchActionProps().onCancel}
                             announcements={selectedAnnouncements}
                             loadingAction={bulkAction}
-                            onPublish={async () => {
-                              try {
-                                setBulkAction("publish");
-
-                                await Promise.all(
-                                  selectedAnnouncements.map((item) =>
-                                    publishAnnouncement(item.id).unwrap(),
-                                  ),
-                                );
-
-                                toast.success({
-                                  title: "Announcements published",
-                                  subtitle: `${selectedAnnouncements.length} announcement(s) published.`,
-                                });
-                              } catch {
-                                toast.error({
-                                  title: "Publish failed",
-                                  subtitle: "Some announcements could not be published.",
-                                });
-                              } finally {
-                                setBulkAction(null);
-                              }
-                            }}
-                            onMoveToDraft={async () => {
-                              try {
-                                setBulkAction("draft");
-
-                                await Promise.all(
-                                  selectedAnnouncements.map((item) =>
-                                    draftAnnouncement(item.id).unwrap(),
-                                  ),
-                                );
-
-                                toast.warning({
-                                  title: "Moved to draft",
-                                  subtitle: `${selectedAnnouncements.length} announcement(s) moved to draft.`,
-                                });
-                              } catch {
-                                toast.error({
-                                  title: "Draft failed",
-                                  subtitle: "Some announcements could not be moved to draft.",
-                                });
-                              } finally {
-                                setBulkAction(null);
-                              }
-                            }}
-                            onArchive={async () => {
-                              try {
-                                setBulkAction("archive");
-
-                                await Promise.all(
-                                  selectedAnnouncements.map((item) =>
-                                    archiveAnnouncement(item.id).unwrap(),
-                                  ),
-                                );
-
-                                toast.warning({
-                                  title: "Announcements archived",
-                                  subtitle: `${selectedAnnouncements.length} announcement(s) archived.`,
-                                });
-                              } catch {
-                                toast.error({
-                                  title: "Archive failed",
-                                  subtitle: "Some announcements could not be archived.",
-                                });
-                              } finally {
-                                setBulkAction(null);
-                              }
-                            }}
-                            onPin={async () => {
-                              try {
-                                setBulkAction("pin");
-
-                                await Promise.all(
-                                  selectedAnnouncements.map((item) =>
-                                    setAnnouncementPinned({
-                                      id: item.id,
-                                      body: { is_pinned: true },
-                                    }).unwrap(),
-                                  ),
-                                );
-
-                                toast.success({
-                                  title: "Announcements pinned",
-                                  subtitle: `${selectedAnnouncements.length} announcement(s) pinned.`,
-                                });
-                              } catch {
-                                toast.error({
-                                  title: "Pin failed",
-                                  subtitle: "Some announcements could not be pinned.",
-                                });
-                              } finally {
-                                setBulkAction(null);
-                              }
-                            }}
-                            onUnpin={async () => {
-                              try {
-                                setBulkAction("unpin");
-
-                                await Promise.all(
-                                  selectedAnnouncements.map((item) =>
-                                    setAnnouncementPinned({
-                                      id: item.id,
-                                      body: { is_pinned: false },
-                                    }).unwrap(),
-                                  ),
-                                );
-
-                                toast.success({
-                                  title: "Announcements unpinned",
-                                  subtitle: `${selectedAnnouncements.length} announcement(s) unpinned.`,
-                                });
-                              } catch {
-                                toast.error({
-                                  title: "Unpin failed",
-                                  subtitle: "Some announcements could not be unpinned.",
-                                });
-                              } finally {
-                                setBulkAction(null);
-                              }
-                            }}
+                            onPublish={() =>
+                              runBulk("publish", selectedAnnouncements, (item) =>
+                                publishAnnouncement(item.id).unwrap(),
+                              )
+                            }
+                            onMoveToDraft={() =>
+                              runBulk("draft", selectedAnnouncements, (item) =>
+                                draftAnnouncement(item.id).unwrap(),
+                              )
+                            }
+                            onArchive={() =>
+                              runBulk("archive", selectedAnnouncements, (item) =>
+                                archiveAnnouncement(item.id).unwrap(),
+                              )
+                            }
+                            onPin={() =>
+                              runBulk("pin", selectedAnnouncements, (item) =>
+                                setAnnouncementPinned({
+                                  id: item.id,
+                                  body: { is_pinned: true },
+                                }).unwrap(),
+                              )
+                            }
+                            onUnpin={() =>
+                              runBulk("unpin", selectedAnnouncements, (item) =>
+                                setAnnouncementPinned({
+                                  id: item.id,
+                                  body: { is_pinned: false },
+                                }).unwrap(),
+                              )
+                            }
                             onDelete={async () => {
                               handleBulkDelete(selectedAnnouncements);
                             }}
@@ -805,51 +724,65 @@ export function AnnouncementsPage() {
                                               onPublish={async () => {
                                                 try {
                                                   await handlePublish(announcement);
-                                                } catch {
+                                                } catch (error) {
                                                   toast.error({
                                                     title: "Publish failed",
-                                                    subtitle: "Failed to publish announcement.",
+                                                    subtitle: getApiErrorMessage(
+                                                      error,
+                                                      "Failed to publish announcement.",
+                                                    ),
                                                   });
                                                 }
                                               }}
                                               onMoveToDraft={async () => {
                                                 try {
                                                   await handleMoveToDraft(announcement);
-                                                } catch {
+                                                } catch (error) {
                                                   toast.error({
                                                     title: "Draft failed",
-                                                    subtitle:
+                                                    subtitle: getApiErrorMessage(
+                                                      error,
                                                       "Failed to move announcement to draft.",
+                                                    ),
                                                   });
                                                 }
                                               }}
                                               onTogglePin={async () => {
                                                 try {
                                                   await handleTogglePin(announcement);
-                                                } catch {
+                                                } catch (error) {
                                                   toast.error({
                                                     title: "Pin update failed",
-                                                    subtitle: "Failed to update pin state.",
+                                                    subtitle: getApiErrorMessage(
+                                                      error,
+                                                      "Failed to update pin state.",
+                                                    ),
                                                   });
                                                 }
                                               }}
                                               onArchive={async () => {
                                                 try {
                                                   await handleArchive(announcement);
-                                                } catch {
+                                                } catch (error) {
                                                   toast.error({
                                                     title: "Archive failed",
-                                                    subtitle: "Failed to archive announcement.",
+                                                    subtitle: getApiErrorMessage(
+                                                      error,
+                                                      "Failed to archive announcement.",
+                                                    ),
                                                   });
                                                 }
                                               }}
                                               onDelete={async () => {
                                                 try {
                                                   await handleDelete(announcement);
-                                                } catch {
+                                                } catch (error) {
                                                   toast.error({
                                                     title: "Delete failed",
-                                                    subtitle: "Failed to delete announcement.",
+                                                    subtitle: getApiErrorMessage(
+                                                      error,
+                                                      "Failed to delete announcement.",
+                                                    ),
                                                   });
                                                 }
                                               }}

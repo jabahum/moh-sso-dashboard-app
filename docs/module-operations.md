@@ -108,7 +108,16 @@ lifecycle and audience policy, attachments, all 26 HTTP operations, their
 OpenAPI metadata and its per-user write/publish rate policies. The host supplies
 the primary pool, verified identity and user/group lookup, contextual expansion,
 blob storage, notification forwarding, attachment normalization, core audit
-recording and the shared notification workers. A version change requires reviewing
+recording and the shared notification workers.
+
+For feeds, the host's lookup of a reader's client roles is reused for one
+minute. If Keycloak cannot answer, the feed still loads with the clients in the
+reader's token, and the failure is logged. Announcement times are stored with
+their time zone (migration 000090), so publishing and expiry do not depend on
+the database session's time zone. The admin form sets a time with each date, and
+a new expiry date lasts until 23:59 that day.
+
+A version change requires reviewing
 the Go pin/checksums and rebuilding the backend image. Publishing the module
 does not deploy a running installation.
 
