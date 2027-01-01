@@ -452,6 +452,96 @@ components:
         - archived_count
         - active_count
       type: object
+    announcements.FeedAnnouncementResponse:
+      properties:
+        attachment_count:
+          format: int64
+          type: integer
+        attachments:
+          items:
+            $ref: '#/components/schemas/announcements.FeedAttachmentResponse'
+          nullable: true
+          type: array
+        created_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          nullable: true
+          type: string
+        id:
+          type: string
+        is_pinned:
+          type: boolean
+        level:
+          type: string
+        link_label:
+          nullable: true
+          type: string
+        link_url:
+          nullable: true
+          type: string
+        message:
+          type: string
+        priority:
+          format: int64
+          type: integer
+        publish_at:
+          format: date-time
+          nullable: true
+          type: string
+        published_at:
+          format: date-time
+          nullable: true
+          type: string
+        status:
+          type: string
+        summary:
+          nullable: true
+          type: string
+        tag:
+          nullable: true
+          type: string
+        title:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - title
+        - message
+        - level
+        - priority
+        - is_pinned
+        - status
+        - created_at
+        - updated_at
+        - attachment_count
+      type: object
+    announcements.FeedAttachmentResponse:
+      properties:
+        content_type:
+          nullable: true
+          type: string
+        download_url:
+          type: string
+        file_name:
+          type: string
+        file_size:
+          format: int64
+          type: integer
+        id:
+          type: string
+        original_file_name:
+          type: string
+      required:
+        - id
+        - file_name
+        - original_file_name
+        - file_size
+        - download_url
+      type: object
     announcements.MessageResponse:
       properties:
         message:
@@ -30245,7 +30335,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: '#/components/schemas/announcements.AnnouncementResponse'
+                      $ref: '#/components/schemas/announcements.FeedAnnouncementResponse'
                     type: array
                   meta:
                     properties:
@@ -30416,7 +30506,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: '#/components/schemas/announcements.AnnouncementResponse'
+                      $ref: '#/components/schemas/announcements.FeedAnnouncementResponse'
                     type: array
                   meta:
                     properties:
@@ -30589,7 +30679,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: '#/components/schemas/announcements.AnnouncementResponse'
+                      $ref: '#/components/schemas/announcements.FeedAnnouncementResponse'
                     type: array
                   meta:
                     properties:
@@ -30754,7 +30844,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: '#/components/schemas/announcements.AnnouncementResponse'
+                      $ref: '#/components/schemas/announcements.FeedAnnouncementResponse'
                     type: array
                   meta:
                     properties:
@@ -30924,7 +31014,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: '#/components/schemas/announcements.AnnouncementResponse'
+                      $ref: '#/components/schemas/announcements.FeedAnnouncementResponse'
                     type: array
                   meta:
                     properties:
@@ -31089,7 +31179,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: '#/components/schemas/announcements.AnnouncementResponse'
+                      $ref: '#/components/schemas/announcements.FeedAnnouncementResponse'
                     type: array
                   meta:
                     properties:
