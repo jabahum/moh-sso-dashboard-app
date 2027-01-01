@@ -215,6 +215,7 @@ type SMTPGMConfig struct {
 	Username       string        `mapstructure:"SMTP_USERNAME_GM"`
 	Password       string        `mapstructure:"SMTP_PASSWORD_GM"`
 	FromEmail      string        `mapstructure:"SMTP_FROM_EMAIL_GM"`
+	FromName       string        `mapstructure:"SMTP_FROM_NAME_GM"`
 	ConnectTimeout time.Duration `mapstructure:"SMTP_CONNECT_TIMEOUT_GM"`
 	SendTimeout    time.Duration `mapstructure:"SMTP_SEND_TIMEOUT_GM"`
 }
@@ -231,6 +232,11 @@ type EmailConfig struct {
 	// last changed (unless their notification delivery still exists). 0 (the
 	// default) keeps them forever.
 	OutboxSentRetentionDays int `mapstructure:"EMAIL_OUTBOX_SENT_RETENTION_DAYS"`
+	// IssueTrackerDirect sends issue-tracker emails straight through the
+	// SMTP_*_GM account, falling back to the portal sender when that fails.
+	// false queues them in the email outbox instead, one copy per recipient.
+	// Defaults to true.
+	IssueTrackerDirect bool `mapstructure:"ISSUE_TRACKER_DIRECT_EMAIL"`
 }
 
 type AnnouncementConfig struct {
@@ -389,6 +395,7 @@ func setDefaults() {
 	viper.SetDefault("EMAIL_ALLOWED_ATTACHMENT_TYPES", "pdf,doc,docx,xls,xlsx,csv,png,jpg,jpeg")
 	viper.SetDefault("EMAIL_ATTACHMENT_BASE_DIR", "")
 	viper.SetDefault("EMAIL_OUTBOX_SENT_RETENTION_DAYS", 0)
+	viper.SetDefault("ISSUE_TRACKER_DIRECT_EMAIL", true)
 	viper.SetDefault("ANNOUNCEMENT_MAX_ATTACHMENTS", 10)
 	viper.SetDefault("ANNOUNCEMENT_MAX_ATTACHMENT_BYTES", 10485760)
 	viper.SetDefault("ANNOUNCEMENT_ALLOWED_ATTACHMENT_TYPES", "pdf,doc,docx,xls,xlsx,csv,png,jpg,jpeg")
@@ -527,6 +534,8 @@ func envBindings() map[string]string {
 		"SMTP_USERNAME_GM":                      "SMTP_USERNAME_GM",
 		"SMTP_PASSWORD_GM":                      "SMTP_PASSWORD_GM",
 		"SMTP_FROM_EMAIL_GM":                    "SMTP_FROM_EMAIL_GM",
+		"SMTP_FROM_NAME_GM":                     "SMTP_FROM_NAME_GM",
+		"ISSUE_TRACKER_DIRECT_EMAIL":            "ISSUE_TRACKER_DIRECT_EMAIL",
 		"SMTP_CONNECT_TIMEOUT_GM":               "SMTP_CONNECT_TIMEOUT_GM",
 		"SMTP_SEND_TIMEOUT_GM":                  "SMTP_SEND_TIMEOUT_GM",
 		"EMAIL_MAX_ATTACHMENTS":                 "EMAIL_MAX_ATTACHMENTS",

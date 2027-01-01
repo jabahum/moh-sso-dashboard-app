@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/moh-sso-dashboard/internal/config"
+	"github.com/moh-sso-dashboard/internal/email"
 	"github.com/moh-sso-dashboard/internal/keycloak"
 	"github.com/moh-sso-dashboard/internal/model"
 	sharedservice "github.com/moh-sso-dashboard/internal/service"
@@ -262,6 +263,22 @@ func (s *service) sendApprovalEmailToGroupMembers(ctx context.Context, input res
 		TextBody: textBuilder.String(),
 	}
 
+	s.sendIssueEmail(ctx, msg)
+}
+
+// sendIssueEmail sends an issue-tracker email. By default
+// (ISSUE_TRACKER_DIRECT_EMAIL=true) it goes straight through the SMTP_*_GM
+// account, and through the portal sender if that fails. With the setting off
+// it is queued in the email outbox instead.
+func (s *service) sendIssueEmail(ctx context.Context, msg model.Message) {
+	if s.cfg == nil || s.cfg.Email.IssueTrackerDirect {
+		if err := email.SendEmailViaGM(ctx, msg, s.cfg); err != nil {
+			if !isNilInterface(s.emailService) {
+				_ = s.emailService.Send(ctx, msg)
+			}
+		}
+		return
+	}
 	s.queueIssueEmail(ctx, msg)
 }
 
@@ -413,7 +430,7 @@ func (s *service) sendAssignmentEmail(ctx context.Context, input assignIssuesInp
 		TextBody: textBuilder.String(),
 	}
 
-	s.queueIssueEmail(ctx, msg)
+	s.sendIssueEmail(ctx, msg)
 }
 
 func (s *service) ListIssueResolutionTransactions(ctx context.Context, issueCode string, limit int, offset int, scope healthContextScope) ([]issueStageResponse, error) {

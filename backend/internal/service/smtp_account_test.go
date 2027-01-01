@@ -33,6 +33,7 @@ func TestPlatformSMTPAccountPrefersGmail(t *testing.T) {
 	cfg.SMTPGM.Host = " smtp.gmail.com "
 	cfg.SMTPGM.Username = "portal@gmail.com"
 	cfg.SMTPGM.Password = "app-password"
+	cfg.SMTPGM.FromName = "MOH Issue Tracker"
 
 	account := PlatformSMTPAccount(cfg)
 	want := SMTPAccount{
