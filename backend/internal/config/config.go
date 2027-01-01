@@ -215,7 +215,6 @@ type SMTPGMConfig struct {
 	Username       string        `mapstructure:"SMTP_USERNAME_GM"`
 	Password       string        `mapstructure:"SMTP_PASSWORD_GM"`
 	FromEmail      string        `mapstructure:"SMTP_FROM_EMAIL_GM"`
-	FromName       string        `mapstructure:"SMTP_FROM_NAME_GM"`
 	ConnectTimeout time.Duration `mapstructure:"SMTP_CONNECT_TIMEOUT_GM"`
 	SendTimeout    time.Duration `mapstructure:"SMTP_SEND_TIMEOUT_GM"`
 }
@@ -228,7 +227,9 @@ type EmailConfig struct {
 	// may be read from. Empty disables path attachments.
 	AttachmentBaseDir string `mapstructure:"EMAIL_ATTACHMENT_BASE_DIR"`
 	// OutboxSentRetentionDays deletes SENT outbox emails this many days after
-	// they were sent. 0 (the default) keeps them forever.
+	// they were sent, and FAILED and CANCELLED ones this many days after they
+	// last changed (unless their notification delivery still exists). 0 (the
+	// default) keeps them forever.
 	OutboxSentRetentionDays int `mapstructure:"EMAIL_OUTBOX_SENT_RETENTION_DAYS"`
 }
 
@@ -526,7 +527,6 @@ func envBindings() map[string]string {
 		"SMTP_USERNAME_GM":                      "SMTP_USERNAME_GM",
 		"SMTP_PASSWORD_GM":                      "SMTP_PASSWORD_GM",
 		"SMTP_FROM_EMAIL_GM":                    "SMTP_FROM_EMAIL_GM",
-		"SMTP_FROM_NAME_GM":                     "SMTP_FROM_NAME_GM",
 		"SMTP_CONNECT_TIMEOUT_GM":               "SMTP_CONNECT_TIMEOUT_GM",
 		"SMTP_SEND_TIMEOUT_GM":                  "SMTP_SEND_TIMEOUT_GM",
 		"EMAIL_MAX_ATTACHMENTS":                 "EMAIL_MAX_ATTACHMENTS",

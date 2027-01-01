@@ -55,7 +55,7 @@ func PlatformSMTPAccount(cfg *config.Config) SMTPAccount {
 		Username:       strings.TrimSpace(gm.Username),
 		Password:       gm.Password,
 		FromEmail:      firstNonEmpty(gm.FromEmail, gm.Username, primary.FromEmail),
-		FromName:       firstNonEmpty(primary.FromName, gm.FromName),
+		FromName:       primary.FromName,
 		ConnectTimeout: gm.ConnectTimeout,
 		SendTimeout:    gm.SendTimeout,
 	}
