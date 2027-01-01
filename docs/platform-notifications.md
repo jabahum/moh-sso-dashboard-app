@@ -79,6 +79,8 @@ Requires `notifications:read`. Responses expose identifiers, channel, status, di
 
 ### Status meanings and retries
 
+A recipient who turned email off gets no email; the status is then `CANCELLED`. An email inside the recipient's quiet hours is held until they end (`PENDING` meanwhile).
+
 `status` follows the existing delivery queue until email handoff, then follows the email outbox. `dispatchStatus:SENT` means handed to the email queue; it is not a claim that SMTP sent the message. `status:SENT` reflects the email worker's completed send, not a mailbox delivery/read receipt. `dispatchAttempts` and `deliveryAttempts` report the two retry stages separately. Both workers enforce bounded attempts, retry scheduling and failed-state handling. New rows allow five attempts at each stage. The email outbox waits 30 seconds, 2 minutes, then 5 minutes between SMTP attempts, so a short SMTP outage delays mail rather than failing it.
 
 ### Expiry and duplicate delivery

@@ -223,7 +223,7 @@ func TestNotificationInboxPostgres(t *testing.T) {
 	}
 
 	// Deleting a notification removes everyone's state for it.
-	if err := repo.DeleteNotification(ctx, forAdmins); err != nil {
+	if _, err := sqlDB.ExecContext(ctx, `DELETE FROM notifications WHERE id = $1`, forAdmins); err != nil {
 		t.Fatal(err)
 	}
 	var states int

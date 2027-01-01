@@ -172,8 +172,6 @@ func (f *fakeNotificationsRepo) Notify(_ context.Context, notification model.Not
 func (f *fakeNotificationsRepo) GetNotificationByID(context.Context, uuid.UUID) (*model.Notification, error) {
 	return nil, nil
 }
-func (f *fakeNotificationsRepo) DeleteNotification(context.Context, uuid.UUID) error { return nil }
-func (f *fakeNotificationsRepo) DeleteOldNotifications(context.Context) error        { return nil }
 func (f *fakeNotificationsRepo) DeleteNotificationsCreatedBefore(_ context.Context, before time.Time, _ int32) (int64, error) {
 	f.pruneCalls = append(f.pruneCalls, before)
 	if len(f.pruneBatches) == 0 {

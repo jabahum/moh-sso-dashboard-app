@@ -3725,23 +3725,6 @@ components:
         - username
         - email
       type: object
-    model.Attachment:
-      properties:
-        blob_id:
-          type: string
-        content_id:
-          type: string
-        content_type:
-          type: string
-        data_base64:
-          type: string
-        file_name:
-          type: string
-        inline:
-          type: boolean
-        path:
-          type: string
-      type: object
     model.Client:
       properties:
         access:
@@ -3998,65 +3981,6 @@ components:
         version:
           format: int64
           type: integer
-      type: object
-    model.Notification:
-      properties:
-        audience:
-          type: string
-        client_id:
-          type: string
-        created_at:
-          format: date-time
-          type: string
-        deliveries:
-          items:
-            $ref: '#/components/schemas/model.NotificationDeliveryRequest'
-          type: array
-        id:
-          format: uuid
-          type: string
-        message:
-          type: string
-        metadata: {}
-        read:
-          type: boolean
-        severity:
-          type: string
-        target_role:
-          type: string
-        title:
-          type: string
-        type:
-          type: string
-        user_id:
-          type: string
-      type: object
-    model.NotificationDeliveryRequest:
-      properties:
-        attachments:
-          items:
-            $ref: '#/components/schemas/model.Attachment'
-          type: array
-        channel:
-          type: string
-        max_attempts:
-          format: int64
-          type: integer
-        payload:
-          additionalProperties: {}
-          type: object
-        recipient:
-          additionalProperties: {}
-          type: object
-        scheduled_at:
-          format: date-time
-          nullable: true
-          type: string
-        template_data:
-          additionalProperties: {}
-          type: object
-        template_name:
-          type: string
       type: object
     model.ProtocolMapper:
       properties:
@@ -18220,290 +18144,9 @@ paths:
       tags:
         - admin-handler
       x-go-handler: github.com/moh-sso-dashboard/internal/api/handler.(*ModuleHandler).List
-  /api/v1/admin/notifications:
-    get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
-      operationId: get_api_v1_admin_notifications
-      parameters:
-        - in: query
-          name: limit
-          required: false
-          schema:
-            type: string
-        - in: query
-          name: offset
-          required: false
-          schema:
-            type: string
-        - in: query
-          name: unread
-          required: false
-          schema:
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                properties:
-                  data:
-                    items:
-                      $ref: '#/components/schemas/notifications.NotificationResponse'
-                    type: array
-                  meta:
-                    properties:
-                      requestId:
-                        type: string
-                    type: object
-                  success:
-                    enum:
-                      - true
-                    type: boolean
-                required:
-                  - success
-                  - data
-                type: object
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: List notifications
-      tags:
-        - admin-notifications
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).ListMyNotifications
-      x-route-permissions:
-        - notifications:read
-    post:
-      description: 'Explicit route permission: notifications:write. Additional group/system access checks may apply.'
-      operationId: post_api_v1_admin_notifications
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/model.Notification'
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                properties:
-                  data:
-                    $ref: '#/components/schemas/notifications.NotificationResponse'
-                  meta:
-                    properties:
-                      requestId:
-                        type: string
-                    type: object
-                  success:
-                    enum:
-                      - true
-                    type: boolean
-                required:
-                  - success
-                  - data
-                type: object
-          description: Created
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Bad Request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Create notification
-      tags:
-        - admin-notifications
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).Notify
-      x-route-permissions:
-        - notifications:write
-  /api/v1/admin/notifications/{id}:
-    delete:
-      description: 'Explicit route permission: notifications:write. Additional group/system access checks may apply.'
-      operationId: delete_api_v1_admin_notifications_id
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: No Content
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Bad Request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Delete notification
-      tags:
-        - admin-notifications
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).DeleteNotification
-      x-route-permissions:
-        - notifications:write
-    get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
-      operationId: get_api_v1_admin_notifications_id
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                properties:
-                  data:
-                    $ref: '#/components/schemas/notifications.NotificationResponse'
-                  meta:
-                    properties:
-                      requestId:
-                        type: string
-                    type: object
-                  success:
-                    enum:
-                      - true
-                    type: boolean
-                required:
-                  - success
-                  - data
-                type: object
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Not Found
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Get notification
-      tags:
-        - admin-notifications
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).GetMyNotification
-      x-route-permissions:
-        - notifications:read
   /api/v1/admin/notifications/{id}/deliveries:
     get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
+      description: 'Explicit route permission: notifications:write. Additional group/system access checks may apply.'
       operationId: get_api_v1_admin_notifications_id_deliveries
       parameters:
         - in: path
@@ -18576,65 +18219,10 @@ paths:
         - admin-notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).ListNotificationDeliveries
       x-route-permissions:
-        - notifications:read
-  /api/v1/admin/notifications/{id}/read:
-    patch:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
-      operationId: patch_api_v1_admin_notifications_id_read
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: No Content
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Not Found
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Mark notification as read
-      tags:
-        - admin-notifications
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).MarkMyNotificationRead
-      x-route-permissions:
-        - notifications:read
+        - notifications:write
   /api/v1/admin/notifications/activity:
     get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
+      description: 'Explicit route permission: notifications:write. Additional group/system access checks may apply.'
       operationId: get_api_v1_admin_notifications_activity
       parameters:
         - in: query
@@ -18725,7 +18313,7 @@ paths:
         - admin-notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).ListNotificationActivity
       x-route-permissions:
-        - notifications:read
+        - notifications:write
   /api/v1/admin/notifications/channels:
     get:
       description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
@@ -18788,176 +18376,9 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).ListNotificationChannels
       x-route-permissions:
         - notifications:read
-  /api/v1/admin/notifications/cleanup:
-    delete:
-      description: 'Explicit route permission: notifications:write. Additional group/system access checks may apply.'
-      operationId: delete_api_v1_admin_notifications_cleanup
-      responses:
-        "204":
-          description: No Content
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Delete Old Notifications
-      tags:
-        - admin-notifications
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).DeleteOldNotifications
-      x-route-permissions:
-        - notifications:write
-  /api/v1/admin/notifications/count:
-    get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
-      operationId: get_api_v1_admin_notifications_count
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                properties:
-                  data:
-                    $ref: '#/components/schemas/notifications.CountResponse'
-                  meta:
-                    properties:
-                      requestId:
-                        type: string
-                    type: object
-                  success:
-                    enum:
-                      - true
-                    type: boolean
-                required:
-                  - success
-                  - data
-                type: object
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Count notifications
-      tags:
-        - admin-notifications
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).CountMyNotifications
-      x-route-permissions:
-        - notifications:read
-  /api/v1/admin/notifications/count/unread:
-    get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
-      operationId: get_api_v1_admin_notifications_count_unread
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                properties:
-                  data:
-                    $ref: '#/components/schemas/notifications.CountResponse'
-                  meta:
-                    properties:
-                      requestId:
-                        type: string
-                    type: object
-                  success:
-                    enum:
-                      - true
-                    type: boolean
-                required:
-                  - success
-                  - data
-                type: object
-          description: OK
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Unauthorized
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Forbidden
-        "429":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Too Many Requests
-        "500":
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Internal Server Error
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-          description: Error response; error.code identifies the failure.
-      summary: Count unread notifications
-      tags:
-        - admin-notifications
-      x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).CountMyUnreadNotifications
-      x-route-permissions:
-        - notifications:read
   /api/v1/admin/notifications/deliveries:
     get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
+      description: 'Explicit route permission: notifications:write. Additional group/system access checks may apply.'
       operationId: get_api_v1_admin_notifications_deliveries
       parameters:
         - in: query
@@ -19042,10 +18463,10 @@ paths:
         - admin-notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).ListAllNotificationDeliveries
       x-route-permissions:
-        - notifications:read
+        - notifications:write
   /api/v1/admin/notifications/deliveries/{deliveryID}:
     get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
+      description: 'Explicit route permission: notifications:write. Additional group/system access checks may apply.'
       operationId: get_api_v1_admin_notifications_deliveries_deliveryID
       parameters:
         - in: path
@@ -19116,7 +18537,7 @@ paths:
         - admin-notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).GetNotificationDelivery
       x-route-permissions:
-        - notifications:read
+        - notifications:write
   /api/v1/admin/notifications/deliveries/{deliveryID}/cancel:
     post:
       description: 'Explicit route permission: notifications:write. Additional group/system access checks may apply.'
@@ -40347,7 +39768,6 @@ paths:
       x-go-handler: github.com/moh-sso-dashboard/internal/features/health_context.(*Handler).SelectMyContext
   /api/v1/me/notifications:
     get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
       operationId: get_api_v1_me_notifications
       parameters:
         - in: query
@@ -40423,8 +39843,6 @@ paths:
       tags:
         - notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).ListMyNotifications
-      x-route-permissions:
-        - notifications:read
   /api/v1/me/notifications/{id}:
     delete:
       operationId: delete_api_v1_me_notifications_id
@@ -40478,7 +39896,6 @@ paths:
         - notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).DismissMyNotification
     get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
       operationId: get_api_v1_me_notifications_id
       parameters:
         - in: path
@@ -40548,11 +39965,8 @@ paths:
       tags:
         - notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).GetMyNotification
-      x-route-permissions:
-        - notifications:read
   /api/v1/me/notifications/{id}/read:
     patch:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
       operationId: patch_api_v1_me_notifications_id_read
       parameters:
         - in: path
@@ -40603,11 +40017,8 @@ paths:
       tags:
         - notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).MarkMyNotificationRead
-      x-route-permissions:
-        - notifications:read
   /api/v1/me/notifications/count:
     get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
       operationId: get_api_v1_me_notifications_count
       responses:
         "200":
@@ -40665,11 +40076,8 @@ paths:
       tags:
         - notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).CountMyNotifications
-      x-route-permissions:
-        - notifications:read
   /api/v1/me/notifications/count/unread:
     get:
-      description: 'Explicit route permission: notifications:read. Additional group/system access checks may apply.'
       operationId: get_api_v1_me_notifications_count_unread
       responses:
         "200":
@@ -40727,8 +40135,6 @@ paths:
       tags:
         - notifications
       x-go-handler: github.com/moh-sso-dashboard/internal/features/notifications.(*Handler).CountMyUnreadNotifications
-      x-route-permissions:
-        - notifications:read
   /api/v1/me/notifications/read-all:
     post:
       operationId: post_api_v1_me_notifications_read-all

@@ -78,7 +78,7 @@ func registerRBACProtectedRoutes(protected *gin.RouterGroup, deps Dependencies) 
 }
 
 func registerNotificationRoutes(protected *gin.RouterGroup, deps Dependencies) {
-	notificationsfeature.RegisterProtectedRoutes(protected, deps.Notifications)
+	notificationsfeature.RegisterProtectedRoutes(protected, deps.Notifications, deps.Limiter)
 }
 
 // ContextScopedGroup retains the shared system and selected-context boundary.

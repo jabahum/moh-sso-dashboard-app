@@ -1,5 +1,6 @@
 import {
   ActionableNotification,
+  InlineNotification,
   MenuButton,
   MenuItem,
   Tab,
@@ -176,11 +177,21 @@ export default function NotificationsConsolePage() {
               </TabList>
               <TabPanels>
                 <TabPanel>
-                  {tab === "activity" ? (
+                  {tab === "activity" && canWrite ? (
                     <ActivityTab
                       filters={filters}
                       onFiltersChange={setFilters}
                       canWrite={canWrite}
+                    />
+                  ) : null}
+                  {tab === "activity" && !canWrite ? (
+                    // Delivery records show who was sent what.
+                    <InlineNotification
+                      kind="info"
+                      lowContrast
+                      hideCloseButton
+                      title="Delivery activity is for notification managers"
+                      subtitle="It shows who was sent what, so it needs the notifications:write permission. The channel totals above and the Rules and Channels tabs are open to you."
                     />
                   ) : null}
                 </TabPanel>

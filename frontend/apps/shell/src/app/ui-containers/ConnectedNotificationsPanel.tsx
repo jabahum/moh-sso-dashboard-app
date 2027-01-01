@@ -100,7 +100,7 @@ export function ConnectedNotificationsPanel({
           notification={selected}
           onBack={back}
           canRetryDelivery={can(PERMISSIONS.notificationsWrite)}
-          showDeliveries={can(PERMISSIONS.notificationsRead)}
+          showDeliveries={can(PERMISSIONS.notificationsWrite)}
         />
       )}
     </div>

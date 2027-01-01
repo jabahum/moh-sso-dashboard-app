@@ -68,9 +68,24 @@ func (r *PostgresRepository) SubmitNotification(ctx context.Context, p Principal
 	if err != nil {
 		return NotificationStatus{}, err
 	}
+	// The recipient's notification preferences apply: no email to someone who
+	// turned email off (the request is kept, shown as CANCELLED), and an email
+	// inside their quiet hours waits until the quiet hours end.
+	emailEnabled, quietStart, quietEnd := true, "", ""
+	err = tx.QueryRowContext(ctx, `SELECT email_enabled, COALESCE(quiet_hours_start,''), COALESCE(quiet_hours_end,'')
+ FROM notification_preferences WHERE user_id=$1 OR lower(email)=lower($2)
+ ORDER BY (user_id=$1) DESC, updated_at DESC LIMIT 1`, input.RecipientUserID, input.Recipient.Email).Scan(&emailEnabled, &quietStart, &quietEnd)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return NotificationStatus{}, err
+	}
+	status, lastError := "PENDING", sql.NullString{}
+	if !emailEnabled {
+		status, lastError = "CANCELLED", sql.NullString{String: "The recipient has turned off email notifications", Valid: true}
+	}
 	recipient, _ := json.Marshal(input.Recipient)
 	payload, _ := json.Marshal(map[string]string{"subject": input.Title, "text_body": input.Message, "application_id": p.ApplicationID, "request_id": observability.RequestIDFromContext(ctx), "correlation_id": observability.CorrelationIDFromContext(ctx)})
-	_, err = tx.ExecContext(ctx, `INSERT INTO notification_deliveries (id,notification_id,channel,recipient,payload,max_attempts) VALUES ($1,$2,'email',$3::jsonb,$4::jsonb,5)`, deliveryID, notificationID, string(recipient), string(payload))
+	_, err = tx.ExecContext(ctx, `INSERT INTO notification_deliveries (id,notification_id,channel,recipient,payload,max_attempts,status,last_error,scheduled_at)
+ VALUES ($1,$2,'email',$3::jsonb,$4::jsonb,5,$5,$6,$7)`, deliveryID, notificationID, string(recipient), string(payload), status, lastError, r.quietUntil(quietStart, quietEnd))
 	if err != nil {
 		return NotificationStatus{}, err
 	}

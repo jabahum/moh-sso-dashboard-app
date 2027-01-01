@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"log"
 
+	"github.com/moh-sso-dashboard/internal/config"
 	platformfeature "github.com/moh-sso-dashboard/internal/features/platform"
 	rbacfeature "github.com/moh-sso-dashboard/internal/features/rbac"
 	userfeature "github.com/moh-sso-dashboard/internal/features/users"
 	"github.com/moh-sso-dashboard/internal/identityreconcile"
 	"github.com/moh-sso-dashboard/internal/keycloak"
+	"github.com/moh-sso-dashboard/internal/quiethours"
 )
 
 // userApplicationFinder lists the applications a person can open
@@ -128,4 +130,16 @@ func callbackHostCheck() func(context.Context, string) error {
 	return func(ctx context.Context, host string) error {
 		return identityreconcile.CheckPublicHost(ctx, host, allowed)
 	}
+}
+
+// platformRepository is the platform API's store, with the notification rules
+// connected-application sends follow: confirmed phone numbers only when
+// required, and quiet hours read in the configured zone.
+func platformRepository(db *sql.DB, cfg *config.Config) *platformfeature.PostgresRepository {
+	repo := &platformfeature.PostgresRepository{DB: db, QuietHoursZone: quiethours.Location("")}
+	if cfg != nil {
+		repo.RequireVerifiedPhone = cfg.SMS.RequireVerifiedPhone
+		repo.QuietHoursZone = quiethours.Location(cfg.Notification.Timezone)
+	}
+	return repo
 }

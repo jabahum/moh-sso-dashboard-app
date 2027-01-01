@@ -87,12 +87,7 @@ func (h *Handler) SubmitNotification(c *gin.Context) {
 		return
 	}
 	p := c.MustGet("platform_principal").(Principal)
-	if h.RecipientUsers != nil {
-		// Best effort: without a match the notification is still emailed.
-		if userID, err := h.RecipientUsers.UserIDByEmail(c.Request.Context(), input.Recipient.Email); err == nil {
-			input.RecipientUserID = strings.TrimSpace(userID)
-		}
-	}
+	input.RecipientUserID = h.bellRecipient(c.Request.Context(), p.ApplicationID, input.Recipient.Email)
 	result, err := h.Repository.SubmitNotification(c.Request.Context(), p, key, input)
 	if err != nil {
 		fail(c, err)
@@ -106,6 +101,27 @@ func (h *Handler) SubmitNotification(c *gin.Context) {
 	}
 	response.OK(c, http.StatusAccepted, result)
 }
+
+// bellRecipient returns the portal account that should also see the
+// notification in their bell: the one with the recipient's email, and only
+// when that person has access to the sending application, so an application
+// cannot post into the bell of someone who does not use it. "" means email
+// only (no account, no access, or the lookup failed).
+func (h *Handler) bellRecipient(ctx context.Context, applicationID, email string) string {
+	if h.RecipientUsers == nil || h.People == nil {
+		return ""
+	}
+	userID, err := h.RecipientUsers.UserIDByEmail(ctx, email)
+	if userID = strings.TrimSpace(userID); err != nil || userID == "" {
+		return ""
+	}
+	people, err := h.People.UserIDs(ctx, applicationID, nil)
+	if err != nil || !people[userID] {
+		return ""
+	}
+	return userID
+}
+
 func (h *Handler) GetNotification(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil || id == uuid.Nil {

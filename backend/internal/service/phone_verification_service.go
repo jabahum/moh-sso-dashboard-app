@@ -105,36 +105,23 @@ func (s *PhoneVerificationService) SendCode(ctx context.Context, userID string) 
 	phone := strings.TrimSpace(preference.PhoneNumber.String)
 
 	now := s.now()
-	sendCount, windowStart := 1, now
-	previous, err := s.codes.Get(ctx, userID)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-	case err != nil:
-		return PhoneVerificationSent{}, err
-	default:
-		if wait := previous.SentAt.Add(PhoneVerificationResendAfter).Sub(now); wait > 0 {
-			return PhoneVerificationSent{}, &PhoneVerificationRateLimited{RetryAfter: wait}
-		}
-		if now.Sub(previous.WindowStartedAt) < PhoneVerificationSendWindow {
-			if previous.SendCount >= PhoneVerificationMaxSends {
-				return PhoneVerificationSent{}, &PhoneVerificationRateLimited{
-					RetryAfter: previous.WindowStartedAt.Add(PhoneVerificationSendWindow).Sub(now)}
-			}
-			sendCount, windowStart = previous.SendCount+1, previous.WindowStartedAt
-		}
-	}
-
 	code, err := s.newCode()
 	if err != nil {
 		return PhoneVerificationSent{}, err
 	}
 	expires := now.Add(PhoneVerificationCodeTTL)
-	// Saved before sending, so a failed send still counts towards the limits.
-	if err := s.codes.Save(ctx, prefs.PhoneVerificationCode{
+	// Reserved before sending, so a failed send still counts towards the
+	// limits; the limits are checked in the same step as the write.
+	reserved, err := s.codes.Reserve(ctx, prefs.PhoneVerificationCode{
 		UserID: userID, PhoneNumber: phone, CodeHash: phoneVerificationCodeHash(userID, phone, code),
-		ExpiresAt: expires, SentAt: now, SendCount: sendCount, WindowStartedAt: windowStart,
-	}); err != nil {
+		ExpiresAt: expires, SentAt: now,
+	}, prefs.SendLimits{ResendAfter: PhoneVerificationResendAfter, Window: PhoneVerificationSendWindow,
+		MaxSends: PhoneVerificationMaxSends})
+	if err != nil {
 		return PhoneVerificationSent{}, err
+	}
+	if !reserved {
+		return PhoneVerificationSent{}, s.rateLimited(ctx, userID, now)
 	}
 	message := fmt.Sprintf("%s is your %s verification code. It expires in %d minutes. Do not share it.",
 		code, s.platformName, int(PhoneVerificationCodeTTL.Minutes()))
@@ -146,6 +133,21 @@ func (s *PhoneVerificationService) SendCode(ctx context.Context, userID string) 
 		ResendAfter: now.Add(PhoneVerificationResendAfter)}, nil
 }
 
+// rateLimited says how long the person must wait for another code.
+func (s *PhoneVerificationService) rateLimited(ctx context.Context, userID string, now time.Time) error {
+	previous, err := s.codes.Get(ctx, userID)
+	if err != nil {
+		return &PhoneVerificationRateLimited{RetryAfter: PhoneVerificationResendAfter}
+	}
+	if wait := previous.SentAt.Add(PhoneVerificationResendAfter).Sub(now); wait > 0 {
+		return &PhoneVerificationRateLimited{RetryAfter: wait}
+	}
+	if wait := previous.WindowStartedAt.Add(PhoneVerificationSendWindow).Sub(now); wait > 0 {
+		return &PhoneVerificationRateLimited{RetryAfter: wait}
+	}
+	return &PhoneVerificationRateLimited{RetryAfter: PhoneVerificationResendAfter}
+}
+
 // ConfirmCode checks the code and, when it matches, marks the phone number
 // verified.
 func (s *PhoneVerificationService) ConfirmCode(ctx context.Context, userID, code string) error {
@@ -153,25 +155,29 @@ func (s *PhoneVerificationService) ConfirmCode(ctx context.Context, userID, code
 		return errors.New("phone verification is not configured")
 	}
 	code = strings.TrimSpace(code)
-	pending, err := s.codes.Get(ctx, userID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrPhoneVerificationNotFound
-	}
+	pending, ok, err := s.codes.UseAttempt(ctx, userID, PhoneVerificationMaxAttempts)
 	if err != nil {
 		return err
+	}
+	if !ok {
+		existing, err := s.codes.Get(ctx, userID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrPhoneVerificationNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if !s.now().Before(existing.ExpiresAt) {
+			return ErrPhoneVerificationExpired
+		}
+		return ErrPhoneVerificationLocked
 	}
 	if !s.now().Before(pending.ExpiresAt) {
 		return ErrPhoneVerificationExpired
 	}
-	if pending.Attempts >= PhoneVerificationMaxAttempts {
-		return ErrPhoneVerificationLocked
-	}
 	want := phoneVerificationCodeHash(userID, pending.PhoneNumber, code)
 	if len(code) != phoneVerificationCodeDigits || subtle.ConstantTimeCompare([]byte(want), []byte(pending.CodeHash)) != 1 {
-		if err := s.codes.RecordFailedAttempt(ctx, userID); err != nil {
-			return err
-		}
-		if pending.Attempts+1 >= PhoneVerificationMaxAttempts {
+		if pending.Attempts >= PhoneVerificationMaxAttempts {
 			return ErrPhoneVerificationLocked
 		}
 		return ErrPhoneVerificationWrong
