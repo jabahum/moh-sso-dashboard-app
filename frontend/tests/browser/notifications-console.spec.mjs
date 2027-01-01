@@ -350,9 +350,10 @@ test("notifications console is read-only without notifications:write", async ({ 
   try {
     await page.goto("/admin/notifications");
     const main = page.locator("#main-content");
-    await expect(main.locator(".notifications-console__table tbody tr")).toHaveCount(3);
+    // Delivery activity shows who was sent what: a note instead of the list.
+    await expect(main.getByText("Delivery activity is for notification managers")).toBeVisible();
+    await expect(main.locator(".notifications-console__table tbody tr")).toHaveCount(0);
     await expect(main.getByRole("button", { name: "Send a test" })).toHaveCount(0);
-    await expect(main.getByRole("button", { name: "Retry SMS" })).toHaveCount(0);
     await expect(main.getByRole("button", { name: "Apply suggestions" })).toHaveCount(0);
     await expect(
       main.getByRole("switch", { name: "Email admins about System started" }),
