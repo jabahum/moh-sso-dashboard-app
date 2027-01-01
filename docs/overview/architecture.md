@@ -5,7 +5,7 @@ description: How the Integrated Health Portal is built, how identity and access 
 
 # MoH Integrated Health Portal — Architecture
 
-The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.34.0 and frontend 1.34.0, with apps at 1.34.0 and shared packages at 1.35.0 (deployed 2026-12-25).
+The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.38.0 and frontend 1.38.0, with apps at 1.38.0 and shared packages at 1.39.0 (deployed 2027-01-01).
 
 This page describes the system as built on `main` at that release: components, identity and access, how other systems connect, data, deployment and security. It is for engineers, system owners and reviewers. User procedures are in the [User SOP](./user-sop.md); the [portal presentation](./presentation.md) is the short version for system owners.
 
@@ -60,7 +60,7 @@ The shell (`frontend/apps/shell`, not published) is a React 19 app with Carbon, 
 | surveillance | `@moh-sso/surveillance` | Disease dashboards and imports |
 | users | `@moh-sso/users` | Keycloak users |
 
-Shared packages (all 1.35.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
+Shared packages (all 1.39.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
 
 **How modules reach the browser.** A tagged frontend release publishes the modules to npm. Production pins exact versions in `distribution.json`, `frontend/module-sources.json` and `frontend/module-locks/production/`. The production image stages each pinned module at `/mf/<app>/single-spa.js` and each package at `/packages/<pkg>/index.js`, bundles shared vendors (React, Carbon, single-spa) into hashed files on the same origin, and inlines the import map in `index.html`. Only externally hosted modules (CLIMS, Partners) load from another origin. `/version-manifest.json` lists what is served.
 
