@@ -1,5 +1,53 @@
 # @moh-sso/shell
 
+## 1.38.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/announcements@1.38.0
+  - @moh-sso/audit@1.38.0
+  - @moh-sso/clients@1.38.0
+  - @moh-sso/data-validation@1.38.0
+  - @moh-sso/data-visualizer@1.38.0
+  - @moh-sso/documents@1.38.0
+  - @moh-sso/email@1.38.0
+  - @moh-sso/issue-tracker@1.38.0
+  - @moh-sso/rbac@1.38.0
+  - @moh-sso/report-scheduler@0.39.0
+  - @moh-sso/surveillance@1.38.0
+  - @moh-sso/users@1.38.0
+  - @moh-sso/api@1.39.0
+  - @moh-sso/auth@1.39.0
+  - @moh-sso/config@1.39.0
+  - @moh-sso/microfrontend@1.39.0
+  - @moh-sso/state@1.39.0
+  - @moh-sso/types@1.39.0
+  - @moh-sso/ui@1.39.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.37.0`.
+
+- Follow the paged deliveries and activity counts in the shell (`97c509bb`)
+- Notifications: connected-app sends follow people's settings, atomic phone code limits, delivery records need write access, unused admin endpoints removed (`15779e27`)
+- Keep notification sends from being lost, duplicated or misreported (`b8a41177`)
+- Keep the announcement feed working and in order; store announcement times with their time zone (`7372afc8`)
+- Make requiring verified phones a setting (`fcb657cc`)
+- Let people verify their phone number by SMS code (`cdf9ebca`)
+- Show announcement actions only to people who can take them (`9eb5e65a`)
+- Edit applications in one place and share one sync path (`49d3e740`)
+- Fix live-application saves, bulk enable, permission saves and smaller systems bugs (`74fc93df`)
+- Register new applications instead of overwriting, and start without side navigation (`3882fedd`)
+- Confirm the email address on an account request before review (`5f9b355f`)
+- Require a full subscriber number when the country code is left out (`4158c496`)
+- Check account requests with the rules approval applies (`02f6f82a`)
+
 ## 1.37.0
 
 ### Minor Changes
@@ -30,6 +78,7 @@
   - @moh-sso/ui@1.38.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.36.0`.

@@ -1,5 +1,28 @@
 # @moh-sso/rbac
 
+## 1.38.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/users@1.38.0
+  - @moh-sso/framework@1.39.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.37.0`.
+
+- Edit applications in one place and share one sync path (`49d3e740`)
+- Fix live-application saves, bulk enable, permission saves and smaller systems bugs (`74fc93df`)
+- Register new applications instead of overwriting, and start without side navigation (`3882fedd`)
+- Keep group members and owned applications when applying a sync (`3e4476ba`)
+- Keep the portal's own applications in the registry, and tighten registry permissions (`24d020dc`)
+
 ## 1.37.0
 
 ### Minor Changes
@@ -13,6 +36,7 @@
   - @moh-sso/framework@1.38.0
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.36.0`.
