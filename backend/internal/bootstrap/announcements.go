@@ -5,6 +5,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -64,6 +65,9 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 	settings.FrontendBaseURL, settings.FrontendRedirectURI = cfg.FrontendBaseURL, cfg.FrontendRedirectURI
 
 	platform := modulePlatform(deps)
+	actorClients := newActorClientCache(func(ctx context.Context, id string) ([]keycloak.UserClientRoleAssignment, error) {
+		return users.GetUserClientRoles(ctx, id)
+	})
 	module, err := a.NewModule(a.Dependencies{
 		Database: deps.Databases.Primary, Settings: settings,
 		Audit: moduleAudit{recorder: deps.Services.Audit}, RequireAdmin: platform.RequireAdmin, AuthorizeAny: platform.AuthorizeAny,
@@ -85,16 +89,15 @@ func buildAnnouncementsModule(deps handlerDependencies) *a.Module {
 				}
 			}
 			actor.ClientIDs = append(actor.ClientIDs, verified.Systems...)
-			// Both identifiers supplied by the shared identity directory remain usable.
-			assignments, err := users.GetUserClientRoles(r.Context(), verified.Subject)
+			// Both identifiers supplied by the shared identity directory remain
+			// usable. The lookup is reused for a minute; if the directory is
+			// down, the token's clients still apply and only announcements for
+			// other client identifiers are left out.
+			clientIDs, err := actorClients.clientIDs(r.Context(), verified.Subject)
 			if err != nil {
-				return a.Actor{}, err
+				platform.ReportError(r, fmt.Errorf("announcement reader's client roles unavailable: %w", err))
 			}
-			for _, assignment := range assignments {
-				if len(assignment.Roles) > 0 {
-					actor.ClientIDs = append(actor.ClientIDs, assignment.Id, assignment.ClientID)
-				}
-			}
+			actor.ClientIDs = append(actor.ClientIDs, clientIDs...)
 			return actor, nil
 		},
 		Ports: a.ServicePorts{

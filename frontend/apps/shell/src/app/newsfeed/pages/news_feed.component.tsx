@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Document,
   Attachment,
@@ -389,9 +389,12 @@ function AnnouncementCard({ item }: { item: Announcement }) {
                 {hasAttachmentList ? (
                   <div className="feed-attachments__list">
                     {item.attachments?.map((attachment) => {
-                      const href =
-                        attachment.download_url ||
-                        buildUserAnnouncementAttachmentDownloadUrl(item.id, attachment.id);
+                      // Built from the configured API base, so it also works
+                      // when the API sits under a path prefix.
+                      const href = buildUserAnnouncementAttachmentDownloadUrl(
+                        item.id,
+                        attachment.id,
+                      );
                       const sizeLabel = formatFileSize(attachment.file_size);
 
                       return (
@@ -524,19 +527,23 @@ function FeedSection({ title, subtitle, icon: Icon, count, children }: FeedSecti
   );
 }
 
+const FEED_PAGE_SIZE = 20;
+const FEED_MAX = 100;
+
 export default function NewsFeedPage() {
   const navigate = useNavigate();
   const isAuthenticated = useSelector(selectAuthenticated);
+  const [limit, setLimit] = useState(FEED_PAGE_SIZE);
 
   const publicQuery = useListPublicAnnouncementsQuery(
-    { limit: 20, offset: 0 },
+    { limit, offset: 0 },
     {
       refetchOnMountOrArgChange: true,
     },
   );
 
   const myQuery = useListMyAnnouncementsQuery(
-    { limit: 20, offset: 0 },
+    { limit, offset: 0 },
     {
       refetchOnMountOrArgChange: true,
       skip: !isAuthenticated,
@@ -557,15 +564,25 @@ export default function NewsFeedPage() {
     return Array.from(byId.values());
   }, [myQuery.data, publicQuery.data]);
 
+  // The same order as the server: pinned first, then the admin's priority,
+  // then the newest.
   const sortedAnnouncements = useMemo(() => {
     return [...announcements].sort((a, b) => {
       if (a.is_pinned !== b.is_pinned) {
         return a.is_pinned ? -1 : 1;
       }
+      if ((a.priority ?? 0) !== (b.priority ?? 0)) {
+        return (b.priority ?? 0) - (a.priority ?? 0);
+      }
 
       return getAnnouncementTime(b) - getAnnouncementTime(a);
     });
   }, [announcements]);
+
+  // A full page from either list means there may be more.
+  const hasMore =
+    limit < FEED_MAX &&
+    ((publicQuery.data?.length ?? 0) >= limit || (myQuery.data?.length ?? 0) >= limit);
 
   const pinnedAnnouncements = useMemo(
     () => sortedAnnouncements.filter((item) => item.is_pinned),
@@ -583,7 +600,9 @@ export default function NewsFeedPage() {
   const shouldShowInitialLoading = isLoadingAnnouncements && announcements.length === 0;
   const shouldShowRefreshing = isFetchingAnnouncements && announcements.length > 0;
 
-  const hasError = publicQuery.isError && myQuery.isError && announcements.length === 0;
+  // Signed out, only the public list loads; its failure is the whole feed's.
+  const hasError =
+    publicQuery.isError && (!isAuthenticated || myQuery.isError) && announcements.length === 0;
   // The public list still shows, but announcements meant for this person
   // (their role, group, unit, …) are missing: say so rather than hide it.
   const missingTargeted = isAuthenticated && myQuery.isError && !hasError;
@@ -668,6 +687,17 @@ export default function NewsFeedPage() {
                 <AnnouncementCard key={item.id} item={item} />
               ))}
             </FeedSection>
+          )}
+
+          {!hasError && !shouldShowInitialLoading && hasMore && (
+            <Button
+              kind="tertiary"
+              size="sm"
+              disabled={isFetchingAnnouncements}
+              onClick={() => setLimit((current) => Math.min(current + FEED_PAGE_SIZE, FEED_MAX))}
+            >
+              Show more announcements
+            </Button>
           )}
         </main>
 

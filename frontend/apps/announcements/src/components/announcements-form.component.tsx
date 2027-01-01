@@ -107,6 +107,29 @@ function toIsoString(value?: string | null) {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString();
 }
 
+function pad(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+/** "HH:MM" in local time for an ISO timestamp, or "". */
+function localTimeOf(iso: string) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** The ISO timestamp for a picked day at a local "HH:MM" time. */
+function atLocalTime(day: Date, time: string) {
+  const [hours, minutes] = time.split(":").map(Number);
+  const date = new Date(day);
+  date.setHours(hours || 0, minutes || 0, 0, 0);
+  return date.toISOString();
+}
+
+// A new publish date goes out at the start of the day; a new expiry date
+// lasts to the end of it, instead of ending as the day begins.
+const DEFAULT_PUBLISH_TIME = "00:00";
+const DEFAULT_EXPIRY_TIME = "23:59";
+
 function normalizeInitialValues(
   values?: Partial<AnnouncementFormValues> | Announcement | null,
 ): AnnouncementFormValues {
@@ -225,8 +248,21 @@ export function AnnouncementForm({
     [healthContexts],
   );
 
+  const timesProblem = useMemo(() => {
+    if (form.status === "SCHEDULED" && !form.publish_at) {
+      return "Choose when a scheduled announcement is published.";
+    }
+    if (form.publish_at && form.expires_at && form.expires_at <= form.publish_at) {
+      return "The expiry must be after the publish date and time.";
+    }
+    return null;
+  }, [form.status, form.publish_at, form.expires_at]);
+
   const isValid = useMemo(() => {
     if (form.title.trim().length === 0 || form.message.trim().length === 0) {
+      return false;
+    }
+    if (timesProblem) {
       return false;
     }
 
@@ -254,7 +290,7 @@ export function AnnouncementForm({
     }
 
     return true;
-  }, [form]);
+  }, [form, timesProblem]);
 
   const updateForm = <K extends keyof AnnouncementFormValues>(
     key: K,
@@ -330,7 +366,8 @@ export function AnnouncementForm({
       payload.expires_at = form.expires_at;
     }
 
-    if (form.sms_message.trim()) {
+    // Text typed before SMS was unticked is not sent.
+    if (form.notify_by_sms && form.sms_message.trim()) {
       payload.sms_message = form.sms_message.trim();
     }
 
@@ -343,7 +380,7 @@ export function AnnouncementForm({
     if (!isValid) {
       toast.error(
         "Invalid",
-        "Please provide a title, message, and the required audience selection.",
+        timesProblem ?? "Please provide a title, message, and the required audience selection.",
       );
       return;
     }
@@ -642,7 +679,12 @@ export function AnnouncementForm({
 
                   updateForm(
                     "publish_at",
-                    selectedDate instanceof Date ? selectedDate.toISOString() : "",
+                    selectedDate instanceof Date
+                      ? atLocalTime(
+                          selectedDate,
+                          localTimeOf(form.publish_at) || DEFAULT_PUBLISH_TIME,
+                        )
+                      : "",
                   );
                 }}
               >
@@ -652,6 +694,21 @@ export function AnnouncementForm({
                   placeholder="yyyy-mm-dd"
                 />
               </DatePicker>
+              <TextInput
+                id="announcement-publish-time"
+                type="time"
+                labelText="Publish time"
+                disabled={!form.publish_at}
+                value={form.publish_at ? localTimeOf(form.publish_at) : ""}
+                onChange={(e) => {
+                  if (form.publish_at && e.target.value) {
+                    updateForm(
+                      "publish_at",
+                      atLocalTime(new Date(form.publish_at), e.target.value),
+                    );
+                  }
+                }}
+              />
             </div>
             <div>
               <DatePicker
@@ -662,7 +719,12 @@ export function AnnouncementForm({
 
                   updateForm(
                     "expires_at",
-                    selectedDate instanceof Date ? selectedDate.toISOString() : "",
+                    selectedDate instanceof Date
+                      ? atLocalTime(
+                          selectedDate,
+                          localTimeOf(form.expires_at) || DEFAULT_EXPIRY_TIME,
+                        )
+                      : "",
                   );
                 }}
               >
@@ -672,8 +734,28 @@ export function AnnouncementForm({
                   placeholder="yyyy-mm-dd"
                 />
               </DatePicker>
+              <TextInput
+                id="announcement-expiry-time"
+                type="time"
+                labelText="Expiry time"
+                disabled={!form.expires_at}
+                value={form.expires_at ? localTimeOf(form.expires_at) : ""}
+                onChange={(e) => {
+                  if (form.expires_at && e.target.value) {
+                    updateForm(
+                      "expires_at",
+                      atLocalTime(new Date(form.expires_at), e.target.value),
+                    );
+                  }
+                }}
+              />
             </div>
           </div>
+          {timesProblem && (form.publish_at || form.expires_at || form.status === "SCHEDULED") ? (
+            <p className="moh-panel-section__description" role="alert">
+              {timesProblem}
+            </p>
+          ) : null}
         </Stack>
       </FormGroup>
 

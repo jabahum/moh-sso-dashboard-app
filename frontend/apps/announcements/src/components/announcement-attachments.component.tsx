@@ -1,11 +1,6 @@
 import { useRef, useState } from "react";
-import {
-  Button,
-  Checkbox,
-  InlineLoading,
-  Stack,
-  TextInput,
-} from "@carbon/react";
+import { getApiErrorMessage } from "../api/errors";
+import { Button, Checkbox, InlineLoading, Stack, TextInput } from "@carbon/react";
 import { Add, Download, TrashCan } from "@carbon/react/icons";
 
 import {
@@ -22,7 +17,17 @@ type AnnouncementAttachmentsProps = {
   announcementId: string;
 };
 
-const allowedExtensions = new Set(["pdf", "doc", "docx", "xls", "xlsx", "csv", "png", "jpg", "jpeg"]);
+const allowedExtensions = new Set([
+  "pdf",
+  "doc",
+  "docx",
+  "xls",
+  "xlsx",
+  "csv",
+  "png",
+  "jpg",
+  "jpeg",
+]);
 const maxFileBytes = 10 * 1024 * 1024;
 
 function formatFileSize(bytes: number) {
@@ -78,8 +83,11 @@ export function AnnouncementAttachments({ announcementId }: AnnouncementAttachme
         inputRef.current.value = "";
       }
       refetch();
-    } catch {
-      toast.error("Upload failed", "Unable to upload the announcement attachment.");
+    } catch (error) {
+      toast.error(
+        "Upload failed",
+        getApiErrorMessage(error, "Unable to upload the announcement attachment."),
+      );
     }
   };
 
@@ -90,8 +98,11 @@ export function AnnouncementAttachments({ announcementId }: AnnouncementAttachme
         attachmentId,
         include_in_email: nextValue,
       }).unwrap();
-    } catch {
-      toast.error("Update failed", "Unable to update attachment email settings.");
+    } catch (error) {
+      toast.error(
+        "Update failed",
+        getApiErrorMessage(error, "Unable to update attachment email settings."),
+      );
     }
   };
 
@@ -100,8 +111,8 @@ export function AnnouncementAttachments({ announcementId }: AnnouncementAttachme
       await deleteAttachment({ announcementId, attachmentId }).unwrap();
       toast.success("Attachment removed", "The attachment was removed from this announcement.");
       refetch();
-    } catch {
-      toast.error("Delete failed", "Unable to remove attachment.");
+    } catch (error) {
+      toast.error("Delete failed", getApiErrorMessage(error, "Unable to remove attachment."));
     }
   };
 
