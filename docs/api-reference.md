@@ -250,7 +250,7 @@ Admin routes, mounted under `/api/v1/admin/announcements`. Write and publish rou
 
 ### Announcement payloads
 
-Create announcement (`POST /api/v1/admin/announcements`). `title`, `message`, and `level` are required.
+Create announcement (`POST /api/v1/admin/announcements`). `title`, `message`, `level` and `audience_type` are required. Create and update refuse an `expires_at` before `publish_at`, and an update that leaves an announcement scheduled without a `publish_at`. Turning `notify_by_sms` off clears the SMS text.
 
 ```json
 {
