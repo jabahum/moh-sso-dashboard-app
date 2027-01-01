@@ -167,6 +167,8 @@ github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements v0.4.0 h1:H
 github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements v0.4.0/go.mod h1:FogipVvNREok/SYMhmZGuz0SCBxPtlvjgiOLIeLQlHY=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements v0.5.0 h1:dZHhmwuy30rw3uaZkl3AMmukvB9J0KT3u7dL2wlIgWM=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements v0.5.0/go.mod h1:FogipVvNREok/SYMhmZGuz0SCBxPtlvjgiOLIeLQlHY=
+github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements v0.6.0 h1:9gjd5g/8ZPNaFn3O+BxBeVgzsehV0tA+KOmo4TaOjkk=
+github.com/mohuganda/moh-sso-dashboard/backend/modules/announcements v0.6.0/go.mod h1:FogipVvNREok/SYMhmZGuz0SCBxPtlvjgiOLIeLQlHY=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.1.0 h1:Ici5U7QTf/3/Dj/vFu0mZI1aI+XzlLuT2KqvI41IlL8=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.1.0/go.mod h1:ZQxJx5bpvJ8njxUa2nJxSA0F4KPOeJVvCTd/jm6ewRw=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.2.0 h1:OvhX+O43adsBrjBHn8dDCRZP+Au/Xwyw5x7NIp5lNrs=

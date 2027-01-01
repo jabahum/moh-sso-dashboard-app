@@ -212,17 +212,17 @@ Portal-session routes related to integrated applications:
 
 ## Announcements
 
-Public and user routes:
+Public and user routes. "Signed in" routes need no permission; each shows only what the reader's audience allows.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/announcements/public` | Public | List public published announcements. |
 | `GET` | `/api/v1/announcements/active` | Public | List active published announcements. |
-| `GET` | `/api/v1/announcements/me` | `announcements:read` | List announcements targeted to current user. |
-| `GET` | `/api/v1/announcements/user` | `announcements:read` | List user-targeted announcements. |
-| `GET` | `/api/v1/announcements/role/:role_name` | `announcements:read` | List role-targeted announcements. |
-| `GET` | `/api/v1/announcements/client/:client_id` | `announcements:read` | List client-targeted announcements. |
-| `GET` | `/api/v1/announcements/:id/attachments/:attachmentId/download` | `announcements:read` | Download attachment. |
+| `GET` | `/api/v1/announcements/me` | Signed in | List announcements targeted to current user. |
+| `GET` | `/api/v1/announcements/user` | Signed in | List user-targeted announcements. |
+| `GET` | `/api/v1/announcements/role/:role_name` | Signed in | List role-targeted announcements. |
+| `GET` | `/api/v1/announcements/client/:client_id` | Signed in | List client-targeted announcements. |
+| `GET` | `/api/v1/announcements/:id/attachments/:attachmentId/download` | Signed in | Download attachment. |
 
 Admin routes, mounted under `/api/v1/admin/announcements`. Write and publish routes are rate limited.
 
@@ -233,9 +233,9 @@ Admin routes, mounted under `/api/v1/admin/announcements`. Write and publish rou
 | `POST` | `/audience-preview` | `announcements:write` | Preview the recipients an announcement audience resolves to. |
 | `GET` | `/:id` | `announcements:read` | Get announcement detail. |
 | `POST` | `/` | `announcements:write` | Create announcement. |
-| `PUT` | `/:id` | `announcements:write` | Update announcement. |
+| `PUT` | `/:id` | `announcements:write` | Update announcement. Also needs `announcements:publish` when the announcement is scheduled or published, or the status changes. |
 | `DELETE` | `/:id` | `announcements:write` | Soft delete announcement. |
-| `POST` | `/:id/restore` | `announcements:write` | Restore announcement. |
+| `POST` | `/:id/restore` | `announcements:write` | Restore announcement. Also needs `announcements:publish` when it was scheduled or published. |
 | `POST` | `/:id/publish` | `announcements:publish` | Publish immediately and trigger delivery. |
 | `POST` | `/:id/draft` | `announcements:publish` | Move to draft. |
 | `POST` | `/:id/schedule` | `announcements:publish` | Schedule announcement. |
