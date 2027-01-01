@@ -34,6 +34,9 @@ func (m *Module) OpenAPI() []byte {
 		}
 		if route.method == "GET" && !download && !strings.HasSuffix(route.path, "/{id}") && !strings.HasSuffix(route.path, "/stats") && !strings.HasSuffix(route.path, "/attachments") {
 			model = []AnnouncementResponse{}
+			if !route.admin {
+				model = []FeedAnnouncementResponse{}
+			}
 		}
 		data := modelSchema(reflect.TypeOf(model), schemas)
 		if reflect.TypeOf(model).Kind() == reflect.Slice {

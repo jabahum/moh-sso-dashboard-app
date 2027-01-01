@@ -171,11 +171,7 @@ func getCurrentUserID(c *httpRequest) (uuid.UUID, bool) {
 	return userID.UUID, true
 }
 
-func (h *httpHandler) announcementResponsesWithAttachments(
-	ctx *httpRequest,
-	items []announcement,
-	adminLinks bool,
-) []AnnouncementResponse {
+func (h *httpHandler) adminAnnouncementResponses(ctx *httpRequest, items []announcement) []AnnouncementResponse {
 	res := make([]AnnouncementResponse, len(items))
 	for i, item := range items {
 		attachments, err := h.announcementService.ListAttachments(ctx.Request.Context(), item.ID)
@@ -183,12 +179,22 @@ func (h *httpHandler) announcementResponsesWithAttachments(
 			res[i] = toAnnouncementResponse(item)
 			continue
 		}
-		if adminLinks {
-			res[i] = toAnnouncementResponseWithAttachments(item, attachments)
-			h.attachAnnouncementAudience(ctx, item.ID, &res[i])
-		} else {
-			res[i] = toUserAnnouncementResponseWithAttachments(item, attachments)
+		res[i] = toAnnouncementResponseWithAttachments(item, attachments)
+		h.attachAnnouncementAudience(ctx, item.ID, &res[i])
+	}
+	return res
+}
+
+// feedAnnouncementResponses maps announcements for the public and signed-in
+// feeds, which carry no internal fields.
+func (h *httpHandler) feedAnnouncementResponses(ctx *httpRequest, items []announcement) []FeedAnnouncementResponse {
+	res := make([]FeedAnnouncementResponse, len(items))
+	for i, item := range items {
+		attachments, err := h.announcementService.ListAttachments(ctx.Request.Context(), item.ID)
+		if err != nil {
+			attachments = nil
 		}
+		res[i] = toFeedAnnouncementResponse(item, attachments)
 	}
 	return res
 }
@@ -243,7 +249,7 @@ func (h *httpHandler) ListAnnouncementsAdmin(c *httpRequest) {
 		return
 	}
 
-	c.ok(http.StatusOK, h.announcementResponsesWithAttachments(c, items, true))
+	c.ok(http.StatusOK, h.adminAnnouncementResponses(c, items))
 }
 
 func (h *httpHandler) GetAnnouncementByID(c *httpRequest) {
@@ -289,7 +295,7 @@ func (h *httpHandler) ListPublicAnnouncements(c *httpRequest) {
 		return
 	}
 
-	c.ok(http.StatusOK, h.announcementResponsesWithAttachments(c, announcements, false))
+	c.ok(http.StatusOK, h.feedAnnouncementResponses(c, announcements))
 }
 
 func (h *httpHandler) CreateAnnouncement(c *httpRequest) {
@@ -377,6 +383,13 @@ func (h *httpHandler) CreateAnnouncement(c *httpRequest) {
 			return
 		}
 		healthContextRecipientCount = len(recipients)
+	}
+
+	if req.LinkURL != nil {
+		if _, err := NormalizeAnnouncementLink(*req.LinkURL); err != nil {
+			c.fail(http.StatusBadRequest, "BAD_REQUEST", err.Error())
+			return
+		}
 	}
 
 	input := CreateAnnouncementInput{
@@ -663,6 +676,13 @@ func (h *httpHandler) UpdateAnnouncement(c *httpRequest) {
 			return
 		}
 		healthContextRecipientCount = len(recipients)
+	}
+
+	if req.LinkURL != nil {
+		if _, err := NormalizeAnnouncementLink(*req.LinkURL); err != nil {
+			c.fail(http.StatusBadRequest, "BAD_REQUEST", err.Error())
+			return
+		}
 	}
 
 	input := UpdateAnnouncementInput{
@@ -1204,13 +1224,15 @@ func (h *httpHandler) DownloadAnnouncementAttachment(c *httpRequest) {
 	}
 	defer download.Reader.Close()
 
-	contentType := nullStringValue(download.Attachment.ContentType)
-	if strings.TrimSpace(contentType) == "" {
-		contentType = "application/octet-stream"
-	}
+	// Serve the type implied by the stored file name, not what was recorded
+	// at upload (older uploads recorded the uploader's claim), and tell
+	// browsers not to guess or run it.
+	contentType := attachmentContentType(download.Attachment.FileName)
 
 	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(download.Attachment.OriginalFileName)}))
 	c.Header("Content-Type", contentType)
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
 	if _, err := io.Copy(c.Writer, download.Reader); err != nil && c.streamError != nil {
 		c.streamError(c.Request, err)
 	}

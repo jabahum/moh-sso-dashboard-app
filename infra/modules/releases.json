@@ -1,3 +1,8 @@
 {
-  "releases": {}
+  "releases": {
+    "announcements": {
+      "version": "v0.7.0",
+      "notes": "Related links must be https/http web addresses, mailto: addresses or portal paths; others such as javascript: are rejected (400) and a scheme-less web address gets https://. Links saved earlier are normalized or dropped when shown. Attachment types come from the file name, not the uploader; web-page and SVG content is refused; with no allowlist configured only DefaultAnnouncementAttachmentTypes are accepted; downloads send nosniff and a sandboxing CSP. The public and signed-in feeds return FeedAnnouncementResponse, without internal fields (authors, delivery state, SMS text, audience, storage details). New Settings.SMS.RequireVerifiedPhone sends announcement SMS only to verified phone numbers (off by default); AnnouncementSMSRecipient gains PhoneVerified."
+    }
+  }
 }

@@ -177,7 +177,7 @@ func (h *httpHandler) listVisible(c *httpRequest) {
 			}
 			result = append(result, item)
 			if len(result) == int(limit) {
-				c.ok(http.StatusOK, h.announcementResponsesWithAttachments(c, result, false))
+				c.ok(http.StatusOK, h.feedAnnouncementResponses(c, result))
 				return
 			}
 		}
@@ -189,7 +189,7 @@ func (h *httpHandler) listVisible(c *httpRequest) {
 			return
 		}
 	}
-	c.ok(http.StatusOK, h.announcementResponsesWithAttachments(c, result, false))
+	c.ok(http.StatusOK, h.feedAnnouncementResponses(c, result))
 }
 
 // selected matches explicit role/client selectors after actor visibility has passed.

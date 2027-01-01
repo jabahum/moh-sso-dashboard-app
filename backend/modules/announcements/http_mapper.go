@@ -32,7 +32,7 @@ func toAnnouncementResponse(a Announcement) AnnouncementResponse {
 		Summary:                 nullStringPtr(a.Summary),
 		Level:                   normalizeLevel(AnnouncementLevel(a.Level)),
 		Tag:                     nullStringPtr(a.Tag),
-		LinkURL:                 nullStringPtr(a.LinkUrl),
+		LinkURL:                 nullStringPtr(safeStoredLink(a.LinkUrl)),
 		LinkLabel:               nullStringPtr(a.LinkLabel),
 		Priority:                a.Priority,
 		IsPinned:                a.IsPinned,
@@ -150,7 +150,7 @@ func toAnnouncementAttachmentResponseWithDownloadBase(
 		AnnouncementID:   attachment.AnnouncementID.String(),
 		FileName:         attachment.FileName,
 		OriginalFileName: attachment.OriginalFileName,
-		ContentType:      nullStringPtr(attachment.ContentType),
+		ContentType:      stringPtr(attachmentContentType(attachment.FileName)),
 		FileSize:         attachment.FileSize,
 		StorageProvider:  attachment.StorageProvider,
 		Checksum:         nullStringPtr(attachment.Checksum),
@@ -319,3 +319,23 @@ func normalizeAnnouncementStatus(v AnnouncementStatus) string {
 func normalizeAudienceType(v AnnouncementAudienceType) string {
 	return strings.ToUpper(strings.TrimSpace(string(v)))
 }
+
+func toFeedAnnouncementResponse(a Announcement, attachments []AnnouncementAttachment) FeedAnnouncementResponse {
+	full := toUserAnnouncementResponseWithAttachments(a, attachments)
+	res := FeedAnnouncementResponse{
+		ID: full.ID, Title: full.Title, Message: full.Message, Summary: full.Summary, Level: full.Level,
+		Tag: full.Tag, LinkURL: full.LinkURL, LinkLabel: full.LinkLabel, Priority: full.Priority,
+		IsPinned: full.IsPinned, Status: full.Status, PublishAt: full.PublishAt, ExpiresAt: full.ExpiresAt,
+		PublishedAt: full.PublishedAt, CreatedAt: full.CreatedAt, UpdatedAt: full.UpdatedAt,
+	}
+	for _, item := range full.Attachments {
+		res.Attachments = append(res.Attachments, FeedAttachmentResponse{
+			ID: item.ID, FileName: item.FileName, OriginalFileName: item.OriginalFileName,
+			ContentType: item.ContentType, FileSize: item.FileSize, DownloadURL: item.DownloadURL,
+		})
+	}
+	res.AttachmentCount = len(res.Attachments)
+	return res
+}
+
+func stringPtr(value string) *string { return &value }

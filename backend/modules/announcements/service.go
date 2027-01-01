@@ -276,13 +276,18 @@ func (s *Service) CreateAnnouncementFromInput(
 		return Announcement{}, err
 	}
 
+	link, err := normalizeLinkInput(input.LinkURL)
+	if err != nil {
+		return Announcement{}, err
+	}
+
 	item, err := s.CreateAnnouncement(ctx, CreateAnnouncementParams{
 		Title:         strings.TrimSpace(input.Title),
 		Message:       strings.TrimSpace(input.Message),
 		Summary:       input.Summary,
 		Level:         announcementLevelValue(input.Level),
 		Tag:           input.Tag,
-		LinkUrl:       input.LinkURL,
+		LinkUrl:       link,
 		LinkLabel:     input.LinkLabel,
 		Priority:      input.Priority,
 		IsPinned:      input.IsPinned,
@@ -370,6 +375,11 @@ func (s *Service) UpdateAnnouncementFromInput(
 		return Announcement{}, err
 	}
 
+	link, err := normalizeLinkInput(input.LinkURL)
+	if err != nil {
+		return Announcement{}, err
+	}
+
 	item, err := s.UpdateAnnouncement(ctx, UpdateAnnouncementParams{
 		ID:            input.ID,
 		Title:         strings.TrimSpace(input.Title),
@@ -377,7 +387,7 @@ func (s *Service) UpdateAnnouncementFromInput(
 		Summary:       input.Summary,
 		Level:         announcementLevelValue(input.Level),
 		Tag:           input.Tag,
-		LinkUrl:       input.LinkURL,
+		LinkUrl:       link,
 		LinkLabel:     input.LinkLabel,
 		Priority:      input.Priority,
 		IsPinned:      input.IsPinned,
@@ -2471,6 +2481,9 @@ func (s *Service) resolveAnnouncementSMSRecipients(
 		if phone == "" {
 			continue
 		}
+		if s.settings != nil && s.settings.SMS.RequireVerifiedPhone && !item.PhoneVerified {
+			continue
+		}
 		if _, dup := seenUsers[item.ID]; dup {
 			continue
 		}
@@ -2789,6 +2802,7 @@ func (s *Service) announcementActionURL(item Announcement) string {
 }
 
 func (s *Service) announcementRelatedLinkURL(item Announcement) string {
+	item.LinkUrl = safeStoredLink(item.LinkUrl)
 	if !item.LinkUrl.Valid || strings.TrimSpace(item.LinkUrl.String) == "" {
 		return ""
 	}
@@ -2909,6 +2923,7 @@ func announcementAudienceTypeString(value any) string {
 }
 
 func announcementLinkOrDefault(item Announcement, fallback string) string {
+	item.LinkUrl = safeStoredLink(item.LinkUrl)
 	if item.LinkUrl.Valid && strings.TrimSpace(item.LinkUrl.String) != "" {
 		return strings.TrimSpace(item.LinkUrl.String)
 	}

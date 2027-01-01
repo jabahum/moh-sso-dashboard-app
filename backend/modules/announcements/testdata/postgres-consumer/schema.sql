@@ -4,7 +4,8 @@ CREATE TABLE users(id uuid PRIMARY KEY);
 CREATE TABLE ihp_rbac_groups(id uuid PRIMARY KEY);
 CREATE TABLE health_context_nodes(id uuid PRIMARY KEY);
 CREATE TABLE notification_preferences(user_id uuid PRIMARY KEY, phone_number text,
- sms_enabled boolean NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
+ sms_enabled boolean NOT NULL, phone_verified boolean NOT NULL DEFAULT FALSE,
+ updated_at timestamptz NOT NULL DEFAULT now());
 
 -- Fixture source: 000006_create_announcements_schema.up.sql
 -- 20260309_create_announcements.sql
@@ -324,10 +325,11 @@ ADD COLUMN IF NOT EXISTS email_attachments_excluded BOOLEAN NOT NULL DEFAULT FAL
 INSERT INTO users VALUES ('10000000-0000-0000-0000-000000000001');
 INSERT INTO ihp_rbac_groups VALUES ('20000000-0000-0000-0000-000000000001');
 INSERT INTO health_context_nodes VALUES ('30000000-0000-0000-0000-000000000001');
-INSERT INTO notification_preferences(user_id,phone_number,sms_enabled) VALUES
- ('10000000-0000-0000-0000-000000000001','+256700000001',true),
- ('10000000-0000-0000-0000-000000000002','+256700000002',false),
- ('10000000-0000-0000-0000-000000000003',' ',true);
+INSERT INTO notification_preferences(user_id,phone_number,sms_enabled,phone_verified) VALUES
+ ('10000000-0000-0000-0000-000000000001','+256700000001',true,true),
+ ('10000000-0000-0000-0000-000000000002','+256700000002',false,true),
+ ('10000000-0000-0000-0000-000000000003',' ',true,true),
+ ('10000000-0000-0000-0000-000000000004','+256700000004',true,false);
 -- Inject an insert failure AFTER replacement has deleted and inserted rows.
 -- Clients/users have no production FK; this trigger tests transaction atomicity.
 CREATE FUNCTION fail_fixture_audience() RETURNS trigger AS $$

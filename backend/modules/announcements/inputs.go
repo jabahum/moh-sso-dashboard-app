@@ -57,6 +57,8 @@ type AnnouncementSMSRecipient struct {
 	PhoneNumber string
 	Username    string
 	FullName    string
+	// PhoneVerified reports whether the person has confirmed the number.
+	PhoneVerified bool
 }
 
 type AnnouncementHealthContextAudience struct {

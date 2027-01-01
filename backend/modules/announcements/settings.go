@@ -5,6 +5,9 @@ type Settings struct {
 	SMS struct {
 		Enabled   bool
 		MaxLength int
+		// RequireVerifiedPhone sends announcement SMS only to numbers their
+		// owner has verified; others still get the email.
+		RequireVerifiedPhone bool
 	}
 	Announcement struct {
 		MaxAttachments         int

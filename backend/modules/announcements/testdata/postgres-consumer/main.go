@@ -139,8 +139,13 @@ func main() {
 	check(must(r.MarkSMSNotificationQueued(ctx, item.ID)).SmsNotificationQueuedAt.Valid, "SMS marker")
 	sms := must(r.ListSMSRecipientsForUsers(ctx, []uuid.UUID{actor, actor, uuid.Nil,
 		uuid.MustParse("10000000-0000-0000-0000-000000000002"),
-		uuid.MustParse("10000000-0000-0000-0000-000000000003")}))
-	check(len(sms) == 1 && sms[0].ID == actor && sms[0].PhoneNumber == "+256700000001", "SMS consent/phone filtering")
+		uuid.MustParse("10000000-0000-0000-0000-000000000003"),
+		uuid.MustParse("10000000-0000-0000-0000-000000000004")}))
+	verifiedPhones := map[uuid.UUID]bool{}
+	for _, item := range sms {
+		verifiedPhones[item.ID] = item.PhoneVerified
+	}
+	check(len(sms) == 2 && verifiedPhones[actor] && !verifiedPhones[uuid.MustParse("10000000-0000-0000-0000-000000000004")], "SMS consent/phone filtering and verified flag")
 	check(len(must(r.ListSMSRecipientsForUsers(ctx, nil))) == 0, "empty SMS")
 	check(len(must(r.ListSMSRecipientsForUsers(ctx, []uuid.UUID{uuid.Nil}))) == 0, "nil SMS IDs")
 
