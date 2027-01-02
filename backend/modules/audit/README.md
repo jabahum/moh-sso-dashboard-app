@@ -179,3 +179,13 @@ Release tag: `backend/modules/audit/v0.4.0`.
   `Service.ListAuditActions` now take an `AuditWindowInput`, where zero times
   mean no bound. Hosts with their own repository must update it. This is a
   breaking change, allowed below 1.0.
+
+## v0.5.0: detail errors and unused types
+
+Release tag: `backend/modules/audit/v0.5.0`.
+
+- `GET <base>/{id}` answers 404 only when the repository returns `sql.ErrNoRows`.
+  Any other failure answers 500, where before it said "not found".
+- Removed the unused `AuditMetricsSummary`, `AuditCountResponse` and
+  `AuditWindowResponse` types. No endpoint returned them. This is a breaking
+  change, allowed below 1.0.

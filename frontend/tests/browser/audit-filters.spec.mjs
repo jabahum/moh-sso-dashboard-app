@@ -29,7 +29,8 @@ const event = {
   metadata: { success: false, ip: "10.0.0.9" },
 };
 
-async function fixture(page, { exportStatus = 200 } = {}) {
+async function fixture(page, { exportStatus = 200, listFailures = 0 } = {}) {
+  let failuresLeft = listFailures;
   const errors = [];
   const listRequests = [];
   const actionRequests = [];
@@ -66,6 +67,17 @@ async function fixture(page, { exportStatus = 200 } = {}) {
     }
     if (path.endsWith("/admin/audit-logs")) {
       listRequests.push(Object.fromEntries(url.searchParams));
+      if (failuresLeft > 0) {
+        failuresLeft -= 1;
+        await route.fulfill({
+          status: 500,
+          json: {
+            success: false,
+            error: { code: "INTERNAL_ERROR", message: "Failed to list audit logs" },
+          },
+        });
+        return;
+      }
       await route.fulfill({
         json: { success: true, data: { items: [event], has_more: false, next_cursor: {} } },
       });
@@ -156,5 +168,35 @@ test("a refused export shows the server's reason", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Export filtered CSV" }).click();
   await expect(page.getByText("Audit export failed")).toBeVisible();
   await expect(page.getByText(/More than 100000 events match/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("retry moves the window's end forward", async ({ page }) => {
+  const { errors, listRequests } = await fixture(page, { listFailures: 1 });
+  await page.goto("/admin/audit-logs");
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect.poll(() => listRequests.length).toBeGreaterThan(1);
+  expect(Date.parse(listRequests.at(-1).to)).toBeGreaterThan(Date.parse(listRequests[0].to));
+  await expect(page.getByRole("row").filter({ hasText: "5d2b9e10" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("the IP filter waits for typing to pause", async ({ page }) => {
+  const { errors, listRequests } = await fixture(page);
+  await page.goto("/admin/audit-logs");
+  await expect.poll(() => listRequests.length).toBeGreaterThan(0);
+  await page
+    .getByRole("searchbox", { name: "IP address" })
+    .pressSequentially("10.0.0.9", { delay: 20 });
+  await expect.poll(() => listRequests.at(-1)?.ip).toBe("10.0.0.9");
+  expect(listRequests.filter((request) => request.ip).length).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("a user ID in the link filters the list", async ({ page }) => {
+  const { errors, listRequests } = await fixture(page);
+  await page.goto(`/admin/audit-logs?user_id=${event.userId}`);
+  await expect.poll(() => listRequests.at(-1)?.user_id).toBe(event.userId);
+  await expect(page.getByRole("searchbox", { name: "User ID" })).toHaveValue(event.userId);
   expect(errors).toEqual([]);
 });

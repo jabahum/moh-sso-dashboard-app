@@ -185,19 +185,26 @@ export default function AuditLogs() {
    * ----------------------------- */
   const [from, setFrom] = useState(toRFC3339(start));
   const [to, setTo] = useState(toRFC3339(now));
+  // Until someone picks dates the window ends "now", and a retry moves that end
+  // forward so newer events appear.
+  const [toIsNow, setToIsNow] = useState(true);
   const [action, setAction] = useState<string>();
   const [actor, setActor] = useState<string>();
   const [module, setModule] = useState<string>();
   const [clientId, setClientId] = useState<string>();
   const [source, setSource] = useState<AuditSource>();
   const [success, setSuccess] = useState<SuccessFilter>();
-  const [userId, setUserId] = useState<string>();
+  // "Open audit logs" from a user's activity panel passes ?user_id=.
+  const [userId, setUserId] = useState<string | undefined>(
+    () => new URLSearchParams(window.location.search).get("user_id") ?? undefined,
+  );
   const [ip, setIp] = useState<string>();
 
   // A partial user ID is not sent: the server rejects it, and the list would
   // turn into an error while someone types.
   const userIdFilter = userId && UUID_PATTERN.test(userId.trim()) ? userId.trim() : undefined;
   const actorFilter = useDebounced(actor?.trim() || undefined);
+  const ipFilter = useDebounced(ip?.trim() || undefined);
   const moduleFilter = useDebounced(module?.trim() || undefined);
 
   /* -----------------------------
@@ -221,7 +228,7 @@ export default function AuditLogs() {
       actor: actorFilter,
       module: moduleFilter,
       user_id: userIdFilter,
-      ip,
+      ip: ipFilter,
       success,
       limit: 50,
     };
@@ -241,7 +248,7 @@ export default function AuditLogs() {
     actorFilter,
     moduleFilter,
     userIdFilter,
-    ip,
+    ipFilter,
     success,
     activeCursor,
   ]);
@@ -254,6 +261,15 @@ export default function AuditLogs() {
   );
   const { data: actionCatalog } = useListAuditActionsQuery({ from, to }, { skip: !from || !to });
   const { data: systemCatalog } = useListAuditSystemsQuery({ from, to }, { skip: !from || !to });
+
+  // A new end time is a new query; with a picked range the same one is fetched again.
+  function retry() {
+    if (toIsNow) {
+      setTo(toRFC3339(new Date()));
+    } else {
+      void refetch();
+    }
+  }
 
   /* -----------------------------
    * Append cursor data
@@ -283,7 +299,18 @@ export default function AuditLogs() {
     setHasMore(true);
     setItems([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, action, clientId, source, actorFilter, moduleFilter, userIdFilter, ip, success]);
+  }, [
+    from,
+    to,
+    action,
+    clientId,
+    source,
+    actorFilter,
+    moduleFilter,
+    userIdFilter,
+    ipFilter,
+    success,
+  ]);
 
   const actionOptions = useMemo(
     () =>
@@ -443,7 +470,7 @@ export default function AuditLogs() {
             description={getApiErrorMessage(error, "Failed to load audit logs")}
             primaryAction={{
               label: "Retry",
-              onClick: refetch,
+              onClick: retry,
             }}
           />
         ) : undefined
@@ -465,7 +492,10 @@ export default function AuditLogs() {
           moduleOptions={moduleOptions}
           systemOptions={systemOptions}
           onFromChange={setFrom}
-          onToChange={setTo}
+          onToChange={(value) => {
+            setToIsNow(false);
+            setTo(value);
+          }}
           onActionChange={setAction}
           onActorChange={setActor}
           onModuleChange={setModule}
