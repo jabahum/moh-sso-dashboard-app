@@ -286,3 +286,47 @@ func TestApplicationManifestSideNavigation(t *testing.T) {
 		t.Fatal("accepted sideNavigation on an external launch")
 	}
 }
+
+func TestApplicationManifestMobileClients(t *testing.T) {
+	external := manifestFixture(t, "external")
+	withMobile := func(block string) string {
+		document := strings.Replace(external, "  access:\n", block+"  access:\n", 1)
+		if document == external {
+			t.Fatal("external fixture has no access block")
+		}
+		return document
+	}
+	manifest, _, err := parseApplicationManifest(withMobile("  mobile:\n    clients:\n      - keycloakClientId: health-bi-mobile\n        platforms: [ios, android]\n"), "development", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Spec.Mobile == nil || len(manifest.Spec.Mobile.Clients) != 1 || manifest.Spec.Mobile.Clients[0].KeycloakClientID != "health-bi-mobile" ||
+		strings.Join(manifest.Spec.Mobile.Clients[0].Platforms, ",") != "android,ios" {
+		t.Fatalf("mobile clients not parsed and sorted: %+v", manifest.Spec.Mobile)
+	}
+	if manifest, _, err := parseApplicationManifest(external, "development", nil); err != nil || manifest.Spec.Mobile != nil {
+		t.Fatalf("a manifest without mobile must stay without it: %+v %v", manifest.Spec.Mobile, err)
+	}
+	for name, block := range map[string]string{
+		"no clients":       "  mobile:\n    clients: []\n",
+		"own client":       "  mobile:\n    clients:\n      - keycloakClientId: health-bi\n        platforms: [android]\n",
+		"duplicate client": "  mobile:\n    clients:\n      - keycloakClientId: bi-mobile\n        platforms: [android]\n      - keycloakClientId: bi-mobile\n        platforms: [ios]\n",
+		"bad client id":    "  mobile:\n    clients:\n      - keycloakClientId: Bi_Mobile\n        platforms: [android]\n",
+		"no platforms":     "  mobile:\n    clients:\n      - keycloakClientId: bi-mobile\n        platforms: []\n",
+		"unknown platform": "  mobile:\n    clients:\n      - keycloakClientId: bi-mobile\n        platforms: [windows]\n",
+		"twice platform":   "  mobile:\n    clients:\n      - keycloakClientId: bi-mobile\n        platforms: [ios, ios]\n",
+		"unknown field":    "  mobile:\n    clients:\n      - keycloakClientId: bi-mobile\n        platforms: [ios]\n        clientSecret: x\n",
+		"too many": "  mobile:\n    clients:\n" +
+			"      - {keycloakClientId: bi-a, platforms: [ios]}\n      - {keycloakClientId: bi-b, platforms: [ios]}\n      - {keycloakClientId: bi-c, platforms: [ios]}\n      - {keycloakClientId: bi-d, platforms: [ios]}\n      - {keycloakClientId: bi-e, platforms: [ios]}\n",
+	} {
+		if _, _, err := parseApplicationManifest(withMobile(block), "development", nil); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	microfrontend := manifestFixture(t, "microfrontend")
+	moduleClient := strings.Replace(microfrontend, "      apiBaseUrl: https://reports.example.org/api\n", "      apiBaseUrl: https://reports.example.org/api\n      keycloakClientId: reports-portal\n", 1)
+	moduleClient = strings.Replace(moduleClient, "  access:\n", "  mobile:\n    clients:\n      - keycloakClientId: reports-portal\n        platforms: [android]\n  access:\n", 1)
+	if _, _, err := parseApplicationManifest(moduleClient, "development", nil); err == nil || !strings.Contains(err.Error(), "own public client") {
+		t.Errorf("accepted the module's browser client as a mobile client: %v", err)
+	}
+}

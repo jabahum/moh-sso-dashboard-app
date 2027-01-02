@@ -120,6 +120,10 @@ func buildManifestExport(detail SystemDetail, stored *ApplicationManifest, envir
 		shown := system.DisplayInSideNav
 		manifest.Spec.SideNavigation = &shown
 	}
+	// The phone apps' clients exist only in the imported manifest.
+	if stored != nil && stored.Spec.Mobile != nil {
+		manifest.Spec.Mobile = stored.Spec.Mobile
+	}
 	if manifest.Spec.Launch.Mode == "external" && strings.TrimSpace(system.Navigation) != "" {
 		warn("Side panel pages are left out: an external launch has no portal pages.")
 	}

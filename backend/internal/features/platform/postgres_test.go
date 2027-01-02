@@ -287,8 +287,45 @@ func TestPlatformPostgres(t *testing.T) {
 	if _, err := repo.UserAccess(ctx, "pilot", impostor); !errors.Is(err, ErrForbidden) {
 		t.Fatal("another application's client accepted as a module client", err)
 	}
+	// A phone app's public client counts only when the active manifest lists it
+	// under spec.mobile.clients, and never when it is another registered
+	// application's client or another application lists it too.
+	phone := user
+	phone.ClientID = "pilot-mobile"
+	if _, err := repo.UserAccess(ctx, "pilot", phone); !errors.Is(err, ErrForbidden) {
+		t.Fatal("undeclared mobile client accepted", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE ihp_systems SET metadata = jsonb_set(metadata, '{applicationManifest,spec,mobile}', '{"clients":[{"keycloakClientId":"pilot-mobile","platforms":["android","ios"]},{"keycloakClientId":"other","platforms":["android"]}]}') WHERE client_id='pilot'; UPDATE ihp_systems SET lifecycle_status='active', enabled=true WHERE client_id='pilot'`); err != nil {
+		t.Fatal(err)
+	}
+	if access, err := repo.UserAccess(ctx, "pilot", phone); err != nil || access.Subject != phone.Subject || len(access.Roles) != 1 {
+		t.Fatal("declared mobile client refused", access, err)
+	}
+	if _, err := repo.UserAccess(ctx, "other", phone); !errors.Is(err, ErrForbidden) {
+		t.Fatal("mobile client accepted for another application", err)
+	}
+	unrelated := user
+	unrelated.ClientID = "unrelated-mobile"
+	if _, err := repo.UserAccess(ctx, "pilot", unrelated); !errors.Is(err, ErrForbidden) {
+		t.Fatal("unrelated client accepted", err)
+	}
+	if _, err := repo.UserAccess(ctx, "pilot", impostor); !errors.Is(err, ErrForbidden) {
+		t.Fatal("another application's client accepted as a mobile client", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE ihp_systems SET metadata = metadata || '{"applicationManifest":{"spec":{"mobile":{"clients":[{"keycloakClientId":"pilot-mobile","platforms":["ios"]}]}}}}'::jsonb WHERE client_id='other'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.UserAccess(ctx, "pilot", phone); !errors.Is(err, ErrForbidden) {
+		t.Fatal("mobile client listed by two applications accepted", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE ihp_systems SET metadata = metadata - 'applicationManifest' WHERE client_id='other'`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.ExecContext(ctx, `UPDATE ihp_systems SET lifecycle_status='suspended' WHERE client_id='pilot'`); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := repo.UserAccess(ctx, "pilot", phone); !errors.Is(err, ErrForbidden) {
+		t.Fatal("suspended application's mobile access persisted", err)
 	}
 	if _, err := repo.UserAccess(ctx, "pilot", user); !errors.Is(err, ErrForbidden) {
 		t.Fatal("suspended application's user access persisted", err)

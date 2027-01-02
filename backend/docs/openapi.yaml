@@ -5762,6 +5762,22 @@ components:
         version:
           type: string
       type: object
+    rbac.ManifestMobile:
+      properties:
+        clients:
+          items:
+            $ref: '#/components/schemas/rbac.ManifestMobileClient'
+          type: array
+      type: object
+    rbac.ManifestMobileClient:
+      properties:
+        keycloakClientId:
+          type: string
+        platforms:
+          items:
+            type: string
+          type: array
+      type: object
     rbac.ManifestNavigation:
       properties:
         children:
@@ -5853,6 +5869,10 @@ components:
           type: string
         launch:
           $ref: '#/components/schemas/rbac.ManifestLaunch'
+        mobile:
+          allOf:
+            - $ref: '#/components/schemas/rbac.ManifestMobile'
+          nullable: true
         navigation:
           items:
             $ref: '#/components/schemas/rbac.ManifestNavigation'

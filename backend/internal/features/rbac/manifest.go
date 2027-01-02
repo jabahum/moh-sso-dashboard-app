@@ -47,6 +47,22 @@ type ManifestSpec struct {
 	// application panel for it and passes it no navigation prop. Omitted, the panel
 	// shows the navigation entries, if there are any.
 	SideNavigation *bool `json:"sideNavigation,omitempty" yaml:"sideNavigation,omitempty"`
+	// Mobile lists the application's phone apps. Each signs in with its own public
+	// Keycloak client, and the portal's access decision accepts that client's
+	// tokens for this application (see docs/platform-identity.md, "Mobile apps").
+	Mobile *ManifestMobile `json:"mobile,omitempty" yaml:"mobile,omitempty"`
+}
+
+// ManifestMobile holds the public Keycloak clients of an application's phone apps.
+type ManifestMobile struct {
+	Clients []ManifestMobileClient `json:"clients" yaml:"clients"`
+}
+
+// ManifestMobileClient is one phone app's public Keycloak client. A client
+// belongs to one application: never another registered application's client.
+type ManifestMobileClient struct {
+	KeycloakClientID string   `json:"keycloakClientId" yaml:"keycloakClientId"`
+	Platforms        []string `json:"platforms" yaml:"platforms"`
 }
 
 type ManifestOwner struct {
@@ -114,6 +130,51 @@ var manifestID = regexp.MustCompile(`^[a-z][a-z0-9-]{1,99}$`)
 var manifestRole = regexp.MustCompile(`^[a-z0-9][a-z0-9_.:-]{0,99}$`)
 var manifestVersionShape = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+([-+].*)?$`)
 var manifestAppName = regexp.MustCompile(`^@[a-z0-9-]+/[a-z0-9-]+$`)
+var manifestMobileClientID = regexp.MustCompile(`^[a-z][a-z0-9-]{1,99}$`)
+
+const maxManifestMobileClients = 4
+
+var manifestMobilePlatforms = map[string]bool{"android": true, "ios": true}
+
+// validateManifestMobile checks spec.mobile: 1–4 distinct clients, none the
+// application's own interactive client or its hosted module's browser client,
+// each for one or both of android and ios.
+func validateManifestMobile(manifest *ApplicationManifest) error {
+	mobile := manifest.Spec.Mobile
+	if mobile == nil {
+		return nil
+	}
+	if len(mobile.Clients) == 0 || len(mobile.Clients) > maxManifestMobileClients {
+		return fmt.Errorf("mobile.clients requires 1–%d clients", maxManifestMobileClients)
+	}
+	seen := map[string]bool{}
+	for index := range mobile.Clients {
+		client := &mobile.Clients[index]
+		id := client.KeycloakClientID
+		if !manifestMobileClientID.MatchString(id) {
+			return fmt.Errorf("mobile.clients keycloakClientId %q must be a lowercase Keycloak client ID", id)
+		}
+		if id == manifest.Metadata.ID || id == manifest.Spec.Launch.Config["keycloakClientId"] {
+			return fmt.Errorf("mobile client %q must be its own public client, not the application's web or module client", id)
+		}
+		if seen[id] {
+			return fmt.Errorf("mobile client %q is listed twice", id)
+		}
+		seen[id] = true
+		if len(client.Platforms) == 0 {
+			return fmt.Errorf("mobile client %q requires platforms: android, ios or both", id)
+		}
+		platforms := map[string]bool{}
+		for _, platform := range client.Platforms {
+			if !manifestMobilePlatforms[platform] || platforms[platform] {
+				return fmt.Errorf("mobile client %q platforms must be android and/or ios, each once", id)
+			}
+			platforms[platform] = true
+		}
+		sort.Strings(client.Platforms)
+	}
+	return nil
+}
 
 const (
 	maxManifestConfigKeys  = 32
@@ -218,6 +279,9 @@ func parseApplicationManifest(document, environment string, modules []module.Inf
 		return invalid("launch.config is only available for microfrontend launches")
 	}
 	if err := validateManifestConfig(launch.Config, environment); err != nil {
+		return invalid(err.Error())
+	}
+	if err := validateManifestMobile(&manifest); err != nil {
 		return invalid(err.Error())
 	}
 	sideNavigation := manifest.Spec.SideNavigation == nil || *manifest.Spec.SideNavigation

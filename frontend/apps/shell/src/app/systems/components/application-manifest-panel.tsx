@@ -150,6 +150,15 @@ export function ApplicationManifestPanel() {
             Access requires any of these {preview.manifest.metadata.id} client roles:{" "}
             {preview.accessRoles.join(", ")}.
           </p>
+          {preview.manifest.spec.mobile && (
+            <p>
+              Mobile clients:{" "}
+              {preview.manifest.spec.mobile.clients
+                .map((client) => `${client.keycloakClientId} (${client.platforms.join(", ")})`)
+                .join("; ")}
+              .
+            </p>
+          )}
           {preview.rolesToCreate.length > 0 && (
             <p>
               <strong>Portal:</strong> role definitions to create:{" "}

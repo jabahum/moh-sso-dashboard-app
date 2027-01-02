@@ -95,17 +95,22 @@ func (r *PostgresRepository) SaveIdentity(ctx context.Context, application, clie
 }
 
 func (r *PostgresRepository) UserAccess(ctx context.Context, application string, token Token) (UserAccess, error) {
-	// The person's token must come from the application's own client or, for a hosted
-	// module, from the browser client its active, reviewed manifest declares
-	// (launch.config.keycloakClientId), provided that client is not another
-	// registered application. A dedicated bound machine client is never accepted
-	// as an interactive user's client.
+	// The person's token must come from the application's own client or from a
+	// client its active, reviewed manifest declares: a hosted module's browser
+	// client (launch.config.keycloakClientId) or one of its phone apps' public
+	// clients (spec.mobile.clients). A declared client is never another registered
+	// application, and a mobile client declared by another application too counts
+	// for neither. A dedicated bound machine client is never accepted as an
+	// interactive user's client.
 	var allowed bool
 	err := r.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM ihp_systems s
  WHERE s.client_id = $1 AND s.enabled AND s.lifecycle_status = 'active'
- AND ($3 = $1 OR ($3 <> '' AND s.metadata->'applicationManifest'->'spec'->'launch'->>'mode' = 'microfrontend'
-  AND s.metadata->'applicationManifest'->'spec'->'launch'->'config'->>'keycloakClientId' = $3
-  AND NOT EXISTS(SELECT 1 FROM ihp_systems o WHERE o.client_id = $3)))
+ AND ($3 = $1 OR ($3 <> '' AND NOT EXISTS(SELECT 1 FROM ihp_systems o WHERE o.client_id = $3) AND (
+  (s.metadata->'applicationManifest'->'spec'->'launch'->>'mode' = 'microfrontend'
+   AND s.metadata->'applicationManifest'->'spec'->'launch'->'config'->>'keycloakClientId' = $3)
+  OR (s.metadata->'applicationManifest'->'spec'->'mobile'->'clients' @> jsonb_build_array(jsonb_build_object('keycloakClientId', $3::text))
+   AND NOT EXISTS(SELECT 1 FROM ihp_systems m WHERE m.client_id <> $1
+    AND m.metadata->'applicationManifest'->'spec'->'mobile'->'clients' @> jsonb_build_array(jsonb_build_object('keycloakClientId', $3::text)))))))
  AND NOT EXISTS(SELECT 1 FROM ihp_application_identities i WHERE i.oauth_client_id IN ($1, $3) OR i.subject = $2))`,
 		application, token.Subject, token.ClientID).Scan(&allowed)
 	if err != nil {

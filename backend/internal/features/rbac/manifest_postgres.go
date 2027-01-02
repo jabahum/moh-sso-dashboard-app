@@ -202,6 +202,23 @@ func previewManifestTx(ctx context.Context, tx *sql.Tx, manifest ApplicationMani
 		}
 		result.Warnings = append(result.Warnings, "The entry URL must serve browser ES modules with CORS and single-spa lifecycle exports.")
 	}
+	if manifest.Spec.Mobile != nil {
+		// A mobile client belongs to one application: it is never a registered
+		// application's client nor another application's module or mobile client.
+		for _, client := range manifest.Spec.Mobile.Clients {
+			var taken bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM ihp_systems WHERE client_id=$2 OR (client_id<>$1 AND (
+ metadata->'applicationManifest'->'spec'->'launch'->'config'->>'keycloakClientId'=$2
+ OR metadata->'applicationManifest'->'spec'->'mobile'->'clients' @> jsonb_build_array(jsonb_build_object('keycloakClientId',$2::text)))))`,
+				manifest.Metadata.ID, client.KeycloakClientID).Scan(&taken); err != nil {
+				return result, err
+			}
+			if taken {
+				return result, fmt.Errorf("%w: mobile client %q belongs to another application", ErrInvalidInput, client.KeycloakClientID)
+			}
+		}
+		result.Warnings = append(result.Warnings, "Each mobile client must be a public Keycloak client (PKCE S256, no secret) that puts this application's client roles in its tokens; see Mobile apps in docs/platform-identity.md.")
+	}
 	if result.Before != nil && len(result.RolesToCreate) == 0 {
 		var stored struct {
 			Manifest ApplicationManifest `json:"applicationManifest"`

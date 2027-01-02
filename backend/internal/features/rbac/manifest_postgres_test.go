@@ -315,3 +315,36 @@ func TestApplicationManifestLaunchConfigPostgres(t *testing.T) {
 		t.Fatalf("config change was not an update: %+v %v", changed, err)
 	}
 }
+
+func TestApplicationManifestMobileClientOwnershipPostgres(t *testing.T) {
+	repo, _ := manifestTestRepository(t)
+	ctx := context.Background()
+	external := manifestFixture(t, "external")
+	withMobile := func(id, client string) string {
+		document := strings.Replace(external, "  id: health-bi\n", "  id: "+id+"\n", 1)
+		return strings.Replace(document, "  access:\n", "  mobile:\n    clients:\n      - keycloakClientId: "+client+"\n        platforms: [android]\n  access:\n", 1)
+	}
+	review := func(document string, apply bool) (ManifestPreview, error) {
+		manifest, input, err := parseApplicationManifest(document, "development", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		preview, err := repo.ReviewManifest(ctx, manifest, input, "", false, "")
+		if err != nil || !apply {
+			return preview, err
+		}
+		return repo.ReviewManifest(ctx, manifest, input, preview.ReviewToken, true, "admin")
+	}
+	if _, err := review(withMobile("health-bi", "health-bi-mobile"), true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := review(withMobile("health-bi", "health-bi-mobile"), false); err != nil {
+		t.Fatalf("re-importing the owner's own mobile client refused: %v", err)
+	}
+	if _, err := review(withMobile("other-app", "health-bi-mobile"), false); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("another application's mobile client accepted: %v", err)
+	}
+	if _, err := review(withMobile("other-app", "health-bi"), false); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("a registered application's client accepted as a mobile client: %v", err)
+	}
+}

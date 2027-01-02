@@ -94,3 +94,17 @@ func TestManifestExportKeepsSideNavigationOff(t *testing.T) {
 		t.Fatalf("round trip changed the manifest:\n got %+v\nwant %+v", again, imported)
 	}
 }
+
+// The phone apps' clients live only in the imported manifest; export keeps them.
+func TestManifestExportKeepsMobileClients(t *testing.T) {
+	document := strings.Replace(manifestFixture(t, "external"), "  access:\n", "  mobile:\n    clients:\n      - keycloakClientId: health-bi-mobile\n        platforms: [android, ios]\n  access:\n", 1)
+	imported, input, err := parseApplicationManifest(document, "development", nil)
+	if err != nil || imported.Spec.Mobile == nil {
+		t.Fatal(err)
+	}
+	exported := buildManifestExport(systemFromManifestInput(input, imported.Spec.Access.Roles), &imported, "development", nil)
+	again, _, err := parseApplicationManifest(exported.Document, "development", nil)
+	if err != nil || !reflect.DeepEqual(again, imported) {
+		t.Fatalf("mobile clients lost on export: %v\n%s", err, exported.Document)
+	}
+}

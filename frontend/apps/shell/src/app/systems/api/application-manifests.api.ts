@@ -31,7 +31,14 @@ export type ApplicationManifest = {
       icon?: string;
       requiredPermissions?: string[];
     }[];
+    /** Phone apps' public Keycloak clients, accepted by the access decision. */
+    mobile?: { clients: ManifestMobileClient[] };
   };
+};
+
+export type ManifestMobileClient = {
+  keycloakClientId: string;
+  platforms: ("android" | "ios")[];
 };
 
 export type ApplicationManifestPreview = {
