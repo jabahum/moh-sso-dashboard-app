@@ -1,7 +1,9 @@
 package audit
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -164,8 +166,12 @@ func (h *httpHandler) GetAuditLog(c *httpRequest) {
 	}
 
 	result, err := h.service.GetAuditLog(c.Request.Context(), id)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		c.fail(http.StatusNotFound, "AUDIT_LOG_NOT_FOUND", "Audit log not found")
+		return
+	}
+	if err != nil {
+		c.fail(http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to load the audit log")
 		return
 	}
 

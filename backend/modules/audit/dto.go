@@ -138,19 +138,3 @@ type AuditExportResponse struct {
 	Manifest AuditExportManifest `json:"manifest"`
 	Items    []AuditLogResponse  `json:"items"`
 }
-
-type AuditMetricsSummary struct {
-	TotalEvents      int64 `json:"total_events"`
-	TotalFailures    int64 `json:"total_failures"`
-	FailedLogins     int64 `json:"failed_logins"`
-	SuccessfulLogins int64 `json:"successful_logins"`
-}
-
-type AuditCountResponse struct {
-	Count int64 `json:"count"`
-}
-
-type AuditWindowResponse struct {
-	From time.Time `json:"from"`
-	To   time.Time `json:"to"`
-}

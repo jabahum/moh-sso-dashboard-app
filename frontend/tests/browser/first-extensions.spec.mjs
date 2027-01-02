@@ -202,7 +202,9 @@ test.describe("Audit", () => {
     expect(auditRequests[0]).toMatchObject({ user_id: other.id, limit: "10" });
 
     await page.getByRole("button", { name: "Open audit logs" }).click();
-    await expect(page).toHaveURL(/\/admin\/audit-logs$/);
+    await expect(page).toHaveURL(
+      /\/admin\/audit-logs\?user_id=00000000-0000-0000-0000-000000000002$/,
+    );
     expect(errors).toEqual([]);
   });
 

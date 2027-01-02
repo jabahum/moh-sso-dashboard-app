@@ -116,7 +116,12 @@ export function UserActivity({
       ) : (
         <p>No audit events in this period.</p>
       )}
-      <Button kind="ghost" size="sm" renderIcon={ArrowRight} onClick={() => navigate?.(AUDIT_PATH)}>
+      <Button
+        kind="ghost"
+        size="sm"
+        renderIcon={ArrowRight}
+        onClick={() => navigate?.(`${AUDIT_PATH}?user_id=${encodeURIComponent(user.id ?? "")}`)}
+      >
         Open audit logs
       </Button>
     </div>
