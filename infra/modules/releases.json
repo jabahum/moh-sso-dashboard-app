@@ -1,8 +1,3 @@
 {
-  "releases": {
-    "audit": {
-      "version": "v0.4.0",
-      "notes": "Count auth.login sign-ins; actor and module filters on the list and export; export capped at 100,000 events; CSV cells cannot run as formulas; action list takes an optional window (Repository.ListAuditActions now takes AuditWindowInput)."
-    }
-  }
+  "releases": {}
 }

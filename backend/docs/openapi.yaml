@@ -12761,6 +12761,20 @@ paths:
               - application
             type: string
         - in: query
+          name: actor
+          required: false
+          schema:
+            description: Part of the actor's username or user ID, case-insensitive
+            maxLength: 200
+            type: string
+        - in: query
+          name: module
+          required: false
+          schema:
+            description: Start of the event's module (metadata module, else the action's first part), case-insensitive
+            maxLength: 200
+            type: string
+        - in: query
           name: cursor_created_at
           required: false
           schema:
@@ -13085,7 +13099,21 @@ paths:
   /api/v1/admin/audit-logs/actions:
     get:
       operationId: audit_actions
-      parameters: []
+      parameters:
+        - in: query
+          name: from
+          required: false
+          schema:
+            description: Optional window; give both or neither
+            format: date-time
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            description: Optional window; give both or neither
+            format: date-time
+            type: string
       responses:
         "200":
           content:
@@ -13234,6 +13262,7 @@ paths:
         - audit:read
   /api/v1/admin/audit-logs/export:
     get:
+      description: Exports at most 100000 events; more matching events return 400 EXPORT_TOO_LARGE. CSV cells that start with = + - @ are prefixed with an apostrophe.
       operationId: audit_export
       parameters:
         - in: query
@@ -13282,6 +13311,20 @@ paths:
             enum:
               - portal
               - application
+            type: string
+        - in: query
+          name: actor
+          required: false
+          schema:
+            description: Part of the actor's username or user ID, case-insensitive
+            maxLength: 200
+            type: string
+        - in: query
+          name: module
+          required: false
+          schema:
+            description: Start of the event's module (metadata module, else the action's first part), case-insensitive
+            maxLength: 200
             type: string
         - in: query
           name: format
