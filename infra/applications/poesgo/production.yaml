@@ -30,5 +30,13 @@ spec:
     # POES's API starts the OIDC code flow with the poesgo client and returns
     # the user to POES signed in.
     url: https://poes.health.go.ug/api/v1/auth/sso/start
+  # The phone app signs in with its own public Keycloak client; listing it here
+  # lets the portal's access decision accept that client's tokens for poesgo.
+  # Create the client from keycloak-client.poesgo-mobile.production.json first
+  # (README.md, "Mobile app"). See docs/platform-identity.md, "Mobile apps".
+  mobile:
+    clients:
+      - keycloakClientId: poesgo-mobile
+        platforms: [android]
   access:
     roles: [poesgo_access]

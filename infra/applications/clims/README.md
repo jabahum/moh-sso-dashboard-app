@@ -13,6 +13,7 @@ CLIMS in the portal sticks.
 | [`onboarding-draft.clims.production.json`](onboarding-draft.clims.production.json) | Creates the `clims` Keycloak client through **Admin → Clients → Onboard application → Import a draft**. It holds the `clims_access` and `identity_sync` roles and is the audience CLIMS's API checks. |
 | [`onboarding-draft.clims-portal.production.json`](onboarding-draft.clims-portal.production.json) | Creates the `clims-portal` public client the hosted module signs in with. |
 | [`onboarding-draft.clims-identity-sync.production.json`](onboarding-draft.clims-identity-sync.production.json) | Creates the `clims-identity-sync` service client the dashboard's reconciler uses. |
+| [`keycloak-client.clims-mobile.production.json`](keycloak-client.clims-mobile.production.json) | The `clims-mobile` public client the phone app signs in with, as a Keycloak partial-import file; see [Mobile app](#mobile-app). |
 
 The drafts are only for a realm that doesn't have these clients yet:
 production's realm already has `clims` and `clims-identity-sync`, and onboarding
@@ -78,6 +79,31 @@ entries and import the manifest again.
 - **CLIMS's API** needs `OIDC_CLIENT_ID=clims`, `OIDC_PORTAL_CLIENT_ID=clims-portal`
   and `OIDC_PORTAL_ORIGINS=https://portals.health.go.ug`. With `PORTAL_ORIGIN`
   set instead, uncomment `keycloakScope: identity:read` in `production.yaml`.
+
+## Mobile app
+
+The CLIMS phone app signs in through the portal with its own public client,
+`clims-mobile`, following [Mobile apps](../../../docs/platform-identity.md#mobile-apps-v1).
+The portal's reconcile and onboarding scripts don't create public mobile clients, so
+this is a manual step:
+
+1. **Create the client:** in Keycloak, Realm settings → Partial import
+   [`keycloak-client.clims-mobile.production.json`](keycloak-client.clims-mobile.production.json)
+   (skip if it exists). It arrives disabled: public, standard flow with PKCE S256
+   only, redirect `ug.go.health.clims:/oauth/callback`, audiences `clims` and
+   `moh-platform-api`, the `clims_roles` claim, a 30-day offline limit, and
+   back-channel logout to CLIMS's API.
+2. **Scope the role:** on `clims-mobile` → Client scopes → `clims-mobile-dedicated`
+   → Scope, assign the `clims` client role `clims_access` (Full scope allowed
+   stays off). If `identity:read` or `offline_access` didn't attach on import, add
+   them as optional client scopes.
+3. **Realm:** Realm settings → Sessions: **Offline Session Max Limited** on, with a
+   max of at least 30 days, or the client's offline max lifespan has no effect.
+4. **Register:** `production.yaml` lists `clims-mobile` under `spec.mobile.clients`.
+   Suspend the application, import the manifest, review and activate it again.
+5. **Enable** the client when the app release that uses it ships. Check with
+   Client scopes → Evaluate: `azp` `clims-mobile`, `aud` with `clims` and
+   `moh-platform-api`, and `"clims_roles": ["clims_access"]`.
 
 ## Checklist
 

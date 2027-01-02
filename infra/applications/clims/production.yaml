@@ -42,6 +42,14 @@ spec:
       # Only if the CLIMS API sets PORTAL_ORIGIN (it then asks the portal about
       # access with the module's token, which needs the platform scope):
       # keycloakScope: identity:read
+  # The phone app signs in with its own public Keycloak client; listing it here
+  # lets the portal's access decision accept that client's tokens for clims.
+  # Create the client from keycloak-client.clims-mobile.production.json first
+  # (README.md, "Mobile app"). See docs/platform-identity.md, "Mobile apps".
+  mobile:
+    clients:
+      - keycloakClientId: clims-mobile
+        platforms: [android]
   access:
     roles: [clims_access]
   # true: the portal's side panel shows the navigation below while the application

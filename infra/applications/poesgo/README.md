@@ -9,6 +9,7 @@ so deleting or changing POES in the portal sticks.
 | [`production.yaml`](production.yaml) | The manifest for `portals.health.go.ug`: a launcher tile opening `https://poes.health.go.ug` in a new tab, as the seed used to register it. |
 | [`onboarding-draft.poesgo.production.json`](onboarding-draft.poesgo.production.json) | Creates the `poesgo` Keycloak client (confidential, POES's API signs in with it) through **Admin → Clients → Onboard application → Import a draft**. |
 | [`onboarding-draft.poesgo-identity-sync.production.json`](onboarding-draft.poesgo-identity-sync.production.json) | Creates the `poesgo-identity-sync` service client the dashboard's reconciler uses. |
+| [`keycloak-client.poesgo-mobile.production.json`](keycloak-client.poesgo-mobile.production.json) | The `poesgo-mobile` public client the phone app signs in with, as a Keycloak partial-import file; see [Mobile app](#mobile-app). |
 
 The drafts are only for a realm that doesn't have these clients yet:
 production's realm already has both, and onboarding refuses a client that
@@ -37,6 +38,31 @@ as [`../clims/production.yaml`](../clims/production.yaml) does.
   `poesgo_access` and `identity_sync`; a mapper putting its client roles in the
   `poesgo_roles` claim. Onboarding can't add the mapper: add it by hand or
   import the poesGo repository's `poesgo.keycloak-client.json`.
+
+## Mobile app
+
+The POES phone app signs in through the portal with its own public client,
+`poesgo-mobile`, following [Mobile apps](../../../docs/platform-identity.md#mobile-apps-v1).
+The portal's reconcile and onboarding scripts don't create public mobile clients, so
+this is a manual step:
+
+1. **Create the client:** in Keycloak, Realm settings → Partial import
+   [`keycloak-client.poesgo-mobile.production.json`](keycloak-client.poesgo-mobile.production.json)
+   (skip if it exists). It arrives disabled: public, standard flow with PKCE S256
+   only, redirect `ug.go.health.poesgo:/oauth/callback`, audiences `poesgo` and
+   `moh-platform-api`, the `poesgo_roles` claim, a 30-day offline limit, and
+   back-channel logout to POES's API.
+2. **Scope the role:** on `poesgo-mobile` → Client scopes → `poesgo-mobile-dedicated`
+   → Scope, assign the `poesgo` client role `poesgo_access` (Full scope allowed
+   stays off). If `identity:read` or `offline_access` didn't attach on import, add
+   them as optional client scopes.
+3. **Realm:** Realm settings → Sessions: **Offline Session Max Limited** on, with a
+   max of at least 30 days, or the client's offline max lifespan has no effect.
+4. **Register:** `production.yaml` lists `poesgo-mobile` under `spec.mobile.clients`.
+   Suspend the application, import the manifest, review and activate it again.
+5. **Enable** the client when the app release that uses it ships. Check with
+   Client scopes → Evaluate: `azp` `poesgo-mobile`, `aud` with `poesgo` and
+   `moh-platform-api`, and `"poesgo_roles": ["poesgo_access"]`.
 
 ## Checklist
 
