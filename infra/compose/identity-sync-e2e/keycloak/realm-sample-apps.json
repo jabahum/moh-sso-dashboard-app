@@ -228,6 +228,12 @@
         "roles": [
           "identity_sync"
         ]
+      },
+      {
+        "client": "clims-mobile",
+        "roles": [
+          "clims_access"
+        ]
       }
     ],
     "poesgo": [
@@ -235,6 +241,12 @@
         "client": "poesgo-identity-sync",
         "roles": [
           "identity_sync"
+        ]
+      },
+      {
+        "client": "poesgo-mobile",
+        "roles": [
+          "poesgo_access"
         ]
       }
     ]

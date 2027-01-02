@@ -50,12 +50,15 @@ this is a manual step:
    [`keycloak-client.poesgo-mobile.production.json`](keycloak-client.poesgo-mobile.production.json)
    (skip if it exists). It arrives disabled: public, standard flow with PKCE S256
    only, redirect `ug.go.health.poesgo:/oauth/callback`, audiences `poesgo` and
-   `moh-platform-api`, the `poesgo_roles` claim, a 30-day offline limit, and
+   `moh-platform-api`, the `poesgo_roles` claim, `sub`, `sid` and `auth_time` in the
+   access token (the `basic` scope plus explicit mappers), a 30-day offline limit, and
    back-channel logout to POES's API.
-2. **Scope the role:** on `poesgo-mobile` → Client scopes → `poesgo-mobile-dedicated`
-   → Scope, assign the `poesgo` client role `poesgo_access` (Full scope allowed
-   stays off). If `identity:read` or `offline_access` didn't attach on import, add
-   them as optional client scopes.
+2. **Scope the role (required, by hand):** on `poesgo-mobile` → Client scopes →
+   `poesgo-mobile-dedicated` → Scope, assign the `poesgo` client role `poesgo_access`
+   (Full scope allowed stays off). Partial import doesn't apply scope mappings
+   (checked on Keycloak 26.0.5), so without this step the token has no
+   `poesgo_roles` and POES's API and the portal refuse the person. If `identity:read`
+   or `offline_access` didn't attach on import, add them as optional client scopes.
 3. **Realm:** Realm settings → Sessions: **Offline Session Max Limited** on, with a
    max of at least 30 days, or the client's offline max lifespan has no effect.
 4. **Register:** `production.yaml` lists `poesgo-mobile` under `spec.mobile.clients`.
