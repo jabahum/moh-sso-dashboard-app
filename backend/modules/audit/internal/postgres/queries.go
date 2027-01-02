@@ -70,6 +70,9 @@ func (q *Queries) ExportAuditLogs(ctx context.Context, arg ExportAuditLogsParams
 		arg.Ip,
 		arg.Success,
 		arg.Source,
+		arg.Actor,
+		arg.Module,
+		arg.RowLimit,
 	)
 	if err != nil {
 		return nil, err
@@ -108,6 +111,10 @@ type ExportAuditLogsParams struct {
 	Ip        sql.NullString `json:"ip"`
 	Success   sql.NullString `json:"success"`
 	Source    sql.NullString `json:"source"`
+	Actor     sql.NullString `json:"actor"`
+	Module    sql.NullString `json:"module"`
+	// RowLimit caps the rows; 0 returns them all.
+	RowLimit int32 `json:"row_limit"`
 }
 
 type ExportAuditLogsRow struct {
@@ -175,8 +182,9 @@ type GetAuditLogRow struct {
 	Metadata  NullJSON      `json:"metadata"`
 }
 
-func (q *Queries) ListAuditActions(ctx context.Context) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listAuditActions)
+// ListAuditActions lists the actions in a window; a NULL bound is open.
+func (q *Queries) ListAuditActions(ctx context.Context, startTime, endTime sql.NullTime) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAuditActions, startTime, endTime)
 	if err != nil {
 		return nil, err
 	}
@@ -211,6 +219,8 @@ func (q *Queries) ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([
 		arg.CursorID,
 		arg.RowLimit,
 		arg.Source,
+		arg.Actor,
+		arg.Module,
 	)
 	if err != nil {
 		return nil, err
@@ -254,6 +264,10 @@ type ListAuditLogsParams struct {
 	// Source is "application" for events connected applications sent and
 	// "portal" for the portal's own; NULL keeps both.
 	Source sql.NullString `json:"source"`
+	// Actor matches part of the username or user ID; Module matches the start
+	// of the event's module. NULL keeps all.
+	Actor  sql.NullString `json:"actor"`
+	Module sql.NullString `json:"module"`
 }
 
 type ListAuditLogsRow struct {
@@ -303,8 +317,8 @@ const auditMetricsOverview = `-- name: AuditMetricsOverview :one
 SELECT
   COUNT(*)::bigint AS total_events,
   SUM(CASE WHEN metadata->>'success' = 'false' THEN 1 ELSE 0 END)::bigint AS total_failures,
-  SUM(CASE WHEN action = 'login' AND metadata->>'success' = 'false' THEN 1 ELSE 0 END)::bigint AS failed_logins,
-  SUM(CASE WHEN action = 'login' AND metadata->>'success' = 'true' THEN 1 ELSE 0 END)::bigint AS successful_logins
+  SUM(CASE WHEN action IN ('auth.login', 'login') AND metadata->>'success' = 'false' THEN 1 ELSE 0 END)::bigint AS failed_logins,
+  SUM(CASE WHEN action IN ('auth.login', 'login') AND metadata->>'success' = 'true' THEN 1 ELSE 0 END)::bigint AS successful_logins
 FROM audit_logs
 WHERE
   created_at >= $1
@@ -332,7 +346,10 @@ WHERE
   AND ($7::text IS NULL OR a.metadata->>'success' = $7::text)
   AND ($8::text IS NULL OR (a.metadata->>'source' IS NOT DISTINCT FROM 'application') = ($8::text = 'application'))
 
+  AND ($9::text IS NULL OR strpos(lower(COALESCE(u.username, NULLIF(a.metadata->>'username', ''), 'System') || ' ' || COALESCE(a.user_id::text, '')), lower($9::text)) > 0)
+  AND ($10::text IS NULL OR starts_with(lower(COALESCE(NULLIF(btrim(a.metadata->>'module'), ''), NULLIF(split_part(translate(a.action, ':_', '..'), '.', 1), ''), 'platform')), lower($10::text)))
 ORDER BY a.created_at ASC, a.id ASC
+LIMIT NULLIF($11::int, 0)
 `
 
 const failedLoginsByDay = `-- name: FailedLoginsByDay :many
@@ -342,7 +359,7 @@ SELECT
 FROM audit_logs
 WHERE
   created_at >= $1 AND created_at < $2
-  AND action = 'login'
+  AND action IN ('auth.login', 'login')
   AND metadata->>'success' = 'false'
 GROUP BY 1
 ORDER BY 1 ASC
@@ -364,6 +381,8 @@ WHERE a.id = $1
 const listAuditActions = `-- name: ListAuditActions :many
 SELECT DISTINCT action
 FROM audit_logs
+WHERE ($1::timestamptz IS NULL OR created_at >= $1::timestamptz)
+  AND ($2::timestamptz IS NULL OR created_at < $2::timestamptz)
 ORDER BY action ASC
 `
 
@@ -445,6 +464,8 @@ WHERE
     $11::text IS NULL
     OR (a.metadata->>'source' IS NOT DISTINCT FROM 'application') = ($11::text = 'application')
   )
+  AND ($12::text IS NULL OR strpos(lower(COALESCE(u.username, NULLIF(a.metadata->>'username', ''), 'System') || ' ' || COALESCE(a.user_id::text, '')), lower($12::text)) > 0)
+  AND ($13::text IS NULL OR starts_with(lower(COALESCE(NULLIF(btrim(a.metadata->>'module'), ''), NULLIF(split_part(translate(a.action, ':_', '..'), '.', 1), ''), 'platform')), lower($13::text)))
 
   AND (
     $8::timestamptz IS NULL

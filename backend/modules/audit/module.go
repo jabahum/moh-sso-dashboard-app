@@ -19,6 +19,11 @@ const ExportPolicy = "audit-export"
 const ExportLimit = 10
 const ExportWindow = time.Minute
 
+// ExportMaxRows is the most events one export returns. Every API call is an
+// event, so a wide window can match millions; the export loads its rows in
+// memory and must finish within the server's write timeout.
+const ExportMaxRows = 100000
+
 var ErrInvalidDependencies = errors.New("invalid Audit dependencies")
 
 type accessFailure int

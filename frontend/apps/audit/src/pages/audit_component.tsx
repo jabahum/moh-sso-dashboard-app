@@ -109,9 +109,24 @@ function downloadFile(filename: string, content: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
+// A spreadsheet runs a cell starting with = + - @ (or a tab or carriage return)
+// as a formula, and names can come from connected systems.
 function escapeCsvValue(value: unknown) {
-  const text = String(value ?? "");
+  let text = String(value ?? "");
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return `"${text.replaceAll('"', '""')}"`;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Waits until typing pauses before a text filter reaches the server. */
+function useDebounced<T>(value: T, delay = 300): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return settled;
 }
 
 function exportAuditLogsCsv(logs: AuditLog[]) {
@@ -179,6 +194,12 @@ export default function AuditLogs() {
   const [userId, setUserId] = useState<string>();
   const [ip, setIp] = useState<string>();
 
+  // A partial user ID is not sent: the server rejects it, and the list would
+  // turn into an error while someone types.
+  const userIdFilter = userId && UUID_PATTERN.test(userId.trim()) ? userId.trim() : undefined;
+  const actorFilter = useDebounced(actor?.trim() || undefined);
+  const moduleFilter = useDebounced(module?.trim() || undefined);
+
   /* -----------------------------
    * Cursor pagination
    * ----------------------------- */
@@ -197,7 +218,9 @@ export default function AuditLogs() {
       action,
       client_id: clientId,
       source,
-      user_id: userId,
+      actor: actorFilter,
+      module: moduleFilter,
+      user_id: userIdFilter,
       ip,
       success,
       limit: 50,
@@ -209,7 +232,19 @@ export default function AuditLogs() {
     }
 
     return q;
-  }, [from, to, action, clientId, source, userId, ip, success, activeCursor]);
+  }, [
+    from,
+    to,
+    action,
+    clientId,
+    source,
+    actorFilter,
+    moduleFilter,
+    userIdFilter,
+    ip,
+    success,
+    activeCursor,
+  ]);
 
   const { data, isLoading, isFetching, isError, error, refetch } = useListAuditLogsQuery(
     queryArgs,
@@ -217,7 +252,7 @@ export default function AuditLogs() {
       skip: !from || !to,
     },
   );
-  const { data: actionCatalog } = useListAuditActionsQuery();
+  const { data: actionCatalog } = useListAuditActionsQuery({ from, to }, { skip: !from || !to });
   const { data: systemCatalog } = useListAuditSystemsQuery({ from, to }, { skip: !from || !to });
 
   /* -----------------------------
@@ -248,7 +283,7 @@ export default function AuditLogs() {
     setHasMore(true);
     setItems([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, action, clientId, source, userId, ip, success]);
+  }, [from, to, action, clientId, source, actorFilter, moduleFilter, userIdFilter, ip, success]);
 
   const actionOptions = useMemo(
     () =>
@@ -280,32 +315,12 @@ export default function AuditLogs() {
     [items],
   );
 
-  const visibleItems = useMemo(() => {
-    const actorQuery = actor?.trim().toLowerCase();
-    const moduleQuery = module?.trim().toLowerCase();
-
-    return items.filter((log) => {
-      if (actorQuery) {
-        const actorText = `${log.username ?? ""} ${log.userId ?? ""}`.toLowerCase();
-        if (!actorText.includes(actorQuery)) {
-          return false;
-        }
-      }
-
-      if (moduleQuery && !getAuditModule(log).toLowerCase().includes(moduleQuery)) {
-        return false;
-      }
-
-      return true;
-    });
-  }, [actor, items, module]);
-
   /* -----------------------------
    * Rows
    * ----------------------------- */
   const rows = useMemo(
     () =>
-      visibleItems.map((log) => ({
+      items.map((log) => ({
         id: log.id,
         shortId: log.id.slice(0, 8),
         time: getAuditLogTime(log),
@@ -317,7 +332,7 @@ export default function AuditLogs() {
         actions: "",
         raw: log,
       })),
-    [visibleItems],
+    [items],
   );
 
   function clearFilters() {
@@ -367,16 +382,40 @@ export default function AuditLogs() {
     });
   }
 
-  function handleExportFiltered(format: "csv" | "json") {
-    const link = document.createElement("a");
-    link.href = buildAuditExportUrl(queryArgs, format);
-    link.download = format === "csv" ? "audit-logs.csv" : "audit-logs.json";
-    link.click();
-
-    toast.success({
-      title: "Audit export started",
-      subtitle: `Filtered audit logs are being exported as ${format.toUpperCase()}.`,
-    });
+  // Fetched rather than opened as a link, so a refusal (too many events, too
+  // many exports in a minute) shows its reason instead of saving the error as
+  // the file.
+  async function handleExportFiltered(format: "csv" | "json") {
+    const filename = format === "csv" ? "audit-logs.csv" : "audit-logs.json";
+    try {
+      const response = await fetch(buildAuditExportUrl(queryArgs, format), {
+        credentials: "include",
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => undefined);
+        toast.error({
+          title: "Audit export failed",
+          subtitle: getApiErrorMessage(
+            { data: body },
+            `The export was refused (${response.status}).`,
+          ),
+        });
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success({
+        title: "Audit logs exported",
+        subtitle: `Filtered audit logs were exported as ${format.toUpperCase()}.`,
+      });
+    } catch {
+      toast.error({ title: "Audit export failed", subtitle: "The portal could not be reached." });
+    }
   }
 
   if (isLoading) return <PageLoading description="Loading audit logs…" />;
@@ -412,6 +451,8 @@ export default function AuditLogs() {
       topContent={<AuditMetricsPanel from={from} to={to} />}
       filters={
         <AuditLogFilters
+          from={from}
+          to={to}
           action={action}
           actor={actor}
           module={module}
@@ -436,8 +477,8 @@ export default function AuditLogs() {
           onClear={clearFilters}
           onExportLoadedCsv={() => handleExportCsv(items)}
           onExportLoadedJson={() => handleExportJson(items)}
-          onExportFilteredCsv={() => handleExportFiltered("csv")}
-          onExportFilteredJson={() => handleExportFiltered("json")}
+          onExportFilteredCsv={() => void handleExportFiltered("csv")}
+          onExportFilteredJson={() => void handleExportFiltered("json")}
         />
       }
     >
@@ -519,12 +560,7 @@ export default function AuditLogs() {
                               if (cell.info.header === "actions") {
                                 return (
                                   <RowActionsCell key={cell.id}>
-                                    {row.isSelected && (
-                                      <AuditLogActionsMenu
-                                        log={raw}
-                                        onView={() => handleView(raw)}
-                                      />
-                                    )}
+                                    <AuditLogActionsMenu log={raw} onView={() => handleView(raw)} />
                                   </RowActionsCell>
                                 );
                               }

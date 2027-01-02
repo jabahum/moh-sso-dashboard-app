@@ -36,6 +36,8 @@ func (r *postgresRepository) ListAuditLogs(ctx context.Context, input ListAuditL
 			Ip:       toNullString(input.IP),
 			Success:  toNullString(input.Success),
 			Source:   toNullString(input.Source),
+			Actor:    toNullString(input.Actor),
+			Module:   toNullString(input.Module),
 
 			CursorCreatedAt: toNullTime(input.CursorCreatedAt),
 			CursorID:        toNullUUID(input.CursorID),
@@ -79,8 +81,8 @@ func (r *postgresRepository) GetAuditLog(ctx context.Context, id uuid.UUID) (Aud
 	return toAuditLogResponseFromGet(row), nil
 }
 
-func (r *postgresRepository) ListAuditActions(ctx context.Context) (AuditActionsResponse, error) {
-	rows, err := r.store.ListAuditActions(ctx)
+func (r *postgresRepository) ListAuditActions(ctx context.Context, input AuditWindowInput) (AuditActionsResponse, error) {
+	rows, err := r.store.ListAuditActions(ctx, toNullTimeValue(input.StartTime), toNullTimeValue(input.EndTime))
 	if err != nil {
 		return AuditActionsResponse{}, err
 	}
@@ -154,6 +156,9 @@ func (r *postgresRepository) ExportAuditLogs(ctx context.Context, input ExportAu
 			Ip:        toNullString(input.IP),
 			Success:   toNullString(input.Success),
 			Source:    toNullString(input.Source),
+			Actor:     toNullString(input.Actor),
+			Module:    toNullString(input.Module),
+			RowLimit:  input.Limit,
 		},
 	)
 	if err != nil {
@@ -174,6 +179,14 @@ func toNullUUID(id *uuid.UUID) uuid.NullUUID {
 		return uuid.NullUUID{}
 	}
 	return uuid.NullUUID{UUID: *id, Valid: true}
+}
+
+// toNullTimeValue treats the zero time as an open bound.
+func toNullTimeValue(t time.Time) sql.NullTime {
+	if t.IsZero() {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: t, Valid: true}
 }
 
 func toNullTime(t *time.Time) sql.NullTime {

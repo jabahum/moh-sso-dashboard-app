@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -77,6 +78,14 @@ func (h *httpHandler) ListAuditLogs(c *httpRequest) {
 	if !ok {
 		return
 	}
+	actor, ok := parseTextFilter(c, "actor")
+	if !ok {
+		return
+	}
+	module, ok := parseTextFilter(c, "module")
+	if !ok {
+		return
+	}
 
 	var userID *uuid.UUID
 	if v := c.Query("user_id"); v != "" {
@@ -129,6 +138,8 @@ func (h *httpHandler) ListAuditLogs(c *httpRequest) {
 		IP:              ip,
 		Success:         success,
 		Source:          source,
+		Actor:           actor,
+		Module:          module,
 		CursorCreatedAt: cursorCreatedAt,
 		CursorID:        cursorID,
 		Limit:           limit,
@@ -165,8 +176,22 @@ func (h *httpHandler) GetAuditLog(c *httpRequest) {
  * Audit Metadata / Metrics
  * ========================================================= */
 
+// ListAuditActions lists the actions in the optional from/to window; without
+// one it lists every action.
 func (h *httpHandler) ListAuditActions(c *httpRequest) {
-	result, err := h.service.ListAuditActions(c.Request.Context())
+	var window AuditWindowInput
+	if c.Query("from") != "" || c.Query("to") != "" {
+		from, ok := mustParseTimeRFC3339(c, "from")
+		if !ok {
+			return
+		}
+		to, ok := mustParseTimeRFC3339(c, "to")
+		if !ok {
+			return
+		}
+		window = AuditWindowInput{StartTime: from, EndTime: to}
+	}
+	result, err := h.service.ListAuditActions(c.Request.Context(), window)
 	if err != nil {
 		c.fail(http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to list audit actions")
 		return
@@ -192,6 +217,17 @@ func (h *httpHandler) ListAuditSystems(c *httpRequest) {
 	}
 
 	c.ok(http.StatusOK, result)
+}
+
+// parseTextFilter reads an optional free-text filter, trimmed and at most 200
+// characters.
+func parseTextFilter(c *httpRequest, key string) (string, bool) {
+	value := strings.TrimSpace(c.Query(key))
+	if len(value) > 200 {
+		c.fail(http.StatusBadRequest, "VALIDATION_FAILED", key+" must be at most 200 characters")
+		return "", false
+	}
+	return value, true
 }
 
 // parseSource reads the optional source filter: portal or application.
@@ -298,6 +334,14 @@ func (h *httpHandler) ExportAuditLogs(c *httpRequest) {
 	if !ok {
 		return
 	}
+	actor, ok := parseTextFilter(c, "actor")
+	if !ok {
+		return
+	}
+	module, ok := parseTextFilter(c, "module")
+	if !ok {
+		return
+	}
 
 	var userID *uuid.UUID
 	if v := c.Query("user_id"); v != "" {
@@ -318,9 +362,17 @@ func (h *httpHandler) ExportAuditLogs(c *httpRequest) {
 		IP:        ip,
 		Success:   success,
 		Source:    source,
+		Actor:     actor,
+		Module:    module,
+		Limit:     ExportMaxRows + 1,
 	})
 	if err != nil {
 		c.fail(http.StatusInternalServerError, "INTERNAL_ERROR", "Export failed")
+		return
+	}
+	if len(items) > ExportMaxRows {
+		c.fail(http.StatusBadRequest, "EXPORT_TOO_LARGE",
+			"More than "+strconv.Itoa(ExportMaxRows)+" events match. Narrow the dates or filters and export again.")
 		return
 	}
 

@@ -33,6 +33,10 @@ export interface AuditFilters {
   user_id?: string;
   client_id?: string;
   source?: AuditSource;
+  /** Part of the actor's username or user ID. */
+  actor?: string;
+  /** Start of the event's module. */
+  module?: string;
   ip?: string;
   success?: "true" | "false";
   limit?: number;

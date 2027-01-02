@@ -31,7 +31,7 @@ func (r *consumerRepository) ListAuditLogs(ctx context.Context, input audit.List
 func (r *consumerRepository) GetAuditLog(context.Context, uuid.UUID) (audit.AuditLogResponse, error) {
 	return r.item, nil
 }
-func (*consumerRepository) ListAuditActions(context.Context) (audit.AuditActionsResponse, error) {
+func (*consumerRepository) ListAuditActions(context.Context, audit.AuditWindowInput) (audit.AuditActionsResponse, error) {
 	return audit.AuditActionsResponse{Actions: []string{"login"}}, nil
 }
 func (*consumerRepository) ListAuditSystems(context.Context, audit.AuditWindowInput) (audit.AuditSystemsResponse, error) {
@@ -87,7 +87,7 @@ func TestExternalConsumerReadCacheAndExport(t *testing.T) {
 	if item, err := service.GetAuditLog(ctx, id); err != nil || item.ID != id.String() {
 		t.Fatal("public detail query failed")
 	}
-	if actions, err := service.ListAuditActions(ctx); err != nil || len(actions.Actions) != 1 {
+	if actions, err := service.ListAuditActions(ctx, audit.AuditWindowInput{}); err != nil || len(actions.Actions) != 1 {
 		t.Fatal("public action query failed")
 	}
 	window := audit.AuditWindowInput{StartTime: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)}

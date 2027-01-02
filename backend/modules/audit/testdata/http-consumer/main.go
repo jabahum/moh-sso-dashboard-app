@@ -19,7 +19,7 @@ import (
 
 type fake struct{ audit.Repository }
 
-func (fake) ListAuditActions(context.Context) (audit.AuditActionsResponse, error) {
+func (fake) ListAuditActions(context.Context, audit.AuditWindowInput) (audit.AuditActionsResponse, error) {
 	return audit.AuditActionsResponse{Actions: []string{"login"}}, nil
 }
 func check(ok bool, what string) {
@@ -64,7 +64,7 @@ func main() {
 		check(w.Code == 200, "HTTP route "+pattern+" "+w.Body.String())
 		if strings.HasSuffix(path, "/export") {
 			var manifest audit.AuditExportManifest
-			check(w.Header().Get("Content-Type") == "text/csv" && json.Unmarshal([]byte(w.Header().Get("X-Audit-Export-Manifest")), &manifest) == nil && manifest.RecordCount == 4, "CSV headers/manifest")
+			check(w.Header().Get("Content-Type") == "text/csv" && json.Unmarshal([]byte(w.Header().Get("X-Audit-Export-Manifest")), &manifest) == nil && manifest.RecordCount == 5, "CSV headers/manifest")
 			w = httptest.NewRecorder()
 			m.ServeHTTP(w, httptest.NewRequest("GET", path+query+"&format=json", nil))
 			var body struct{ Data audit.AuditExportResponse }
@@ -96,12 +96,12 @@ func verifyRepository(repo audit.Repository) {
 	to := from.AddDate(80, 0, 0)
 	input := audit.ListAuditLogsInput{StartTime: from, EndTime: to, Limit: 1}
 	var ids []string
-	for i := 0; i < 4; i++ {
+	for i := 0; i < 5; i++ {
 		page, err := repo.ListAuditLogs(ctx, input)
 		check(err == nil && len(page.Items) == 1, "keyset page")
 		ids = append(ids, page.Items[0].ID)
-		check(page.HasMore == (i < 3), "lookahead pagination")
-		if i == 0 {
+		check(page.HasMore == (i < 4), "lookahead pagination")
+		if i == 1 {
 			check(page.Items[0].UserID == "" && page.Items[0].Success == nil && len(page.Items[0].Metadata) == 0, "SQL NULL metadata/user")
 		}
 		input.CursorCreatedAt = page.NextCursor.CursorCreatedAt
@@ -112,28 +112,42 @@ func verifyRepository(repo audit.Repository) {
 	check(err == nil && detail.ID == ids[0], "detail")
 	_, err = repo.GetAuditLog(ctx, uuid.Nil)
 	check(err == sql.ErrNoRows, "detail missing-row semantics")
-	actions, err := repo.ListAuditActions(ctx)
-	check(err == nil && len(actions.Actions) == 3, "actions")
+	actions, err := repo.ListAuditActions(ctx, audit.AuditWindowInput{})
+	check(err == nil && len(actions.Actions) == 4, "actions")
+	actions, err = repo.ListAuditActions(ctx, audit.AuditWindowInput{StartTime: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), EndTime: time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC)})
+	check(err == nil && len(actions.Actions) == 1 && actions.Actions[0] == "clims.requisition.approved", "actions in a window")
 	overview, err := repo.AuditMetricsOverview(ctx, audit.AuditWindowInput{StartTime: from, EndTime: to})
-	check(err == nil && overview.TotalEvents == 4 && overview.FailedLogins == 1, "overview")
+	check(err == nil && overview.TotalEvents == 5 && overview.FailedLogins == 2 && overview.SuccessfulLogins == 1, "overview counts portal auth.login sign-ins")
 	connected, err := repo.ListAuditLogs(ctx, audit.ListAuditLogsInput{StartTime: from, EndTime: to, Limit: 10, Source: audit.SourceApplication})
 	check(err == nil && len(connected.Items) == 1 && connected.Items[0].Username == "jdoe" && connected.Items[0].ClientID == "clims", "application source and actor name")
 	portal, err := repo.ListAuditLogs(ctx, audit.ListAuditLogsInput{StartTime: from, EndTime: to, Limit: 10, Source: audit.SourcePortal})
-	check(err == nil && len(portal.Items) == 3, "portal source keeps events without metadata")
+	check(err == nil && len(portal.Items) == 4, "portal source keeps events without metadata")
 	systems, err := repo.ListAuditSystems(ctx, audit.AuditWindowInput{StartTime: from, EndTime: to})
 	check(err == nil && len(systems.Systems) == 2 && systems.Systems[0] == audit.AuditSystem{ID: "clims", Connected: true} && systems.Systems[1] == audit.AuditSystem{ID: "fixture"}, "systems")
 	days, err := repo.FailedLoginsByDay(ctx, audit.AuditWindowInput{StartTime: from, EndTime: to})
-	check(err == nil && len(days.Series) == 1 && days.Series[0].Day == time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC).UnixMilli(), "failed login days")
+	check(err == nil && len(days.Series) == 2 && days.Series[0].Day == time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC).UnixMilli(), "failed login days")
 	ips, err := repo.TopFailureIPs(ctx, audit.TopFailureIPsInput{StartTime: from, EndTime: to, Limit: 10})
-	check(err == nil && len(ips.Items) == 1 && ips.Items[0].IP == "127.0.0.1", "failure IPs")
+	check(err == nil && len(ips.Items) == 2, "failure IPs")
 	items, err := repo.ExportAuditLogs(ctx, audit.ExportAuditLogsInput{StartTime: from, EndTime: to})
-	check(err == nil && len(items) == 4, "export reads")
+	check(err == nil && len(items) == 5, "export reads")
+	items, err = repo.ExportAuditLogs(ctx, audit.ExportAuditLogsInput{StartTime: from, EndTime: to, Limit: 2})
+	check(err == nil && len(items) == 2, "export row limit")
+	items, err = repo.ExportAuditLogs(ctx, audit.ExportAuditLogsInput{StartTime: from, EndTime: to, Actor: "JDO"})
+	check(err == nil && len(items) == 1 && items[0].Username == "jdoe", "export actor filter")
+	byActor, err := repo.ListAuditLogs(ctx, audit.ListAuditLogsInput{StartTime: from, EndTime: to, Limit: 10, Actor: "00000000-0000-0000-0000-000000000001"})
+	check(err == nil && len(byActor.Items) == 3, "actor filter matches the user ID")
+	byActor, err = repo.ListAuditLogs(ctx, audit.ListAuditLogsInput{StartTime: from, EndTime: to, Limit: 10, Actor: "100%"})
+	check(err == nil && len(byActor.Items) == 0, "actor text is not a pattern")
+	byModule, err := repo.ListAuditLogs(ctx, audit.ListAuditLogsInput{StartTime: from, EndTime: to, Limit: 10, Module: "Auth"})
+	check(err == nil && len(byModule.Items) == 1 && byModule.Items[0].Action == "auth.login", "module filter")
+	byModule, err = repo.ListAuditLogs(ctx, audit.ListAuditLogsInput{StartTime: from, EndTime: to, Limit: 10, Module: "clims"})
+	check(err == nil && len(byModule.Items) == 1, "module filter on connected events")
 	items, err = repo.ExportAuditLogs(ctx, audit.ExportAuditLogsInput{StartTime: from, EndTime: to, Source: audit.SourceApplication})
 	check(err == nil && len(items) == 1, "export source filter")
 	items, err = repo.ExportAuditLogs(ctx, audit.ExportAuditLogsInput{StartTime: from, EndTime: to, Action: "' OR true --"})
 	check(err == nil && len(items) == 0, "bound filter")
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	_, err = repo.ListAuditActions(canceled)
+	_, err = repo.ListAuditActions(canceled, audit.AuditWindowInput{})
 	check(err != nil, "cancellation")
 }

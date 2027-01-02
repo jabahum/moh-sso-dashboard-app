@@ -26,6 +26,8 @@ export function buildAuditLogParams(filters: AuditFilters, extra?: Record<string
   append("user_id", filters.user_id);
   append("client_id", filters.client_id);
   append("source", filters.source);
+  append("actor", filters.actor);
+  append("module", filters.module);
   append("ip", filters.ip);
   append("success", filters.success);
   append("limit", filters.limit);
@@ -59,9 +61,10 @@ export const auditApi = baseApi.injectEndpoints({
 
       providesTags: ["Audit"],
     }),
-    listAuditActions: builder.query<AuditActionsResponse, void>({
-      query: () => ({
+    listAuditActions: builder.query<AuditActionsResponse, { from: string; to: string }>({
+      query: ({ from, to }) => ({
         url: API.admin.audit.actions(),
+        params: { from, to },
         credentials: "include",
       }),
 

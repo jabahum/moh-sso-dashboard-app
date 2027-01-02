@@ -41,6 +41,9 @@ const SOURCE_OPTIONS: SourceOption[] = [
 ];
 
 interface AuditLogFiltersProps {
+  /** The window, as RFC 3339 times; `to` is exclusive. */
+  from: string;
+  to: string;
   action?: string;
   actor?: string;
   module?: string;
@@ -75,7 +78,23 @@ function toRFC3339(d: Date) {
   return d.toISOString();
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The picker's own format, so a placeholder reads like a picked date.
+function formatDay(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`;
+}
+
+function startOfDay(d: Date) {
+  const day = new Date(d);
+  day.setHours(0, 0, 0, 0);
+  return day;
+}
+
 export function AuditLogFilters({
+  from,
+  to,
   action,
   actor,
   module,
@@ -103,6 +122,10 @@ export function AuditLogFilters({
   onExportFilteredCsv,
   onExportFilteredJson,
 }: AuditLogFiltersProps) {
+  // The picker stays uncontrolled (a value prop makes it reset after the first
+  // pick); its placeholders show the window in use.
+  const firstDay = startOfDay(new Date(from));
+  const lastDay = startOfDay(new Date(new Date(to).getTime() - 1));
   const actions = actionOptions.map(toTextOption);
   const modules = moduleOptions.map(toTextOption);
   const systems: TextOption[] = systemOptions.map((system) => ({
@@ -115,20 +138,21 @@ export function AuditLogFilters({
       <DatePicker
         datePickerType="range"
         onChange={(dates) => {
-          if (Array.isArray(dates)) {
-            if (dates[0] instanceof Date) {
-              onFromChange(toRFC3339(dates[0]));
-            }
-
-            if (dates[1] instanceof Date) {
-              onToChange(toRFC3339(dates[1]));
-            }
+          // Only a finished range counts. The picker gives midnight at the start
+          // of each day and the server's end is exclusive, so the window ends
+          // the day after the last one picked. Reporting the shown range back
+          // gives the same window, so an echo from the picker changes nothing.
+          if (Array.isArray(dates) && dates[0] instanceof Date && dates[1] instanceof Date) {
+            const nextFrom = toRFC3339(startOfDay(dates[0]));
+            const nextTo = toRFC3339(new Date(startOfDay(dates[1]).getTime() + DAY_MS));
+            if (nextFrom !== from) onFromChange(nextFrom);
+            if (nextTo !== to) onToChange(nextTo);
           }
         }}
       >
-        <DatePickerInput id="audit-from" labelText="From date" placeholder="From" />
+        <DatePickerInput id="audit-from" labelText="From date" placeholder={formatDay(firstDay)} />
 
-        <DatePickerInput id="audit-to" labelText="To date" placeholder="To" />
+        <DatePickerInput id="audit-to" labelText="To date" placeholder={formatDay(lastDay)} />
       </DatePicker>
 
       <ComboBox

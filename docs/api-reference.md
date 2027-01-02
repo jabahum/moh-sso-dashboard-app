@@ -733,15 +733,15 @@ Mounted under `/api/v1/admin/audit-logs`. Requires `audit:read`.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/` | List logs with filters. |
-| `GET` | `/actions` | List known audit actions. |
+| `GET` | `/actions` | Audit actions, in the optional `from`/`to` window (give both or neither). |
 | `GET` | `/systems` | Systems (`client_id`) in the `from`/`to` window, each with `connected: true` when it sent its own audit events through the platform API. |
 | `GET` | `/metrics/overview` | Audit overview metrics. |
 | `GET` | `/metrics/failed-logins-by-day` | Failed login trend. |
 | `GET` | `/metrics/top-failure-ips` | Top failed-login IPs. |
-| `GET` | `/export` | Export audit logs. Rate limited to 10 requests per minute per user. |
+| `GET` | `/export` | Export audit logs: at most 100,000 events, otherwise 400 `EXPORT_TOO_LARGE`. Rate limited to 10 requests per minute per user. CSV cells that start with `=`, `+`, `-` or `@` get a leading apostrophe. |
 | `GET` | `/:id` | Get audit log detail. |
 
-Filters include date range, action, user, client/system, source (`portal` or `application`: events connected systems sent), IP, outcome, and frontend actor/module refinement. An event whose actor has no portal account shows the username from its metadata.
+Filters include date range, action, user, client/system, source (`portal` or `application`: events connected systems sent), IP, outcome, `actor` (part of the username or user ID) and `module` (start of the event's module). Actor and module need audit module v0.4.0. Sign-in counts include the portal's `auth.login` events. An event whose actor has no portal account shows the username from its metadata.
 
 RBAC-specific audit events are at `GET /api/v1/admin/rbac/audit` (see [RBAC governance](#rbac-governance)).
 
