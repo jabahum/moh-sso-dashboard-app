@@ -57,7 +57,7 @@ CI (see [CI checks](../ci-checks.md)) must pass before release.
 
 ## Remaining reliability work
 
-- Decouple remote, DWH, and DQA availability from core startup with domain-specific availability responses and health reporting. This needs coordinated changes to repositories, workers, and readiness checks; do not simply replace failed connections with nil.
+- Decouple remote database availability from core startup with domain-specific availability responses and health reporting. This needs coordinated changes to repositories, workers, and readiness checks; do not simply replace failed connections with nil. (Since 1.38.1 the DWH and DQA connections no longer block startup outside development: their pools open without waiting, reconnect by themselves, and `/health` shows `"dwh":"unavailable"` and `degraded` while the warehouse refuses or cannot be reached. Readiness is not affected. Data quality, issue-tracker warehouse reads and report health hierarchies fail their requests until it is back.)
 - Add multi-instance refresh coordination and test concurrent requests, token rotation, and logout races.
 - Add browser tests covering Keycloak login, session expiry, permission denial, deep links, and module mount/unmount behaviour.
 - Separate API and worker execution when independent scaling is required, after checking queue claiming, retries, and duplicate-delivery handling.

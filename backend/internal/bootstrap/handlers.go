@@ -203,6 +203,9 @@ func buildHandlers(deps handlerDependencies) handlers {
 	if deps.Databases.observatory != nil {
 		healthHandler.ObservatoryReady = deps.Databases.observatory.Ready
 	}
+	if deps.Databases.dwh != nil {
+		healthHandler.DWHReady = deps.Databases.dwh.Ready
+	}
 
 	return handlers{
 		Router: router.HandlerSet{

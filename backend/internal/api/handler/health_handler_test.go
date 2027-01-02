@@ -123,3 +123,29 @@ func TestOptionalDatabaseDoesNotGateCoreReadiness(t *testing.T) {
 		t.Fatal("primary outage reported ready", w.Code)
 	}
 }
+
+func TestDWHOutageDegradesHealthWithoutFailingReadiness(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	healthy := func(context.Context) error { return nil }
+	handler := NewHealthHandler(healthy, healthy, healthy, nil)
+	handler.DWHReady = func() bool { return false }
+	router := gin.New()
+	router.GET("/health", handler.HandleHealth)
+	router.GET("/health/ready", handler.HandleReady)
+	for _, path := range []string{"/health", "/health/ready"} {
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", path, recorder.Code, recorder.Body.String())
+		}
+		if path == "/health" && (!strings.Contains(recorder.Body.String(), `"status":"degraded"`) || !strings.Contains(recorder.Body.String(), `"dwh":"unavailable"`)) {
+			t.Fatalf("missing degraded DWH status: %s", recorder.Body.String())
+		}
+	}
+	handler.DWHReady = func() bool { return true }
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if !strings.Contains(recorder.Body.String(), `"dwh":"ok"`) {
+		t.Fatalf("a reachable DWH must show ok: %s", recorder.Body.String())
+	}
+}
