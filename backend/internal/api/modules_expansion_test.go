@@ -38,7 +38,7 @@ func TestHostedModuleInitializationRequiresOnlyEnabledHandlers(t *testing.T) {
 	}
 }
 
-func (auditReadFixture) ListAuditActions(context.Context) (auditfeature.AuditActionsResponse, error) {
+func (auditReadFixture) ListAuditActions(context.Context, auditfeature.AuditWindowInput) (auditfeature.AuditActionsResponse, error) {
 	return auditfeature.AuditActionsResponse{}, nil
 }
 
