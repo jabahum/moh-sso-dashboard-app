@@ -5,7 +5,7 @@
     "modules": {
       "admin-units": "v0.2.0",
       "announcements": "v0.8.0",
-      "audit": "v0.4.0",
+      "audit": "v0.5.0",
       "geojson": "v0.2.0",
       "metrics": "v0.2.0",
       "report-scheduler": "v0.1.1-0.20261120164120-d9bb6f8c819f"

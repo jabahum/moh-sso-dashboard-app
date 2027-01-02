@@ -179,6 +179,8 @@ github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.3.0 h1:eIv/NiCP6
 github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.3.0/go.mod h1:ZQxJx5bpvJ8njxUa2nJxSA0F4KPOeJVvCTd/jm6ewRw=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.4.0 h1:SMHWMvsCPshyzrANZSmvwG8ZO24oLCeRkSHVfQKEs20=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.4.0/go.mod h1:ZQxJx5bpvJ8njxUa2nJxSA0F4KPOeJVvCTd/jm6ewRw=
+github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.5.0 h1:vWT+LdJqwZDz4X8OpQMIk0WhvOv/fDWwwWo/8WUeDV4=
+github.com/mohuganda/moh-sso-dashboard/backend/modules/audit v0.5.0/go.mod h1:ZQxJx5bpvJ8njxUa2nJxSA0F4KPOeJVvCTd/jm6ewRw=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/geojson v0.1.0 h1:t//wUzEZMYiCJb4PgRnHuJlq3NEkm5MCOb/jMQq5S4E=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/geojson v0.1.0/go.mod h1:e5Yf6s1NuHjVGaybpHI1OQ2PPF5I9zmOejEqugrYYO0=
 github.com/mohuganda/moh-sso-dashboard/backend/modules/geojson v0.2.0 h1:Zdlo+WqbS86aosrOnxsgiUs93aRQE6pZOTdqbdvfK64=
