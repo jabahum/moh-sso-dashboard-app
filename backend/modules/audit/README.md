@@ -153,3 +153,29 @@ Release tag: `backend/modules/audit/v0.3.0`.
   failed sign-ins name the person.
 - `Repository` gains `ListAuditSystems(ctx, AuditWindowInput)`. Hosts with their
   own repository implement it. This is a breaking change, allowed below 1.0.
+
+## v0.4.0: correct sign-in counts, server-side actor and module, capped export
+
+Release tag: `backend/modules/audit/v0.4.0`.
+
+- **Sign-in counts:** the overview's sign-in counts, the failed-sign-ins-by-day
+  series and the top-failure-IP list now count the portal's `auth.login` events
+  as well as the older `login`. Before this they counted only `login`, which
+  nothing records, so they were always 0.
+- **Actor and module filters:** the list and export take optional `actor` and
+  `module` filters (at most 200 characters each, case-insensitive).
+  - `actor` matches part of the username or user ID.
+  - `module` matches the start of the event's module: metadata `module` if set,
+    otherwise the first part of the action.
+- **Export cap:** an export returns at most `ExportMaxRows` (100,000) events.
+  If more match, it returns 400 `EXPORT_TOO_LARGE` and asks for narrower dates
+  or filters. `ExportAuditLogsInput.Limit` caps the rows a repository returns,
+  and 0 means no cap.
+- **Safe CSV cells:** a CSV cell that starts with `=`, `+`, `-`, `@`, a tab or a
+  carriage return gets a leading apostrophe, so a spreadsheet does not run it
+  as a formula.
+- **Action list window:** `GET <base>/actions` takes an optional `from` and `to`
+  window (give both or neither). `Repository.ListAuditActions` and
+  `Service.ListAuditActions` now take an `AuditWindowInput`, where zero times
+  mean no bound. Hosts with their own repository must update it. This is a
+  breaking change, allowed below 1.0.

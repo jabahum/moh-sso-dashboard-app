@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"github.com/google/uuid"
 	"reflect"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -42,6 +43,13 @@ func (m *Module) OpenAPI() []byte {
 				param(name, "query", false, schema)
 			}
 			param("source", "query", false, map[string]any{"type": "string", "enum": []string{SourcePortal, SourceApplication}, "description": "portal: the portal's own events; application: events connected applications sent"})
+			param("actor", "query", false, map[string]any{"type": "string", "maxLength": 200, "description": "Part of the actor's username or user ID, case-insensitive"})
+			param("module", "query", false, map[string]any{"type": "string", "maxLength": 200, "description": "Start of the event's module (metadata module, else the action's first part), case-insensitive"})
+		}
+		if suffix == "/actions" {
+			for _, name := range []string{"from", "to"} {
+				param(name, "query", false, map[string]any{"type": "string", "format": "date-time", "description": "Optional window; give both or neither"})
+			}
 		}
 		if suffix == "" {
 			param("cursor_created_at", "query", false, map[string]any{"type": "string", "format": "date-time"})
@@ -54,6 +62,7 @@ func (m *Module) OpenAPI() []byte {
 		operation := map[string]any{"operationId": "audit" + strings.NewReplacer("/", "_", "{", "", "}", "").Replace(suffix), "tags": []string{"audit"}, "parameters": parameters, "responses": responses, "x-admin-required": true, "x-route-permissions": []string{ReadPermission}, "x-go-handler": ModulePath + ".(*Module).ServeHTTP"}
 		if suffix == "/export" {
 			param("format", "query", false, map[string]any{"type": "string", "default": "csv", "description": "json returns an envelope; other values retain CSV fallback"})
+			operation["description"] = "Exports at most " + strconv.Itoa(ExportMaxRows) + " events; more matching events return 400 EXPORT_TOO_LARGE. CSV cells that start with = + - @ are prefixed with an apostrophe."
 			operation["parameters"] = parameters
 			response := responses["200"].(map[string]any)
 			response["content"].(map[string]any)["text/csv"] = map[string]any{"schema": map[string]any{"type": "string", "format": "binary"}}

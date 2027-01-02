@@ -15,7 +15,12 @@ type ListAuditLogsInput struct {
 	IP        string
 	Success   string
 	// Source is SourcePortal, SourceApplication or "" for both.
-	Source          string
+	Source string
+	// Actor matches part of the username or user ID, case-insensitively.
+	Actor string
+	// Module matches the start of the event's module (metadata "module", else
+	// the action's first part), case-insensitively.
+	Module          string
 	CursorCreatedAt *time.Time
 	CursorID        *uuid.UUID
 	Limit           int32
@@ -41,6 +46,10 @@ type ExportAuditLogsInput struct {
 	IP        string
 	Success   string
 	Source    string
+	Actor     string
+	Module    string
+	// Limit caps the rows returned; 0 returns them all.
+	Limit int32
 }
 
 // Event sources for the source filter.

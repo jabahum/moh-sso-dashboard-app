@@ -9,7 +9,7 @@ import (
 type Service interface {
 	ListAuditLogs(ctx context.Context, input ListAuditLogsInput) (AuditLogListResponse, error)
 	GetAuditLog(ctx context.Context, id uuid.UUID) (AuditLogResponse, error)
-	ListAuditActions(ctx context.Context) (AuditActionsResponse, error)
+	ListAuditActions(ctx context.Context, input AuditWindowInput) (AuditActionsResponse, error)
 	ListAuditSystems(ctx context.Context, input AuditWindowInput) (AuditSystemsResponse, error)
 	AuditMetricsOverview(ctx context.Context, input AuditWindowInput) (AuditMetricsOverviewResponse, error)
 	FailedLoginsByDay(ctx context.Context, input AuditWindowInput) (AuditFailedLoginsByDayResponse, error)
@@ -33,8 +33,8 @@ func (s *service) GetAuditLog(ctx context.Context, id uuid.UUID) (AuditLogRespon
 	return s.repository.GetAuditLog(ctx, id)
 }
 
-func (s *service) ListAuditActions(ctx context.Context) (AuditActionsResponse, error) {
-	return s.repository.ListAuditActions(ctx)
+func (s *service) ListAuditActions(ctx context.Context, input AuditWindowInput) (AuditActionsResponse, error) {
+	return s.repository.ListAuditActions(ctx, input)
 }
 
 func (s *service) ListAuditSystems(ctx context.Context, input AuditWindowInput) (AuditSystemsResponse, error) {

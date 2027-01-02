@@ -82,3 +82,27 @@ func TestCSVEmptyRowsAndOptionalSuccess(t *testing.T) {
 		t.Fatalf("optional success changed: %v %v", rows, err)
 	}
 }
+
+func TestCSVCellsCannotRunAsSpreadsheetFormulas(t *testing.T) {
+	items := auditFixtureItems()
+	items[0].Username = `=HYPERLINK("http://example.test","open")`
+	items[0].Action = "+cmd"
+	items[0].IP = "-1"
+	items[0].ClientID = "@sum"
+	var dst bytes.Buffer
+	if err := WriteCSV(&dst, items); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := csv.NewReader(&dst).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range map[int]string{2: `'=HYPERLINK("http://example.test","open")`, 3: "'+cmd", 4: "'-1", 5: "'@sum"} {
+		if rows[1][i] != want {
+			t.Fatalf("column %d = %q, want %q", i, rows[1][i], want)
+		}
+	}
+	if rows[1][0] != items[0].CreatedAt || rows[1][7][0] != '{' {
+		t.Fatalf("ordinary cells changed: %q", rows[1])
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -47,10 +48,24 @@ func WriteCSV(dst io.Writer, rows []AuditLogResponse) error {
 		if row.Success != nil {
 			success = strconv.FormatBool(*row.Success)
 		}
-		if err := w.Write([]string{row.CreatedAt, row.UserID, row.Username, row.Action, row.IP, row.ClientID, success, string(metadata)}); err != nil {
+		cells := []string{row.CreatedAt, row.UserID, row.Username, row.Action, row.IP, row.ClientID, success, string(metadata)}
+		for i, cell := range cells {
+			cells[i] = spreadsheetSafe(cell)
+		}
+		if err := w.Write(cells); err != nil {
 			return err
 		}
 	}
 	w.Flush()
 	return w.Error()
+}
+
+// spreadsheetSafe stops a spreadsheet from running a cell as a formula. Usernames
+// and other values can come from connected systems, so a cell starting with
+// = + - @ or a tab or carriage return gets a leading apostrophe.
+func spreadsheetSafe(cell string) string {
+	if cell != "" && strings.ContainsRune("=+-@\t\r", rune(cell[0])) {
+		return "'" + cell
+	}
+	return cell
 }

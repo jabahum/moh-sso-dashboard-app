@@ -115,7 +115,7 @@ test("the panel shows what the connected system reported", async ({ page }) => {
   const { errors, auditRequests } = await fixture(page);
   await page.goto("/admin/audit-logs");
   const row = page.getByRole("row").filter({ hasText: "7f0c1a52" });
-  await row.getByRole("checkbox").check({ force: true });
+  // The row menu is there without selecting the row.
   await row.getByRole("button", { name: /options|actions/i }).click();
   await page.getByRole("menuitem", { name: "View details" }).click();
   const panel = page.locator(".audit-log-panel");
