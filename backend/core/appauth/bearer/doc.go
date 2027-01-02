@@ -16,7 +16,9 @@
 //     the API within DecisionTTL; it fails closed when the portal can't be
 //     reached unless Grace is set;
 //   - optionally the access role, and the linked local account through the
-//     same [signin.Accounts] lookup web sign-in uses.
+//     same [signin.Accounts] lookup web sign-in uses, given the token's
+//     auth_time (iat only when auth_time is absent), so refreshing a token
+//     can't outlive a revocation.
 //
 // Refusals are *[Error] values whose [Code] is one of the mobile contract's
 // codes: invalid_token, token_expired, session_ended, suspended,

@@ -18,7 +18,9 @@ stable within a minor version.
   (cached per token for `DecisionTTL`, default 60 s, at most 5 minutes;
   concurrent requests share one call; fails closed unless `Grace` is set),
   checks the access role, and finds the linked account through
-  `signin.Accounts`. Refusals are `*bearer.Error` with the mobile contract's
+  `signin.Accounts`, passing the token's `auth_time` (the original sign-in,
+  kept across refreshes; `iat` only when `auth_time` is absent) so a
+  refreshed token can't outlive a revocation. `Result.AuthTime` exposes it. Refusals are `*bearer.Error` with the mobile contract's
   codes `invalid_token`, `token_expired`, `session_ended`, `suspended`,
   `not_assigned` and `unavailable`. `Authenticate(ctx, header)` and
   `ErrorResponse` work with any web framework; `Middleware`, `FromContext`

@@ -312,7 +312,7 @@ sequenceDiagram
     Core->>Portal: access decision with the same token (cached DecisionTTL)
     Core->>Core: access role
     end
-    Core->>App: signin.Accounts: linked account (issuer, subject, iat)
+    Core->>App: signin.Accounts: linked account (issuer, subject, auth_time)
     Core-->>App: Result, or an error code
     App-->>Phone: your answer, or {"error":"<code>"}
 ```
@@ -321,7 +321,7 @@ sequenceDiagram
 | --- | --- |
 | No `Bearer` token, or the signature, key, issuer, `typ`, `aud` or `azp` is wrong, or the token is not yet valid | `invalid_token` (401) |
 | Past `exp`, beyond the leeway | `token_expired` (401) |
-| The portal answers 401, or `Accounts` says `ErrRevoked` | `session_ended` (401) |
+| The portal answers 401, or `Accounts` says `ErrRevoked` for the token's `auth_time` | `session_ended` (401) |
 | The portal answers 403, the access role is missing, or `Accounts` says `ErrNotLinked` | `not_assigned` (403) |
 | `Accounts` says `ErrIneligible` | `suspended` (403) |
 | The issuer's keys, the portal or the account store can't answer (and no `Grace` applies) | `unavailable` (503) |

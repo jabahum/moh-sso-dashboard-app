@@ -142,14 +142,14 @@ func (i *Issuer) SetUnavailable(fail bool) {
 func (i *Issuer) Fetches() int { return int(i.fetches.Load()) }
 
 // Claims returns an access token's claims as Keycloak issues them to a phone
-// client: iss, sub, azp, aud, typ "Bearer", iat now, exp in five minutes, a
+// client: iss, sub, azp, aud, typ "Bearer", iat and auth_time now, exp in five minutes, a
 // session ID, scope and profile claims. Change or delete entries before
 // passing them to Token.
 func (i *Issuer) Claims(subject, authorizedParty string, audience ...string) map[string]any {
 	now := time.Now()
 	return map[string]any{
 		"iss": i.URL, "sub": subject, "azp": authorizedParty, "aud": audience, "typ": "Bearer",
-		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+		"iat": now.Unix(), "auth_time": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
 		"sid": "session-" + subject, "scope": "openid offline_access identity:read",
 		"preferred_username": "user-" + subject, "email": subject + "@example.org", "email_verified": true,
 	}

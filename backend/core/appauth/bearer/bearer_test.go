@@ -543,6 +543,45 @@ func TestLinkedAccounts(t *testing.T) {
 	}
 }
 
+func TestRefreshedTokenDoesNotOutliveRevocation(t *testing.T) {
+	s := newSetup(t)
+	signedIn := time.Now().Add(-time.Hour)
+	revokedAt := time.Now().Add(-10 * time.Minute)
+	var got []time.Time
+	v := s.verifier(t, func(c *bearer.Config) {
+		c.Accounts = signin.AccountsFunc(func(_ context.Context, _, _ string, at time.Time) (string, error) {
+			got = append(got, at)
+			if !at.After(revokedAt) {
+				return "", signin.ErrRevoked
+			}
+			return "42", nil
+		})
+	})
+	ctx := context.Background()
+	// Refreshed after the revocation: new iat, auth_time of the old sign-in.
+	refreshed := s.token(func(c map[string]any) { c["iat"] = time.Now().Unix(); c["auth_time"] = signedIn.Unix() })
+	_, err := v.Authenticate(ctx, "Bearer "+refreshed)
+	wantCode(t, err, bearer.CodeSessionEnded)
+	if got[0].Unix() != signedIn.Unix() {
+		t.Fatalf("lookup got %v, want auth_time %v", got[0], signedIn)
+	}
+	// A new sign-in after the revocation is admitted, and AuthTime is exposed.
+	fresh := s.token(func(c map[string]any) { c["auth_time"] = time.Now().Unix() })
+	res, err := v.Authenticate(ctx, "Bearer "+fresh)
+	if err != nil || res.AccountID != "42" || !res.AuthTime.After(revokedAt) {
+		t.Fatalf("%v %+v", err, res)
+	}
+	// Without auth_time, iat is used.
+	noAuthTime := s.token(func(c map[string]any) { delete(c, "auth_time"); c["iat"] = time.Now().Unix() })
+	res, err = v.Authenticate(ctx, "Bearer "+noAuthTime)
+	if err != nil || !res.AuthTime.Equal(res.IssuedAt) {
+		t.Fatalf("fallback: %v %+v", err, res)
+	}
+	// auth_time in the future is refused.
+	_, err = v.Authenticate(ctx, "Bearer "+s.token(func(c map[string]any) { c["auth_time"] = time.Now().Add(time.Hour).Unix() }))
+	wantCode(t, err, bearer.CodeInvalidToken)
+}
+
 func TestTokenRoleCheckWithoutPortal(t *testing.T) {
 	s := newSetup(t)
 	v := s.verifier(t, func(c *bearer.Config) { c.AccessRole = signin.AccessRole(app) })

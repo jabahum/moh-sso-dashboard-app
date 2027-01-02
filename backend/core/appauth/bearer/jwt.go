@@ -80,6 +80,7 @@ type claims struct {
 	Expiry            numericDate         `json:"exp"`
 	NotBefore         numericDate         `json:"nbf"`
 	IssuedAt          numericDate         `json:"iat"`
+	AuthTime          numericDate         `json:"auth_time"`
 	SessionID         string              `json:"sid"`
 	SessionState      string              `json:"session_state"`
 	Scope             string              `json:"scope"`

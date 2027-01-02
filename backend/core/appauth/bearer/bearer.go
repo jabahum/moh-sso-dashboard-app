@@ -69,8 +69,9 @@ type Config struct {
 	AccessRole string
 
 	// Accounts, when set, maps the subject to the linked local account the
-	// same way web sign-in does (signin.Accounts), using the token's iat for
-	// the revocation check.
+	// same way web sign-in does (signin.Accounts). The revocation check gets
+	// the token's auth_time (the original sign-in, unchanged by refreshes),
+	// or its iat when the token has no auth_time.
 	Accounts signin.Accounts
 
 	// Leeway is the clock skew allowed on exp, nbf and iat. Default
@@ -111,6 +112,11 @@ type Result struct {
 	Scopes    []string
 	IssuedAt  time.Time
 	ExpiresAt time.Time
+	// AuthTime is when the person signed in (auth_time). Keycloak keeps it
+	// across token refreshes, while iat changes on every refresh, so it is
+	// the time the revocation check uses. It is IssuedAt when the token has
+	// no auth_time.
+	AuthTime time.Time
 	// TokenRoles are resource_access[ApplicationID].roles: what the person
 	// held when the token was issued.
 	TokenRoles []string
@@ -251,6 +257,10 @@ func (v *Verifier) AuthenticateToken(ctx context.Context, raw string) (Result, e
 		Email: c.Email, EmailVerified: c.EmailVerified, Name: c.Name,
 		AuthorizedParty: c.AuthorizedParty, SessionID: c.SessionID,
 		Scopes: strings.Fields(c.Scope), IssuedAt: c.IssuedAt.Time, ExpiresAt: c.Expiry.Time,
+		AuthTime: c.IssuedAt.Time,
+	}
+	if c.AuthTime.set {
+		res.AuthTime = c.AuthTime.Time
 	}
 	if res.SessionID == "" {
 		res.SessionID = c.SessionState
@@ -287,7 +297,9 @@ func (v *Verifier) AuthenticateToken(ctx context.Context, raw string) (Result, e
 		return Result{}, refuse(CodeNotAssigned, errors.New("access role missing"))
 	}
 	if v.cfg.Accounts != nil {
-		accountID, err := v.cfg.Accounts.SignInAccount(ctx, c.Issuer, c.Subject, c.IssuedAt.Time)
+		// auth_time, not iat: a refreshed token has a new iat, and must not
+		// outlive a revocation made after the original sign-in.
+		accountID, err := v.cfg.Accounts.SignInAccount(ctx, c.Issuer, c.Subject, res.AuthTime)
 		switch {
 		case errors.Is(err, signin.ErrRevoked):
 			return Result{}, refuse(CodeSessionEnded, err)
@@ -327,6 +339,8 @@ func (v *Verifier) checkClaims(c claims) error {
 		return invalid("not yet valid")
 	case c.IssuedAt.set && now.Add(leeway).Before(c.IssuedAt.Time):
 		return invalid("issued in the future")
+	case c.AuthTime.set && now.Add(leeway).Before(c.AuthTime.Time):
+		return invalid("signed in in the future")
 	case !now.Add(-leeway).Before(c.Expiry.Time):
 		return refuse(CodeTokenExpired, errors.New("expired"))
 	}

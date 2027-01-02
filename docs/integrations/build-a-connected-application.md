@@ -394,6 +394,14 @@ The portal answers the same for an account disabled in Keycloak and for an
 ended session, so both reach your API as `session_ended`. When the phone app
 then tries to refresh, Keycloak tells it which one it was.
 
+**Revocation and refreshed tokens.** Your `Accounts` receives the token's
+`auth_time`, the moment the person signed in, as `issuedAt`. Keycloak keeps
+`auth_time` when the phone refreshes its token, while `iat` changes on every
+refresh, so a phone can't outlive a revocation by refreshing: a token whose
+sign-in is at or before the account's `revoked_at` is `session_ended` however
+recently it was refreshed. Only when a token has no `auth_time` is its `iat`
+used. `Result.AuthTime` gives the same time.
+
 **How fast a suspension takes effect.** The portal's access decision is asked
 with the person's own token and cached per token for `DecisionTTL` (60 s by
 default, at most 5 minutes, never past the token's expiry). A person
