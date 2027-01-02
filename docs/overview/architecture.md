@@ -278,7 +278,7 @@ The largest gaps are in user onboarding: getting a person from a new Keycloak ac
 | Request access | Settings → Access requests; approving grants the role (since 1.28.0) | None: since 1.29.0 the requester is told the decision in the app and by email |
 | App accounts | Connected-app accounts must exist before identity sync links them; sync runs per person | Auto-link on grant (`IDENTITY_SYNC_AUTO_LINK_APPS`) and account creation |
 | New access shows late | A new tile appears only after a fresh sign-in | Refresh claims without sign-out |
-| Mobile apps | CLIMS and POES mobile apps use local passwords | Native OIDC sign-in |
+| Mobile apps | CLIMS and POES mobile apps use local passwords. The portal side is ready: the [mobile contract](../platform-identity.md#mobile-apps-v1) (v1), `spec.mobile.clients` in manifests (the access decision accepts those clients' tokens), and the public clients `poesgo-mobile` and `clims-mobile` (dev realm; production files in `infra/applications/`) | Ship `@moh-sso/mobile-auth` for React Native, then move the POES and CLIMS apps to it; Flutter and Kotlin libraries later |
 | Back-channel logout | Handler in the core module; CLIMS, POES and Timesheets include it. Production drafts carry each URL and `reconcile-backchannel-logout.py` sets it on live clients | Run the script again once POES turns portal sign-in on and Timesheets serves the endpoint (it skips them until then) |
 | Distribution | Installable modules and a Go gateway designed, paused 2026-12-06 | Resume when decisions are made |
 

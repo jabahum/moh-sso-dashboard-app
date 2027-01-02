@@ -57,6 +57,7 @@ flowchart LR
 | An independently deployed web application | 2, 3, 4, 5, 6 and 7; 10 if its backend uses shared services; then 11                                   |
 | A hosted single-spa module                | 2; 3 where the parent system needs Keycloak client roles; 4, 5, 6 and 8; 10 if needed; then 11         |
 | A module of an existing system            | 9 (and 8 if the route is new frontend code); 6 to repeat approval if the parent is onboarding-managed (section 4.3); then 11 |
+| A phone app of a registered application    | 3.5, on an application already registered and active; then 11                                          |
 
 Section 12 lists common failures and section 13 lists the APIs and commands used.
 
@@ -241,6 +242,42 @@ Discovered clients start `active`, with their enabled flag taken from Keycloak,
 unless the client carries a `portal.onboarding.profile` attribute, in which case
 they start `registered` and disabled (section 1.3). Discovery does not install an
 application. See [sync and drift](rbac-keycloak-sync.md).
+
+### 3.5 Optional phone app: public mobile client
+
+Follow this when the application has a phone app that should sign in through the
+portal. The full contract is [Mobile apps](platform-identity.md#mobile-apps-v1).
+
+1. **Create the client.** In the realm, create an OpenID Connect client
+   `<application>-mobile` (for example `pilot-mobile`): client authentication off,
+   standard flow only, PKCE `S256`, redirect URI exactly
+   `ug.go.health.<app>:/oauth/callback` (or a verified App Link / Universal Link),
+   post-logout redirect URI `ug.go.health.<app>:/oauth/logout`, no web origins.
+   The portal's applications folder has ready files to partial-import, for example
+   `infra/applications/poesgo/keycloak-client.poesgo-mobile.production.json`; they
+   import the client disabled.
+2. **Scopes and claims.** Full scope allowed off; on the client's dedicated scope,
+   assign the application's access roles (for example `pilot` → `viewer`). Default
+   scopes `profile`, `email`, `roles`; optional `offline_access` and `identity:read`
+   (run `infra/scripts/reconcile-platform-scopes.py` first if `identity:read` does not
+   exist). Add audience mappers for the application's client ID and the platform
+   audience (`moh-platform-api` by default), and the client-role mapper the
+   application's backend reads.
+3. **Offline limit.** Set the client's offline session idle and max (Advanced →
+   Advanced settings) to the agreed limit, 30 days (`2592000` seconds) unless the
+   owner chose otherwise, and make sure the realm's **Offline Session Max Limited** is on.
+4. **Back-channel logout.** Set the client's back-channel logout URL to the
+   application backend's endpoint, session required.
+5. **Register it.** Add the client to the application's manifest under
+   `spec.mobile.clients` with its platforms, suspend the application, import the
+   manifest, review and activate it again ([Application manifests](application-manifests.md)).
+6. **Enable and check.** Enable the client. In Client scopes → Evaluate for a pilot
+   user, the access token should show `azp` `<application>-mobile`, both audiences,
+   `identity:read` and `offline_access` in `scope`, and the application's roles. On a
+   device, sign in through the system browser, confirm
+   `GET /api/v1/platform/applications/<application>/access` returns the pilot's roles,
+   remove the pilot's access role and confirm the next refresh signs the app out with
+   `not_assigned`, then sign out and confirm the refresh token no longer works.
 
 ## 4. Register the application in the portal
 

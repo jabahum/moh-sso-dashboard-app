@@ -96,6 +96,7 @@ valid YAML. The document must be 1 to 131,072 bytes (128 KiB).
 | `access.roles` | list of strings | Yes | 1–50 unique client role names of the `metadata.id` client. Each matches `^[a-z0-9][a-z0-9_.:-]{0,99}$`. A user needs any one of them. The list is sorted on import. |
 | `navigation` | list | No | The side panel's pages and folders: up to 200 entries in all, folders nested up to four levels deep. Not allowed with `external` launch. See [Navigation entries](#navigation-entries). |
 | `sideNavigation` | boolean | No | `false` keeps a microfrontend's own navigation: the portal shows no side panel for it and passes it no `navigation` prop. Default: the panel shows `navigation`. Not allowed with `external` launch. |
+| `mobile.clients` | list | No | The application's phone apps: 1–4 entries of `keycloakClientId` (a public Keycloak client, `^[a-z][a-z0-9-]{1,99}$`) and `platforms` (`android`, `ios` or both, each once; sorted on import). The portal's access decision accepts these clients' tokens for this application. A client cannot be `metadata.id`, `launch.config.keycloakClientId`, another registered application's client or another application's mobile client. Any launch mode. See [Mobile apps](platform-identity.md#mobile-apps-v1). |
 
 ### URL rules
 
@@ -581,6 +582,9 @@ prefixed by `invalid input: `.
 | `access role "x" is disabled` (preview) | Re-enable the system role on Admin → RBAC or remove it from the manifest. |
 | `unknown navigation permission "x"` (preview) | Register or reactivate the permission, or remove it. |
 | `microfrontend appName is already registered` (preview) | Choose an `appName` not used by another application. |
+| `mobile.clients requires 1–4 clients`, `mobile.clients keycloakClientId "x" must be a lowercase Keycloak client ID`, `mobile client "x" is listed twice`, `mobile client "x" requires platforms ...`, `mobile client "x" platforms must be android and/or ios, each once` | Fix `spec.mobile.clients`, or remove `mobile`. |
+| `mobile client "x" must be its own public client, not the application's web or module client` | Create a separate public client for the phone app, such as `<metadata.id>-mobile`. |
+| `mobile client "x" belongs to another application` (preview) | The client is a registered application or another application lists it. Use a client only this application's phone app signs in with. |
 | `suspend the existing application before changing its manifest; retired applications cannot be updated` (import) | Suspend the application on Admin → RBAC, preview again and import. Retired applications cannot be changed. |
 
 Other responses:

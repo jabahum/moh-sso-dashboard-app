@@ -1,6 +1,6 @@
 # Application identity and authorization contract (v1)
 
-This page defines how external applications, hosted modules and machine identities
+This page defines how external applications, hosted modules, phone apps and machine identities
 authenticate to the portal's platform APIs, for application developers and the
 operators who configure Keycloak and the platform server. For the step-by-step
 procedure, see the [onboarding handbook](platform-onboarding.md).
@@ -29,9 +29,12 @@ Supply the user's access token as a Bearer header. The token must:
 - be active at Keycloak;
 - have the configured issuer and platform API audience;
 - contain `identity:read` in its scope;
-- have been issued to this application's interactive client or, for a hosted module, to
-  the browser client its active manifest declares as `launch.config.keycloakClientId`
-  (never another registered application's client).
+- have been issued to this application's interactive client; for a hosted module, to
+  the browser client its active manifest declares as `launch.config.keycloakClientId`;
+  or, for a phone app, to a public client its active manifest lists under
+  `spec.mobile.clients` (see [Mobile apps](#mobile-apps-v1)). A declared client is
+  never another registered application's client, and a mobile client listed by two
+  applications counts for neither.
 
 Configure the application's Keycloak scope mappers to include a nonempty `sub` plus its resource roles/realm roles in introspection. Retain the default `basic` scope on current Keycloak realms, or add an explicit subject mapper when integrating an older/custom realm that lacks it. A valid issuer/audience alone is insufficient without the user subject.
 
@@ -42,6 +45,135 @@ Make this decision for each protected operation when immediate portal suspension
 ### Logout and role changes
 
 Log out through the OIDC library and end the application's local session. Portal logout alone cannot delete independently owned external sessions. Use back-channel logout where supported, or require fresh access decisions for operations. Changes to Keycloak role claims can remain visible in already issued tokens until token expiry/revocation; portal-side role mappings, identity grants and lifecycle status are read on every request. Do not promise that editing an identity-provider role rewrites an existing token.
+
+## Mobile apps (v1)
+
+This section is the contract every MoH phone app (React Native, Flutter or Kotlin)
+follows to sign in through the portal's Keycloak and get its access from the portal.
+The app's own backend, the portal's platform API and Keycloak all see the same
+user token; no app keeps its own passwords once it follows this contract.
+
+### Keycloak client
+
+Register one **public** Keycloak client per phone app, named `<application>-mobile`
+(for example `poesgo-mobile` and `clims-mobile`), separate from the application's web
+client:
+
+| Setting | Value |
+| --- | --- |
+| Client authentication | Off: a phone app cannot keep a secret, so the client has none |
+| Flows | Standard flow (authorization code) only. Implicit, direct access (password) grants, device flow and service accounts off |
+| PKCE | `S256`, required |
+| Valid redirect URIs | Exact: `ug.go.health.<app>:/oauth/callback`, or a verified Android App Link / iOS Universal Link on the application's domain. No wildcards |
+| Post-logout redirect URIs | Exact: `ug.go.health.<app>:/oauth/logout` (or the verified link) |
+| Web origins | None |
+| Full scope allowed | Off; scope only the application's access roles onto the client (Client scopes → dedicated scope → Scope) |
+| Default client scopes | `profile`, `email`, `roles` |
+| Optional client scopes | `offline_access`, `identity:read` |
+| Mappers | Audience `<application>` and audience of the platform API (`PLATFORM_AUTH_AUDIENCE`, default `moh-platform-api`); the application's client roles in the claim its backend reads (for example `poesgo_roles`) |
+| Offline session | Client attributes `client.offline.session.idle.timeout` and `client.offline.session.max.lifespan`; see [Offline limit](#offline-limit) |
+| Back-channel logout | The application backend's back-channel logout URL, session required |
+
+The app signs in in the **system browser** (Android Custom Tabs, iOS
+`ASWebAuthenticationSession`), never in an embedded web view, so the person types the
+password only into the portal's sign-in page and keeps one Keycloak session across apps.
+Use the realm's discovery document; check `state`, and the ID token's issuer, audience,
+`nonce` and expiry.
+
+### Register the client with the application
+
+List the client in the application's manifest and import it (see
+[Application manifests](application-manifests.md#spec)):
+
+```yaml
+spec:
+  mobile:
+    clients:
+      - keycloakClientId: poesgo-mobile
+        platforms: [android]
+```
+
+`spec.mobile.clients` takes 1–4 clients, each with a lowercase Keycloak client ID and
+`platforms` of `android`, `ios` or both. A mobile client cannot be the application's own
+client, its hosted module's browser client, another registered application's client, or
+a client another application already lists. Until the client is listed and the
+application is active, the access decision refuses its tokens.
+
+### Scopes
+
+Request `openid offline_access identity:read`. The platform audience comes from the
+client's audience mapper. `offline_access` gives a refresh token that survives the
+browser session; `identity:read` lets the token call the access decision.
+
+### Access decision
+
+After sign-in, and again after **every** token refresh, call
+`GET /api/v1/platform/applications/<application>/access` with the new access token (see
+[Access decisions](#access-decisions)). Use the roles and permissions in the response;
+they are this application's only. If the portal refuses (403 or 401), the person is
+signed out: run [sign-out](#sign-out) and show the matching error below. The app's
+backend accepts the same portal access token directly: it validates issuer, signature,
+expiry and its own audience (or introspects), and may make the same access decision
+itself. No token exchange and no second password.
+
+### Token storage
+
+Keep the refresh token only in the platform's hardware-backed store: Android Keystore
+(for example through EncryptedSharedPreferences) or the iOS Keychain
+(`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). Never in plain preferences,
+files, logs, crash reports or backups. Keep the access token in memory.
+
+### Offline limit
+
+A phone app can keep working without a network, but not forever. The limit is
+configurable per client and defaults to **30 days**: the client's offline session
+idle timeout and offline session max lifespan (`2592000` seconds). The realm's
+**Offline Session Max Limited** must be on for the max lifespan to apply, and a client
+value cannot exceed the realm's. Past the limit Keycloak refuses the refresh token and
+the person signs in again (`offline_too_long`). Within it, a network failure keeps the
+last access decision; the app refreshes and asks again as soon as it is online.
+
+### Sign-out
+
+Sign-out does all three, in this order, and finishes locally even when offline:
+
+1. End the Keycloak session: open the end-session endpoint with `id_token_hint` and the
+   registered post-logout redirect URI in the system browser.
+2. Revoke the refresh token at the revocation endpoint
+   (`token_type_hint=refresh_token`, `client_id`).
+3. Clear the Keystore/Keychain entry and every cached token, decision and user data
+   the app treats as private.
+
+### Back-channel logout
+
+Set the mobile client's back-channel logout URL to the application backend's endpoint,
+with the session ID required. When the person's Keycloak session ends (portal
+sign-out, an administrator's sign-out, or account suspension), Keycloak posts a logout
+token whose `aud` is the mobile client; the backend ends the session or cached
+decision it holds for that `sid` and `sub`, so the app's next call fails and the app
+signs out (`session_ended`).
+
+### Errors
+
+Every library reports exactly these errors, so each app shows the same messages:
+
+| Error | When |
+| --- | --- |
+| `suspended` | Keycloak refuses sign-in or refresh because the account is disabled |
+| `session_ended` | The session was ended elsewhere: refresh refused as revoked or not active, back-channel logout, or the access decision returns 401 |
+| `offline_too_long` | The refresh token passed the offline limit |
+| `not_assigned` | The access decision returns 403: the person has no access role for this application, or the application is suspended in the portal |
+| `network` | Keycloak or the portal cannot be reached, or the portal returns 503. Not a sign-out: the app keeps the last decision within the offline limit, but cannot complete a first sign-in |
+
+### Libraries
+
+- **React Native:** `@moh-sso/mobile-auth` (planned first), wrapping the system-browser
+  flow, secure storage, refresh, access decision, sign-out and the error list above.
+- **Flutter:** `moh_portal_auth` (planned later).
+- **Kotlin (Android):** `ug.go.health:portal-auth` (planned later).
+
+Until a library exists for a stack, follow this section with a maintained OIDC library
+(for example AppAuth) and the same error names.
 
 ## Machine identities
 
