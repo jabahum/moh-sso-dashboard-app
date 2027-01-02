@@ -68,9 +68,9 @@ client:
 | Post-logout redirect URIs | Exact: `ug.go.health.<app>:/oauth/logout` (or the verified link) |
 | Web origins | None |
 | Full scope allowed | Off; scope only the application's access roles onto the client (Client scopes → dedicated scope → Scope) |
-| Default client scopes | `profile`, `email`, `roles` |
+| Default client scopes | `basic`, `profile`, `email`, `roles` |
 | Optional client scopes | `offline_access`, `identity:read` |
-| Mappers | Audience `<application>` and audience of the platform API (`PLATFORM_AUTH_AUDIENCE`, default `moh-platform-api`); the application's client roles in the claim its backend reads (for example `poesgo_roles`) |
+| Mappers | Audience `<application>` and audience of the platform API (`PLATFORM_AUTH_AUDIENCE`, default `moh-platform-api`); the application's client roles in the claim its backend reads (for example `poesgo_roles`); `sub` and `auth_time` (from `basic`, plus explicit subject and `AUTH_TIME` session-note mappers for realms without it). Access tokens must carry `sid` and `auth_time`, which app backends check revocation against: do not turn on lightweight access tokens |
 | Offline session | Client attributes `client.offline.session.idle.timeout` and `client.offline.session.max.lifespan`; see [Offline limit](#offline-limit) |
 | Back-channel logout | The application backend's back-channel logout URL, session required |
 
@@ -164,6 +164,27 @@ Every library reports exactly these errors, so each app shows the same messages:
 | `offline_too_long` | The refresh token passed the offline limit |
 | `not_assigned` | The access decision returns 403: the person has no access role for this application, or the application is suspended in the portal |
 | `network` | Keycloak or the portal cannot be reached, or the portal returns 503. Not a sign-out: the app keeps the last decision within the offline limit, but cannot complete a first sign-in |
+
+Keycloak and portal answers map to these errors as follows:
+
+| Answer | Error |
+| --- | --- |
+| Keycloak refresh returns `invalid_grant` with a description containing "disabled" | `suspended` |
+| Keycloak refresh returns any other `invalid_grant` before the offline limit | `session_ended` |
+| Any refusal or failure after the offline limit has passed | `offline_too_long` |
+| Portal access decision returns 401 | `session_ended` |
+| Portal access decision returns 403 | `not_assigned` |
+| No answer, a 5xx or a 429, from Keycloak or the portal | `network` (or `offline_too_long` past the limit) |
+
+### Library interface
+
+Besides sign-in, refresh, the access decision and sign-out, every library offers:
+
+- `currentUser()`: the stored user, or null when no one is signed in. It reads local
+  storage only and never calls the network, so an app can draw its first screen offline.
+- A distinct **sign-in cancelled** outcome when the person closes the browser without
+  signing in (React Native: `SignInCancelledError`). It is not one of the five session
+  errors above: nothing was signed out, and the app simply stays on its sign-in screen.
 
 ### Libraries
 
