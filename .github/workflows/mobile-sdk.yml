@@ -1,0 +1,60 @@
+name: Mobile sign-in SDK
+
+# @moh-sso/mobile-auth (React Native) and the shared mobile conformance suite.
+# Runs only when sdk/ or this workflow changes; the portal's own checks skip sdk/.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "sdk/**"
+      - ".github/workflows/mobile-sdk.yml"
+  push:
+    branches: [main]
+    paths:
+      - "sdk/**"
+      - ".github/workflows/mobile-sdk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-sdk-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  react-native:
+    name: mobile-auth (React Native) unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: sdk/mobile-auth-react-native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sdk/mobile-auth-react-native/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck, unit tests, build
+        run: npm run check
+
+  conformance:
+    name: Mobile conformance suite (Keycloak + stand-in portal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sdk/mobile-auth-react-native/package-lock.json
+      - name: Run the checklist against the React Native library
+        run: sdk/mobile-conformance/run.sh

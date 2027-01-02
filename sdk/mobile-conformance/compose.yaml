@@ -1,0 +1,48 @@
+# Mobile sign-in conformance stack. TEST ONLY: every password and secret is a
+# published test value. Ports bind to loopback.
+#   docker compose -f sdk/mobile-conformance/compose.yaml up -d --wait
+name: mobile-conformance
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.5
+    command: [start-dev, --import-realm]
+    environment:
+      KC_HOSTNAME: http://127.0.0.1:18180
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: conformance-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: conformance-test-only-admin
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    tmpfs: ["/opt/keycloak/data/h2:mode=1777"]
+    ports: ["127.0.0.1:18180:8080"]
+    healthcheck:
+      test: [CMD, bash, -ec, "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"]
+      start_period: 30s
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  portal:
+    image: node:22-alpine
+    command: [node, /app/server.mjs]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: mobile-conformance
+      KEYCLOAK_ISSUER: http://127.0.0.1:18180/realms/mobile-conformance
+      PORTAL_CLIENT_ID: conformance-portal
+      PORTAL_CLIENT_SECRET: conformance-test-only-portal-secret
+      APPLICATION_ID: conformance-mobile
+      MOBILE_CLIENTS: conformance-mobile
+    volumes:
+      - ./portal/server.mjs:/app/server.mjs:ro
+    ports: ["127.0.0.1:18181:8080"]
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

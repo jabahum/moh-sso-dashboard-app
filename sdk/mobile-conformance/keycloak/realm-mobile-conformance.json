@@ -1,0 +1,278 @@
+{
+  "realm": "mobile-conformance",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+  "revokeRefreshToken": false,
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "Subject, username, name and email",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "email",
+            "claim.name": "email",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "full name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "platform-audience",
+      "description": "Adds the platform API audience",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "platform audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "moh-platform-api",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "identity:read",
+      "description": "Read the signed-in person's access decision",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "offline_access",
+      "description": "Offline access (refresh tokens that outlive the browser session)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    }
+  ],
+  "scopeMappings": [
+    {
+      "clientScope": "offline_access",
+      "roles": [
+        "offline_access"
+      ]
+    }
+  ],
+  "defaultDefaultClientScopes": [
+    "basic"
+  ],
+  "defaultOptionalClientScopes": [],
+  "clients": [
+    {
+      "clientId": "conformance-mobile",
+      "name": "Conformance phone app",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "fullScopeAllowed": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "ug.go.health.conformance:/oauth/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "ug.go.health.conformance:/oauth/callback"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "platform-audience"
+      ],
+      "optionalClientScopes": [
+        "offline_access",
+        "identity:read"
+      ]
+    },
+    {
+      "clientId": "conformance-portal",
+      "name": "Stand-in portal (introspection and user admin)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "conformance-test-only-portal-secret",
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [
+        "basic"
+      ],
+      "optionalClientScopes": []
+    }
+  ],
+  "users": [
+    {
+      "username": "field.worker",
+      "enabled": true,
+      "email": "field.worker@conformance.test",
+      "emailVerified": true,
+      "firstName": "Field",
+      "lastName": "Worker",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "conformance-test-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-mobile-conformance"
+      ]
+    },
+    {
+      "username": "suspend.me",
+      "enabled": true,
+      "email": "suspend.me@conformance.test",
+      "emailVerified": true,
+      "firstName": "Suspend",
+      "lastName": "Me",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "conformance-test-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-mobile-conformance"
+      ]
+    },
+    {
+      "username": "unassign.me",
+      "enabled": true,
+      "email": "unassign.me@conformance.test",
+      "emailVerified": true,
+      "firstName": "Unassign",
+      "lastName": "Me",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "conformance-test-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-mobile-conformance"
+      ]
+    },
+    {
+      "username": "end.sessions",
+      "enabled": true,
+      "email": "end.sessions@conformance.test",
+      "emailVerified": true,
+      "firstName": "End",
+      "lastName": "Sessions",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "conformance-test-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-mobile-conformance"
+      ]
+    },
+    {
+      "username": "never.assigned",
+      "enabled": true,
+      "email": "never.assigned@conformance.test",
+      "emailVerified": true,
+      "firstName": "Never",
+      "lastName": "Assigned",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "conformance-test-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-mobile-conformance"
+      ]
+    },
+    {
+      "username": "service-account-conformance-portal",
+      "enabled": true,
+      "serviceAccountClientId": "conformance-portal",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "manage-users",
+          "query-users"
+        ]
+      }
+    }
+  ]
+}

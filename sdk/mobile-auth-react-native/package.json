@@ -1,0 +1,58 @@
+{
+  "name": "@moh-sso/mobile-auth",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Integrated Health Portal sign-in for React Native / Expo phone apps: PKCE in the system browser, secure refresh-token storage, portal access checks and an offline limit.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mohuganda/moh-sso-dashboard.git",
+    "directory": "sdk/mobile-auth-react-native"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build",
+    "conformance": "../mobile-conformance/run.sh"
+  },
+  "peerDependencies": {
+    "expo-auth-session": ">=58.0.0",
+    "expo-crypto": ">=58.0.0",
+    "expo-secure-store": ">=58.0.0",
+    "expo-web-browser": ">=58.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "expo": "~58.1.1",
+    "expo-auth-session": "~58.0.21",
+    "expo-crypto": "~58.0.9",
+    "expo-secure-store": "~58.0.4",
+    "expo-web-browser": "~58.1.0",
+    "react": "^19.3.0",
+    "react-native": "^0.88.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

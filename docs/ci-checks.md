@@ -19,6 +19,7 @@ dispatches and release tag builds always run every job.
 | Change touches only | Skipped |
 | --- | --- |
 | Prose: `docs/**/*.md` (except the generated `docs/module-coverage.md`), `documentation/`, `frontend/docs/`, root `*.md` | Every job except Workflow and Shell Lint. The Documentation workflow builds the site. |
+| `sdk/` (phone sign-in libraries and their conformance suite) | Every job except Workflow and Shell Lint. The Mobile sign-in SDK workflow tests it. |
 | `backend/` | Production Frontend Runtime, Frontend Packed Modules, Frontend Browser Smoke Tests |
 | `frontend/` | Backend Module Packages, Database Migration Paths, Container Deployment Recovery (unless `frontend/public/import-map.json` changes) |
 
@@ -54,6 +55,7 @@ Other workflows that run on pull requests:
 | Documentation (`documentation.yml`) | Changes under `docs/`, `frontend/docs/`, `documentation/` or the workflow itself; also pushes to `main` and manual dispatch | `npm ci` and `npm run build` in `documentation/` on Node 22, then uploads the `documentation-site` artifact. |
 | Update OpenAPI contract (`update-openapi.yml`) | Every pull request to `main` | `make contracts-generate`, then `make contracts-check` and the generator tests. Fails if the platform API contract (`backend/core/platform/contract/platform.openapi.yaml`) breaks clients of the base branch's copy (`openapi platform-compat`; see the [contract README](../backend/core/platform/contract/README.md)). For same-repository pull requests it commits a regenerated `backend/docs/openapi.yaml` and platform contract and re-runs the quality checks. |
 | Platform API conformance (`platform-conformance.yml`) | Pull requests and pushes to `main` touching the platform API, `backend/core/platform`, backend bootstrap or migrations, the backend image, or the stack | `infra/scripts/test-platform-conformance.sh`: starts Keycloak, Postgres, Redis and the portal backend from `infra/compose/platform-conformance`, runs the platform conformance suite with the Go client (including revocation checks) and removes the stack. See [Platform API, section 11](integrations/platform-api.md#11-checking-your-integration-the-conformance-suite). |
+| Mobile sign-in SDK (`mobile-sdk.yml`) | Pull requests and pushes to `main` touching `sdk/` or the workflow itself; manual dispatch | `npm ci` and `npm run check` (typecheck, Vitest unit tests, build) in `sdk/mobile-auth-react-native`, then `sdk/mobile-conformance/run.sh`: starts Keycloak and the stand-in portal, runs the mobile sign-in checklist against the library core and removes the stack. See [the suite's README](../sdk/mobile-conformance/README.md). |
 
 Require **Fast Quality Gate** on `main` in a repository ruleset with the merge
 queue enabled and direct pushes blocked; `build.yml` relies on that to skip

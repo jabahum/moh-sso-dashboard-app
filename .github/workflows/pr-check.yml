@@ -46,9 +46,10 @@ jobs:
           fi
           git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
           echo "Changed files:"; cat "$RUNNER_TEMP/changed.txt"
-          # Prose that no check reads. The documentation site is built by the
+          # Prose that no check reads, and the separately tested sdk/. The documentation site is built by the
           # Documentation workflow. docs/module-coverage.md is generated and checked.
-          docs='^(docs/.+\.md|documentation/.+|frontend/docs/.+|[^/]+\.md)$'
+          # sdk/ (phone sign-in libraries) has its own workflow, mobile-sdk.yml.
+          docs='^(docs/.+\.md|documentation/.+|frontend/docs/.+|[^/]+\.md|sdk/.+)$'
           code_files=$({ grep -Ev "$docs" "$RUNNER_TEMP/changed.txt" || true
                          grep -Fx docs/module-coverage.md "$RUNNER_TEMP/changed.txt" || true; })
           has() { [ -n "$1" ] && echo true || echo false; }
