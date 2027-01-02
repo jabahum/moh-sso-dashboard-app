@@ -1,5 +1,24 @@
 # @moh-sso/audit
 
+## 1.39.0
+
+### Minor Changes
+
+- Automatic minor release of all frontend apps and shared packages.
+
+### Patch Changes
+
+- Updated dependencies
+  - @moh-sso/framework@1.40.0
+
+<!-- scoped-source-changes -->
+### Source changes
+
+Changes since `frontend/v1.38.1`.
+
+- Tidy the Audit logs leftovers (`b4ba22ad`)
+- Fix the Audit logs counts, filters and export (`bb190ab5`)
+
 ## 1.38.1
 
 ### Patch Changes
@@ -9,6 +28,7 @@
   - @moh-sso/framework@1.39.1
 
 <!-- scoped-source-changes -->
+
 ### Source changes
 
 Changes since `frontend/v1.38.0`.
