@@ -170,3 +170,79 @@ func (c *KeyAdminClient) RevokeUserClientConsent(ctx context.Context, userID, cl
 		return fmt.Errorf("revoke user client consent: HTTP %d", res.StatusCode)
 	}
 }
+
+// offlineTokenGrant is how Keycloak's user consents list marks a client in
+// which the user holds an offline session.
+const offlineTokenGrant = "Offline Token"
+
+// maxOfflineClients bounds how many clients one revocation walks, so a call
+// stays well inside the backend's write timeout.
+const maxOfflineClients = 100
+
+// RevokeUserOfflineSessions ends the user's offline sessions in every client
+// that holds one, so an offline refresh token (a phone app's, for example)
+// stops working. POST /users/{id}/logout ends only online sessions. Keycloak
+// lists those clients under GET /users/{id}/consents with the "Offline Token"
+// grant; each is revoked with RevokeUserClientConsent, which also drops any
+// consent the user gave that client. It returns how many clients it revoked;
+// a missing user counts as nothing to revoke.
+func (c *KeyAdminClient) RevokeUserOfflineSessions(ctx context.Context, userID string) (int, error) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return 0, fmt.Errorf("userID is required")
+	}
+	res, err := c.GetWithContext(ctx, fmt.Sprintf("users/%s/consents", url.PathEscape(userID)))
+	if err != nil {
+		return 0, err
+	}
+	defer res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return 0, nil
+	default:
+		return 0, fmt.Errorf("list user consents: HTTP %d", res.StatusCode)
+	}
+	var consents []struct {
+		ClientID         string `json:"clientId"`
+		AdditionalGrants []struct {
+			Key string `json:"key"`
+		} `json:"additionalGrants"`
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&consents); err != nil {
+		return 0, fmt.Errorf("decode user consents: %w", err)
+	}
+	revoked := 0
+	var failures []error
+	for _, consent := range consents {
+		offline := false
+		for _, grant := range consent.AdditionalGrants {
+			offline = offline || grant.Key == offlineTokenGrant
+		}
+		if !offline || consent.ClientID == "" {
+			continue
+		}
+		if revoked+len(failures) >= maxOfflineClients {
+			failures = append(failures, fmt.Errorf("more than %d clients hold offline sessions", maxOfflineClients))
+			break
+		}
+		if err := c.RevokeUserClientConsent(ctx, userID, consent.ClientID); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", consent.ClientID, err))
+			continue
+		}
+		revoked++
+	}
+	return revoked, errors.Join(failures...)
+}
+
+// EndUserSessions ends every session of a user: the online sessions in every
+// client, then the offline sessions that outlive them.
+func (c *KeyAdminClient) EndUserSessions(ctx context.Context, userID string) error {
+	if err := c.LogoutUser(userID); err != nil {
+		return err
+	}
+	if _, err := c.RevokeUserOfflineSessions(ctx, userID); err != nil {
+		return fmt.Errorf("revoke offline sessions: %w", err)
+	}
+	return nil
+}

@@ -1,13 +1,19 @@
 package sessions
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/moh-sso-dashboard/internal/config"
 	"github.com/moh-sso-dashboard/internal/keycloak"
 	logger "github.com/moh-sso-dashboard/internal/log"
 )
+
+// endUserSessionsTimeout keeps ending a user's sessions inside the backend's
+// 15-second write timeout.
+const endUserSessionsTimeout = 10 * time.Second
 
 type sessionRepository struct {
 	keycloakClient *keycloak.KeyAdminClient
@@ -39,7 +45,11 @@ func (r *sessionRepository) LogoutUser(userID string) error {
 	if userID == "" {
 		return errors.New("userId not provided")
 	}
-	return r.keycloakClient.LogoutUser(userID)
+	// Offline sessions (a phone app's refresh token) outlive a plain logout, so
+	// they are revoked too. One user holds few, well inside the write timeout.
+	ctx, cancel := context.WithTimeout(context.Background(), endUserSessionsTimeout)
+	defer cancel()
+	return r.keycloakClient.EndUserSessions(ctx, userID)
 }
 
 func (r *sessionRepository) LogoutSession(sessionId string) error {

@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -522,10 +523,41 @@ func (s *Service) SetUserEnabledAndInvite(
 	return invite, nil
 }
 
+// UserSessionEnder ends every session of a user, offline sessions included.
+// The Keycloak repository implements it.
+type UserSessionEnder interface {
+	EndUserSessions(ctx context.Context, userID string) error
+}
+
+// disabledSessionsTimeout bounds ending a disabled user's sessions, which runs
+// after the response so the disable stays inside the write timeout.
+const disabledSessionsTimeout = 30 * time.Second
+
+// endDisabledUserSessions signs a disabled person out everywhere in the
+// background. Keycloak already refuses a disabled user's refresh tokens, but an
+// offline session (a phone app's) would work again after a re-enable, so it is
+// revoked, not left to expire.
+func (s *Service) endDisabledUserSessions(ctx context.Context, userID string) {
+	ender, ok := s.repo.(UserSessionEnder)
+	if !ok || strings.TrimSpace(userID) == "" {
+		return
+	}
+	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), disabledSessionsTimeout)
+	go func() {
+		defer cancel()
+		if err := ender.EndUserSessions(work, userID); err != nil {
+			log.Printf("WARN: user %s was disabled, but not all of their sessions could be ended: %v", userID, err)
+		}
+	}()
+}
+
 // announceEnabledChange tells the applications and administrators that an
 // account was enabled or disabled, whichever route changed it: the account
 // event, the notification and, for a disable, the administrators' email.
 func (s *Service) announceEnabledChange(ctx context.Context, user models.User, enabled bool, adminID uuid.UUID) {
+	if !enabled {
+		s.endDisabledUserSessions(ctx, user.ID)
+	}
 	event := AccountEventDisabled
 	if enabled {
 		event = AccountEventEnabled

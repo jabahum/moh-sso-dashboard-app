@@ -2970,7 +2970,8 @@ func parseIDFromLocation(location string) (string, error) {
 	return id, nil
 }
 
-// LogoutUser ends every session of a user, in every client.
+// LogoutUser ends the online sessions of a user, in every client. Offline
+// sessions outlive it: EndUserSessions ends both.
 func (c *KeyAdminClient) LogoutUser(userID string) error {
 	userID = strings.TrimSpace(userID)
 	if userID == "" {

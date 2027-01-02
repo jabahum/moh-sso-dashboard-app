@@ -355,7 +355,7 @@ Admin user routes:
 | `POST` | `/api/v1/admin/users` | `users:write` | Create Keycloak user. 400 `VALIDATION_FAILED` without a username or email; 409 `USER_EXISTS` when either is taken. |
 | `PUT` | `/api/v1/admin/users/:id` | `users:write` | Update user profile. 404 `USER_NOT_FOUND`; 409 `USER_EXISTS` when the new email belongs to another account. |
 | `DELETE` | `/api/v1/admin/users/:id` | `users:write` | Delete user. 404 `USER_NOT_FOUND`. |
-| `PATCH` | `/api/v1/admin/users/:id/toggle` | `users:write` | Enable or disable user: `{enabled}`. |
+| `PATCH` | `/api/v1/admin/users/:id/toggle` | `users:write` | Enable or disable user: `{enabled}`. Disabling (here or through an update) also ends every session the user holds, offline sessions included, in the background. |
 | `POST` | `/api/v1/admin/users/:id/onboarding-email` | `users:write` | Send onboarding email. |
 | `POST` | `/api/v1/admin/users/:id/verification-email` | `users:write` | Send verification email. |
 | `POST` | `/api/v1/admin/users/:id/password-reset` | `users:write` | Send password reset email. |
@@ -979,6 +979,13 @@ Mounted under `/api/v1/sessions`. Requires `portal:access`.
 | --- | --- | --- |
 | `GET` | `/` | List current user's sessions. |
 | `DELETE` | `/:id` | End a session. |
+
+Administrators (`users:write`) end another user's sessions under `/api/v1/admin/users`:
+`DELETE /:id/sessions/:sessionId` ends one session; `POST /:id/logout` ends them all.
+"All" includes offline sessions: Keycloak's user logout ends only online sessions, so
+the portal also revokes the user's offline tokens in every client that holds one (a
+phone app's refresh token stops working). Revoking a client's offline token also
+drops any consent the user gave that client.
 
 ## Data quality
 

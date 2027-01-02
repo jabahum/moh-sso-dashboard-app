@@ -398,6 +398,15 @@ func (r *userRepository) DeleteUser(id string) error {
 	return nil
 }
 
+// EndUserSessions ends every session of the user in Keycloak, offline sessions
+// included.
+func (r *userRepository) EndUserSessions(ctx context.Context, userID string) error {
+	if r == nil || r.keycloakClient == nil {
+		return fmt.Errorf("user repository is not configured")
+	}
+	return r.keycloakClient.EndUserSessions(ctx, userID)
+}
+
 func (r *userRepository) ToggleUserEnabled(
 	ctx context.Context,
 	userID string,

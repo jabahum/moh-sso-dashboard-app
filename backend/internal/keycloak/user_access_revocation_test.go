@@ -86,3 +86,48 @@ func TestRemoveUserClientRoleIfPresent(t *testing.T) {
 		t.Fatalf("missing user = %v", err)
 	}
 }
+
+func TestEndUserSessionsRevokesOfflineSessionsInEveryClient(t *testing.T) {
+	var requests []string
+	failClient := ""
+	admin := revocationAdminFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.Method+" "+r.URL.Path)
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/admin/realms/moh/users/user-1/logout":
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodGet && r.URL.Path == "/admin/realms/moh/users/user-1/consents":
+			// Only clients holding an offline token are revoked; a plain consent stays.
+			_, _ = io.WriteString(w, `[{"clientId":"poesgo-mobile","additionalGrants":[{"client":"poesgo-mobile","key":"Offline Token"}]},
+{"clientId":"consent-only","grantedClientScopes":["profile"],"additionalGrants":[]},
+{"clientId":"clims-mobile","additionalGrants":[{"key":"Offline Token"}]}]`)
+		case r.Method == http.MethodGet && r.URL.Path == "/admin/realms/moh/users/missing/consents":
+			w.WriteHeader(http.StatusNotFound)
+		case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/admin/realms/moh/users/user-1/consents/"):
+			if strings.HasSuffix(r.URL.Path, "/"+failClient) {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusTeapot)
+		}
+	})
+	ctx := context.Background()
+	if err := admin.EndUserSessions(ctx, "user-1"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"POST /admin/realms/moh/users/user-1/logout", "GET /admin/realms/moh/users/user-1/consents",
+		"DELETE /admin/realms/moh/users/user-1/consents/poesgo-mobile", "DELETE /admin/realms/moh/users/user-1/consents/clims-mobile"}
+	if strings.Join(requests, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("requests:\n%s", strings.Join(requests, "\n"))
+	}
+	if n, err := admin.RevokeUserOfflineSessions(ctx, "missing"); err != nil || n != 0 {
+		t.Fatalf("missing user: %d %v", n, err)
+	}
+	// One failing client does not stop the others, and the error names it.
+	failClient = "poesgo-mobile"
+	n, err := admin.RevokeUserOfflineSessions(ctx, "user-1")
+	if n != 1 || err == nil || !strings.Contains(err.Error(), "poesgo-mobile") {
+		t.Fatalf("partial failure: %d %v", n, err)
+	}
+}
