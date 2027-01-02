@@ -148,6 +148,8 @@ test("a refused save shows the server's reason and a later edit clears the saved
   await page.goto("/apps/settings/notifications");
   const main = page.locator("#main-content");
   const phone = main.getByLabel("Mobile number");
+  // Typing before the saved preferences load would mix in the saved number.
+  await expect(phone).toHaveValue("+256772000001");
 
   await phone.fill("07712");
   await main.getByRole("button", { name: "Save preferences", exact: true }).click();

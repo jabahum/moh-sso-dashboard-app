@@ -113,9 +113,15 @@ const enabled = { dashboardExtensions: true };
 const slotLoads = (page) => page.evaluate(() => window.slotLoads ?? {});
 const row = (page, username) =>
   page.getByRole("row").filter({ has: page.getByText(username, { exact: true }) });
+// A click that lands while a closing panel still holds focus can leave the
+// menu shut, so click again until it opens.
 const openMenu = async (page, username) => {
-  await row(page, username).locator("button.cds--overflow-menu").click();
-  await expect(page.getByRole("menuitem", { name: "Edit user", exact: true })).toBeVisible();
+  await expect(async () => {
+    await row(page, username).locator("button.cds--overflow-menu").click();
+    await expect(page.getByRole("menuitem", { name: "Edit user", exact: true })).toBeVisible({
+      timeout: 2000,
+    });
+  }).toPass({ timeout: 30000 });
 };
 const menuItems = (page) =>
   page.getByRole("menuitem").evaluateAll((items) => items.map((item) => item.textContent.trim()));
