@@ -9,7 +9,7 @@ description: Slides introducing the Integrated Health Portal and how a system co
 
 One sign-in and one front door for the Ministry’s health systems, and how your system connects and renders inside it.
 
-**[Download the PowerPoint (.pptx)](pathname:///files/integrated-health-portal.pptx)** · Release 1.38.0 · January 2027 · 14 slides with speaker notes
+**[Download the PowerPoint (.pptx)](pathname:///files/integrated-health-portal.pptx)** · Release 1.39.0 · January 2027 · 15 slides with speaker notes
 
 The slides are the short version of the [architecture](./architecture.md) for system owners and developers. Health workers should read the [User SOP](./user-sop.md).
 
@@ -19,7 +19,7 @@ The slides are the short version of the [architecture](./architecture.md) for sy
 
 One sign-in and one front door for the Ministry’s health systems, and how your system connects and renders inside it.
 
-portals.health.go.ug · Release 1.38.0 · January 2027
+portals.health.go.ug · Release 1.39.0 · January 2027
 
 > **Speaker notes:** Introduce the portal as the single front door to MoH systems. The second half of the talk is for system owners and developers: how to connect a system so it opens, or renders, inside the portal.
 
@@ -193,9 +193,26 @@ A person sees your system only when Keycloak puts the role in their token and th
 
 Built-in portal modules also include documents, reports and scheduling, surveillance, the issue tracker, data validation and notifications.
 
-> **Speaker notes:** Mobile apps for CLIMS and POES still use their own passwords; bringing them onto portal sign-in is on the roadmap.
+> **Speaker notes:** Mobile apps for CLIMS and POES still use their own passwords; the next slide shows the plan to bring them onto portal sign-in.
 
-## 14. Bring your system into the portal
+## 14. Every mobile app signs in through the portal, in any language
+
+*Mobile roadmap*
+
+| Phase | Work | Gate |
+| --- | --- | --- |
+| 0 | Decisions and the mobile contract v1 | Reviewed by portal, POES and CLIMS |
+| 1 | POES accepts portal sign-in and passwords at once | Phone app keeps working |
+| 2–3 | Mobile Keycloak clients; backends accept portal tokens | Suspended users refused |
+| 4 | React Native library and shared test suite | Library passes the suite |
+| 5 | POES and CLIMS phone apps adopt it; pilot | A full field day on portal sign-in |
+| 6–7 | Link accounts, then retire passwords | No password sign-ins for 30 days |
+
+One contract and one thin library per platform (React Native first, then Flutter and Kotlin), each passing the same test suite.
+
+> **Speaker notes:** Today POES can run portal sign-in or password sign-in, not both, so its phone app holds back portal sign-in on the web. Phase 1 removes that block.
+
+## 15. Bring your system into the portal
 
 *Next steps*
 

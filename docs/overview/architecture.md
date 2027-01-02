@@ -5,7 +5,7 @@ description: How the Integrated Health Portal is built, how identity and access 
 
 # MoH Integrated Health Portal — Architecture
 
-The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.38.1 and frontend 1.38.1, with apps at 1.38.1 and shared packages at 1.39.1 (deployed 2027-01-02).
+The Integrated Health Portal is the Ministry of Health's single front door: one Keycloak identity signs a person into the portal and every connected system, and one access model decides what they see. Production runs at [portals.health.go.ug](https://portals.health.go.ug) on release backend 1.39.0 and frontend 1.39.0, with apps at 1.39.0 and shared packages at 1.40.0 (deployed 2027-01-02).
 
 This page describes the system as built on `main` at that release: components, identity and access, how other systems connect, data, deployment and security. It is for engineers, system owners and reviewers. User procedures are in the [User SOP](./user-sop.md); the [portal presentation](./presentation.md) is the short version for system owners.
 
@@ -60,7 +60,7 @@ The shell (`frontend/apps/shell`, not published) is a React 19 app with Carbon, 
 | surveillance | `@moh-sso/surveillance` | Disease dashboards and imports |
 | users | `@moh-sso/users` | Keycloak users |
 
-Shared packages (all 1.39.1): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
+Shared packages (all 1.40.0): `api`, `auth`, `config`, `extensions`, `framework` (re-exports the rest for module authors), `microfrontend`, `state`, `types`, `ui`, `utils`.
 
 **How modules reach the browser.** A tagged frontend release publishes the modules to npm. Production pins exact versions in `distribution.json`, `frontend/module-sources.json` and `frontend/module-locks/production/`. The production image stages each pinned module at `/mf/<app>/single-spa.js` and each package at `/packages/<pkg>/index.js`, bundles shared vendors (React, Carbon, single-spa) into hashed files on the same origin, and inlines the import map in `index.html`. Only externally hosted modules (CLIMS, Partners) load from another origin. `/version-manifest.json` lists what is served.
 
@@ -81,6 +81,8 @@ The API (`backend/cmd/server`) is Go 1.25 with Gin, golang-migrate, go-redis and
 | `surveillance`, `visualiser` | Surveillance data and imports; data warehouse visualiser |
 
 Separately versioned Go modules under `backend/modules/`: admin-units, announcements, audit, geojson, metrics, report-scheduler.
+
+The audit module (v0.5.0, in 1.39.0) serves the Audit logs screen. Sign-in counts include the portal's `auth.login` events. The list and export filter on the server by date range (the last picked day included), action, actor, module, system, source, user ID, IP and outcome. An export returns at most 100,000 events, and CSV cells that start with `=`, `+`, `-` or `@` are prefixed with an apostrophe. An event's detail answers 404 only when it does not exist.
 
 **Background jobs:** DQA scheduled runs, announcement scheduler, surveillance import (every 10 minutes), document worker and email outbox (every 3 seconds; at start the document worker fails imports a restart left `PROCESSING`, so they can be reprocessed; hourly, in batches of 500, the outbox deletes finished emails older than `EMAIL_OUTBOX_SENT_RETENTION_DAYS` when set, and stored attachment files nothing refers to a day after they were stored), notification email and SMS, report scheduler (every 30 seconds), bulk user import (queued jobs, processed in batches), notification retention (at start and every 6 hours; deletes notifications older than `NOTIFICATION_RETENTION_DAYS`, default 90), audit log retention (at start and every 6 hours; deletes audit rows older than `AUDIT_LOG_RETENTION_DAYS`, default 365). Platform events (every 5 seconds; signed callbacks to subscribed applications, finished deliveries kept 30 days) and platform announcement events (every 30 seconds; queues `announcement.published`). Both run only when `PLATFORM_EVENT_SIGNING_KEY` is set. Each records a heartbeat. Admin actions that touch many records in Keycloak run in batches or as background jobs, so they finish within the backend's 15-second write timeout. These include announcement audiences, ending a client's sessions, saving system access and bulk user changes.
 
@@ -203,6 +205,33 @@ Removing access drops the person's `<app>_access` role in Keycloak, so new sign-
 | Partners Portal | Hosted module (`@moh-sso/partners-portal` 1.1.1) | `partners_portal_access` | Manifest ready |
 | Health BI | Hosted module (`@moh-sso/dwh-visualization` 1.0.0 via jsDelivr; manifest in `infra/applications/health-bi`), server at dashboards.health.go.ug | `report_browser_access` | Own rail item, directly above Data & Statistics; replaced the Report Browser module, and `/apps/dwh/dashboards` redirects to it |
 
+### Mobile apps
+
+Both connected systems have Expo / React Native field apps, and neither signs in through the portal yet.
+
+| App | Sign-in today | Constraint |
+| --- | --- | --- |
+| POES mobile (Point-of-Entry screening) | Password to POES, POES's own tokens | POES's `AUTH_PROVIDER` is `local` or `oidc`; in `oidc` mode password sign-in is refused, so the phone app needs a `local` server |
+| CLIMS mobile (last-mile distribution) | Password to CLIMS, CLIMS's own tokens | None: password and portal sign-in run side by side |
+
+**Direction:** one mobile contract and a thin library per platform, so any app (React Native, Flutter, Kotlin) connects the same way:
+
+- **Contract:** a mobile section of the [application identity contract](../platform-identity.md): one public Keycloak client per app with PKCE, the system browser for sign-in, `openid offline_access identity:read`, the existing access-decision endpoint, a set offline limit, sign-out that revokes the refresh token, and one fixed error list.
+- **Libraries:** each wraps the platform's standard AppAuth library and exposes the same calls (`configure`, `signIn`, `accessToken`, `access`, `signOut`, `onSessionEnded`): `@moh-sso/mobile-auth` for React Native first, then Flutter and Kotlin when an app needs them.
+- **Backends** accept the portal token directly through the Go SDK; no per-app token exchange.
+- **One shared test suite** (test Keycloak realm and a stand-in portal) that every library must pass.
+
+| Phase | Work | Gate |
+| --- | --- | --- |
+| 0 | Decisions (offline limit, shared devices, who creates field accounts) and contract v1 | Contract reviewed by portal, POES and CLIMS teams |
+| 1 | POES accepts portal sign-in and passwords at once | POES web on portal sign-in, phone app still works |
+| 2 | Public mobile clients in Keycloak; mobile client in application registration | A phone sign-in returns tokens and an access decision |
+| 3 | Go SDK, POES and CLIMS APIs accept portal tokens | Suspended users refused within one refresh |
+| 4 | `@moh-sso/mobile-auth` and the shared test suite | The library passes the suite |
+| 5 | POES and CLIMS phone apps add portal sign-in; store releases; pilot | A full field day, offline included, on portal sign-in |
+| 6 | Link phone-only accounts; create missing portal accounts | Most active phone users linked |
+| 7 | Retire password sign-in; POES back to plain `oidc` | No password sign-ins for 30 days |
+
 ## Data and integrations
 
 The portal owns one PostgreSQL database and reads several others that belong to the Ministry's data platforms.
@@ -278,7 +307,7 @@ The largest gaps are in user onboarding: getting a person from a new Keycloak ac
 | Request access | Settings → Access requests; approving grants the role (since 1.28.0) | None: since 1.29.0 the requester is told the decision in the app and by email |
 | App accounts | Connected-app accounts must exist before identity sync links them; sync runs per person | Auto-link on grant (`IDENTITY_SYNC_AUTO_LINK_APPS`) and account creation |
 | New access shows late | A new tile appears only after a fresh sign-in | Refresh claims without sign-out |
-| Mobile apps | CLIMS and POES mobile apps use local passwords | Native OIDC sign-in |
+| Mobile apps | CLIMS and POES mobile apps use local passwords; POES runs either portal or password sign-in, not both | Portal sign-in for every mobile app: see [Mobile apps](#mobile-apps) |
 | Back-channel logout | Handler in the core module; CLIMS, POES and Timesheets include it. Production drafts carry each URL and `reconcile-backchannel-logout.py` sets it on live clients | Run the script again once POES turns portal sign-in on and Timesheets serves the endpoint (it skips them until then) |
 | Distribution | Installable modules and a Go gateway designed, paused 2026-12-06 | Resume when decisions are made |
 

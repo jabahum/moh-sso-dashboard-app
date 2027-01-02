@@ -7,7 +7,7 @@ export const deck = {
   title: 'The Integrated Health Portal and connecting your system',
   subtitle:
     'One sign-in and one front door for the Ministry’s health systems, and how your system connects and renders inside it.',
-  asOf: 'Release 1.38.0 · January 2027',
+  asOf: 'Release 1.39.0 · January 2027',
   file: 'integrated-health-portal.pptx',
 };
 
@@ -341,7 +341,29 @@ spec:
     footer:
       'Built-in portal modules also include documents, reports and scheduling, surveillance, the issue tracker, data validation and notifications.',
     notes:
-      'Mobile apps for CLIMS and POES still use their own passwords; bringing them onto portal sign-in is on the roadmap.',
+      'Mobile apps for CLIMS and POES still use their own passwords; the next slide shows the plan to bring them onto portal sign-in.',
+  },
+  {
+    id: 'mobile',
+    kind: 'table',
+    theme: 'light',
+    eyebrow: 'Mobile roadmap',
+    title: 'Every mobile app signs in through the portal, in any language',
+    table: {
+      head: ['Phase', 'Work', 'Gate'],
+      rows: [
+        ['0', 'Decisions and the mobile contract v1', 'Reviewed by portal, POES and CLIMS'],
+        ['1', 'POES accepts portal sign-in and passwords at once', 'Phone app keeps working'],
+        ['2–3', 'Mobile Keycloak clients; backends accept portal tokens', 'Suspended users refused'],
+        ['4', 'React Native library and shared test suite', 'Library passes the suite'],
+        ['5', 'POES and CLIMS phone apps adopt it; pilot', 'A full field day on portal sign-in'],
+        ['6–7', 'Link accounts, then retire passwords', 'No password sign-ins for 30 days'],
+      ],
+    },
+    footer:
+      'One contract and one thin library per platform (React Native first, then Flutter and Kotlin), each passing the same test suite.',
+    notes:
+      'Today POES can run portal sign-in or password sign-in, not both, so its phone app holds back portal sign-in on the web. Phase 1 removes that block.',
   },
   {
     id: 'next',
