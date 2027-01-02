@@ -39,9 +39,11 @@ unshaded steps are done by your application.
 | 4 | [Ending sessions: revoke and back-channel logout](#4-ending-sessions-revoke-and-back-channel-logout) | The dashboard, or Keycloak | `identitysync/adapter`, `appauth/backchannel` | One function that ends a person's sessions |
 | 5 | [Test session probe](#5-test-session-probe) | The conformance suite | `identitysync/adapter` | Create and check a session |
 | 6 | [Calling the portal](#6-calling-the-portal-platform-client) | Your backend | `platform/client` | Portal URL and machine-client credentials |
-| 7 | [Proving it works](#7-proving-it-works-conformance) | You, or CI | `identitysync/conformance`, `platform/conformance` | A test deployment and fixture accounts |
+| 7 | [Proving it works](#7-proving-it-works-conformance) | You, or CI | `identitysync/conformance`, `platform/conformance`, `appauth/bearer/conformance` | A test deployment and fixture accounts |
+| 8 | [Phone app tokens](#8-phone-app-tokens) | Your phone app, on every API call | `appauth/bearer` | Wrapping your API routes, `signin.Accounts` |
 
 `appauth` is new in `backend/core` v0.2.0. Everything else was in v0.1.0.
+`appauth/bearer` is not yet in a release.
 
 ## 1. Sign-in
 
@@ -282,19 +284,60 @@ Details: [Platform API](platform-api.md), [Go client](platform-client.md).
 | --- | --- | --- |
 | `identitysync/conformance` | Flows 2–5 against your running application: descriptor, every authorization refusal, pagination (limits 1, 7 and 100), linking and both conflict cases, revocation through the probe, concurrent retries, headers, body and response limits, HTTPS. 47 checks | `moh-sso identity-sync conformance`. On a laptop, use `infra/scripts/app-auth-lab.py conformance`, which sets up Keycloak and every token |
 | `platform/conformance` | A portal's platform API against its contract | The dashboard's own tests |
+| `appauth/bearer/conformance` | Flow 8 against your running API: valid, missing, malformed, tampered, unsigned, expired, wrong-audience, other-client and ID tokens, ended session, unassigned and suspended people, refusal headers, HTTPS. 16 checks | `conformance.Run` from a Go test against your test deployment |
 
 The suite reports pass, fail or skip for each check. A check whose input is
 missing is skipped, never passed. An application is ready for production
 only when no check fails against an HTTPS test deployment.
 
+## 8. Phone app tokens
+
+Your phone app signs the person in through Keycloak with its own public
+client (`<app>-mobile`) and sends the access token to your API on every call.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Phone as Your phone app
+    participant App as Your API
+    participant Core as core appauth/bearer
+    participant KC as Keycloak (JWKS)
+    participant Portal as Portal
+
+    Phone->>App: GET /api/... Authorization: Bearer <access token>
+    rect rgb(225, 238, 255)
+    App->>Core: Authenticate(ctx, header)
+    Core->>KC: signing keys (cached; refetched on rotation)
+    Core->>Core: RS256 signature, iss, exp/nbf/iat, typ, aud, azp
+    Core->>Portal: access decision with the same token (cached DecisionTTL)
+    Core->>Core: access role
+    end
+    Core->>App: signin.Accounts: linked account (issuer, subject, iat)
+    Core-->>App: Result, or an error code
+    App-->>Phone: your answer, or {"error":"<code>"}
+```
+
+| Step | Refused as |
+| --- | --- |
+| No `Bearer` token, or the signature, key, issuer, `typ`, `aud` or `azp` is wrong, or the token is not yet valid | `invalid_token` (401) |
+| Past `exp`, beyond the leeway | `token_expired` (401) |
+| The portal answers 401, or `Accounts` says `ErrRevoked` | `session_ended` (401) |
+| The portal answers 403, the access role is missing, or `Accounts` says `ErrNotLinked` | `not_assigned` (403) |
+| `Accounts` says `ErrIneligible` | `suspended` (403) |
+| The issuer's keys, the portal or the account store can't answer (and no `Grace` applies) | `unavailable` (503) |
+
+Setup, configuration and the Fiber example are in
+[Build a connected application, step 10](build-a-connected-application.md#step-10-accept-tokens-from-your-phone-app).
+
 ## What core doesn't do today
 
 Core uses the standard library only, so it can't include an OIDC library.
-Each application therefore still writes these parts itself:
+`appauth/bearer` verifies RS256 phone tokens itself, but for web sign-in,
+sync and logout each application still writes these parts itself:
 
 | Part | Where Timesheets does it |
 | --- | --- |
-| Discovery, and verifying token signatures, for sign-in, sync and logout tokens | `portalsso/verify.go`, `portalsso.go` |
+| Discovery, and verifying token signatures, for sign-in, sync and logout tokens (phone tokens are verified by `appauth/bearer`) | `portalsso/verify.go`, `portalsso.go` |
 | The code exchange with the PKCE verifier | `portalsso/signin.go` |
 | Reading claims into `signin.IDToken`, `adapter.Claims` and `backchannel.Claims` | `portalsso/signin.go`, `verify.go` |
 | An HTTP client that trusts an internal CA | `keycloakClient` in `portalsso.go` |
@@ -317,4 +360,5 @@ The rest is always your application's own:
 | Back-channel logout | `appauth/backchannel/backchannel.go` | `backchannel_test.go` | [Sign-in reference](app-sign-in.md#back-channel-logout) |
 | Identity sync, probe | `identitysync/adapter/adapter.go`; a reference store in `adapter/memory` | `adapter_test.go` | [Adapter guide](identity-sync-adapter.md), [contract](identity-sync-contract.md) |
 | Platform client | `platform/client` | `client_test.go` | [Go client](platform-client.md) |
-| Conformance | `identitysync/conformance`, `platform/conformance` | `conformance_test.go` | [Adapter guide](identity-sync-adapter.md#any-language-running-the-conformance-suite) |
+| Phone app tokens | `appauth/bearer`; a test issuer in `bearer/bearertest` | `bearer_test.go` | [Step 10](build-a-connected-application.md#step-10-accept-tokens-from-your-phone-app) |
+| Conformance | `identitysync/conformance`, `platform/conformance`, `appauth/bearer/conformance` | `conformance_test.go` | [Adapter guide](identity-sync-adapter.md#any-language-running-the-conformance-suite) |

@@ -6,6 +6,29 @@ stable within a minor version.
 
 ## Unreleased
 
+### Phone app tokens
+
+- `appauth/bearer`: a `Verifier` lets an application's API accept a portal
+  access token that its phone app sends as `Authorization: Bearer`. It checks
+  the RS256 signature with the issuer's keys (JWKS, cached and refetched on
+  key rotation, at most once per `KeysRefresh`), the issuer, `exp`/`nbf`/`iat`
+  with a small leeway, `typ` `Bearer`, an `aud` containing the API's audience
+  and an `azp` in the allowlist of the application's phone clients. As
+  configured it then asks the portal's access decision with the same token
+  (cached per token for `DecisionTTL`, default 60 s, at most 5 minutes;
+  concurrent requests share one call; fails closed unless `Grace` is set),
+  checks the access role, and finds the linked account through
+  `signin.Accounts`. Refusals are `*bearer.Error` with the mobile contract's
+  codes `invalid_token`, `token_expired`, `session_ended`, `suspended`,
+  `not_assigned` and `unavailable`. `Authenticate(ctx, header)` and
+  `ErrorResponse` work with any web framework; `Middleware`, `FromContext`
+  and `WriteError` serve `net/http`. Standard library only.
+- `appauth/bearer/bearertest`: an in-process https issuer publishing a
+  Keycloak-style JWKS and signing test tokens, for applications' own tests.
+- `appauth/bearer/conformance`: checks a running API's answers to valid,
+  malformed, tampered, unsigned, expired, wrong-audience, other-client, ID,
+  ended-session, unassigned and suspended tokens over HTTP (16 checks).
+
 ### Platform client
 
 - `platform/client`: `RecordAudit` sends up to 100 of the application's audit

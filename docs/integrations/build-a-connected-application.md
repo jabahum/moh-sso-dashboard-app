@@ -69,6 +69,7 @@ Sign-in only *uses* the link. It never makes one.
 | Sign-in | `appauth/signin`: `NewFlow`, `AuthorizationURL`, `ParseFlow`, `Gate.Admit` | Two routes (start, callback), `signin.Accounts` (one lookup), starting your session |
 | Back-channel logout | `appauth/backchannel`: the whole handler | A function that ends a person's sessions |
 | Test session probe | `identitysync/adapter` mounts it | `adapter.SessionProbe` (create and check a session) |
+| Phone app tokens on your API | `appauth/bearer`: signature, claims, portal decision, error codes | Wrapping your API routes, and the same `signin.Accounts` |
 | Proving it works | `identitysync/conformance`, `infra/scripts/app-auth-lab.py` | Fixture accounts in your test database |
 
 Core uses the Go standard library only, so it brings no third-party code into
@@ -96,6 +97,8 @@ before writing code:
 | Callback | `https://<host>/auth/sso/callback` | Exact redirect URI |
 | Back-channel logout | `https://<host>/auth/sso/backchannel-logout` | Called by Keycloak, server to server |
 | Sync base | `https://<host>/api/v1/internal/identity-sync` | Called by the dashboard |
+| `<app>-mobile` | `poesgo-mobile` | Public Keycloak client your phone app signs in with (only if you have one) |
+| `<app>-api` | `poesgo-api` | Audience your API requires in phone tokens |
 
 ## 4. Build it, step by step
 
@@ -316,6 +319,131 @@ on every route, read the probe's session from a fresh context; see
 When portal sign-in is on but a setting is missing or the issuer can't be
 discovered, refuse to start. Don't start half-configured.
 
+### Step 10: Accept tokens from your phone app
+
+Skip this step if your application has no phone app.
+
+Your phone app signs the person in through the portal's Keycloak with its own
+public client, `<app>-mobile`, and sends the access token on every API call
+as `Authorization: Bearer <token>`. Your API accepts that token directly with
+`appauth/bearer`; there is no token exchange, and the phone never holds one of
+your own tokens.
+
+```go
+phone, err := bearer.New(bearer.Config{
+	Issuer:            issuer,                   // the same https issuer as sign-in
+	Audience:          "poesgo-api",             // must be in the token's aud
+	AuthorizedParties: []string{"poesgo-mobile"}, // the token's azp
+	ApplicationID:     "poesgo",                 // your registry ID and web client
+	Portal:            platformClient,           // *client.Client; asks the access decision
+	AccessRole:        signin.AccessRole("poesgo"),
+	Accounts:          accounts,                 // the same signin.Accounts as step 6
+	HTTPClient:        keycloakClient,           // trusts OIDC_CA_FILE, if you use one
+	OnError:           func(err error) { log.Print(err) },
+})
+```
+
+Create one `Verifier` when the application starts and reuse it: it caches the
+issuer's keys and the portal's decisions.
+
+With `net/http`, wrap the phone API and read the person in handlers:
+
+```go
+mux.Handle("/api/mobile/", phone.Middleware(mobileAPI))
+
+person, _ := bearer.FromContext(r.Context())
+// person.AccountID, person.Subject, person.Roles, person.HasPermission("...")
+```
+
+With Fiber (POES, CLIMS) or any other framework, call `Authenticate` and
+answer refusals with `ErrorResponse`. This is Fiber v3; with v2, take a
+`*fiber.Ctx` and pass `c.UserContext()`:
+
+```go
+func phoneAuth(v *bearer.Verifier) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		person, err := v.Authenticate(c.Context(), c.Get("Authorization"))
+		if err != nil {
+			status, challenge, body := bearer.ErrorResponse(err)
+			c.Set("Cache-Control", "no-store")
+			if challenge != "" {
+				c.Set("WWW-Authenticate", challenge)
+			}
+			c.Set("Content-Type", "application/json")
+			return c.Status(status).Send(body)
+		}
+		c.Locals("person", person)
+		return c.Next()
+	}
+}
+```
+
+Every refusal is a JSON body `{"error":"<code>"}` with one of the mobile
+contract's codes. The phone app acts on the code:
+
+| Code | Status | When | The phone app |
+| --- | --- | --- | --- |
+| `invalid_token` | 401 | No token, bad signature, unknown key, wrong issuer, audience, `azp` or type (an ID or refresh token), not yet valid | Signs the person in again |
+| `token_expired` | 401 | A correctly signed token past `exp` (30 s leeway by default) | Refreshes the token and retries once |
+| `session_ended` | 401 | The portal no longer accepts the token (signed out, session ended by an administrator, or account disabled in Keycloak), or your `Accounts` says `ErrRevoked` | Signs the person in again |
+| `suspended` | 403 | Your `Accounts` says `ErrIneligible`: the linked account is disabled or locked in your application | Shows that the account is suspended |
+| `not_assigned` | 403 | The portal refuses the access decision, the person lacks `<app>_access`, or no account is linked (`ErrNotLinked`) | Shows that the person has no access to the application |
+| `unavailable` | 503 | The portal, the issuer's keys or your account store did not answer | Retries later |
+
+The portal answers the same for an account disabled in Keycloak and for an
+ended session, so both reach your API as `session_ended`. When the phone app
+then tries to refresh, Keycloak tells it which one it was.
+
+**How fast a suspension takes effect.** The portal's access decision is asked
+with the person's own token and cached per token for `DecisionTTL` (60 s by
+default, at most 5 minutes, never past the token's expiry). A person
+suspended or unassigned in the portal is refused within that time. Without
+`Portal`, only the token's own roles and lifetime apply, so removing access
+waits for the token to expire: keep `Portal` set in production.
+
+**When the portal is down.** The API fails closed: `unavailable`. If your
+field workflow can't tolerate that, set `Grace` (for example 15 minutes): a
+person whose last positive decision is at most that old keeps working, and
+`Result.Grace` tells you the decision is not fresh. A refusal from the portal
+ends the grace at once.
+
+What the phone token must carry, set up by the portal administrators on
+`<app>-mobile`:
+
+- an audience mapper adding `<app>-api`, and the platform API's audience when
+  `Portal` is set;
+- the `identity:read` scope when `Portal` is set, which the portal's access
+  decision needs;
+- your `<app>` client roles in `resource_access` when you use `AccessRole`
+  without `Portal`.
+
+:::caution[The portal must know the phone client]
+
+The portal's access decision accepts a person's token only when it was issued
+to the application's own client (`<app>`), or to a client the application is
+registered with. Until your application's registration includes
+`<app>-mobile`, the portal answers 403 and every phone request is refused as
+`not_assigned`. Ask the portal administrators to register the phone client
+before you turn on `Portal`.
+
+:::
+
+In your tests, `appauth/bearer/bearertest` runs an https issuer in the test
+process and signs tokens with any claims you need:
+
+```go
+iss := bearertest.NewIssuer(t)
+v, _ := bearer.New(bearer.Config{Issuer: iss.URL, HTTPClient: iss.Client, Audience: "poesgo-api", AuthorizedParties: []string{"poesgo-mobile"}})
+token := iss.Token(iss.Claims("subject-1", "poesgo-mobile", "poesgo-api"))
+```
+
+Against a test deployment, `appauth/bearer/conformance` checks your API's
+answers over HTTP: a valid token, no token, another scheme, a token in the
+query string, malformed, tampered, unsigned, expired, wrong-audience,
+other-client and ID tokens, and, when you supply their tokens, an ended
+session, an unassigned person and a suspended account. It reports pass, fail
+or skip for each of its 16 checks.
+
 ## 5. Test it on your laptop
 
 `infra/scripts/app-auth-lab.py` starts a throwaway Keycloak over HTTPS with
@@ -395,6 +523,8 @@ Don't ask for production until each of these holds:
       off in production.
 - [ ] Revoke and back-channel logout end mobile and refresh tokens too, not
       only web sessions.
+- [ ] A phone app's API accepts portal tokens through `appauth/bearer` with
+      `Portal` set, and `appauth/bearer/conformance` passes against it.
 - [ ] Onboarding drafts, manifest, and a README listing settings and Keycloak
       steps are shipped.
 
@@ -431,6 +561,7 @@ Use a maintained OIDC library and copy the check order exactly.
 | --- | --- |
 | [What core does: every flow](core-flows.md) | Every flow step by step: sign-in, sync, revoke and logout, probe, platform client, conformance |
 | [Portal sign-in and back-channel logout](app-sign-in.md) | `appauth/signin` and `appauth/backchannel` in detail |
+| [Step 10](#step-10-accept-tokens-from-your-phone-app) | `appauth/bearer`: phone app tokens on your API |
 | [Identity-sync adapter and conformance suite](identity-sync-adapter.md) | `identitysync/adapter`, the store, the probe, running the suite |
 | [Identity-sync contract (v1.1)](identity-sync-contract.md) | The exact HTTP contract |
 | [Onboarding a client application](client-onboarding.md) | Keycloak, portal registration, linking people, operations |

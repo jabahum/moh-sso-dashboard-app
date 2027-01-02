@@ -83,6 +83,12 @@ Application sign-in lives in `appauth`:
   and a linked, eligible account, never matched by email.
 - `appauth/backchannel` is a `net/http` handler for Keycloak back-channel
   logout with logout-token checks and replay protection.
+- `appauth/bearer` lets the application's API accept portal access tokens
+  from its phone app (`Authorization: Bearer`): signature with the issuer's
+  keys, issuer, times, audience and the phone clients' `azp`, then the
+  portal's access decision (cached briefly), the access role and the linked
+  account, with the mobile contract's error codes. `bearer/bearertest` is a
+  test issuer; `bearer/conformance` checks a running API over HTTP.
 
 See [the sign-in guide](../../docs/integrations/app-sign-in.md).
 

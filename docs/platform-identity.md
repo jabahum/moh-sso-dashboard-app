@@ -39,6 +39,8 @@ The response contains the subject, access roles and permissions for this applica
 
 Make this decision for each protected operation when immediate portal suspension enforcement is needed. Fail closed when the decision service is unavailable. This endpoint is an authorization dependency, not an authentication callback or a token exchange service. Do not expose it as an unauthenticated proxy in your application.
 
+A Go backend that accepts tokens from its phone app uses `appauth/bearer` in the core module: it verifies the token, asks this decision with the same token and caches it per token for a short, configurable time (60 seconds by default), so a suspension takes effect within that window. See [Build a connected application, step 10](integrations/build-a-connected-application.md#step-10-accept-tokens-from-your-phone-app).
+
 ### Logout and role changes
 
 Log out through the OIDC library and end the application's local session. Portal logout alone cannot delete independently owned external sessions. Use back-channel logout where supported, or require fresh access decisions for operations. Changes to Keycloak role claims can remain visible in already issued tokens until token expiry/revocation; portal-side role mappings, identity grants and lifecycle status are read on every request. Do not promise that editing an identity-provider role rewrites an existing token.
